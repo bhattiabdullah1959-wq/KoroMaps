@@ -135,6 +135,10 @@ struct NavigationScreen: View {
             // to act on, and the instruction is the other half of the same fact.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenTurn)
+            // Deliberately not `.updatesFrequently`: this label changes on every fix,
+            // and the trait makes VoiceOver re-read a focused element as it changes —
+            // a full sentence restarting every second. Approach announcements come
+            // from the voice guide at 400 m and 120 m instead.
             Spacer(minLength: 0)
         }
         .padding(Theme.s3)

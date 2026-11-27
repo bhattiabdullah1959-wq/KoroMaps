@@ -91,6 +91,8 @@ struct SettingsScreen: View {
                         .font(Typography.caption)
                         .foregroundStyle(Theme.textMuted)
                 }
+                // "Expires" on its own is a label with no value attached.
+                .accessibilityElement(children: .combine)
                 if let days = ProvisioningProfile.daysRemaining() {
                     Text(
                         days <= 0
@@ -179,6 +181,8 @@ struct SettingsScreen: View {
                     .font(Typography.caption)
                     .foregroundStyle(place == nil ? Theme.textFaint : Theme.textMuted)
             }
+            // The place and where it is, read as one.
+            .accessibilityElement(children: .combine)
             Spacer()
             if place != nil {
                 Button("Remove", action: clear)

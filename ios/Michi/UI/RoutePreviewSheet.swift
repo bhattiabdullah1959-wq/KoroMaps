@@ -87,6 +87,8 @@ struct RoutePreviewSheet: View {
                     .font(Typography.label)
                     .foregroundStyle(Theme.textMuted)
             }
+            // Time and distance are one fact about the trip, not two stops.
+            .accessibilityElement(children: .combine)
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text("Arrive")
@@ -96,6 +98,8 @@ struct RoutePreviewSheet: View {
                     .font(Typography.display(34))
                     .foregroundStyle(Theme.accent)
             }
+            // "Arrive" alone is not a fact; the time is what the driver wants.
+            .accessibilityElement(children: .combine)
         }
         .padding(Theme.s4)
         .background(Theme.surface2)
@@ -110,6 +114,7 @@ struct RoutePreviewSheet: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.textMuted)
                         .frame(width: 24)
+                        .accessibilityHidden(true)
                     Text(step.instruction)
                         .font(Typography.caption)
                         .foregroundStyle(Theme.text)
@@ -120,6 +125,9 @@ struct RoutePreviewSheet: View {
                         .foregroundStyle(Theme.textFaint)
                 }
                 .padding(.vertical, Theme.s2)
+                // One stop per step: the turn and how far to it belong together, the
+                // same way they do on the driving card.
+                .accessibilityElement(children: .combine)
                 if index < min(2, route.steps.count - 1) {
                     Divider().overlay(Theme.border)
                 }

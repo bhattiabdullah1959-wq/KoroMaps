@@ -79,6 +79,64 @@ Open Settings → Diagnostics before you end the trip.
 
 Use the share button to export the log; it is the evidence for any bug report.
 
+## 6. VoiceOver pass (5 minutes at a desk, then 2 minutes of driving)
+
+None of the accessibility work in this tree has been heard on a device: the labels,
+traits and groupings were written against the API and checked by reading the code. Turn
+VoiceOver on (Settings → Accessibility → VoiceOver, or the Accessibility Shortcut) and
+walk this list. Record anything that reads the wrong thing, reads twice, or cannot be
+reached at all.
+
+### Driving screen — turn card
+
+1. Start a trip with spoken directions **off** (Settings → Guidance), so you are hearing
+   VoiceOver and not the synthesised guidance.
+2. Swipe to the turn card. It must be **one stop**, reading like
+   "320 metres, Turn left onto St Kilda Road. Then continue straight for 2 kilometres."
+   Not "320 m" on its own, and no separate stop for the turn symbol.
+3. Stay on it for 30 seconds. It must **not** re-announce as the distance counts down:
+   the card is not a live region, and approach announcements come from the voice guide at
+   400 m and 120 m. Swipe away and back — the distance must be current.
+4. Speed disc reads "Speed 43 kilometres per hour". The end button reads "End trip".
+
+### Driving screen — failed reroute
+
+5. Nothing forces this on demand. If a reroute does fail (off route with no road nearby,
+   or the pack removed mid-trip), the card must read "Rerouting failed, heading", then a
+   plain sentence such as "There is no way back to the route from here. Michi keeps trying
+   while you drive.", then "Try again, button" with the hint "Tries the reroute again from
+   your current position." No framework error text and no "chevron" stops.
+
+### Route sheet
+
+6. "Destination" is a heading. The summary reads time and distance as one stop, and
+   "Arrive" with its time as one stop.
+7. Each of the first three steps is one stop: the instruction, then how far.
+
+### Region packs
+
+8. With two packs installed, each row reads its name, size, build date and "active", then
+   its buttons by name — "Use Victoria for routing", "Export Victoria", "Delete Victoria".
+   "ACTIVE" must not be a stop of its own.
+9. A failed import explains itself in a sentence ("That folder has no pack.json, so Michi
+   cannot tell what is in it."), never file system wording.
+
+### Settings
+
+10. The rotor's Headings list: Region packs, This build, Guidance, Saved places, About.
+11. "Expires" and the date read as one stop. The two disclosure chevrons are silent.
+12. Saved places read "Remove Home" / "Set Home here" and "Remove Work" / "Set Work
+    here" — never two anonymous "Remove" buttons.
+
+### Diagnostics
+
+13. "Share log" (not an unnamed image), "12 fixes", "38 seconds in the background".
+14. Each log line is one stop: time, then the line. Not two stops per line.
+
+**Pass:** every control has a name you would recognise out of context, no decorative icon
+is a stop, no screen repeats a value that has not changed, and every section label can be
+reached from the rotor.
+
 ## Failure diagnosis
 
 | Symptom | Likely cause | Check |

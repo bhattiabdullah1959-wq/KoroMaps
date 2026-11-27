@@ -24,6 +24,10 @@ Working, in this tree:
   confirmation. Packs live in Application Support so re-signing keeps them.
 - Build-expiry countdown read from `embedded.mobileprovision`.
 - Diagnostics log of every fix, step change and background transition, shareable.
+- VoiceOver: every control has a name, decorative symbols are hidden, label/value pairs read
+  as one stop, section labels are headings, and errors are plain sentences. Written against
+  the API and read back in code, not yet heard on a device — `TEST-PROTOCOL.md` §6 is the
+  check.
 
 Not in this tree yet:
 

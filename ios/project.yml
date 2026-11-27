@@ -36,6 +36,11 @@ targets:
     platform: iOS
     sources:
       - path: Michi
+        # XcodeGen writes the Info.plist below on generate; keep it out of the
+        # Resources phase so it cannot be copied twice ("Multiple commands produce
+        # .../Info.plist").
+        excludes:
+          - Info.plist
     dependencies:
       - package: ValhallaMobile
         product: Valhalla

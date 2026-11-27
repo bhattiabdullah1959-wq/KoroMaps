@@ -43,6 +43,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   Artifacts: `DESIGN.md`, `replica/design/tokens.json`, `replica/design/contrast.py`,
   `replica/design/components.md`, `replica/design/shots/`, `client/src/styles/tokens.css`,
   `client/public/design/index.html`.
+- Phase 3 iOS VoiceOver pass. The turn card speaks once per fix and deliberately does not poll
+  (`.updatesFrequently` would re-read a full sentence every second against the spoken instruction);
+  the failure card speaks one plain sentence, never the engine's own message; the map has one
+  "Centre on me" stop that says where it moved to or that there is no fix yet; the route sheet
+  speaks the arrival time ("Arrive 14:32") and the driving bar shows it; pack rows describe
+  themselves as one stop with the pack named in every button; each diagnostics log line is one
+  stop. 16 checks, in order, in `ios/TEST-PROTOCOL.md` §6.
+- Phase 3 iOS pre-build call review, one call at a time against upstream headers and sources:
+  `SHA256.hex(of:)` — a type that does not exist, in pack import and pack verify — became
+  `Digest.sha256Hex(of:)`; the engine now gets a config file per pack instead of the library's
+  default name, which every instance shares while `RouterStore` can hold two engines; the generated
+  `Info.plist` is excluded from the target's sources so it cannot be copied into the bundle twice;
+  `import UIKit` added to `MapView` for `UIColor`. Confirmed against valhalla-mobile 0.6.6 sources:
+  `ValhallaConfig(tileExtractTar:)`, `Valhalla(_:configName:)`, `route(rawRequest:)`; against
+  MapLibre 7 headers: `attributionButtonPosition`, `logoView`, `setCenter(_:zoomLevel:animated:)`.
 
 ## Next
 
@@ -62,7 +77,18 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - The iOS client has never been compiled: this environment has no macOS, no Xcode and no
   simulator. The APIs it calls were checked against upstream sources, but the first `xcodebuild`
   will surface fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
+  The pre-build review below fixed what reading can prove wrong; it cannot prove the rest compiles.
 - The schema has not been applied to a live Postgres; that happens at M0.
+- iOS: `UILaunchScreen` names the colour `LaunchBackground`, but the tree has no `Assets.xcassets`,
+  so launch falls back to a plain background in a dark app. Not a build failure; add the colourset
+  with the asset catalog.
+- iOS: the five TTFs in `Michi/Fonts` are expected to reach Copy Bundle Resources (XcodeGen sends
+  unrecognised file types there), which `UIAppFonts` needs. If a font is missing from the bundle,
+  iOS silently substitutes the system font rather than failing. Check Build Phases on the first build.
+- iOS: `import ValhallaConfigModels` is the library's own documented usage, but that module is a
+  dependency of valhalla-mobile rather than a product of it. If the first build reports "no such
+  module", add `valhalla-openapi-models-swift` to `project.yml` and depend on its
+  `ValhallaConfigModels` product.
 
 ## Decisions
 

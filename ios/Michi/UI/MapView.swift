@@ -1,6 +1,7 @@
 import CoreLocation
 import MapLibre
 import SwiftUI
+import UIKit
 
 /// The map, wrapped for SwiftUI.
 ///

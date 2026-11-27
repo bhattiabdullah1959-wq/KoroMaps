@@ -175,7 +175,7 @@ final class PackStore: ObservableObject {
             for (name, expected) in checksums {
                 let url = source.appendingPathComponent(name)
                 guard fileManager.fileExists(atPath: url.path) else { throw PackError.missingFile(name) }
-                guard try SHA256.hex(of: url) == expected.lowercased() else {
+                guard try Digest.sha256Hex(of: url) == expected.lowercased() else {
                     throw PackError.checksumFailed(name)
                 }
             }
@@ -223,7 +223,7 @@ final class PackStore: ObservableObject {
         }
         for (name, expected) in checksums {
             let url = pack.directory.appendingPathComponent(name)
-            guard let actual = try? SHA256.hex(of: url), actual == expected.lowercased() else {
+            guard let actual = try? Digest.sha256Hex(of: url), actual == expected.lowercased() else {
                 return false
             }
         }

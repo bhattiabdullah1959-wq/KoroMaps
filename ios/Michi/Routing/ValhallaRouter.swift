@@ -83,7 +83,12 @@ final class ValhallaRouter {
         self.tilesPath = tilesTar.path
         do {
             let config = try ValhallaConfig(tileExtractTar: tilesTar)
-            self.engine = try Valhalla(config)
+            // The engine writes this config into Application Support before it builds.
+            // Under the default name, a second pack's engine would rewrite the same
+            // file; RouterStore can hold several engines at once, so each pack gets
+            // its own, as the library's init(_:configName:) documents.
+            let packID = tilesTar.deletingLastPathComponent().lastPathComponent
+            self.engine = try Valhalla(config, configName: "valhalla-\(packID).json")
         } catch {
             throw RouteError.engineFailed(error.localizedDescription)
         }

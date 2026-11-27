@@ -14,9 +14,17 @@ import SwiftUI
 /// style arrives.
 struct MapView: UIViewRepresentable {
 
+    /// A one-shot request to move the camera to a point. The id is what makes a second
+    /// tap on the same place count as a new request.
+    struct CentreRequest {
+        let id: Int
+        let coordinate: CLLocationCoordinate2D
+    }
+
     let styleURL: URL?
     let route: Route?
     let isNavigating: Bool
+    let centre: CentreRequest?
     let onLongPress: (CLLocationCoordinate2D) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -45,6 +53,7 @@ struct MapView: UIViewRepresentable {
         context.coordinator.update(
             route: route,
             isNavigating: isNavigating,
+            centre: centre,
             onLongPress: onLongPress,
             on: map
         )
@@ -58,6 +67,7 @@ struct MapView: UIViewRepresentable {
         context.coordinator.update(
             route: route,
             isNavigating: isNavigating,
+            centre: centre,
             onLongPress: onLongPress,
             on: map
         )
@@ -84,10 +94,12 @@ struct MapView: UIViewRepresentable {
         private var onLongPress: (CLLocationCoordinate2D) -> Void = { _ in }
 
         private var routeID: UUID?
+        private var lastCentreID: Int?
 
         func update(
             route: Route?,
             isNavigating: Bool,
+            centre: CentreRequest?,
             onLongPress: @escaping (CLLocationCoordinate2D) -> Void,
             on map: MLNMapView
         ) {
@@ -97,6 +109,15 @@ struct MapView: UIViewRepresentable {
 
             show(route: route, on: map, style: map.style)
             followUser(isNavigating: isNavigating, on: map)
+            centreIfRequested(centre, on: map)
+        }
+
+        /// One re-centre per request. Not a tracking mode: after this the map stays
+        /// where it was put, so a pan is not fought by the next update.
+        private func centreIfRequested(_ centre: CentreRequest?, on map: MLNMapView) {
+            guard let centre, centre.id != lastCentreID else { return }
+            lastCentreID = centre.id
+            map.setCenter(centre.coordinate, zoomLevel: 16, animated: true)
         }
 
         // MARK: Long press

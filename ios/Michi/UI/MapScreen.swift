@@ -19,6 +19,7 @@ struct MapScreen: View {
     @State private var showSettings = false
     @State private var showPacks = false
     @State private var routeError: String?
+    @State private var centre: MapView.CentreRequest?
 
     struct Destination: Identifiable {
         let id = UUID()
@@ -35,6 +36,7 @@ struct MapScreen: View {
                 styleURL: activePack.flatMap { PackStyle.styleURL(for: $0) } ?? PackStyle.fallbackStyleURL(),
                 route: navigation.route,
                 isNavigating: false,
+                centre: centre,
                 onLongPress: { coordinate in
                     destination = Destination(coordinate: coordinate)
                 }
@@ -144,7 +146,9 @@ struct MapScreen: View {
             }
 
             if let routeError {
-                Notice(level: .danger, title: "Could not route", message: routeError)
+                // Everything that sets this needed a fix and did not have one: saving
+                // Home or Work, and centring the map.
+                Notice(level: .warning, title: "No location yet", message: routeError)
             }
         }
         .padding(.bottom, Theme.s3)
@@ -159,7 +163,7 @@ struct MapScreen: View {
                 savedChip(title: "Work", place: settings.settings.work, symbol: "briefcase")
                 Spacer(minLength: 0)
                 Button {
-                    location.startUpdates()
+                    centreOnMe()
                 } label: {
                     Image(systemName: "location.fill")
                         .font(.system(size: 16, weight: .semibold))
@@ -204,6 +208,19 @@ struct MapScreen: View {
                 }
             }
         }
+    }
+
+    /// The button beside the map. It moves the camera, and says so when there is no fix
+    /// to move it to: a button that silently does nothing is worse than one that
+    /// explains itself.
+    private func centreOnMe() {
+        location.startUpdates()
+        guard let fix = location.location?.coordinate else {
+            routeError = "Michi does not have a fix yet, so there is nowhere to centre on. Move somewhere with a view of the sky and try again."
+            return
+        }
+        routeError = nil
+        centre = MapView.CentreRequest(id: (centre?.id ?? 0) + 1, coordinate: fix)
     }
 
     private func savedName(for coordinate: CLLocationCoordinate2D) -> String? {

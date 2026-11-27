@@ -21,6 +21,7 @@ struct NavigationScreen: View {
                 styleURL: activePack.flatMap { PackStyle.styleURL(for: $0) } ?? PackStyle.fallbackStyleURL(),
                 route: navigation.route,
                 isNavigating: true,
+                centre: nil,
                 onLongPress: { _ in }
             )
             .ignoresSafeArea()

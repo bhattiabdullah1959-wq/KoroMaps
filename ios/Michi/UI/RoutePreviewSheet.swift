@@ -78,7 +78,8 @@ struct RoutePreviewSheet: View {
     }
 
     private func summary(_ route: Route) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.s4) {
+        let arrival = Date().addingTimeInterval(route.durationSeconds)
+        return HStack(alignment: .firstTextBaseline, spacing: Theme.s4) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Format.duration(route.durationSeconds))
                     .font(Typography.display(34))
@@ -94,12 +95,13 @@ struct RoutePreviewSheet: View {
                 Text("Arrive")
                     .font(Typography.micro)
                     .foregroundStyle(Theme.textFaint)
-                Text(Format.arrival(Date().addingTimeInterval(route.durationSeconds)))
+                Text(Format.arrival(arrival))
                     .font(Typography.display(34))
                     .foregroundStyle(Theme.accent)
             }
-            // "Arrive" alone is not a fact; the time is what the driver wants.
-            .accessibilityElement(children: .combine)
+            // Spoken as a time, not the "14:32" the display shows.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Arrive at \(Format.spokenArrival(arrival))")
         }
         .padding(Theme.s4)
         .background(Theme.surface2)

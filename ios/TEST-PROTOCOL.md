@@ -107,31 +107,36 @@ reached at all.
    while you drive.", then "Try again, button" with the hint "Tries the reroute again from
    your current position." No framework error text and no "chevron" stops.
 
+### Map screen
+
+6. "Centre on me" moves the camera to the blue dot at street zoom. Pan away, then tap it
+   again: it must return. With no fix yet it must say so instead of doing nothing.
+
 ### Route sheet
 
-6. "Destination" is a heading. The summary reads time and distance as one stop, and
-   "Arrive" with its time as one stop.
-7. Each of the first three steps is one stop: the instruction, then how far.
+7. "Destination" is a heading. The summary reads time and distance as one stop.
+8. Each of the first three steps is one stop: the instruction, then how far.
+9. The arrival reads as a time — "Arrive at 2:32 pm", not "14:32".
 
 ### Region packs
 
-8. With two packs installed, each row reads its name, size, build date and "active", then
+10. With two packs installed, each row reads its name, size, build date and "active", then
    its buttons by name — "Use Victoria for routing", "Export Victoria", "Delete Victoria".
    "ACTIVE" must not be a stop of its own.
-9. A failed import explains itself in a sentence ("That folder has no pack.json, so Michi
+11. A failed import explains itself in a sentence ("That folder has no pack.json, so Michi
    cannot tell what is in it."), never file system wording.
 
 ### Settings
 
-10. The rotor's Headings list: Region packs, This build, Guidance, Saved places, About.
-11. "Expires" and the date read as one stop. The two disclosure chevrons are silent.
-12. Saved places read "Remove Home" / "Set Home here" and "Remove Work" / "Set Work
+12. The rotor's Headings list: Region packs, This build, Guidance, Saved places, About.
+13. "Expires" and the date read as one stop. The two disclosure chevrons are silent.
+14. Saved places read "Remove Home" / "Set Home here" and "Remove Work" / "Set Work
     here" — never two anonymous "Remove" buttons.
 
 ### Diagnostics
 
-13. "Share log" (not an unnamed image), "12 fixes", "38 seconds in the background".
-14. Each log line is one stop: time, then the line. Not two stops per line.
+15. "Share log" (not an unnamed image), "12 fixes", "38 seconds in the background".
+16. Each log line is one stop: time, then the line. Not two stops per line.
 
 **Pass:** every control has a name you would recognise out of context, no decorative icon
 is a stop, no screen repeats a value that has not changed, and every section label can be

@@ -242,4 +242,16 @@ enum Format {
         formatter.dateFormat = "HH:mm"
         return formatter.string(from: date)
     }
+
+    /// The same moment as it should be spoken: "2:32 pm", not "14:32".
+    static func spokenArrival(_ date: Date) -> String {
+        spokenTime.string(from: date)
+    }
+
+    private static let spokenTime: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .none
+        formatter.timeStyle = .short
+        return formatter
+    }()
 }

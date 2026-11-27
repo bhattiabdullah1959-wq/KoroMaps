@@ -102,6 +102,13 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   and a second opening of the sheet decoding the file only once.
   Artifacts: `ios/Michi/Packs/PlaceIndex.swift`, `ios/Michi/UI/SearchScreen.swift`,
   `scripts/make-place-index.py`.
+- Phase 3 iOS search review, reading for what a compiler would catch. `load()` is
+  `@MainActor`: it writes five pieces of `@State` after awaiting the cache, and without the
+  annotation that continuation resumes on a cooperative thread. The result list moved out
+  of a computed property into `@State` recomputed on query change only, because deriving it
+  in `body` re-scanned the whole index on every location publish. `PlaceIndex` lost an
+  unused `packID`, and the cache's comment now records that its lock is released before the
+  decode rather than held across it. Found by reading only — still no compiler.
 
 ## Next
 

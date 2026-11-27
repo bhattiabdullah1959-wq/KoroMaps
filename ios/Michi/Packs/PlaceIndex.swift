@@ -55,18 +55,14 @@ struct PlaceIndex: Sendable {
         let foldedName: String
     }
 
-    let packID: String
     let entries: [Entry]
 
     var count: Int { entries.count }
 
-    static func load(from url: URL, packID: String) throws -> PlaceIndex {
+    static func load(from url: URL) throws -> PlaceIndex {
         let data = try Data(contentsOf: url, options: [.mappedIfSafe])
         let file = try JSONDecoder().decode(PlaceIndexFile.self, from: data)
-        return PlaceIndex(
-            packID: packID,
-            entries: file.places.map { Entry(place: $0, foldedName: folded($0.name)) }
-        )
+        return PlaceIndex(entries: file.places.map { Entry(place: $0, foldedName: folded($0.name)) })
     }
 
     /// Name matches, ranked the way the web client ranks its results: where in the name
@@ -160,8 +156,10 @@ final class PlaceIndexCache: @unchecked Sendable {
         lock.unlock()
         if let hit, hit.key == key { return (hit.index, true) }
 
+        // Released before the await: holding the lock across the decode would block every
+        // other caller, and the decode is the slow part by orders of magnitude.
         let decoded = try await Task.detached(priority: .userInitiated) {
-            try PlaceIndex.load(from: url, packID: packID)
+            try PlaceIndex.load(from: url)
         }.value
 
         lock.lock()

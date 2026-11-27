@@ -29,13 +29,13 @@ struct SearchScreen: View {
     @State private var index: PlaceIndex?
     @State private var state: LoadState = .loading
     @State private var query = ""
+    /// Held in state rather than derived in `body`: a derived list would scan the whole
+    /// index on every redraw, and location publishes about once a second.
+    @State private var results: [IndexedPlace] = []
     @FocusState private var typing: Bool
 
     private var activePack: InstalledPack? { settings.activePack(in: packs.packs) }
     private var origin: CLLocationCoordinate2D? { location.location?.coordinate }
-    private var results: [IndexedPlace] {
-        index?.search(query, near: origin) ?? []
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.s3) {
@@ -47,6 +47,9 @@ struct SearchScreen: View {
         .padding(Theme.s4)
         .background(Theme.bg)
         .task { await load() }
+        // `task(id:)` rather than `onChange(of:perform:)`: the latter is deprecated in
+        // the iOS 17 SDK, and its replacement is iOS 17 only. This target is 16.4.
+        .task(id: query) { await refreshResults() }
         .onAppear { typing = true }
     }
 
@@ -192,9 +195,21 @@ struct SearchScreen: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Re-runs the search for the current query: called when the query changes and when
+    /// the index arrives, never from `body`. Main-actor isolated because it writes state
+    /// and is reachable from a `task` closure.
+    @MainActor
+    private func refreshResults() {
+        results = index?.search(query, near: origin) ?? []
+    }
+
     /// Takes the active pack's index from the cache, decoding it off the main thread the
     /// first time. A whole region is a few hundred thousand rows, and the sheet has to
     /// open at once either way.
+    ///
+    /// Main-actor isolated: every write below is SwiftUI state, and without this the
+    /// cache's `await` would resume on a cooperative thread and write it there.
+    @MainActor
     private func load() async {
         guard let pack = activePack else {
             state = .unavailable(
@@ -215,6 +230,7 @@ struct SearchScreen: View {
             let (loaded, fromCache) = try await PlaceIndexCache.shared.index(for: url, packID: packID)
             index = loaded
             state = .ready
+            refreshResults()
             // Logged once per decode, not once per opening: the log is evidence, not a
             // transcript of every tap.
             if !fromCache {

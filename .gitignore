@@ -1,0 +1,39 @@
+# secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# dependencies
+node_modules/
+.pnpm-store/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# build output
+dist/
+build/
+out/
+.next/
+target/
+*.apk
+*.aab
+
+# data (large, re-importable)
+data/*.osm.pbf
+data/*.pmtiles
+data/valhalla/
+data/postgres/
+
+# test + tooling
+.pytest_cache/
+.ruff_cache/
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store

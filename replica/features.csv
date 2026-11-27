@@ -1,0 +1,79 @@
+feature,area,priority,original,clone,notes
+Search destination by name or address,search,must,yes,no,Help 6262563
+Search this area on the map,search,should,yes,no,
+Voice search,navigation,must,yes,no,microphone in the search bar
+Saved places list,places,must,yes,no,Help 6262577
+Home and Work shortcuts,places,must,yes,no,
+Recent destinations,places,should,yes,no,
+Save a place from the map,places,could,yes,no,
+Route preview with alternatives,route,must,yes,no,View routes
+ETA and distance per alternative,route,must,yes,no,
+Depart-at / leave later planning,route,could,yes,no,
+Lock the chosen route (no silent reroute),route,must,no,no,Top user complaint; Waze has no lock
+Turn-by-turn navigation with spoken directions,navigation,must,yes,no,
+Lane guidance,navigation,must,yes,no,Help 10002827
+Live reroute on traffic and deviation,navigation,must,yes,no,
+Reroute prompt with accept and chime,navigation,must,no,no,Fixes silent reroute complaint
+Speed limit display,navigation,must,yes,no,
+Over-speed warning with configurable tolerance,safety,must,yes,no,Waze: limit / +5% / +10% / absolute
+GPS speedometer,safety,must,yes,no,
+Mirrored HUD night mode,safety,should,no,no,Requested; not a Waze feature
+Trip stats: distance time average max,safety,should,partial,no,
+km/h and mph units,settings,should,yes,no,
+Report crash,reports,must,yes,no,
+Report hazard: construction object pothole broken light,reports,must,yes,no,Help 13739290
+Report police,reports,must,yes,no,Region-gated; user reports only
+Report road closure,reports,must,yes,no,Help 13753511
+Report stopped vehicle or car on shoulder,reports,must,yes,no,
+Report heavy or standstill traffic,reports,should,yes,no,
+Report camera,reports,must,yes,no,
+Report school zone,reports,should,partial,no,
+One-tap report while moving,safety,must,yes,no,
+Hands-free voice reporting,safety,should,yes,no,Waze "Talk to report"; Michi co-pilot
+Confirm a report ("there"),reports,must,yes,no,
+Dismiss a report ("not there"),reports,must,yes,no,
+Automatic expiry per report type,reports,must,partial,no,Tuned per type; never show stale as current
+Queue reports with no signal,offline,must,no,no,
+Anonymous reports with no username,privacy,must,partial,no,No accounts at all
+Rate limit and ban spam reporters,abuse,must,partial,no,
+Show report age and confidence,reports,must,no,no,
+Fixed speed camera alerts,cameras,must,yes,no,Help 15758855
+Red light camera alerts,cameras,must,yes,no,
+Average speed (point-to-point) zones,cameras,must,yes,no,Help 14717826
+Live average speed vs limit in a section,cameras,should,no,no,
+Approved mobile camera locations,cameras,must,partial,no,Victorian published list
+School zone alerts,cameras,must,yes,no,
+Per-region police and camera switch,settings,must,no,no,Legal gating
+Share ETA / share drive,navigation,should,yes,no,Help 6273627
+Day and night map modes,map,must,yes,no,
+Offline map region on device,offline,must,no,no,Waze has no offline navigation
+Offline routing and turn-by-turn,offline,must,no,no,Native phase only
+Offline full-text search index,offline,must,no,no,SQLite FTS from OSM
+Region pack with size date and update,offline,must,no,no,
+Offline report queue and later sync,offline,must,no,no,
+"Live traffic unavailable" offline state,offline,must,no,no,
+Foreground navigation service,battery,must,no,no,
+Device TTS voices,voice,must,yes,no,
+Co-pilot hands-free voice mode,voice,should,no,no,
+Record your own voice prompts,voice,could,yes,no,Cut: cloning work, low value
+Road feature alerts: rail toll bumps curve,alerts,could,yes,no,Help 14964557
+Weather alerts,alerts,skip,yes,no,Not requested
+Map chat and social feed,community,skip,yes,no,Not requested
+Roadside help requests,community,skip,yes,no,Not requested
+Parking suggestions,places,skip,yes,no,Partner data
+Fuel prices,fuel,skip,yes,no,Excluded by brief
+Carpool,carpool,skip,yes,no,Excluded by brief
+Ads and promoted pins,monetisation,skip,yes,no,Excluded: no ads ever
+Gamification points ranks moods cars,monetisation,skip,yes,no,Excluded by brief
+Friends and social graph,social,skip,yes,no,Excluded by brief
+Accounts and login,onboarding,skip,yes,no,No accounts by design
+Analytics and telemetry,tracking,skip,yes,no,No tracking
+Connect KIRA (pairing),kira,must,no,no,
+KIRA scoped permission toggles x5,kira,must,no,no,
+Shared-with-KIRA audit log,kira,must,no,no,
+KIRA can start and cancel navigation,kira,must,no,no,
+KIRA reads ETA and trip status,kira,should,no,no,
+KIRA reads live location during a trip,kira,could,no,no,Off unless enabled
+Michi sends left arriving arrived events,kira,should,no,no,
+Disconnect and revoke KIRA,kira,must,no,no,
+Works normally with KIRA off or unreachable,kira,must,no,no,

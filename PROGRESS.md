@@ -17,6 +17,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   against `DESIGN.md`. The map draws a real OSM extract of Melbourne CBD/Southbank (1013 ways,
   ODbL, 2026-11-27) fetched by `scripts/fetch-fixture-osm.py`.
   Artifacts: `client/`, `client/public/fixtures/melbourne.geojson`, `replica/build/shots/`.
+- Phase 3 pre-build gate: iOS on-device routing report, written for approval before any iOS code.
+  Decision: Valhalla via `Rallista/valhalla-mobile` 0.6.6 (MIT, 21.39 MiB XCFramework, iOS 16.4+),
+  with MapLibre Native iOS; the Organic Maps/CoMaps core is rejected as an app, not a library.
+  Artifacts: `replica/ios/routing-report.md`. No iOS code until the user approves.
 - Stage 3 `replica-design`: `DESIGN.md` (direction, palette, type, spacing, radius, icons, motion,
   ten anti-patterns), tokens as JSON + CSS, component specs, and a rendered primitives specimen
   reviewed twice in the cloud browser at 390 and 430 px.

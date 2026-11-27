@@ -134,6 +134,11 @@ struct PacksScreen: View {
                         .clipShape(Capsule())
                 }
             }
+            // One description: the name, its size and build date, and whether this is
+            // the pack in use. "ACTIVE" on its own is a stop that says nothing about
+            // what it belongs to.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spokenDescription(for: pack, isActive: isActive))
 
             if !pack.verified {
                 Text("Files are missing. Re-import this pack.")
@@ -166,6 +171,16 @@ struct PacksScreen: View {
                 .strokeBorder(isActive ? Theme.borderInput : Theme.border, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+        // Pack by pack: each row is a container, so its description and its buttons
+        // stay together instead of running on into the next pack.
+        .accessibilityElement(children: .contain)
+    }
+
+    /// What the row says when it is read out, as one sentence.
+    private func spokenDescription(for pack: InstalledPack, isActive: Bool) -> String {
+        var parts = [pack.manifest.name, pack.sizeText, "built \(pack.manifest.builtAt.prefix(10))"]
+        if isActive { parts.append("active") }
+        return parts.joined(separator: ", ")
     }
 
     private func delete(_ pack: InstalledPack) {

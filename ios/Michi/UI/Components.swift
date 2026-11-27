@@ -159,6 +159,8 @@ struct SpeedDisc: View {
     }
 }
 
+/// A section heading. It is a heading to VoiceOver as well as to the eye, so the
+/// rotor can jump between the sections of a settings screen.
 struct FieldLabel: View {
     let text: String
 
@@ -167,5 +169,6 @@ struct FieldLabel: View {
             .font(Typography.micro)
             .tracking(0.6)
             .foregroundStyle(Theme.textFaint)
+            .accessibilityAddTraits(.isHeader)
     }
 }

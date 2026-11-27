@@ -178,10 +178,40 @@ struct PacksScreen: View {
 
     /// What the row says when it is read out, as one sentence.
     private func spokenDescription(for pack: InstalledPack, isActive: Bool) -> String {
-        var parts = [pack.manifest.name, pack.sizeText, "built \(pack.manifest.builtAt.prefix(10))"]
+        var parts = [
+            pack.manifest.name,
+            pack.sizeText,
+            "built \(spokenBuildDate(pack.manifest.builtAt))",
+        ]
         if isActive { parts.append("active") }
         return parts.joined(separator: ", ")
     }
+
+    /// `builtAt` is an ISO timestamp, which reads aloud as digits and dashes. Spoken,
+    /// it should sound like the date it is; if it cannot be parsed, the raw day is
+    /// better than nothing.
+    private func spokenBuildDate(_ builtAt: String) -> String {
+        let day = String(builtAt.prefix(10))
+        guard let date = Self.buildDateParser.date(from: day) else { return day }
+        return Self.buildDateSpoken.string(from: date)
+    }
+
+    /// Fixed format, fixed locale: the manifest always writes `yyyy-MM-dd`, and a
+    /// device calendar or locale must not change how that is read.
+    private static let buildDateParser: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    /// The reader's own locale decides the order and the month name.
+    private static let buildDateSpoken: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .long
+        formatter.timeStyle = .none
+        return formatter
+    }()
 
     private func delete(_ pack: InstalledPack) {
         do {

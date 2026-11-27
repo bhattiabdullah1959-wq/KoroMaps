@@ -1,0 +1,116 @@
+import XCTest
+@testable import Michi
+
+/// Importing over a pack must leave nothing searchable from the pack it replaced.
+///
+/// The cache key is the index file's size and modification date, and a replacement can
+/// produce a file with both unchanged. So `importPack` forgets the old decode and waits for
+/// it: a search started the moment the import returns has to see the pack now installed.
+///
+/// This goes through the real `PackStore` with a real pack folder in a directory of its own,
+/// so it covers the path the packs screen uses rather than only the cache underneath it.
+///
+/// On the old code the spawned forget usually still won, so this pins the ordering instead
+/// of reproducing the scheduler's choice: it fails when the ordering is broken rather than
+/// on every run of the old code. It has not been run — there is no simulator here.
+final class PackStoreImportTests: XCTestCase {
+
+    /// Unique per test instance: the cache is a process-wide singleton and a leftover entry
+    /// under a reused id could make the first search of the next run look cached.
+    private let packID = "test-import-\(UUID().uuidString)"
+    /// One date for every version of `places.json`, so the size-and-date key really does
+    /// collide and the test measures the forget rather than the key.
+    private let stamp = Date(timeIntervalSince1970: 1_700_000_000)
+
+    // MARK: Fixtures
+
+    /// A pack folder shaped like the builder's output: a manifest, a tiles tarball and the
+    /// place index. Small, because the store copies whatever it is handed.
+    private func makePackFolder(street: String) throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("michi-pack-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+
+        let manifest = """
+        {
+          "id": "\(packID)",
+          "name": "Test Region",
+          "builtAt": "2026-11-27T00:00:00Z",
+          "bounds": [144.5, -38.0, 145.5, -37.5],
+          "tiles": "tiles.tar",
+          "places": "places.json"
+        }
+        """
+        try manifest.write(
+            to: root.appendingPathComponent("pack.json"),
+            atomically: true,
+            encoding: .utf8
+        )
+        try Data("tiles".utf8).write(to: root.appendingPathComponent("tiles.tar"))
+
+        // "Alpha Street" and "Bravo Street" are the same length, so only the name differs.
+        let places = """
+        {"places":[{"id":"1","name":"\(street)","kind":"local","latitude":-37.81,"longitude":144.96}]}
+        """
+        let placesURL = root.appendingPathComponent("places.json")
+        try places.write(to: placesURL, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: placesURL.path)
+        return root
+    }
+
+    private func attributes(of url: URL) throws -> (size: NSNumber, modified: Date) {
+        let values = try FileManager.default.attributesOfItem(atPath: url.path)
+        let size = try XCTUnwrap(values[.size] as? NSNumber, "the index must have a size")
+        let modified = try XCTUnwrap(values[.modificationDate] as? Date, "the index must have a date")
+        return (size, modified)
+    }
+
+    // MARK: The ordering
+
+    /// @MainActor because the packs screen awaits the import from the main actor, and this
+    /// should exercise the store the way that screen does.
+    @MainActor
+    func testASearchAfterAReplacingImportIsNotAnsweredFromTheOldIndex() async throws {
+        let storeRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("michi-packs-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: storeRoot) }
+        let store = PackStore(directory: storeRoot)
+
+        // First install, then make the cache hold its index: a stale answer is only possible
+        // if there was something to be stale.
+        let firstFolder = try makePackFolder(street: "Alpha Street")
+        let first = try await store.importPack(from: firstFolder)
+        let placesURL = try XCTUnwrap(first.placesURL, "the fixture pack declares places.json")
+        let warm = try await PlaceIndexCache.shared.index(for: placesURL, packID: first.id)
+        XCTAssertFalse(warm.fromCache, "nothing is cached for a pack imported for the first time")
+        XCTAssertEqual(warm.index.search("Street", near: nil).map(\.name), ["Alpha Street"])
+        let before = try attributes(of: placesURL)
+
+        // Replace it over the same id: different street, same byte count, same date.
+        let secondFolder = try makePackFolder(street: "Bravo Street")
+        let second = try await store.importPack(from: secondFolder)
+        let replacedURL = try XCTUnwrap(second.placesURL, "the re-imported pack declares places.json")
+        let after = try attributes(of: replacedURL)
+        XCTAssertEqual(after.size, before.size, "same byte count or the key cannot collide and this proves nothing")
+        XCTAssertEqual(after.modified, before.modified, "same date or the key cannot collide and this proves nothing")
+
+        // The search the fix exists for: started the moment the import returned.
+        let hit = try await PlaceIndexCache.shared.index(for: replacedURL, packID: second.id)
+        XCTAssertFalse(
+            hit.fromCache,
+            "the import must not return while the replaced pack's decode is still cached"
+        )
+        XCTAssertEqual(
+            hit.index.search("Street", near: nil).map(\.name),
+            ["Bravo Street"],
+            "a search right after the import must see the pack that is now installed"
+        )
+        XCTAssertTrue(
+            hit.index.search("Alpha", near: nil).isEmpty,
+            "the replaced pack's street must not be reachable"
+        )
+
+        await PlaceIndexCache.shared.forget(packID: packID)
+    }
+}

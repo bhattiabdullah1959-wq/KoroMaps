@@ -115,22 +115,34 @@ extension PackError {
 /// Everything lives in `Application Support/Michi/packs/<id>/`, outside the app
 /// bundle, so a weekly re-sign or an update install keeps it. Deleting is a
 /// deliberate, confirmed action — see `PacksScreen`.
+///
+/// The pack directory is a parameter with the app's storage as its default, so a test can
+/// import into a temporary folder. Only the default gets `AppPaths.ensure()`, which creates
+/// the real tree and marks it excluded from backup.
 final class PackStore: ObservableObject {
 
     @Published private(set) var packs: [InstalledPack] = []
     @Published private(set) var lastError: String?
 
     private let fileManager = FileManager.default
+    /// Holds one folder per pack. Injected so a test can import into a throwaway directory
+    /// instead of the app's storage; every production path takes the default.
+    private let directory: URL
 
-    init() {
-        try? AppPaths.ensure()
+    init(directory: URL = AppPaths.packs) {
+        self.directory = directory
+        if directory == AppPaths.packs {
+            try? AppPaths.ensure()
+        } else {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
         reload()
     }
 
     func reload() {
         var found: [InstalledPack] = []
         let dirs = (try? fileManager.contentsOfDirectory(
-            at: AppPaths.packs,
+            at: directory,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: [.skipsHiddenFiles]
         )) ?? []
@@ -187,7 +199,7 @@ final class PackStore: ObservableObject {
             }
         }
 
-        let destination = AppPaths.packs.appendingPathComponent(manifest.id, isDirectory: true)
+        let destination = directory.appendingPathComponent(manifest.id, isDirectory: true)
         do {
             if fileManager.fileExists(atPath: destination.path) {
                 try fileManager.removeItem(at: destination)

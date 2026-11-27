@@ -137,6 +137,11 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   test asserts the key collision first so the reason `forget` is needed stays visible. That
   test stamps both versions with one fixed date rather than restoring the original one: a
   sub-second round-trip through FileManager would have made it fail for the wrong reason.
+- `PackStoreImportTests` drives the real `PackStore` and not just the cache: a throwaway
+  pack is imported, its index searched, replaced by a pack with the same index size and
+  date, and searched again the moment the import returns. `PackStore` takes its pack
+  directory as an argument (default `AppPaths.packs`) so that import happens in a temp
+  folder, and only the default path runs `AppPaths.ensure()`.
 
 ## Next
 

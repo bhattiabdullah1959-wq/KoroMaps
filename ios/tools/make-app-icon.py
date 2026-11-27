@@ -285,11 +285,11 @@ def check(
 
 
 def self_test() -> list[str]:
-    """Prove the rules on fixtures, including a lossless palette PNG.
+    """Prove every rule the gate enforces, on fixtures.
 
-    The shipped icon has more than 256 colours, so converting it to a palette would
-    change pixels and the case could not isolate the opacity rule. A flat fixture
-    converts losslessly, which is what makes the palette case mean anything.
+    Each case asserts the direction that matters: a valid asset produces no problem, and
+    one broken rule produces at least one. The palette case needs a flat fixture, because
+    the shipped icon has more than 256 colours and cannot be quantised losslessly.
     """
     failures: list[str] = []
     ground = theme_colour("bg", (0x0B, 0x0E, 0x0F))
@@ -304,6 +304,7 @@ def self_test() -> list[str]:
         icon_path = icon_set / "AppIcon-1024.png"
         catalog_path = icon_set / "Contents.json"
         launch_path = launch_set / "Contents.json"
+        spec_path = root / "project.yml"
 
         flat = Image.new("RGB", (BASE, BASE), ground)
         pen = ImageDraw.Draw(flat)
@@ -342,39 +343,95 @@ def self_test() -> list[str]:
             ],
             "info": {"author": "xcode", "version": 1},
         }
+        spec = "\n".join(
+            [
+                "targets:",
+                "  Michi:",
+                "    sources:",
+                "      - path: Michi",
+                "    settings:",
+                "      base:",
+                "        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon",
+                "    info:",
+                "      properties:",
+                "        UILaunchScreen:",
+                "          UIColorName: LaunchBackground",
+                "",
+            ]
+        )
+
+        def catalog_with(**changes: str) -> dict:
+            data = json.loads(json.dumps(catalog))
+            data["images"][0].update(changes)
+            return data
+
+        def launch_with(**changes: str) -> dict:
+            data = json.loads(json.dumps(launch))
+            data["colors"][0]["color"]["components"].update(changes)
+            return data
+
+        def spec_without(fragment: str) -> str:
+            return "\n".join(line for line in spec.splitlines() if fragment not in line)
 
         def case(
             name: str,
-            committed: Image.Image,
             *,
             expect_problems: bool,
+            committed: Image.Image | None = None,
             icon: Image.Image | None = None,
+            catalog_data: dict | None = None,
             launch_data: dict | None = None,
-            filename: str | None = None,
+            spec_data: str | None = None,
+            absent: str = "",
         ) -> None:
-            committed.save(icon_path)
-            listing = json.loads(json.dumps(catalog))
-            listing["images"][0]["filename"] = filename or icon_path.name
-            catalog_path.write_text(json.dumps(listing), encoding="utf-8")
+            (committed or flat).save(icon_path)
+            catalog_path.write_text(json.dumps(catalog_data or catalog), encoding="utf-8")
             launch_path.write_text(json.dumps(launch_data or launch), encoding="utf-8")
+            spec_path.write_text(spec if spec_data is None else spec_data, encoding="utf-8")
+            removable = {"icon": icon_path, "catalog": catalog_path, "launch": launch_path, "spec": spec_path}
+            if absent:
+                removable[absent].unlink()
             problems = check(
-                icon if icon is not None else committed.convert("RGB"),
+                icon if icon is not None else (committed or flat).convert("RGB"),
                 icon_path=icon_path,
                 catalog_path=catalog_path,
                 launch_path=launch_path,
+                spec_path=spec_path,
             )
             passed = bool(problems) == expect_problems
             print(f"  {'ok' if passed else 'FAIL'} {name}: {'; '.join(problems) or 'no problems'}")
             if not passed:
                 failures.append(name)
 
-        case("RGB icon passes", flat.copy(), expect_problems=False)
-        case("lossless palette PNG passes", palette, expect_problems=False, icon=flat)
-        case("RGBA icon fails", flat.convert("RGBA"), expect_problems=True)
-        drift = json.loads(json.dumps(launch))
-        drift["colors"][0]["color"]["components"]["red"] = f"0x{(ground[0] + 1) % 256:02X}"
-        case("launch colour drift fails", flat.copy(), expect_problems=True, launch_data=drift)
-        case("catalog naming another file fails", flat.copy(), expect_problems=True, filename="Other.png")
+        # Valid assets must produce no problems.
+        case("RGB icon passes", expect_problems=False)
+        case("lossless palette PNG passes", expect_problems=False, committed=palette, icon=flat)
+        case(
+            "quoted spec settings pass",
+            expect_problems=False,
+            spec_data=spec.replace(": AppIcon", ': "AppIcon"').replace(": LaunchBackground", ": 'LaunchBackground'"),
+        )
+
+        # Every broken rule must produce a problem.
+        case("RGBA icon fails", expect_problems=True, committed=flat.convert("RGBA"))
+        case(
+            "launch colour drift fails",
+            expect_problems=True,
+            launch_data=launch_with(red=f"0x{(ground[0] + 1) % 256:02X}"),
+        )
+        case("catalog naming another file fails", expect_problems=True, catalog_data=catalog_with(filename="Other.png"))
+        case("catalog platform not ios fails", expect_problems=True, catalog_data=catalog_with(platform="macos"))
+        case("catalog size not 1024 fails", expect_problems=True, catalog_data=catalog_with(size="512x512"))
+        case(
+            "spec without the icon setting fails",
+            expect_problems=True,
+            spec_data=spec_without("ASSETCATALOG_COMPILER_APPICON_NAME"),
+        )
+        case("spec without the launch colour fails", expect_problems=True, spec_data=spec_without("UIColorName"))
+        case("missing icon fails", expect_problems=True, absent="icon")
+        case("missing catalog fails", expect_problems=True, absent="catalog")
+        case("missing launch colour fails", expect_problems=True, absent="launch")
+        case("missing spec fails", expect_problems=True, absent="spec")
 
     return failures
 
@@ -413,7 +470,7 @@ def main() -> int:
         if failures:
             print(f"FAILED: {len(failures)} self-test case(s)", file=sys.stderr)
             return 1
-        print("ok: self-test passed, including a lossless palette PNG")
+        print("ok: self-test passed: every rule the gate enforces, in both directions")
         return 0
 
     if args.check:

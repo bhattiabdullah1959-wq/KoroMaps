@@ -137,6 +137,16 @@ actor PlaceIndexCache {
 
     static let shared = PlaceIndexCache()
 
+    /// Turns a pack's file into an index. Injectable so a test can hold a decode open and
+    /// race `forget` against it, rather than hoping a real decode is slow enough.
+    typealias Loader = @Sendable (URL) throws -> PlaceIndex
+
+    private let load: Loader
+
+    init(load: @escaping Loader = { try PlaceIndex.load(from: $0) }) {
+        self.load = load
+    }
+
     private struct Key: Hashable {
         let packID: String
         let size: Int64
@@ -156,8 +166,9 @@ actor PlaceIndexCache {
         if let cached, cached.key == key { return (cached.index, true) }
 
         let generation = generations[packID, default: 0]
+        let loader = load
         let decoded = try await Task.detached(priority: .userInitiated) {
-            try PlaceIndex.load(from: url)
+            try loader(url)
         }.value
 
         // The decode left the actor, so `forget` may have run in between. The caller still

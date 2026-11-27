@@ -194,6 +194,11 @@ final class PackStore: ObservableObject {
         }
 
         reload()
+        // Importing replaces the pack's files. The kept decode is keyed by size and date, and
+        // a re-import can land in the same second at the same size, so it is dropped rather
+        // than trusted; this also cancels any decode already running for the old contents.
+        let importedID = manifest.id
+        Task { await PlaceIndexCache.shared.forget(packID: importedID) }
         guard let installed = packs.first(where: { $0.id == manifest.id }) else {
             throw PackError.copyFailed("the copy did not appear on disk")
         }

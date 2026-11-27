@@ -34,6 +34,11 @@ targets:
   Michi:
     type: application
     platform: iOS
+    # The generated Michi scheme runs the tests, so `xcodebuild test -scheme Michi` works
+    # without opening Xcode. The app target is unchanged by having a test target.
+    scheme:
+      testTargets:
+        - MichiTests
     sources:
       # The fonts are declared on their own so their build phase is explicit rather
       # than guessed from the extension: `UIAppFonts` needs them in Copy Bundle
@@ -97,3 +102,20 @@ targets:
         # The unsigned-IPA workflow builds with signing disabled; a local build
         # fills DEVELOPMENT_TEAM from the environment (see README.md).
         DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)
+
+  # Unit tests, including the one that schedules a decode in flight against forget. They
+  # need a simulator, so no CI job runs them yet; see README.md.
+  MichiTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MichiTests
+    dependencies:
+      - target: Michi
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.michi.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+        # `@testable import Michi` loads symbols from the app, so the bundle needs a host.
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Michi.app/Michi"
+        BUNDLE_LOADER: "$(TEST_HOST)"

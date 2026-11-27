@@ -92,6 +92,21 @@ mkdir -p build/Payload && cp -R build/Michi.xcarchive/Products/Applications/Mich
 (cd build && zip -qry Michi-unsigned.ipa Payload)
 ```
 
+## Tests
+
+```bash
+cd ios && xcodegen generate
+xcodebuild test -project Michi.xcodeproj -scheme Michi \
+  -destination 'platform=iOS Simulator,name=iPhone 16'
+```
+
+`MichiTests` covers the place-index cache: a pack forgotten while its decode is still
+running must not be written back by that decode, and a re-import the size-and-date key
+cannot tell apart must not serve the old index. The cache takes its loader as a parameter
+only so the test can hold a decode open instead of hoping one is slow enough.
+
+No CI job runs these: they need a simulator, and nothing in this tree has run on one.
+
 ## The region pack
 
 A pack is a directory. Nothing in it is iOS-specific — the same directory is what the
@@ -217,6 +232,7 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 | `Michi/UI/` | map, search, planned route sheet, driving screen, settings, packs, diagnostics |
 | `Michi/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
 | `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `Michi/Assets.xcassets`; `--check` fails CI when the PNG is stale or has alpha, when `Contents.json` does not list it, when the target stops naming `ASSETCATALOG_COMPILER_APPICON_NAME`, or when the `LaunchBackground` colourset drifts from `Theme.bg`; `--proof DIR` writes 20/29/40/60 proofs; `--self-test` proves the check's rules on fixtures, including a lossless palette PNG |
+| `MichiTests/` | unit tests for the place-index cache, including a decode held open while its pack is forgotten |
 | `../scripts/make-place-index.py` | writes a pack's `places.json` from an OSM extract's named streets, so search has something real to read before the pack builder exists |
 | `tools/check-workflow.py` | asserts `.github/workflows/ios-ipa.yml` keeps the asset gate in one job and that `unsigned-ipa` declares `needs: asset-check`, so a later edit cannot drop the dependency or quietly re-duplicate the step; `--self-test` proves each of those rules fires |
 
@@ -229,6 +245,9 @@ upstream sources — `valhalla-mobile`'s `Valhalla.swift` and `ValhallaConfig.sw
 MapLibre's PMTiles and SwiftUI documentation — but the first `xcodebuild` will almost
 certainly produce a handful of fixable errors, and `TEST-PROTOCOL.md` is the test that
 matters.
+
+The tests have never been run either — they are written for a simulator this environment
+does not have, so they are a description of the intended behaviour until someone runs them.
 
 Search is the newest and least proven part: `PlaceIndex` and `SearchScreen` have never been
 compiled or run, so the ranking is a written rule rather than an observed one.

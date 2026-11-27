@@ -118,6 +118,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   is free while a decode runs, so clearing alone let the decode that was already in flight
   write the deleted pack straight back. Written for complete concurrency checking; not
   compiled with it.
+- Phase 3 iOS cache review with fresh eyes, prompted by the generation guard. The guard itself
+  held, but the replacement path did not use it: `PackStore.importPack` overwrites a pack's
+  files and never dropped the kept decode, and the size-and-date key cannot see a re-import
+  that lands in the same second at the same byte count — so the old index could be served with
+  nothing to notice. Importing now forgets, as deleting does. `PlaceIndexCache` takes its
+  loader as a parameter so the race can be scheduled; `MichiTests/PlaceIndexCacheTests.swift`
+  holds a decode open, forgets the pack mid-decode, and asserts the finished decode was not
+  kept, plus the same-key re-import case and the two eviction rules. A unit-test target and a
+  scheme that runs it are in `project.yml`. None of it has run: no simulator here.
 
 ## Next
 

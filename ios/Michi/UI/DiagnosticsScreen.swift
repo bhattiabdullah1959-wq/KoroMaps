@@ -11,8 +11,17 @@ struct DiagnosticsScreen: View {
         NavigationStack {
             VStack(spacing: 0) {
                 HStack(spacing: Theme.s4) {
-                    stat("Fixes", "\(diagnostics.fixes)")
-                    stat("Background", "\(Int(diagnostics.backgroundSeconds)) s")
+                    stat(
+                        "Fixes",
+                        "\(diagnostics.fixes)",
+                        spoken: Self.spokenCount(diagnostics.fixes, "fix", "fixes")
+                    )
+                    stat(
+                        "Background",
+                        "\(Int(diagnostics.backgroundSeconds)) s",
+                        spoken: Self.spokenCount(Int(diagnostics.backgroundSeconds), "second", "seconds")
+                            + " in the background"
+                    )
                     Spacer()
                     Button("Clear") { diagnostics.clear() }
                         .font(Typography.caption)
@@ -39,8 +48,9 @@ struct DiagnosticsScreen: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(diagnostics.entries.reversed()) { entry in
+                                let time = Self.time.string(from: entry.at)
                                 HStack(alignment: .top, spacing: Theme.s2) {
-                                    Text(Self.time.string(from: entry.at))
+                                    Text(time)
                                         .font(.system(size: 11, design: .monospaced))
                                         .foregroundStyle(Theme.textFaint)
                                     Text(entry.text)
@@ -48,6 +58,11 @@ struct DiagnosticsScreen: View {
                                         .foregroundStyle(Theme.textMuted)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
+                                // One stop per line: a timestamp on its own says
+                                // nothing, and two stops per entry doubles a log that is
+                                // already hundreds of lines long.
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel("\(time), \(entry.text)")
                             }
                         }
                         .padding(Theme.s4)
@@ -64,6 +79,8 @@ struct DiagnosticsScreen: View {
                         Image(systemName: "square.and.arrow.up")
                             .foregroundStyle(Theme.accent)
                     }
+                    // An icon-only control has no name of its own.
+                    .accessibilityLabel("Share log")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }.foregroundStyle(Theme.accent)
@@ -73,7 +90,7 @@ struct DiagnosticsScreen: View {
         .preferredColorScheme(.dark)
     }
 
-    private func stat(_ label: String, _ value: String) -> some View {
+    private func stat(_ label: String, _ value: String, spoken: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value)
                 .font(Typography.display(22))
@@ -82,6 +99,15 @@ struct DiagnosticsScreen: View {
                 .font(Typography.micro)
                 .foregroundStyle(Theme.textFaint)
         }
+        // The number and its label are one fact; "12" on its own is a stop with no
+        // meaning in it.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    /// "1 fix", "12 fixes": a count read aloud needs the thing it counts.
+    private static func spokenCount(_ count: Int, _ singular: String, _ plural: String) -> String {
+        "\(count) \(count == 1 ? singular : plural)"
     }
 
     private static let time: DateFormatter = {

@@ -220,6 +220,16 @@ enum Format {
         return km < 10 ? String(format: "%.1f km", km) : "\(Int(km.rounded())) km"
     }
 
+    /// The same distance written to be spoken: "320 metres", "1.2 kilometres".
+    static func spokenDistance(_ metres: Double) -> String {
+        if metres < 1000 {
+            return "\(Int((metres / 10).rounded()) * 10) metres"
+        }
+        let km = metres / 1000
+        let value = km < 10 ? String(format: "%.1f", km) : "\(Int(km.rounded()))"
+        return "\(value) kilometres"
+    }
+
     static func duration(_ seconds: Double) -> String {
         let minutes = Int((seconds / 60).rounded())
         if minutes < 60 { return "\(minutes) min" }

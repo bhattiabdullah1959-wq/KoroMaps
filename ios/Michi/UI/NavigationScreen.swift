@@ -131,6 +131,10 @@ struct NavigationScreen: View {
                     }
                 }
             }
+            // One stop for one turn: "320 metres" on its own is a number with nothing
+            // to act on, and the instruction is the other half of the same fact.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spokenTurn)
             Spacer(minLength: 0)
         }
         .padding(Theme.s3)
@@ -151,6 +155,32 @@ struct NavigationScreen: View {
         let metres = navigation.distanceToManeuver
         if metres < 30 { return "Now" }
         return Format.distance(metres)
+    }
+
+    /// What the turn card says when it is read out: distance and instruction in one
+    /// sentence, then the turn after it.
+    private var spokenTurn: String {
+        if case .arrived = navigation.status {
+            return "Arrived. You are at the destination."
+        }
+        let instruction = Self.sentence(navigation.step?.instruction ?? "Follow the route")
+        if case .rerouting = navigation.status {
+            return "Rerouting. \(instruction)"
+        }
+
+        let metres = navigation.distanceToManeuver
+        let lead = metres < 30 ? "Now" : Format.spokenDistance(metres)
+        var text = "\(lead), \(instruction)"
+        if let next = navigation.nextStep {
+            text += " Then \(Self.sentence(next.instruction.lowercased()))"
+        }
+        return text
+    }
+
+    /// One full stop, not two: the engine's instructions already end in one.
+    private static func sentence(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.hasSuffix(".") ? trimmed : trimmed + "."
     }
 
     // MARK: Bottom

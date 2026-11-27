@@ -285,11 +285,12 @@ def check(
 
 
 def self_test() -> list[str]:
-    """Prove every rule the gate enforces, on fixtures.
+    """Prove every rule the gate enforces, on fixtures, asserting the reason.
 
-    Each case asserts the direction that matters: a valid asset produces no problem, and
-    one broken rule produces at least one. The palette case needs a flat fixture, because
-    the shipped icon has more than 256 colours and cannot be quantised losslessly.
+    A case fails if the expected message is absent, or if the check reports anything
+    besides it: "some problem" is not evidence that the intended rule fired. The palette
+    case needs a flat fixture, because the shipped icon has more than 256 colours and
+    cannot be quantised losslessly.
     """
     failures: list[str] = []
     ground = theme_colour("bg", (0x0B, 0x0E, 0x0F))
@@ -376,7 +377,7 @@ def self_test() -> list[str]:
         def case(
             name: str,
             *,
-            expect_problems: bool,
+            expect: str | None = None,
             committed: Image.Image | None = None,
             icon: Image.Image | None = None,
             catalog_data: dict | None = None,
@@ -384,6 +385,7 @@ def self_test() -> list[str]:
             spec_data: str | None = None,
             absent: str = "",
         ) -> None:
+            """expect=None means no problem; a string means exactly one, containing it."""
             (committed or flat).save(icon_path)
             catalog_path.write_text(json.dumps(catalog_data or catalog), encoding="utf-8")
             launch_path.write_text(json.dumps(launch_data or launch), encoding="utf-8")
@@ -398,40 +400,52 @@ def self_test() -> list[str]:
                 launch_path=launch_path,
                 spec_path=spec_path,
             )
-            passed = bool(problems) == expect_problems
-            print(f"  {'ok' if passed else 'FAIL'} {name}: {'; '.join(problems) or 'no problems'}")
+            if expect is None:
+                passed, wanted = not problems, "no problems"
+            else:
+                passed = len(problems) == 1 and expect in problems[0]
+                wanted = f"one problem containing {expect!r}"
+            detail = "; ".join(problems) or "no problems"
+            print(f"  {'ok' if passed else 'FAIL'} {name}: wanted {wanted}, got {detail}")
             if not passed:
                 failures.append(name)
 
         # Valid assets must produce no problems.
-        case("RGB icon passes", expect_problems=False)
-        case("lossless palette PNG passes", expect_problems=False, committed=palette, icon=flat)
+        case("RGB icon passes")
+        case("lossless palette PNG passes", committed=palette, icon=flat)
         case(
             "quoted spec settings pass",
-            expect_problems=False,
             spec_data=spec.replace(": AppIcon", ': "AppIcon"').replace(": LaunchBackground", ": 'LaunchBackground'"),
         )
 
-        # Every broken rule must produce a problem.
-        case("RGBA icon fails", expect_problems=True, committed=flat.convert("RGBA"))
+        # Every broken rule must produce that rule's problem, and only that one.
+        case("RGBA icon fails", expect="alpha channel", committed=flat.convert("RGBA"))
         case(
             "launch colour drift fails",
-            expect_problems=True,
+            expect="launch colour drifted",
             launch_data=launch_with(red=f"0x{(ground[0] + 1) % 256:02X}"),
         )
-        case("catalog naming another file fails", expect_problems=True, catalog_data=catalog_with(filename="Other.png"))
-        case("catalog platform not ios fails", expect_problems=True, catalog_data=catalog_with(platform="macos"))
-        case("catalog size not 1024 fails", expect_problems=True, catalog_data=catalog_with(size="512x512"))
+        case(
+            "catalog naming another file fails",
+            expect="catalog points elsewhere",
+            catalog_data=catalog_with(filename="Other.png"),
+        )
+        case("catalog platform not ios fails", expect="not for platform ios", catalog_data=catalog_with(platform="macos"))
+        case("catalog size not 1024 fails", expect="not a single 1024x1024 icon", catalog_data=catalog_with(size="512x512"))
         case(
             "spec without the icon setting fails",
-            expect_problems=True,
+            expect="no longer sets ASSETCATALOG_COMPILER_APPICON_NAME",
             spec_data=spec_without("ASSETCATALOG_COMPILER_APPICON_NAME"),
         )
-        case("spec without the launch colour fails", expect_problems=True, spec_data=spec_without("UIColorName"))
-        case("missing icon fails", expect_problems=True, absent="icon")
-        case("missing catalog fails", expect_problems=True, absent="catalog")
-        case("missing launch colour fails", expect_problems=True, absent="launch")
-        case("missing spec fails", expect_problems=True, absent="spec")
+        case(
+            "spec without the launch colour fails",
+            expect="no longer names UILaunchScreen LaunchBackground",
+            spec_data=spec_without("UIColorName"),
+        )
+        case("missing icon fails", expect=f"missing: {shown(icon_path)}", absent="icon")
+        case("missing catalog fails", expect=f"missing: {shown(catalog_path)}", absent="catalog")
+        case("missing launch colour fails", expect=f"missing: {shown(launch_path)}", absent="launch")
+        case("missing spec fails", expect=f"missing: {shown(spec_path)}", absent="spec")
 
     return failures
 

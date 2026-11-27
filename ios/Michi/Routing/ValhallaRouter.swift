@@ -23,6 +23,47 @@ enum RouteError: LocalizedError {
     }
 }
 
+extension RouteError {
+
+    /// Where the sentence will be read.
+    enum Context {
+        /// Planning a trip: the driver is stopped and can choose a different point.
+        case planning
+        /// Driving: there is no destination to change, only the next attempt.
+        case rerouting
+    }
+
+    /// A sentence for the driver, in the words of the situation they are in. The
+    /// engine's own message belongs in the diagnostics log, not on screen or in a
+    /// VoiceOver announcement.
+    func message(for context: Context) -> String {
+        switch self {
+        case .noActivePack:
+            return "No region pack is active, so Michi cannot plan a route."
+        case .tileMissing:
+            return "The pack's routing tiles are missing. Re-import the pack."
+        case .engineFailed:
+            return context == .rerouting
+                ? "The routing engine stopped responding. Michi keeps trying while you drive."
+                : "The routing engine could not start. Re-import the pack, or restart Michi."
+        case .noRoute:
+            return context == .rerouting
+                ? "There is no way back to the route from here. Michi keeps trying while you drive."
+                : "Michi could not find a route to this point. Try a point on a road."
+        }
+    }
+
+    /// The single entry point for both screens, including errors that are not ours.
+    static func driverMessage(for error: Error, context: Context) -> String {
+        guard let routeError = error as? RouteError else {
+            return context == .rerouting
+                ? "Michi could not work out a way back. It keeps trying while you drive."
+                : "Michi could not work out a route. Try a different point."
+        }
+        return routeError.message(for: context)
+    }
+}
+
 /// On-device routing over Valhalla, against the tiles in the active region pack.
 ///
 /// `Valhalla` is expensive to build (it maps the tile extract on first use) and is

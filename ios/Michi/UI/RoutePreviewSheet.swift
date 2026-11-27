@@ -184,12 +184,14 @@ struct RoutePreviewSheet: View {
                     case .success(let route):
                         self.route = route
                     case .failure(let failure):
-                        self.error = failure.localizedDescription
+                        // Read aloud in this sheet: a sentence, not the engine's text.
+                        self.error = RouteError.driverMessage(for: failure, context: .planning)
                     }
                 }
             case .failure(let failure):
                 isLoading = false
-                error = failure.localizedDescription
+                Diagnostics.shared.log("Preview: engine failed — \(failure.localizedDescription)")
+                error = RouteError.driverMessage(for: failure, context: .planning)
             }
         }
     }

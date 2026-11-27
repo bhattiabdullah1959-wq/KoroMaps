@@ -62,9 +62,12 @@ struct SettingsScreen: View {
                             .foregroundStyle(Theme.textMuted)
                     }
                     Spacer()
+                    // The row is already a button; a chevron read as "chevron right" is
+                    // a second stop that says nothing.
                     Image(systemName: "chevron.right")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.textFaint)
+                        .accessibilityHidden(true)
                 }
                 .padding(Theme.s4)
                 .frame(minHeight: Theme.s14)
@@ -113,6 +116,7 @@ struct SettingsScreen: View {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.textFaint)
+                            .accessibilityHidden(true)
                     }
                     .frame(minHeight: Theme.target)
                 }
@@ -181,6 +185,8 @@ struct SettingsScreen: View {
                     .font(Typography.caption)
                     .foregroundStyle(Theme.danger)
                     .frame(minHeight: Theme.target)
+                    // Two rows both offer "Remove"; the name is what tells them apart.
+                    .accessibilityLabel("Remove \(title)")
             } else {
                 Button("Set here") {
                     guard let here = location.location?.coordinate else { return }
@@ -195,6 +201,7 @@ struct SettingsScreen: View {
                 .font(Typography.caption)
                 .foregroundStyle(Theme.accent)
                 .frame(minHeight: Theme.target)
+                .accessibilityLabel("Set \(title) here")
             }
         }
         .padding(.horizontal, Theme.s4)

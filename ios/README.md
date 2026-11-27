@@ -20,10 +20,12 @@ Working, in this tree:
 - Background navigation: `UIBackgroundModes: location`, screen-locked, with the blue
   indicator on. No push, no CarPlay — neither is available to a free team.
 - Speed sign, remaining distance and time, arrival detection.
-- Search over the pack's own place index (`places.json`), ranked by where in the name the
-  match starts and then nearest first — the same order as the web client's results. No
-  network and no geocoder, so the list is exactly what the pack can route to offline; a
-  pack without an index says so rather than offering a field that cannot answer.
+- Search over the street names in the pack's own index (`places.json`), ranked by where in
+  the name the match starts and then nearest first — the same order as the web client's
+  results. No network and no geocoder, so the list is exactly what the pack can route to
+  offline. It searches streets only — not suburbs, businesses or addresses — and the field
+  and empty state say so rather than promising a geocoder; a pack without an index says
+  that too.
 - Region packs: import, verify (SHA-256), activate, export to Files, delete behind a
   confirmation. Packs live in Application Support so re-signing keeps them.
 - Build-expiry countdown read from `embedded.mobileprovision`.
@@ -137,7 +139,8 @@ The pack on disk is never rewritten; the resolved copy goes to
 
 ### places.json
 
-The index search reads: one row per named place, at the point the map labels it.
+The index search reads: one row per named street, at the point the map labels it. That is
+all it holds — a pack with no address or business data gets a search that finds streets.
 
 ```json
 {
@@ -148,14 +151,17 @@ The index search reads: one row per named place, at the point the map labels it.
 }
 ```
 
-`id`, `name`, `latitude` and `longitude` are required. `address` and `kind` are optional and
-become the row's second line, which is how two places with one name stay distinguishable.
-Unknown keys are ignored, so a pack may carry extra columns. The app decodes the file once,
-off the main thread, and folds each name for case, accents and punctuation — "st kilda"
-finds "St. Kilda Rd".
+`id`, `name`, `latitude` and `longitude` are required. `kind` is optional and is the OSM
+highway class (`primary`, `residential`, …); `address` is optional too and takes precedence
+when a builder has one. Either becomes the row's second line, which is how two streets with
+one name stay distinguishable. Unknown keys are ignored, so a pack may carry extra columns.
+The app decodes the file once per pack, off the main thread, and keeps it between openings of
+the sheet; names are folded for case, accents and punctuation — "st kilda" finds
+"St. Kilda Rd". The kept copy is keyed by the file's size and modification date, so a
+re-imported pack is never answered from a stale decode.
 
-`scripts/make-place-index.py` writes this shape from an OSM extract, which is how the
-fixture was made:
+`scripts/make-place-index.py` writes this shape from an OSM extract's named ways — street
+names only — which is how the fixture was made:
 
 ```bash
 python3 scripts/make-place-index.py client/public/fixtures/melbourne.geojson places.json
@@ -211,7 +217,7 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 | `Michi/UI/` | map, search, planned route sheet, driving screen, settings, packs, diagnostics |
 | `Michi/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
 | `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `Michi/Assets.xcassets`; `--check` fails CI when the PNG is stale or has alpha, when `Contents.json` does not list it, when the target stops naming `ASSETCATALOG_COMPILER_APPICON_NAME`, or when the `LaunchBackground` colourset drifts from `Theme.bg`; `--proof DIR` writes 20/29/40/60 proofs; `--self-test` proves the check's rules on fixtures, including a lossless palette PNG |
-| `../scripts/make-place-index.py` | writes a pack's `places.json` from an OSM extract, so search has something to read before the pack builder exists |
+| `../scripts/make-place-index.py` | writes a pack's `places.json` from an OSM extract's named streets, so search has something real to read before the pack builder exists |
 | `tools/check-workflow.py` | asserts `.github/workflows/ios-ipa.yml` keeps the asset gate in one job and that `unsigned-ipa` declares `needs: asset-check`, so a later edit cannot drop the dependency or quietly re-duplicate the step; `--self-test` proves each of those rules fires |
 
 ## Honest status

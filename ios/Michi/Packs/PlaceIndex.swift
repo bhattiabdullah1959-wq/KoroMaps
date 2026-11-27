@@ -1,7 +1,8 @@
 import CoreLocation
 import Foundation
 
-/// One row of a pack's place index (`places.json`).
+/// One row of a pack's place index (`places.json`): a named street, at the point the
+/// map labels it.
 struct IndexedPlace: Identifiable, Decodable, Hashable, Sendable {
     let id: String
     let name: String
@@ -14,11 +15,12 @@ struct IndexedPlace: Identifiable, Decodable, Hashable, Sendable {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    /// The second line of a row. Two places can share a name, so the row has to say
-    /// which one it is: the address when the pack has one, otherwise the kind.
+    /// The second line of a row. Two streets can share a name, so the row has to say
+    /// which one it is: an address when the builder supplied one, otherwise the OSM
+    /// highway class.
     var subtitle: String {
         if let address, !address.isEmpty { return address }
-        guard let kind, !kind.isEmpty else { return "Place" }
+        guard let kind, !kind.isEmpty else { return "Street" }
         return kind.replacingOccurrences(of: "_", with: " ").capitalized
     }
 }
@@ -122,5 +124,49 @@ struct PlaceIndex: Sendable {
             + cos(radians(from.latitude)) * cos(radians(to.latitude))
             * sin(deltaLon / 2) * sin(deltaLon / 2)
         return 2 * earthRadius * asin(min(1, sqrt(max(0, a))))
+    }
+}
+
+/// One decoded index per pack, kept between openings of the search sheet.
+///
+/// Opening the sheet used to re-read and re-decode `places.json` every time. A region's
+/// index is large once decoded, so it is held; only one is kept, because the app routes
+/// with one pack at a time. The entry is keyed by the pack id plus the file's size and
+/// modification date, so a re-imported pack is never answered from the old decode.
+final class PlaceIndexCache: @unchecked Sendable {
+
+    static let shared = PlaceIndexCache()
+
+    private struct Key: Hashable {
+        let packID: String
+        let size: Int64
+        let modified: Date
+    }
+
+    private let lock = NSLock()
+    private var cached: (key: Key, index: PlaceIndex)?
+
+    /// The decoded index, and whether this call had to decode it.
+    func index(for url: URL, packID: String) async throws -> (index: PlaceIndex, fromCache: Bool) {
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let key = Key(
+            packID: packID,
+            size: Int64(values?.fileSize ?? 0),
+            modified: values?.contentModificationDate ?? .distantPast
+        )
+
+        lock.lock()
+        let hit = cached
+        lock.unlock()
+        if let hit, hit.key == key { return (hit.index, true) }
+
+        let decoded = try await Task.detached(priority: .userInitiated) {
+            try PlaceIndex.load(from: url, packID: packID)
+        }.value
+
+        lock.lock()
+        cached = (key, decoded)
+        lock.unlock()
+        return (decoded, false)
     }
 }

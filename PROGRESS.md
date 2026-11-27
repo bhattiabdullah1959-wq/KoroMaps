@@ -93,8 +93,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   when the pack has no index or the file will not read, only searches from two letters, and
   hands the picked place to the existing route preview, which now shows the place's name
   instead of a coordinate. `scripts/make-place-index.py` writes the format from an OSM
-  extract (80 named places from the committed Melbourne fixture), so search has something
-  real to read before the pack builder exists.
+  extract (80 street names from the committed Melbourne fixture), so search has something
+  real to read before the pack builder exists. The decoded index is kept per pack by
+  `PlaceIndexCache`, keyed by the file's size and modification date so a re-import is never
+  served stale, and the copy says street names because that is all the index holds.
   Artifacts: `ios/Michi/Packs/PlaceIndex.swift`, `ios/Michi/UI/SearchScreen.swift`,
   `scripts/make-place-index.py`.
 

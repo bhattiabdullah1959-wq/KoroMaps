@@ -62,7 +62,7 @@ def main(argv: list[str]) -> int:
         "licence": extract.get("licence", "ODbL-1.0"),
     }
     destination.write_text(json.dumps(document, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"ok: {len(places)} places written to {destination}")
+    print(f"ok: {len(places)} street names written to {destination}")
     return 0
 
 

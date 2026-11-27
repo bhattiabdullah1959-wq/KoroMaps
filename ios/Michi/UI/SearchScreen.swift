@@ -1,12 +1,13 @@
 import CoreLocation
 import SwiftUI
 
-/// Find a place in the pack, then plan a route to it.
+/// Find a street in the pack, then plan a route to it.
 ///
-/// Results come from the pack's own place index — no network and no geocoder — so the
-/// list is exactly what this phone can route to offline. When a pack has no index, or
-/// the file cannot be read, the screen says which of those it is instead of showing an
-/// empty list for every query.
+/// Results come from the pack's own place index, which holds the street names the pack
+/// was built with — no network and no geocoder — so the list is exactly what this phone
+/// can route to offline, and the copy never offers more than that. When a pack has no
+/// index, or the file cannot be read, the screen says which of those it is instead of
+/// showing an empty list for every query.
 struct SearchScreen: View {
 
     /// Called with the chosen place; the caller decides whether that becomes a
@@ -68,7 +69,7 @@ struct SearchScreen: View {
                 .foregroundStyle(Theme.textFaint)
                 .accessibilityHidden(true)
 
-            TextField("Road, suburb or place", text: $query)
+            TextField("Street name", text: $query)
                 .font(Typography.body)
                 .foregroundStyle(Theme.text)
                 .focused($typing)
@@ -127,14 +128,15 @@ struct SearchScreen: View {
     private var resultsList: some View {
         let total = index?.count ?? 0
         if query.trimmingCharacters(in: .whitespacesAndNewlines).count < PlaceIndex.minimumQuery {
-            Text("Type at least two letters. Search covers the \(total) named places in this pack.")
+            Text("Type at least two letters. Search covers the \(total) street names in this pack.")
                 .font(Typography.caption)
                 .foregroundStyle(Theme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
         } else if results.isEmpty {
             Text(
-                "Nothing called “\(query)” in this pack. If it is just outside the region it is not in "
-                + "the index; long-press the map instead."
+                "No street called “\(query)” in this pack. Michi searches street names only — not "
+                + "suburbs, businesses or addresses — so a name you can see on the map is the surest "
+                + "match. For anywhere else, long-press the map."
             )
             .font(Typography.caption)
             .foregroundStyle(Theme.textMuted)
@@ -190,8 +192,9 @@ struct SearchScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Reads the active pack's index off the main thread. A whole region is a few
-    /// hundred thousand rows, and the sheet has to open at once either way.
+    /// Takes the active pack's index from the cache, decoding it off the main thread the
+    /// first time. A whole region is a few hundred thousand rows, and the sheet has to
+    /// open at once either way.
     private func load() async {
         guard let pack = activePack else {
             state = .unavailable(
@@ -209,12 +212,14 @@ struct SearchScreen: View {
 
         let packID = pack.id
         do {
-            let loaded = try await Task.detached(priority: .userInitiated) {
-                try PlaceIndex.load(from: url, packID: packID)
-            }.value
+            let (loaded, fromCache) = try await PlaceIndexCache.shared.index(for: url, packID: packID)
             index = loaded
             state = .ready
-            Diagnostics.shared.log("Search: \(loaded.count) places from \(packID)")
+            // Logged once per decode, not once per opening: the log is evidence, not a
+            // transcript of every tap.
+            if !fromCache {
+                Diagnostics.shared.log("Search: \(loaded.count) street names from \(packID)")
+            }
         } catch {
             state = .failed(
                 "Michi could not read the place index in “\(pack.manifest.name)”. Re-import the pack."

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Draw Michi's app icon from the design tokens in Theme.swift.
+"""Draw Michi's app icon, and check it and the LaunchBackground colourset against the theme.
+
 
 The mark is drawn, not rendered as a picture. It has to survive 20 px, where a
 switchback's two bends and two dots collapsed into one smear, and a drawn shape
@@ -8,6 +9,7 @@ is deterministic: same tokens and geometry in, same pixels out, every run.
     python3 ios/tools/make-app-icon.py                 # write the asset catalog PNG
     python3 ios/tools/make-app-icon.py --check         # verify the icon, the launch colour, and their wiring
     python3 ios/tools/make-app-icon.py --proof BUILD   # also write 20/29/40/60 proofs to BUILD/
+    python3 ios/tools/make-app-icon.py --self-test     # prove the check's rules on fixtures
 
 Requires Pillow (python3 -m pip install pillow, or run it from a venv).
 
@@ -25,6 +27,7 @@ import argparse
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 try:
@@ -166,8 +169,15 @@ def component_hex(value: object, fallback: int) -> int:
         return fallback
 
 
-def check(icon: Image.Image) -> list[str]:
-    """Every way the build could ship the wrong icon, not only a stale PNG.
+def check(
+    icon: Image.Image,
+    *,
+    icon_path: Path | None = None,
+    catalog_path: Path | None = None,
+    launch_path: Path | None = None,
+    spec_path: Path | None = None,
+) -> list[str]:
+    """Every way the build could ship the wrong look, not only a stale PNG.
 
     Equal pixels are not enough. An icon that nothing points at is as invisible as one
     that is out of date, and actool warns about neither: the catalog has to name the
@@ -175,46 +185,55 @@ def check(icon: Image.Image) -> list[str]:
 
     The launch colour is checked the same way, because it is the same failure mode: a
     colourset that no longer matches Theme.bg still launches, just in the wrong colour.
+
+    Paths default to the real asset catalog, so callers pass only an icon; the
+    self-test points them at fixtures instead.
     """
+    icon_path = DEFAULT_OUT if icon_path is None else icon_path
+    catalog_path = CATALOG_JSON if catalog_path is None else catalog_path
+    launch_path = LAUNCH_JSON if launch_path is None else launch_path
+    spec_path = PROJECT_SPEC if spec_path is None else spec_path
     problems: list[str] = []
 
-    if not DEFAULT_OUT.exists():
-        problems.append(f"missing: {shown(DEFAULT_OUT)}")
+    if not icon_path.exists():
+        problems.append(f"missing: {shown(icon_path)}")
     else:
         try:
-            committed = Image.open(DEFAULT_OUT)
+            committed = Image.open(icon_path)
             committed.load()
         except OSError as error:
-            problems.append(f"unreadable: {shown(DEFAULT_OUT)} ({error})")
+            problems.append(f"unreadable: {shown(icon_path)} ({error})")
         else:
             if committed.size != (BASE, BASE):
                 problems.append(
-                    f"wrong size: {shown(DEFAULT_OUT)} is {committed.size[0]}x{committed.size[1]}, expected {BASE}x{BASE}"
+                    f"wrong size: {shown(icon_path)} is {committed.size[0]}x{committed.size[1]}, expected {BASE}x{BASE}"
                 )
             # Opaque is what matters, not the colour type: a palette PNG with no
             # transparency is fine, an alpha channel is not.
             if committed.mode in ("RGBA", "LA", "PA") or "transparency" in committed.info:
                 problems.append(
-                    f"alpha channel: {shown(DEFAULT_OUT)} is {committed.mode}, expected an opaque icon"
+                    f"alpha channel: {shown(icon_path)} is {committed.mode}, expected an opaque icon"
                 )
             # Pixels, not bytes: PNG encoders may differ across Pillow versions.
             if ImageChops.difference(committed.convert("RGB"), icon).getbbox():
-                problems.append(f"stale: {shown(DEFAULT_OUT)} is not what the script draws")
+                problems.append(f"stale: {shown(icon_path)} is not what the script draws")
 
-    if not CATALOG_JSON.exists():
-        problems.append(f"missing: {shown(CATALOG_JSON)}")
+    if not catalog_path.exists():
+        problems.append(f"missing: {shown(catalog_path)}")
     else:
         try:
-            images = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))["images"]
-            if not isinstance(images, list) or not all(isinstance(image, dict) for image in images):
+            images = json.loads(catalog_path.read_text(encoding="utf-8"))["images"]
+            if not isinstance(images, list) or not images:
+                raise TypeError("no images")
+            if not all(isinstance(image, dict) for image in images):
                 raise TypeError("image entries are not objects")
         except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
-            problems.append(f"unreadable: {shown(CATALOG_JSON)} ({error})")
+            problems.append(f"unreadable: {shown(catalog_path)} ({error})")
         else:
             names = [image.get("filename") for image in images]
-            if names != [DEFAULT_OUT.name]:
+            if names != [icon_path.name]:
                 problems.append(
-                    f"catalog points elsewhere: {shown(CATALOG_JSON)} lists {names}, expected ['{DEFAULT_OUT.name}']"
+                    f"catalog points elsewhere: {shown(catalog_path)} lists {names}, expected ['{icon_path.name}']"
                 )
             if [image.get("size") for image in images] != [f"{BASE}x{BASE}"]:
                 problems.append(f"catalog entry is not a single {BASE}x{BASE} icon: {images}")
@@ -222,53 +241,148 @@ def check(icon: Image.Image) -> list[str]:
                 problems.append(f"catalog entry is not for platform ios: {images}")
 
     ground = theme_colour("bg", (0x0B, 0x0E, 0x0F))
-    if not LAUNCH_JSON.exists():
-        problems.append(f"missing: {shown(LAUNCH_JSON)}")
+    if not launch_path.exists():
+        problems.append(f"missing: {shown(launch_path)}")
     else:
         try:
-            colours = json.loads(LAUNCH_JSON.read_text(encoding="utf-8"))["colors"]
+            colours = json.loads(launch_path.read_text(encoding="utf-8"))["colors"]
             if not isinstance(colours, list) or not colours:
                 raise TypeError("no colours")
             if not all(isinstance(colour, dict) for colour in colours):
                 raise TypeError("colour entries are not objects")
-        except (OSError, json.JSONDecodeError, KeyError, IndexError, TypeError) as error:
-            problems.append(f"unreadable: {shown(LAUNCH_JSON)} ({error})")
+        except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
+            problems.append(f"unreadable: {shown(launch_path)} ({error})")
         else:
             # One universal entry is required; extra appearance variants (dark, tinted)
             # are legitimate and are not policed here.
             universal = [colour for colour in colours if colour.get("idiom") == "universal"]
             if not universal:
-                problems.append(f"launch colour has no universal entry: {shown(LAUNCH_JSON)}")
+                problems.append(f"launch colour has no universal entry: {shown(launch_path)}")
             else:
                 components = universal[0].get("color", {}).get("components", {}) or {}
                 got = tuple(component_hex(components.get(channel), -1) for channel in ("red", "green", "blue"))
                 if -1 in got:
-                    problems.append(f"launch colour components unreadable: {shown(LAUNCH_JSON)}")
+                    problems.append(f"launch colour components unreadable: {shown(launch_path)}")
                 elif got != ground:
                     have = "#" + "".join(f"{c:02X}" for c in got)
                     want = "#" + "".join(f"{c:02X}" for c in ground)
-                    problems.append(
-                        f"launch colour drifted: {shown(LAUNCH_JSON)} is {have}, Theme.bg is {want}"
-                    )
+                    problems.append(f"launch colour drifted: {shown(launch_path)} is {have}, Theme.bg is {want}")
 
-    if not PROJECT_SPEC.exists():
-        problems.append(f"missing: {shown(PROJECT_SPEC)}")
+    if not spec_path.exists():
+        problems.append(f"missing: {shown(spec_path)}")
     else:
-        spec_text = PROJECT_SPEC.read_text(encoding="utf-8")
+        spec_text = spec_path.read_text(encoding="utf-8")
         if not APPICON_SETTING.search(spec_text):
             problems.append(
-                f"{shown(PROJECT_SPEC)} no longer sets ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, so actool is never asked for the set"
+                f"{shown(spec_path)} no longer sets ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, so actool is never asked for the set"
             )
         if not LAUNCH_SETTING.search(spec_text):
             problems.append(
-                f"{shown(PROJECT_SPEC)} no longer names UILaunchScreen {LAUNCH_NAME}, so launch falls back to a plain background"
+                f"{shown(spec_path)} no longer names UILaunchScreen {LAUNCH_NAME}, so launch falls back to a plain background"
             )
 
     return problems
 
 
+def self_test() -> list[str]:
+    """Prove the rules on fixtures, including a lossless palette PNG.
+
+    The shipped icon has more than 256 colours, so converting it to a palette would
+    change pixels and the case could not isolate the opacity rule. A flat fixture
+    converts losslessly, which is what makes the palette case mean anything.
+    """
+    failures: list[str] = []
+    ground = theme_colour("bg", (0x0B, 0x0E, 0x0F))
+    accent = theme_colour("accent", (0xFF, 0xD2, 0x4A))
+
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        icon_set = root / "AppIcon.appiconset"
+        launch_set = root / "LaunchBackground.colorset"
+        icon_set.mkdir()
+        launch_set.mkdir()
+        icon_path = icon_set / "AppIcon-1024.png"
+        catalog_path = icon_set / "Contents.json"
+        launch_path = launch_set / "Contents.json"
+
+        flat = Image.new("RGB", (BASE, BASE), ground)
+        pen = ImageDraw.Draw(flat)
+        pen.rectangle([120, 120, 380, 380], fill=accent)
+        pen.rectangle([460, 460, 900, 720], fill=(0x40, 0x50, 0x60))
+        palette = flat.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
+        if ImageChops.difference(palette.convert("RGB"), flat).getbbox():
+            failures.append("fixture could not be converted to a palette losslessly")
+            print("  FAIL fixture: the palette conversion changed pixels")
+
+        catalog = {
+            "images": [
+                {
+                    "filename": icon_path.name,
+                    "idiom": "universal",
+                    "platform": "ios",
+                    "size": f"{BASE}x{BASE}",
+                }
+            ],
+            "info": {"author": "xcode", "version": 1},
+        }
+        launch = {
+            "colors": [
+                {
+                    "color": {
+                        "color-space": "srgb",
+                        "components": {
+                            "alpha": "1.000",
+                            "red": f"0x{ground[0]:02X}",
+                            "green": f"0x{ground[1]:02X}",
+                            "blue": f"0x{ground[2]:02X}",
+                        },
+                    },
+                    "idiom": "universal",
+                }
+            ],
+            "info": {"author": "xcode", "version": 1},
+        }
+
+        def case(
+            name: str,
+            committed: Image.Image,
+            *,
+            expect_problems: bool,
+            icon: Image.Image | None = None,
+            launch_data: dict | None = None,
+            filename: str | None = None,
+        ) -> None:
+            committed.save(icon_path)
+            listing = json.loads(json.dumps(catalog))
+            listing["images"][0]["filename"] = filename or icon_path.name
+            catalog_path.write_text(json.dumps(listing), encoding="utf-8")
+            launch_path.write_text(json.dumps(launch_data or launch), encoding="utf-8")
+            problems = check(
+                icon if icon is not None else committed.convert("RGB"),
+                icon_path=icon_path,
+                catalog_path=catalog_path,
+                launch_path=launch_path,
+            )
+            passed = bool(problems) == expect_problems
+            print(f"  {'ok' if passed else 'FAIL'} {name}: {'; '.join(problems) or 'no problems'}")
+            if not passed:
+                failures.append(name)
+
+        case("RGB icon passes", flat.copy(), expect_problems=False)
+        case("lossless palette PNG passes", palette, expect_problems=False, icon=flat)
+        case("RGBA icon fails", flat.convert("RGBA"), expect_problems=True)
+        drift = json.loads(json.dumps(launch))
+        drift["colors"][0]["color"]["components"]["red"] = f"0x{(ground[0] + 1) % 256:02X}"
+        case("launch colour drift fails", flat.copy(), expect_problems=True, launch_data=drift)
+        case("catalog naming another file fails", flat.copy(), expect_problems=True, filename="Other.png")
+
+    return failures
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Draw Michi's app icon from the theme tokens.")
+    parser = argparse.ArgumentParser(
+        description="Draw Michi's app icon; --check verifies it and the LaunchBackground colourset against the theme tokens."
+    )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT, help="where to write the 1024 PNG")
     parser.add_argument("--margin", type=int, default=250, help="icon units kept clear on every edge")
     parser.add_argument("--stroke", type=int, default=104, help="route weight, in icon units")
@@ -282,6 +396,11 @@ def main() -> int:
         action="store_true",
         help="verify the committed icon, launch colour and their wiring instead of writing",
     )
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="prove the check's rules on fixtures, including a lossless palette PNG",
+    )
     parser.add_argument("--proof", type=Path, help="write 20/29/40/60 proofs to this directory")
     args = parser.parse_args()
 
@@ -289,6 +408,14 @@ def main() -> int:
     clipped = clipped_corners(icon, theme_colour("bg", (0x0B, 0x0E, 0x0F)))
     if clipped:
         print(f"warning: {clipped} px would fall outside the icon mask's corner radius", file=sys.stderr)
+    if args.self_test:
+        failures = self_test()
+        if failures:
+            print(f"FAILED: {len(failures)} self-test case(s)", file=sys.stderr)
+            return 1
+        print("ok: self-test passed, including a lossless palette PNG")
+        return 0
+
     if args.check:
         problems = check(icon)
         if problems:

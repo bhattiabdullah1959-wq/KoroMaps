@@ -66,7 +66,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   is larger than the stroke and overhangs the end of the top bar, because at 20 px a dot of the
   route's own weight read as a thickening of the bar rather than a destination. The tool writes the
   PNG, exits non-zero from `--check` unless the committed PNG is what it draws, writes 20/29/40/60
-  proofs with `--proof`, and warns when geometry drifts past the mask's corner radius. The
+  proofs with `--proof`, and warns when geometry drifts past the mask's corner radius. The iOS
+  workflow runs `--check` before it generates the project, so a hand-edited or stale icon fails
+  the build instead of shipping quietly. The
   switchback it replaces was checked at those sizes and failed at 20 px — two bends and two dots
   collapsed into one smear and 29 px was marginal — which is why the mark lost a bend and gained
   weight. The target names `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon` explicitly so actool cannot

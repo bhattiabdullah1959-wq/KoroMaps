@@ -159,7 +159,11 @@ final class PackStore: ObservableObject {
 
     /// Imports a pack folder picked in Files. The folder is copied, never moved:
     /// the user keeps their original as a backup.
-    func importPack(from source: URL) throws -> InstalledPack {
+    ///
+    /// Async so the invalidation is awaited. A fire-and-forget forget could land after a
+    /// search had already read the cache, which would answer that search from the index of
+    /// the pack this import replaced.
+    func importPack(from source: URL) async throws -> InstalledPack {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
 
@@ -194,14 +198,13 @@ final class PackStore: ObservableObject {
         }
 
         reload()
-        // Importing replaces the pack's files. The kept decode is keyed by size and date, and
-        // a re-import can land in the same second at the same size, so it is dropped rather
-        // than trusted; this also cancels any decode already running for the old contents.
-        let importedID = manifest.id
-        Task { await PlaceIndexCache.shared.forget(packID: importedID) }
         guard let installed = packs.first(where: { $0.id == manifest.id }) else {
             throw PackError.copyFailed("the copy did not appear on disk")
         }
+        // Awaited, not spawned: the import is not finished until what we knew about the old
+        // contents is gone. The key is size and date, which cannot tell a same-second
+        // same-size re-import apart, and a decode already running is discarded too.
+        await PlaceIndexCache.shared.forget(packID: installed.id)
         return installed
     }
 
@@ -217,13 +220,13 @@ final class PackStore: ObservableObject {
         return destination
     }
 
-    func delete(_ pack: InstalledPack) throws {
+    /// Async for the same reason as `importPack`: nothing may answer a search from a pack
+    /// that has just been removed, and the decoded index is tens of megabytes that nothing
+    /// else releases.
+    func delete(_ pack: InstalledPack) async throws {
         try fileManager.removeItem(at: pack.directory)
         reload()
-        // The decoded index can be tens of megabytes and nothing else releases it, so a
-        // deleted pack drops it now rather than at the next search.
-        let deletedID = pack.id
-        Task { await PlaceIndexCache.shared.forget(packID: deletedID) }
+        await PlaceIndexCache.shared.forget(packID: pack.id)
     }
 
     /// Re-hashes every file the manifest lists. Slow on a few hundred MB, so it is a

@@ -7,6 +7,10 @@ import UniformTypeIdentifiers
 /// Deleting a pack is the only action in this app that destroys downloaded data, so it
 /// is the only action with a confirmation that names the pack, its size, and the fact
 /// that it can be re-imported.
+/// `@MainActor` for the whole view: the import and delete tasks below are `@Sendable`
+/// closures, and a global-actor-isolated type is implicitly Sendable, so they can capture
+/// this view — and it keeps their `@State` writes on the main actor.
+@MainActor
 struct PacksScreen: View {
 
     @Environment(\.dismiss) private var dismiss
@@ -56,18 +60,9 @@ struct PacksScreen: View {
             .fileImporter(isPresented: $isImporting, allowedContentTypes: [.folder]) { result in
                 switch result {
                 case .success(let url):
-                    do {
-                        let pack = try packs.importPack(from: url)
-                        // A replacement pack can reuse an id: drop any engine still
-                        // holding the previous copy's tiles before it is used.
-                        routers.forget(pack.id)
-                        PackStyle.forget(pack.id)
-                        settings.settings.activePackID = pack.id
-                        message = ("“\(pack.manifest.name)” is installed (\(pack.sizeText)) and is now the active pack.", .success)
-                    } catch {
-                        Diagnostics.shared.log("Pack: import failed — \(error.localizedDescription)")
-                        message = (PackError.message(for: error, action: .importing), .danger)
-                    }
+                    // The import awaits its cache invalidation, so it cannot be a straight
+                    // call from this closure.
+                    Task { await importPack(url) }
                 case .failure(let error):
                     // Files could not hand over the folder at all, which is not a pack
                     // problem: nothing was read, so there is nothing to verify.
@@ -84,7 +79,7 @@ struct PacksScreen: View {
                 titleVisibility: .visible
             ) {
                 Button("Delete \(pendingDelete?.sizeText ?? "")", role: .destructive) {
-                    if let pack = pendingDelete { delete(pack) }
+                    if let pack = pendingDelete { Task { await delete(pack) } }
                     pendingDelete = nil
                 }
                 Button("Keep it", role: .cancel) { pendingDelete = nil }
@@ -213,11 +208,28 @@ struct PacksScreen: View {
         return formatter
     }()
 
-    private func delete(_ pack: InstalledPack) {
+    /// Imports, then points the app at the new pack. Awaited end to end: the pack is not
+    /// reported as installed until the index cache has forgotten the copy it replaced.
+    private func importPack(_ url: URL) async {
+        do {
+            let pack = try await packs.importPack(from: url)
+            // A replacement pack can reuse an id: drop any engine still holding the
+            // previous copy's tiles before it is used.
+            routers.forget(pack.id)
+            PackStyle.forget(pack.id)
+            settings.settings.activePackID = pack.id
+            message = ("“\(pack.manifest.name)” is installed (\(pack.sizeText)) and is now the active pack.", .success)
+        } catch {
+            Diagnostics.shared.log("Pack: import failed — \(error.localizedDescription)")
+            message = (PackError.message(for: error, action: .importing), .danger)
+        }
+    }
+
+    private func delete(_ pack: InstalledPack) async {
         do {
             routers.forget(pack.id)
             PackStyle.forget(pack.id)
-            try packs.delete(pack)
+            try await packs.delete(pack)
             if settings.settings.activePackID == pack.id {
                 settings.settings.activePackID = packs.packs.first?.id
             }

@@ -88,23 +88,23 @@ final class PlaceIndexCacheTests: XCTestCase {
     /// apart. Without the forget, the old contents would be served and nothing would know.
     func testReimportWithTheSameKeyIsOnlyCaughtByForget() async throws {
         let url = try temporaryIndexURL()
+        // One fixed date for both versions: restoring the original date would depend on how
+        // FileManager rounds it, and the fixture would then fail for the wrong reason.
+        let stamp = Date(timeIntervalSince1970: 1_700_000_000)
+
         try write(["Alpha Street"], to: url)
+        try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: url.path)
         let cache = PlaceIndexCache()
         _ = try await cache.index(for: url, packID: "au-vic")
+        let firstAttributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        let firstSize = try XCTUnwrap(firstAttributes[.size] as? NSNumber)
 
-        let before = try FileManager.default.attributesOfItem(atPath: url.path)
-        let writtenAt = try XCTUnwrap(before[.modificationDate] as? Date)
-
-        // Same byte count, different name, then the clock put back.
+        // Same byte count, different name, same date: the key cannot see the change.
         try write(["Bravo Street"], to: url)
-        try FileManager.default.setAttributes([.modificationDate: writtenAt], ofItemAtPath: url.path)
-
-        let after = try FileManager.default.attributesOfItem(atPath: url.path)
-        XCTAssertEqual(
-            try XCTUnwrap(after[.size] as? NSNumber),
-            try XCTUnwrap(before[.size] as? NSNumber),
-            "the fixture must keep the size equal or the key test proves nothing"
-        )
+        try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: url.path)
+        let secondAttributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        let secondSize = try XCTUnwrap(secondAttributes[.size] as? NSNumber)
+        XCTAssertEqual(secondSize, firstSize, "the fixture must keep the size equal or this proves nothing")
 
         let stale = try await cache.index(for: url, packID: "au-vic")
         XCTAssertTrue(stale.fromCache, "same size and date: the key cannot see the change")

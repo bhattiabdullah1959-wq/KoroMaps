@@ -127,6 +127,16 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   holds a decode open, forgets the pack mid-decode, and asserts the finished decode was not
   kept, plus the same-key re-import case and the two eviction rules. A unit-test target and a
   scheme that runs it are in `project.yml`. None of it has run: no simulator here.
+- Phase 3 iOS cache invalidation made awaitable. The forget after an import or delete was a
+  spawned `Task`, so a search read the cache first and the invalidation landed afterwards;
+  the stale index could still be served. `PackStore.importPack` and `delete` are `async` and
+  `await` the forget before reporting success, `PacksScreen` is `@MainActor` because its
+  button closures are `@Sendable` tasks that capture the view, and both call sites go through
+  a task that awaits the whole operation. Reviewing the test and the loader seam alongside it:
+  the seam stays internal, `shared` is still the only production instance, and the re-import
+  test asserts the key collision first so the reason `forget` is needed stays visible. That
+  test stamps both versions with one fixed date rather than restoring the original one: a
+  sub-second round-trip through FileManager would have made it fail for the wrong reason.
 
 ## Next
 

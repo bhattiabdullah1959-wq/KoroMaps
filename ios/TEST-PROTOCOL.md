@@ -98,6 +98,7 @@ reached at all.
    the card is not a live region, and approach announcements come from the voice guide at
    400 m and 120 m. Swipe away and back — the distance must be current.
 4. Speed disc reads "Speed 43 kilometres per hour". The end button reads "End trip".
+   The Arrive line reads "Arrive at 2:32 pm", not "14:32".
 
 ### Driving screen — failed reroute
 

@@ -195,12 +195,15 @@ struct NavigationScreen: View {
             SpeedDisc(kph: navigation.speedKPH)
 
             VStack(alignment: .leading, spacing: 2) {
+                let arrival = Date().addingTimeInterval(navigation.remainingTime)
                 Text("\(Format.distance(navigation.remainingDistance)) · \(Format.duration(navigation.remainingTime))")
                     .font(Typography.label)
                     .foregroundStyle(Theme.text)
-                Text("Arrive \(Format.arrival(Date().addingTimeInterval(navigation.remainingTime)))")
+                Text("Arrive \(Format.arrival(arrival))")
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textMuted)
+                    // The sheet's arrival, spoken the same way: a time, not digits.
+                    .accessibilityLabel("Arrive at \(Format.spokenArrival(arrival))")
                 if navigation.offRoute, navigation.failure == nil {
                     Text("Off route — finding a way back")
                         .font(Typography.caption)

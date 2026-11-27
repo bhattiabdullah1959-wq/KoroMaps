@@ -144,23 +144,33 @@ actor PlaceIndexCache {
     }
 
     private var cached: (key: Key, index: PlaceIndex)?
+    /// Per-pack counters, bumped by `forget`. A decode reads its counter before starting and
+    /// only writes back when the counter has not moved, so a pack deleted mid-decode is not
+    /// resurrected by the decode that was already running. A re-import needs no reset: the
+    /// next request reads the current counter and caches normally.
+    private var generations: [String: Int] = [:]
 
     /// The decoded index, and whether this call had to decode it.
     func index(for url: URL, packID: String) async throws -> (index: PlaceIndex, fromCache: Bool) {
         let key = Self.key(for: url, packID: packID)
         if let cached, cached.key == key { return (cached.index, true) }
 
+        let generation = generations[packID, default: 0]
         let decoded = try await Task.detached(priority: .userInitiated) {
             try PlaceIndex.load(from: url)
         }.value
 
+        // The decode left the actor, so `forget` may have run in between. The caller still
+        // gets its index; it is simply not kept, because the pack it came from is gone.
+        guard generations[packID, default: 0] == generation else { return (decoded, false) }
         cached = (key, decoded)
         return (decoded, false)
     }
 
     /// Drops the kept decode when its pack goes away, so a deleted pack does not hold tens
-    /// of megabytes until the next search.
+    /// of megabytes until the next search — and stays durable against a decode in flight.
     func forget(packID: String) {
+        generations[packID, default: 0] += 1
         if cached?.key.packID == packID { cached = nil }
     }
 

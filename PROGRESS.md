@@ -114,7 +114,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   `@unchecked Sendable` class — no unchecked conformance to justify, and no lock held across
   the decode — and it gained `forget(packID:)`, called from `PackStore.delete`, because a
   decoded index is tens of megabytes that a deleted pack would otherwise keep until the next
-  search. Written for complete concurrency checking; not compiled with it.
+  search. `forget` bumps a per-pack generation rather than only clearing the slot: the actor
+  is free while a decode runs, so clearing alone let the decode that was already in flight
+  write the deleted pack straight back. Written for complete concurrency checking; not
+  compiled with it.
 
 ## Next
 

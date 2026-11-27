@@ -33,9 +33,10 @@ on:
       - ".github/workflows/ios-ipa.yml"
 
 jobs:
-  icon-check:
-    # The app icon is drawn by a script, so a hand-edited or stale one can be caught here
-    # in about twenty seconds, on Linux, before a tag build ever reaches a Mac.
+  asset-check:
+    # The app icon and the launch colour are both drawn or derived by a script, so a
+    # hand-edited or drifted one can be caught here in about twenty seconds, on Linux,
+    # before a tag build ever reaches a Mac.
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -48,7 +49,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check the app icon matches its script
+      - name: Check the app icon and launch colour match their sources
         run: |
           python -m pip install --quiet --disable-pip-version-check pillow
           python ios/tools/make-app-icon.py --check
@@ -64,15 +65,15 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      # A stale or hand-edited icon still compiles and still installs; it just ships the
-      # wrong mark. The script that draws it is the source of truth, so this runs before
-      # the expensive steps rather than after them.
-      - name: Set up Python for the icon check
+      # A stale or hand-edited icon, or a launch colour that no longer matches Theme.bg,
+      # still compiles and still installs; it just ships the wrong look. The script is the
+      # source of truth, so this runs before the expensive steps rather than after them.
+      - name: Set up Python for the asset check
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Check the app icon matches its script
+      - name: Check the app icon and launch colour match their sources
         run: |
           python -m pip install --quiet --disable-pip-version-check pillow
           python ios/tools/make-app-icon.py --check

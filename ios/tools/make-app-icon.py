@@ -6,7 +6,7 @@ switchback's two bends and two dots collapsed into one smear, and a drawn shape
 is deterministic: same tokens and geometry in, same pixels out, every run.
 
     python3 ios/tools/make-app-icon.py                 # write the asset catalog PNG
-    python3 ios/tools/make-app-icon.py --check         # exit 1 if the committed PNG is stale
+    python3 ios/tools/make-app-icon.py --check         # verify the icon, the launch colour, and their wiring
     python3 ios/tools/make-app-icon.py --proof BUILD   # also write 20/29/40/60 proofs to BUILD/
 
 Requires Pillow (python3 -m pip install pillow, or run it from a venv).
@@ -191,9 +191,11 @@ def check(icon: Image.Image) -> list[str]:
                 problems.append(
                     f"wrong size: {shown(DEFAULT_OUT)} is {committed.size[0]}x{committed.size[1]}, expected {BASE}x{BASE}"
                 )
-            if committed.mode != "RGB":
+            # Opaque is what matters, not the colour type: a palette PNG with no
+            # transparency is fine, an alpha channel is not.
+            if committed.mode in ("RGBA", "LA", "PA") or "transparency" in committed.info:
                 problems.append(
-                    f"alpha or palette: {shown(DEFAULT_OUT)} is {committed.mode}, expected RGB so the icon stays opaque"
+                    f"alpha channel: {shown(DEFAULT_OUT)} is {committed.mode}, expected an opaque icon"
                 )
             # Pixels, not bytes: PNG encoders may differ across Pillow versions.
             if ImageChops.difference(committed.convert("RGB"), icon).getbbox():
@@ -204,6 +206,8 @@ def check(icon: Image.Image) -> list[str]:
     else:
         try:
             images = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))["images"]
+            if not isinstance(images, list) or not all(isinstance(image, dict) for image in images):
+                raise TypeError("image entries are not objects")
         except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
             problems.append(f"unreadable: {shown(CATALOG_JSON)} ({error})")
         else:
@@ -223,19 +227,29 @@ def check(icon: Image.Image) -> list[str]:
     else:
         try:
             colours = json.loads(LAUNCH_JSON.read_text(encoding="utf-8"))["colors"]
-            components = colours[0]["color"]["components"]
+            if not isinstance(colours, list) or not colours:
+                raise TypeError("no colours")
+            if not all(isinstance(colour, dict) for colour in colours):
+                raise TypeError("colour entries are not objects")
         except (OSError, json.JSONDecodeError, KeyError, IndexError, TypeError) as error:
             problems.append(f"unreadable: {shown(LAUNCH_JSON)} ({error})")
         else:
-            got = tuple(component_hex(components.get(channel), -1) for channel in ("red", "green", "blue"))
-            if got != ground:
-                have = "#" + "".join(f"{max(0, c):02X}" for c in got)
-                want = "#" + "".join(f"{c:02X}" for c in ground)
-                problems.append(
-                    f"launch colour drifted: {shown(LAUNCH_JSON)} is {have}, Theme.bg is {want}"
-                )
-            if [colour.get("idiom") for colour in colours] != ["universal"]:
-                problems.append(f"launch colour is not a single universal colour: {colours}")
+            # One universal entry is required; extra appearance variants (dark, tinted)
+            # are legitimate and are not policed here.
+            universal = [colour for colour in colours if colour.get("idiom") == "universal"]
+            if not universal:
+                problems.append(f"launch colour has no universal entry: {shown(LAUNCH_JSON)}")
+            else:
+                components = universal[0].get("color", {}).get("components", {}) or {}
+                got = tuple(component_hex(components.get(channel), -1) for channel in ("red", "green", "blue"))
+                if -1 in got:
+                    problems.append(f"launch colour components unreadable: {shown(LAUNCH_JSON)}")
+                elif got != ground:
+                    have = "#" + "".join(f"{c:02X}" for c in got)
+                    want = "#" + "".join(f"{c:02X}" for c in ground)
+                    problems.append(
+                        f"launch colour drifted: {shown(LAUNCH_JSON)} is {have}, Theme.bg is {want}"
+                    )
 
     if not PROJECT_SPEC.exists():
         problems.append(f"missing: {shown(PROJECT_SPEC)}")
@@ -263,7 +277,11 @@ def main() -> int:
     parser.add_argument("--dest-overhang", type=int, default=22, help="push the destination dot past the bar end")
     parser.add_argument("--dest-colour", choices=("accent", "text"), default="accent")
     parser.add_argument("--collar", type=int, default=0, help="background gap around the destination dot")
-    parser.add_argument("--check", action="store_true", help="compare against the committed PNG instead of writing")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="verify the committed icon, launch colour and their wiring instead of writing",
+    )
     parser.add_argument("--proof", type=Path, help="write 20/29/40/60 proofs to this directory")
     args = parser.parse_args()
 
@@ -276,9 +294,12 @@ def main() -> int:
         if problems:
             for problem in problems:
                 print(problem, file=sys.stderr)
-            print(f"FAILED: {len(problems)} problem(s) with the app icon", file=sys.stderr)
+            print(f"FAILED: {len(problems)} problem(s) with the app icon or launch colour", file=sys.stderr)
             return 1
-        print(f"ok: {shown(DEFAULT_OUT)} matches the script, the catalog points at it, and the target names it")
+        print(
+            f"ok: {shown(DEFAULT_OUT)} and {shown(LAUNCH_JSON)} match their sources, "
+            "the catalog lists the icon, and the target names both"
+        )
         return 0
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

@@ -214,8 +214,10 @@ def check(
                 problems.append(
                     f"alpha channel: {shown(icon_path)} is {committed.mode}, expected an opaque icon"
                 )
-            # Pixels, not bytes: PNG encoders may differ across Pillow versions.
-            if ImageChops.difference(committed.convert("RGB"), icon).getbbox():
+            # Pixels, not bytes: PNG encoders may differ across Pillow versions. Only
+            # compared at the right size, since a difference between mismatched sizes is
+            # meaningless and raises on some Pillow versions.
+            if committed.size == (BASE, BASE) and ImageChops.difference(committed.convert("RGB"), icon).getbbox():
                 problems.append(f"stale: {shown(icon_path)} is not what the script draws")
 
     if not catalog_path.exists():
@@ -420,6 +422,11 @@ def self_test() -> list[str]:
 
         # Every broken rule must produce that rule's problem, and only that one.
         case("RGBA icon fails", expect="alpha channel", committed=flat.convert("RGBA"))
+        case(
+            "wrong-sized icon fails",
+            expect=f"wrong size: {shown(icon_path)} is 512x512, expected {BASE}x{BASE}",
+            committed=flat.resize((512, 512), Image.LANCZOS),
+        )
         case(
             "launch colour drift fails",
             expect="launch colour drifted",

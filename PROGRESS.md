@@ -97,6 +97,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   real to read before the pack builder exists. The decoded index is kept per pack by
   `PlaceIndexCache`, keyed by the file's size and modification date so a re-import is never
   served stale, and the copy says street names because that is all the index holds.
+  `ios/TEST-PROTOCOL.md` §7 is the check for what this environment cannot run: two letters
+  before any result, a pack with no `places.json`, folding of case, accents and punctuation,
+  and a second opening of the sheet decoding the file only once.
   Artifacts: `ios/Michi/Packs/PlaceIndex.swift`, `ios/Michi/UI/SearchScreen.swift`,
   `scripts/make-place-index.py`.
 

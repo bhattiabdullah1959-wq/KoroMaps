@@ -143,6 +143,38 @@ reached at all.
 is a stop, no screen repeats a value that has not changed, and every section label can be
 reached from the rotor.
 
+## 7. Search in the pack (5 minutes at a desk)
+
+Search reads the pack's own index and nothing else, so every result is a street this phone
+can already route to offline. Nothing in this section has been run: no compiler, no
+simulator and no device existed in the environment that wrote it. These four checks are the
+first time the code is exercised.
+
+1. Open the magnifier and type **one** letter of a street you can see on the map.
+   **Pass:** no results yet, and the hint still asks for two letters — one letter must not
+   dump half the pack. Type the second letter: results appear, at most eight, each naming a
+   street, the class or address under it, and how far away it is. The field says "Street
+   name", and no copy on the screen promises suburbs, businesses or addresses.
+2. Fold the query. Type `st kilda`, then `ST KILDA`, then `st. kilda`, then a name whose
+   spelling on the map carries an accent, typed without it.
+   **Pass:** all four spellings return the same streets: case, punctuation and accents are
+   folded. A match at the start of a name ranks above one in the middle of it, and among
+   matches that start in the same place the nearer street comes first.
+3. Open and close the sheet twice, checking Settings → Diagnostics between the openings.
+   **Pass:** `Search: N street names from <pack>` appears **once**. The second opening shows
+   results at once and adds no line — the decoded index was kept, not re-read. Then
+   re-import the same pack and open the sheet again: a new line appears, because the kept
+   copy is keyed by the file's size and modification date and a re-import replaces it.
+4. Make a pack with no `places.json` active — remove the file from an installed pack if a
+   second pack is not handy — then open search.
+   **Pass:** a warning titled "No search in this pack" saying the pack has no place index,
+   and naming a long-press on the map as the way to set a destination. Not an empty result
+   list for every query. With no pack installed at all, the notice must say there is
+   nothing to search rather than showing a field that cannot answer.
+
+**Pass:** the list only ever contains streets from the active pack, a query never returns
+something the phone cannot route to, and opening the sheet twice decodes the file once.
+
 ## Failure diagnosis
 
 | Symptom | Likely cause | Check |

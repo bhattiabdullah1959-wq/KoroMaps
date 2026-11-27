@@ -44,6 +44,11 @@ PROJECT_SPEC = REPO / "ios/project.yml"
 APPICON_SETTING = re.compile(
     r"^\s*ASSETCATALOG_COMPILER_APPICON_NAME:\s*[\"']?AppIcon[\"']?\s*(?:#.*)?$", re.MULTILINE
 )
+LAUNCH_JSON = REPO / "ios/Michi/Assets.xcassets/LaunchBackground.colorset/Contents.json"
+LAUNCH_NAME = "LaunchBackground"
+LAUNCH_SETTING = re.compile(
+    rf"^\s*UIColorName:\s*[\"']?{LAUNCH_NAME}[\"']?\s*(?:#.*)?$", re.MULTILINE
+)
 
 
 def theme_colour(name: str, fallback: tuple[int, int, int]) -> tuple[int, int, int]:
@@ -150,12 +155,26 @@ def clipped_corners(icon: Image.Image, bg: tuple[int, int, int]) -> int:
     return clipped
 
 
+def component_hex(value: object, fallback: int) -> int:
+    """An asset catalog colour component ('0x0B', '11', '0.043') as 0-255."""
+    text = str(value).strip()
+    try:
+        if text.lower().startswith("0x"):
+            return int(text, 16)
+        return round(float(text) * 255) if "." in text else int(text)
+    except ValueError:
+        return fallback
+
+
 def check(icon: Image.Image) -> list[str]:
     """Every way the build could ship the wrong icon, not only a stale PNG.
 
     Equal pixels are not enough. An icon that nothing points at is as invisible as one
     that is out of date, and actool warns about neither: the catalog has to name the
     file, the target has to name the catalog set, and the PNG has to be opaque.
+
+    The launch colour is checked the same way, because it is the same failure mode: a
+    colourset that no longer matches Theme.bg still launches, just in the wrong colour.
     """
     problems: list[str] = []
 
@@ -198,12 +217,38 @@ def check(icon: Image.Image) -> list[str]:
             if [image.get("platform") for image in images] != ["ios"]:
                 problems.append(f"catalog entry is not for platform ios: {images}")
 
+    ground = theme_colour("bg", (0x0B, 0x0E, 0x0F))
+    if not LAUNCH_JSON.exists():
+        problems.append(f"missing: {shown(LAUNCH_JSON)}")
+    else:
+        try:
+            colours = json.loads(LAUNCH_JSON.read_text(encoding="utf-8"))["colors"]
+            components = colours[0]["color"]["components"]
+        except (OSError, json.JSONDecodeError, KeyError, IndexError, TypeError) as error:
+            problems.append(f"unreadable: {shown(LAUNCH_JSON)} ({error})")
+        else:
+            got = tuple(component_hex(components.get(channel), -1) for channel in ("red", "green", "blue"))
+            if got != ground:
+                have = "#" + "".join(f"{max(0, c):02X}" for c in got)
+                want = "#" + "".join(f"{c:02X}" for c in ground)
+                problems.append(
+                    f"launch colour drifted: {shown(LAUNCH_JSON)} is {have}, Theme.bg is {want}"
+                )
+            if [colour.get("idiom") for colour in colours] != ["universal"]:
+                problems.append(f"launch colour is not a single universal colour: {colours}")
+
     if not PROJECT_SPEC.exists():
         problems.append(f"missing: {shown(PROJECT_SPEC)}")
-    elif not APPICON_SETTING.search(PROJECT_SPEC.read_text(encoding="utf-8")):
-        problems.append(
-            f"{shown(PROJECT_SPEC)} no longer sets ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, so actool is never asked for the set"
-        )
+    else:
+        spec_text = PROJECT_SPEC.read_text(encoding="utf-8")
+        if not APPICON_SETTING.search(spec_text):
+            problems.append(
+                f"{shown(PROJECT_SPEC)} no longer sets ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, so actool is never asked for the set"
+            )
+        if not LAUNCH_SETTING.search(spec_text):
+            problems.append(
+                f"{shown(PROJECT_SPEC)} no longer names UILaunchScreen {LAUNCH_NAME}, so launch falls back to a plain background"
+            )
 
     return problems
 

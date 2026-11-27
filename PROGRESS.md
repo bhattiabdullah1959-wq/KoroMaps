@@ -71,8 +71,11 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   the build instead of shipping quietly; `--check` also fails when `Contents.json` points at
   another file, when the target stops naming `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon`, or when
   the PNG gains an alpha channel — the three ways a correct-looking icon still ships blank. A cheap
-  `ubuntu-latest` job runs that same check on pull requests touching `ios/`, so it is caught before
-  a tag build rather than at one. The
+  `ubuntu-latest` job runs that same check on pull requests and on pushes to `main` touching `ios/`
+  — the macOS archive job stays on tags and manual runs — so a hand-edit that skips a pull request
+  still fails fast. The launch colour is checked the same way: the `LaunchBackground` colourset must
+  still equal `Theme.bg` and the plist must still name it, because a colourset nothing points at
+  launches in the wrong colour as quietly as a stale icon ships blank. The
   switchback it replaces was checked at those sizes and failed at 20 px — two bends and two dots
   collapsed into one smear and 29 px was marginal — which is why the mark lost a bend and gained
   weight. The target names `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon` explicitly so actool cannot

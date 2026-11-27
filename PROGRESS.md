@@ -102,13 +102,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   and a second opening of the sheet decoding the file only once.
   Artifacts: `ios/Michi/Packs/PlaceIndex.swift`, `ios/Michi/UI/SearchScreen.swift`,
   `scripts/make-place-index.py`.
-- Phase 3 iOS search review, reading for what a compiler would catch. `load()` is
-  `@MainActor`: it writes five pieces of `@State` after awaiting the cache, and without the
-  annotation that continuation resumes on a cooperative thread. The result list moved out
-  of a computed property into `@State` recomputed on query change only, because deriving it
-  in `body` re-scanned the whole index on every location publish. `PlaceIndex` lost an
-  unused `packID`, and the cache's comment now records that its lock is released before the
-  decode rather than held across it. Found by reading only — still no compiler.
+- Phase 3 iOS search review, reading for what a compiler would catch. The result list moved
+  out of a computed property into `@State` recomputed on query change only, because deriving
+  it in `body` re-scanned the whole index on every location publish; the refresh hangs off
+  `task(id:)` because `onChange(of:perform:)` is deprecated in the iOS 17 SDK and its
+  replacement needs iOS 17. `PlaceIndex` lost an unused `packID`.
+- Phase 3 iOS strict-concurrency pass on the search files. `SearchScreen` is `@MainActor` for
+  the whole type, not just `body`: a global-actor-isolated type is implicitly Sendable, which
+  is what lets the `@Sendable` `.task` closures capture the view, and it keeps every `@State`
+  write on the main actor. `PlaceIndexCache` is an `actor` rather than a lock-guarded
+  `@unchecked Sendable` class — no unchecked conformance to justify, and no lock held across
+  the decode — and it gained `forget(packID:)`, called from `PackStore.delete`, because a
+  decoded index is tens of megabytes that a deleted pack would otherwise keep until the next
+  search. Written for complete concurrency checking; not compiled with it.
 
 ## Next
 

@@ -129,7 +129,11 @@ struct PlaceIndex: Sendable {
 /// index is large once decoded, so it is held; only one is kept, because the app routes
 /// with one pack at a time. The entry is keyed by the pack id plus the file's size and
 /// modification date, so a re-imported pack is never answered from the old decode.
-final class PlaceIndexCache: @unchecked Sendable {
+///
+/// An actor rather than a lock: Sendable by construction, and no lock is ever held across
+/// the decode. Two openings that arrive together may both decode — a wasted decode, never
+/// a read of a half-built index.
+actor PlaceIndexCache {
 
     static let shared = PlaceIndexCache()
 
@@ -139,32 +143,33 @@ final class PlaceIndexCache: @unchecked Sendable {
         let modified: Date
     }
 
-    private let lock = NSLock()
     private var cached: (key: Key, index: PlaceIndex)?
 
     /// The decoded index, and whether this call had to decode it.
     func index(for url: URL, packID: String) async throws -> (index: PlaceIndex, fromCache: Bool) {
-        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-        let key = Key(
-            packID: packID,
-            size: Int64(values?.fileSize ?? 0),
-            modified: values?.contentModificationDate ?? .distantPast
-        )
+        let key = Self.key(for: url, packID: packID)
+        if let cached, cached.key == key { return (cached.index, true) }
 
-        lock.lock()
-        let hit = cached
-        lock.unlock()
-        if let hit, hit.key == key { return (hit.index, true) }
-
-        // Released before the await: holding the lock across the decode would block every
-        // other caller, and the decode is the slow part by orders of magnitude.
         let decoded = try await Task.detached(priority: .userInitiated) {
             try PlaceIndex.load(from: url)
         }.value
 
-        lock.lock()
         cached = (key, decoded)
-        lock.unlock()
         return (decoded, false)
+    }
+
+    /// Drops the kept decode when its pack goes away, so a deleted pack does not hold tens
+    /// of megabytes until the next search.
+    func forget(packID: String) {
+        if cached?.key.packID == packID { cached = nil }
+    }
+
+    private static func key(for url: URL, packID: String) -> Key {
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        return Key(
+            packID: packID,
+            size: Int64(values?.fileSize ?? 0),
+            modified: values?.contentModificationDate ?? .distantPast
+        )
     }
 }

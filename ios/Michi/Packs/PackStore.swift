@@ -215,6 +215,10 @@ final class PackStore: ObservableObject {
     func delete(_ pack: InstalledPack) throws {
         try fileManager.removeItem(at: pack.directory)
         reload()
+        // The decoded index can be tens of megabytes and nothing else releases it, so a
+        // deleted pack drops it now rather than at the next search.
+        let deletedID = pack.id
+        Task { await PlaceIndexCache.shared.forget(packID: deletedID) }
     }
 
     /// Re-hashes every file the manifest lists. Slow on a few hundred MB, so it is a

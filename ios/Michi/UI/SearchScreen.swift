@@ -8,6 +8,11 @@ import SwiftUI
 /// can route to offline, and the copy never offers more than that. When a pack has no
 /// index, or the file cannot be read, the screen says which of those it is instead of
 /// showing an empty list for every query.
+/// `@MainActor` for the whole view, not just `body`: SwiftUI calls `body` on the main
+/// actor, but the `.task` closures below are `@Sendable` and cannot capture a view that is
+/// not Sendable. A global-actor-isolated type is implicitly Sendable, so the isolation both
+/// permits those captures and keeps every `@State` write on the main actor.
+@MainActor
 struct SearchScreen: View {
 
     /// Called with the chosen place; the caller decides whether that becomes a
@@ -196,9 +201,7 @@ struct SearchScreen: View {
     }
 
     /// Re-runs the search for the current query: called when the query changes and when
-    /// the index arrives, never from `body`. Main-actor isolated because it writes state
-    /// and is reachable from a `task` closure.
-    @MainActor
+    /// the index arrives, never from `body`.
     private func refreshResults() {
         results = index?.search(query, near: origin) ?? []
     }
@@ -207,9 +210,8 @@ struct SearchScreen: View {
     /// first time. A whole region is a few hundred thousand rows, and the sheet has to
     /// open at once either way.
     ///
-    /// Main-actor isolated: every write below is SwiftUI state, and without this the
-    /// cache's `await` would resume on a cooperative thread and write it there.
-    @MainActor
+    /// Every write below is SwiftUI state; the view's isolation keeps them on the main
+    /// actor, and the cache's `await` resumes back onto it.
     private func load() async {
         guard let pack = activePack else {
             state = .unavailable(

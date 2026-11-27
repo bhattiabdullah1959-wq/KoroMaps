@@ -59,10 +59,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   the launch colour are now declared rather than inferred: `Michi/Fonts` is pinned to the resources
   phase, `Assets.xcassets` carries `LaunchBackground` (#0B0E0F, the ground colour), and
   `UIStatusBarStyle` moved out of the inert `INFOPLIST_KEY_` build setting into the plist, where it
-  lights the status bar over that launch colour. `AppIcon.appiconset` holds one 1024 icon (charcoal
-  ground, amber switchback route, drawn flat and opaque, cropped so iOS's own mask has no baked
-  corners to fight), and the target names `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon` explicitly so
-  actool cannot skip it. Confirmed against valhalla-mobile 0.6.6 sources:
+  lights the status bar over that launch colour. `AppIcon.appiconset` holds one 1024 icon, drawn with
+  the theme tokens rather than rendered as a picture: an axis-aligned Z route in amber from a green
+  origin dot to an amber destination dot, stroke about a tenth of the canvas, round caps and joins,
+  nothing in the corners iOS masks. The switchback it replaces was checked at 20, 29, 40 and 60 px
+  and failed the smallest: its two bends and two dots collapsed into one smear, and 29 px was
+  marginal, which is why the mark lost a bend and gained weight. The target names
+  `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon` explicitly so actool cannot skip it. Confirmed
+  against valhalla-mobile 0.6.6 sources:
   `ValhallaConfig(tileExtractTar:)`, `Valhalla(_:configName:)`, `route(rawRequest:)`; against
   MapLibre 7 headers: `attributionButtonPosition`, `logoView`, `setCenter(_:zoomLevel:animated:)`.
 

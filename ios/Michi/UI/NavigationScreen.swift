@@ -61,11 +61,15 @@ struct NavigationScreen: View {
                 .frame(width: 56, height: 56)
                 .background(Theme.danger)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.rSM))
+                // The title says the same thing in words; a symbol name read aloud is
+                // noise in the middle of a warning.
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: Theme.s2) {
                 Text(failure.canRetry ? "Rerouting failed" : "No engine to reroute")
                     .font(Typography.turn)
                     .foregroundStyle(Theme.text)
+                    .accessibilityAddTraits(.isHeader)
                 Text(failure.reason)
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textMuted)
@@ -74,6 +78,7 @@ struct NavigationScreen: View {
                     Chip(title: "Try again", systemImage: "arrow.clockwise") {
                         navigation.retry()
                     }
+                    .accessibilityHint("Tries the reroute again from your current position.")
                 }
             }
             Spacer(minLength: 0)
@@ -84,7 +89,9 @@ struct NavigationScreen: View {
             RoundedRectangle(cornerRadius: Theme.rMD).strokeBorder(Theme.danger, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
-        .accessibilityElement(children: .combine)
+        // A container, not one merged element: combining children would fold the chip
+        // into the card's label and leave the driver with no focusable control.
+        .accessibilityElement(children: .contain)
     }
 
     private var instructionCard: some View {

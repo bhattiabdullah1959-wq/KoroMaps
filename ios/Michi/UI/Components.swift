@@ -108,8 +108,11 @@ struct Chip: View {
         Button(action: action) {
             HStack(spacing: Theme.s2) {
                 if let systemImage {
+                    // Decoration: the title already names the action, and a symbol
+                    // announced on its own turns one button into two stops.
                     Image(systemName: systemImage)
                         .font(.system(size: 14, weight: .semibold))
+                        .accessibilityHidden(true)
                 }
                 Text(title).font(Typography.label)
             }
@@ -121,6 +124,7 @@ struct Chip: View {
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 }
 

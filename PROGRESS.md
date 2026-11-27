@@ -8,22 +8,30 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   model, 78-row feature matrix, complaint analysis.
   Artifacts: `replica/recon.md`, `replica/features.csv`, `replica/complaints.md`, `replica/skipped.md`.
 - Stage 2 `replica-architect`: version lock with sources, stack table, 16-table PostGIS schema,
-  41 API routes mapped to recon flows, 7 background jobs, "parts that bite", 9-milestone build
-  order, risks, 4 open decisions.
+  41 API routes mapped to recon flows, 7 background jobs, "parts that bite", M0–M8 build order,
+  risks, decisions resolved.
   Artifacts: `replica/architecture.md`, `replica/schema.sql`.
+- Stage 3 `replica-design`: `DESIGN.md` (direction, palette, type, spacing, radius, icons, motion,
+  ten anti-patterns), tokens as JSON + CSS, component specs, and a rendered primitives specimen
+  reviewed twice in the cloud browser at 390 and 430 px.
+  Artifacts: `DESIGN.md`, `replica/design/tokens.json`, `replica/design/contrast.py`,
+  `replica/design/components.md`, `replica/design/shots/`, `client/src/styles/tokens.css`,
+  `client/public/design/index.html`.
 
 ## Next
 
-- Stage 3 `replica-design` (awaiting "continue" and answers to the four decisions in
-  `architecture.md` §8): design tokens, type scale, component specs with states, WCAG contrast
-  checks, driving-UI layout rules.
-- Then `replica-build`, `replica-backend`, `replica-test`, `replica-diff`, `replica-entrepreneur`,
-  `replica-brand`. `replica-launch` and `replica-deploy` are skipped, logged in `replica/skipped.md`.
+- Stage 4 `replica-build`: app shell and the M1 vertical slice (search → route → navigate →
+  speedometer), then M2 report loop. Every screen gets a Playwright screenshot, a critique against
+  `DESIGN.md`, a fix, and a before/after.
+- Then `replica-backend`, `replica-test`, `replica-diff`, `replica-entrepreneur`, `replica-brand`.
+  `replica-launch` and `replica-deploy` are skipped, logged in `replica/skipped.md`.
 
 ## Broken
 
-- Nothing yet. No runnable code. The schema has not been applied to a live Postgres yet; it will
-  be validated at M0.
+- Playwright's local Chromium cannot run in this VM: `libglib-2.0.so.0` and 18 other shared
+  libraries are missing and there is no root (`no new privileges`). Screenshots use the chat's
+  cloud browser instead. On the user's machine, `npx playwright install --with-deps chromium` fixes it.
+- Nothing else. The schema has not been applied to a live Postgres; that happens at M0.
 
 ## Decisions
 
@@ -33,14 +41,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   accounts are `skip` by design.
 - Feature priorities use must / should / could / skip in `replica/features.csv`; `clone` column
   starts at `no` and is filled in during the build and diff stages.
-- Size judged XL as briefed; build order rescoped into four L-sized slices in `replica/recon.md`,
-  now expressed as milestones M0–M8.
+- Size judged XL; build order rescoped into milestones M0–M8 in `replica/architecture.md`.
 - No secrets in the repo. `.env` git-ignored, `.env.example` holds variable names only.
-- Providers: Valhalla (MIT) for routing on server and phone via valhalla-mobile; Photon over a
-  Nominatim DB for geocoding; PMTiles + MapLibre for the map; FastAPI + PostGIS for the API.
-  GraphHopper, Organic Maps and CoMaps were evaluated and rejected, with reasons recorded.
-- Access control is enforced in the data layer, not with RLS, because there is no multi-tenant
-  user model. Every device-owned table cascades from `devices`.
-- Privacy is encoded in columns: reports rounded to ~100 m, no device column on speed samples,
-  trip geometry null unless history is enabled, reports anonymised after 30 days.
+- Providers: Valhalla 3.9.3 (MIT) server and phone (valhalla-mobile 0.6.6); Photon 1.3.0 over a
+  Nominatim 5.3.3 database; PMTiles + MapLibre GL JS 6.19.0; FastAPI 0.162.2 + PostGIS 3.6 on
+  PostgreSQL 18. GraphHopper, Organic Maps and CoMaps evaluated and rejected, reasons recorded.
+- Valhalla is built from source at tag 3.9.3, commit `5c7f918e61306521d79cc4496d40c19c5305fa4b`,
+  with a `VALHALLA_IMAGE` override.
+- PostGIS stays at 3.6 for v1.
+- Victoria: police reports on by default, README warning, per-region switch.
+- Cameras import with `licence_status = 'unverified'` until the licence is confirmed; verified rows
+  require licence and source URL.
+- Access control in the data layer, not RLS; every device-owned table cascades from `devices`.
+- Privacy in columns: reports rounded to ~100 m, no device column on speed samples, trip geometry
+  null unless history is enabled, reports anonymised after 30 days.
 - No accounts, no email, no cookies, no third-party origin at runtime.
+- Visual: dark-only, near-black asphalt surfaces, lane-paint yellow as the single accent, Barlow
+  Semi Condensed for driving text, IBM Plex Sans for everything else. Both OFL, bundled locally
+  in `client/public/fonts/`. No gradients, no glow, no shadows on panels, no emoji, no motion
+  while the vehicle is moving.
+- Contrast is a token gate: `python3 replica/design/contrast.py replica/design/tokens.json` must
+  exit 0. Currently 22 pairs, 0 failing AA.

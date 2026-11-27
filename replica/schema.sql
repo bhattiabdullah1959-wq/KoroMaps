@@ -157,7 +157,9 @@ create table cameras (
   road_segment_id  bigint references road_segments(id) on delete set null,
   source           text not null,          -- 'vic-approved-mobile', 'vic-fixed', 'osm', 'crowd'
   source_url       text,
-  licence          text not null,          -- 'CC BY 4.0', 'ODbL-1.0', 'crowd'
+  licence          text,                   -- 'CC BY 4.0', 'ODbL-1.0', 'crowd'; null until verified
+  licence_status   text not null default 'unverified'
+                     check (licence_status in ('verified', 'unverified')),
   source_updated_at date,
   active           boolean not null default true,
   created_at       timestamptz not null default now(),
@@ -166,8 +168,12 @@ create table cameras (
     (kind <> 'average_speed' and geom is not null and section_geom is null)
     or (kind = 'average_speed' and section_geom is not null)
   ),
-  constraint camera_has_provenance check (source_url is not null or source = 'crowd')
+  constraint camera_has_provenance check (source_url is not null or source = 'crowd' or licence_status = 'unverified'),
+  constraint camera_licence_verified check (licence_status = 'unverified' or licence is not null)
 );
+
+comment on column cameras.licence_status is
+  'Rows imported before the Victorian licence is confirmed stay unverified and are labelled as such in the app; verified rows need licence + source_url.';
 
 create index cameras_geom on cameras using gist (geom) where active;
 create index cameras_section_geom on cameras using gist (section_geom) where active;

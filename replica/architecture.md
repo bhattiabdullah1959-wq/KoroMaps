@@ -293,16 +293,19 @@ school-zone tests, airplane-mode test, KIRA on/off test, Playwright screenshots 
    update cadence before import, and the app must never imply coverage. If the licence forbids
    redistribution, the importer ships the URL and the operator fetches at build time.
 
-## 8. Decisions I need you to confirm at review
+## 8. Decisions (resolved 2026-11-27)
 
-1. **Valhalla build path.** Build from source at 3.9.3 (pinned, ~30 min first build) or use the
-   gis-ops image pinned by digest (faster, third-party trust)?
-2. **PostGIS 3.6 vs 3.7.** 3.6 is verified published and stable; 3.7 exists but drops
-   `address_standardizer` and `postgis_tiger_geocoder` and needs a dump/restore to move later.
-   Staying on 3.6 for v1 is my recommendation.
-3. **Police reports for `au-vic`.** Default on (legal in Victoria, unlike e.g. France) with a
-   README warning, or default off until you flip it?
-4. **Victoria camera licence.** Confirm you want me to record the licence and fail the import if
-   it is missing, rather than guessing CC BY 4.0.
+1. **Valhalla build path** — build from source at tag `3.9.3`, which exists in the official repo at
+   commit `5c7f918e61306521d79cc4496d40c19c5305fa4b` (verified via the tags API; the REST
+   `/releases/latest` endpoint still answers 3.9.0 from 2026-09-19, so the tag is the authority).
+   `VALHALLA_IMAGE` overrides the build for anyone who prefers a prebuilt image. If 3.9.3 ever
+   disappears, take the newest stable tag on `valhalla/valhalla` and record the substitution here.
+2. **PostGIS** — stay on `postgis/postgis:18-3.6` for v1. Revisit 3.7 only with a planned
+   dump/restore, because it drops `address_standardizer` and `postgis_tiger_geocoder`.
+3. **Police reports** — on by default for `au-vic`, with a README warning and a per-region switch.
+   Regions where camera-warning apps are banned ship with it off.
+4. **Camera licence** — cameras import even when the licence is unconfirmed, but they carry
+   `licence_status = 'unverified'` and are labelled as unverified in the app. A verified row
+   requires both `licence` and `source_url` (CHECK constraint).
 
-Next step after your review: `/replica-design`.
+Next step: `/replica-design`.

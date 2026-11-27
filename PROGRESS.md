@@ -54,8 +54,11 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   `SHA256.hex(of:)` — a type that does not exist, in pack import and pack verify — became
   `Digest.sha256Hex(of:)`; the engine now gets a config file per pack instead of the library's
   default name, which every instance shares while `RouterStore` can hold two engines; the generated
-  `Info.plist` is excluded from the target's sources so it cannot be copied into the bundle twice;
-  `import UIKit` added to `MapView` for `UIColor`. Confirmed against valhalla-mobile 0.6.6 sources:
+  `Info.plist` exclusion was added, then removed on review: XcodeGen never adds an `Info.plist` to a
+  build phase, so it was dead config; `import UIKit` added to `MapView` for `UIColor`. The fonts and
+  the launch colour are now declared rather than inferred: `Michi/Fonts` is pinned to the resources
+  phase and `Assets.xcassets` carries `LaunchBackground` (#0B0E0F, the ground colour). Confirmed
+  against valhalla-mobile 0.6.6 sources:
   `ValhallaConfig(tileExtractTar:)`, `Valhalla(_:configName:)`, `route(rawRequest:)`; against
   MapLibre 7 headers: `attributionButtonPosition`, `logoView`, `setCenter(_:zoomLevel:animated:)`.
 
@@ -79,12 +82,12 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   will surface fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
   The pre-build review below fixed what reading can prove wrong; it cannot prove the rest compiles.
 - The schema has not been applied to a live Postgres; that happens at M0.
-- iOS: `UILaunchScreen` names the colour `LaunchBackground`, but the tree has no `Assets.xcassets`,
-  so launch falls back to a plain background in a dark app. Not a build failure; add the colourset
-  with the asset catalog.
-- iOS: the five TTFs in `Michi/Fonts` are expected to reach Copy Bundle Resources (XcodeGen sends
-  unrecognised file types there), which `UIAppFonts` needs. If a font is missing from the bundle,
-  iOS silently substitutes the system font rather than failing. Check Build Phases on the first build.
+- iOS: `Assets.xcassets` has no `AppIcon` set, so the first build should warn that no set matched
+  `ASSETCATALOG_COMPILER_APPICON_NAME`. Sideloading does not need an app icon; the warning is
+  expected, not a fault.
+- iOS: `INFOPLIST_KEY_UIStatusBarStyle` in `project.yml` does nothing, because that family of build
+  settings only feeds a plist Xcode generates itself and this target supplies its own via `info:`.
+  The status bar follows the app's colour scheme instead. Harmless, but the setting is misleading.
 - iOS: `import ValhallaConfigModels` is the library's own documented usage, but that module is a
   dependency of valhalla-mobile rather than a product of it. If the first build reports "no such
   module", add `valhalla-openapi-models-swift` to `project.yml` and depend on its

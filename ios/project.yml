@@ -35,12 +35,18 @@ targets:
     type: application
     platform: iOS
     sources:
+      # The fonts are declared on their own so their build phase is explicit rather
+      # than guessed from the extension: `UIAppFonts` needs them in Copy Bundle
+      # Resources, and a font that is not in the bundle is substituted silently.
+      # Excluded from the sweep below so they are not listed twice — a resource in two
+      # places fails the build with "Multiple commands produce".
+      # The generated Info.plist needs no exclusion: XcodeGen never adds an Info.plist
+      # to any build phase, whatever its buildPhase setting.
       - path: Michi
-        # XcodeGen writes the Info.plist below on generate; keep it out of the
-        # Resources phase so it cannot be copied twice ("Multiple commands produce
-        # .../Info.plist").
         excludes:
-          - Info.plist
+          - "Fonts/**"
+      - path: Michi/Fonts
+        buildPhase: resources
     dependencies:
       - package: ValhallaMobile
         product: Valhalla

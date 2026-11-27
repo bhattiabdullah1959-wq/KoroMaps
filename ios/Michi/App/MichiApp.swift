@@ -7,6 +7,7 @@ struct MichiApp: App {
     @StateObject private var settings = SettingsStore()
     @StateObject private var location = LocationService()
     @StateObject private var navigation = NavigationSession()
+    @StateObject private var routers = RouterStore()
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -17,6 +18,7 @@ struct MichiApp: App {
                 .environmentObject(settings)
                 .environmentObject(location)
                 .environmentObject(navigation)
+                .environmentObject(routers)
                 .preferredColorScheme(.dark)
         }
         .onChange(of: scenePhase) { phase in

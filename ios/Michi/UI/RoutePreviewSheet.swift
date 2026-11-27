@@ -6,6 +6,9 @@ import SwiftUI
 /// The route is computed on-device from the active pack. When there is no pack, no
 /// permission or no engine, the sheet says which of those it is and offers the one
 /// action that fixes it — it never shows a spinner that will not resolve.
+///
+/// The engine comes from `RouterStore`, so planning and driving share one instance per
+/// pack instead of mapping the tiles twice.
 struct RoutePreviewSheet: View {
 
     let destination: CLLocationCoordinate2D
@@ -16,6 +19,7 @@ struct RoutePreviewSheet: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var navigation: NavigationSession
+    @EnvironmentObject private var routers: RouterStore
 
     @State private var route: Route?
     @State private var isLoading = true
@@ -58,7 +62,7 @@ struct RoutePreviewSheet: View {
             }
         }
         .padding(Theme.s4)
-        .task { await plan() }
+        .task { plan() }
     }
 
     private var header: some View {
@@ -130,19 +134,27 @@ struct RoutePreviewSheet: View {
     }
 
     private func start(_ route: Route) {
-        let origin = location.location?.coordinate ?? route.shape.first
-        guard origin != nil, let pack = activePack else { return }
-        guard let router = try? ValhallaRouter(tilesTar: pack.tilesURL) else {
-            error = "The pack's tiles could not be opened. Re-import it in Settings → Region packs."
-            return
+        guard let pack = activePack else { return }
+        // `plan` already built this engine, so the lookup returns at once. It is still
+        // a lookup rather than a held reference: a pack deleted between planning and
+        // tapping Start fails with a message instead of starting a trip with no engine.
+        routers.router(for: pack) { result in
+            switch result {
+            case .success(let router):
+                navigation.configure(router: router, voiceEnabled: settings.settings.voiceEnabled)
+                navigation.start(route: route)
+                location.beginNavigation()
+                dismiss()
+            case .failure(let failure):
+                error = "The pack's tiles could not be opened. Re-import it in Settings → Region packs."
+                Diagnostics.shared.log("Trip: engine unavailable at Start — \(failure.localizedDescription)")
+            }
         }
-        navigation.configure(router: router, voiceEnabled: settings.settings.voiceEnabled)
-        navigation.start(route: route)
-        location.beginNavigation()
-        dismiss()
     }
 
-    private func plan() async {
+    /// Checks everything that can stop a route before asking the engine, so the sheet
+    /// shows a specific reason rather than an empty failure.
+    private func plan() {
         guard let pack = activePack else {
             isLoading = false
             error = "No region pack is active. Import one in Settings → Region packs."
@@ -161,21 +173,24 @@ struct RoutePreviewSheet: View {
             return
         }
 
-        // Building the engine maps the tile extract, which takes a moment on first use.
-        do {
-            let router = try ValhallaRouter(tilesTar: pack.tilesURL)
-            router.route(from: origin, to: destination) { result in
-                isLoading = false
-                switch result {
-                case .success(let route):
-                    self.route = route
-                case .failure(let failure):
-                    self.error = failure.localizedDescription
+        // The first build maps the pack's tile extract and takes a moment, so it runs
+        // off the main thread; the sheet keeps its spinner until the route arrives.
+        routers.router(for: pack) { result in
+            switch result {
+            case .success(let router):
+                router.route(from: origin, to: destination) { outcome in
+                    isLoading = false
+                    switch outcome {
+                    case .success(let route):
+                        self.route = route
+                    case .failure(let failure):
+                        self.error = failure.localizedDescription
+                    }
                 }
+            case .failure(let failure):
+                isLoading = false
+                error = failure.localizedDescription
             }
-        } catch {
-            isLoading = false
-            self.error = error.localizedDescription
         }
     }
 }

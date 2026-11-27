@@ -216,9 +216,11 @@ struct SettingsScreen: View {
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
-                Link("openstreetmap.org/copyright", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.accent)
+                if let copyright = URL(string: "https://www.openstreetmap.org/copyright") {
+                    Link("openstreetmap.org/copyright", destination: copyright)
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.accent)
+                }
             }
             .padding(Theme.s4)
             .background(Theme.surface)

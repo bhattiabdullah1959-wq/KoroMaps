@@ -12,6 +12,7 @@ struct PacksScreen: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var packs: PackStore
     @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var routers: RouterStore
 
     @State private var isImporting = false
     @State private var pendingDelete: InstalledPack?
@@ -57,6 +58,10 @@ struct PacksScreen: View {
                 case .success(let url):
                     do {
                         let pack = try packs.importPack(from: url)
+                        // A replacement pack can reuse an id: drop any engine still
+                        // holding the previous copy's tiles before it is used.
+                        routers.forget(pack.id)
+                        PackStyle.forget(pack.id)
                         settings.settings.activePackID = pack.id
                         message = ("“\(pack.manifest.name)” is installed (\(pack.sizeText)) and is now the active pack.", .success)
                     } catch {
@@ -156,6 +161,8 @@ struct PacksScreen: View {
 
     private func delete(_ pack: InstalledPack) {
         do {
+            routers.forget(pack.id)
+            PackStyle.forget(pack.id)
             try packs.delete(pack)
             if settings.settings.activePackID == pack.id {
                 settings.settings.activePackID = packs.packs.first?.id

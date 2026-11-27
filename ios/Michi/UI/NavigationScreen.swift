@@ -9,11 +9,16 @@ struct NavigationScreen: View {
     @EnvironmentObject private var navigation: NavigationSession
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var packs: PackStore
+
+    private var activePack: InstalledPack? { settings.activePack(in: packs.packs) }
 
     var body: some View {
         ZStack(alignment: .top) {
             MapView(
-                styleURL: nil,
+                // The pack's own basemap, the same one the map screen shows. Resolved
+                // once per pack by `PackStyle`, so this is a lookup, not disk work.
+                styleURL: activePack.flatMap { PackStyle.styleURL(for: $0) } ?? PackStyle.fallbackStyleURL(),
                 route: navigation.route,
                 isNavigating: true,
                 onLongPress: { _ in }

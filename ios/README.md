@@ -173,7 +173,7 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 |---|---|
 | `Michi/App/` | entry point, the map-or-driving switch |
 | `Michi/Design/Theme.swift` | tokens ported from `client/src/styles/tokens.css` |
-| `Michi/Routing/` | Valhalla wrapper, request/response JSON, polyline |
+| `Michi/Routing/` | Valhalla wrapper, one engine per pack, request/response JSON, polyline |
 | `Michi/Navigation/` | location, session state machine, route geometry |
 | `Michi/Packs/` | pack manifest, store, checksums, style resolution |
 | `Michi/UI/` | map, planned route sheet, driving screen, settings, packs, diagnostics |

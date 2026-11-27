@@ -126,6 +126,12 @@ final class NavigationSession: ObservableObject {
         nextStep = nil
         destination = nil
         speedKPH = 0
+        distanceToManeuver = 0
+        remainingDistance = 0
+        remainingTime = 0
+        progress = 0
+        offRoute = false
+        offRouteFixes = 0
         Diagnostics.shared.log("Trip stopped: \(reason)")
     }
 
@@ -156,20 +162,21 @@ final class NavigationSession: ObservableObject {
         advanceStepIfNeeded(forShapeIndex: nearest.index)
 
         if let step {
-            let stepStart = geometry.cumulative[min(step.beginShapeIndex, geometry.cumulative.count - 1)]
-            distanceToManeuver = max(0, stepStart - along)
+            let index = max(0, min(step.beginShapeIndex, geometry.cumulative.count - 1))
+            distanceToManeuver = max(0, geometry.cumulative[index] - along)
         }
         remainingDistance = max(0, geometry.length - along)
 
-        if route != nil, route!.durationSeconds > 0, geometry.length > 0 {
-            remainingTime = route!.durationSeconds * (remainingDistance / geometry.length)
+        if let route, route.durationSeconds > 0, geometry.length > 0 {
+            remainingTime = route.durationSeconds * (remainingDistance / geometry.length)
         }
 
         if let step, let next = nextStep {
             announceApproach(step: step, next: next)
         }
 
-        if remainingDistance < 25 || stepIndex >= (route?.steps.count ?? 1) - 1 && distanceToManeuver < 40 {
+        let onLastStep = stepIndex >= (route?.steps.count ?? 1) - 1
+        if remainingDistance < 25 || (onLastStep && distanceToManeuver < 40) {
             status = .arrived
             guide.announce("You have arrived.", id: "arrived")
             Diagnostics.shared.log("Arrived: \(Format.distance(remainingDistance)) from the destination")

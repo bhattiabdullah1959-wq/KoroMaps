@@ -22,7 +22,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   the screen locked, spoken guidance, off-route rerouting, speed sign, pack import/verify/export/
   delete, build-expiry countdown, diagnostics log. Plus the macOS unsigned-IPA workflow and the
   sideloading and airplane-mode test guides.
-  Artifacts: `ios/` (23 Swift files, `project.yml`, docs), `.github/workflows/ios-ipa.yml`.
+  Artifacts: `ios/` (24 Swift files, `project.yml`, docs), `.github/workflows/ios-ipa.yml`.
+- Phase 3 iOS review pass. The driving screen draws the active pack's basemap: it was asking
+  MapLibre for a nil style, which is its networked demo style, so guidance ran over server tiles
+  or nothing. `RouterStore` builds one Valhalla engine per pack, off the main thread, shared by the
+  preview sheet and the session instead of mapping the tiles twice. `MapView` keeps the last route
+  and camera intent and reapplies both when a style finishes loading, reuses an existing source and
+  layer instead of adding duplicates, and no longer resets zoom on every redraw. Two force-unwraps
+  removed, step index clamped. Still uncompiled — see Broken.
 - Phase 3 pre-build gate: iOS on-device routing report, written for approval before any iOS code.
   Decision: Valhalla via `Rallista/valhalla-mobile` 0.6.6 (MIT, 21.39 MiB XCFramework, iOS 16.4+),
   with MapLibre Native iOS; the Organic Maps/CoMaps core is rejected as an app, not a library.
@@ -95,5 +102,7 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - iOS requests no paid-only capability: no push, no CarPlay, no App Groups, no iCloud. Background
   location (`UIBackgroundModes: location`) is what keeps navigation alive, and it is available to a
   free personal team.
+- One Valhalla engine per process: built lazily per pack on a serial background queue, shared by
+  route planning and mid-trip rerouting, and dropped when the pack is deleted or replaced.
 - Contrast is a token gate: `python3 replica/design/contrast.py replica/design/tokens.json` must
   exit 0. Currently 22 pairs, 0 failing AA.

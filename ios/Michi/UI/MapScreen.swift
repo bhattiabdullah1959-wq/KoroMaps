@@ -32,7 +32,7 @@ struct MapScreen: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             MapView(
-                styleURL: activePack.flatMap { PackStyle.styleURL(for: $0) },
+                styleURL: activePack.flatMap { PackStyle.styleURL(for: $0) } ?? PackStyle.fallbackStyleURL(),
                 route: navigation.route,
                 isNavigating: false,
                 onLongPress: { coordinate in

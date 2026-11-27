@@ -90,6 +90,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.michi.ios
         TARGETED_DEVICE_FAMILY: "1"
+        # Named explicitly rather than relying on the preset: without it actool is never
+        # asked for an icon, so the app installs with the blank default and says nothing.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SUPPORTS_MACCATALYST: NO
         # The unsigned-IPA workflow builds with signing disabled; a local build
         # fills DEVELOPMENT_TEAM from the environment (see README.md).

@@ -59,7 +59,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   the launch colour are now declared rather than inferred: `Michi/Fonts` is pinned to the resources
   phase, `Assets.xcassets` carries `LaunchBackground` (#0B0E0F, the ground colour), and
   `UIStatusBarStyle` moved out of the inert `INFOPLIST_KEY_` build setting into the plist, where it
-  lights the status bar over that launch colour. Confirmed against valhalla-mobile 0.6.6 sources:
+  lights the status bar over that launch colour. `AppIcon.appiconset` holds one 1024 icon (charcoal
+  ground, amber switchback route, drawn flat and opaque, cropped so iOS's own mask has no baked
+  corners to fight), and the target names `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon` explicitly so
+  actool cannot skip it. Confirmed against valhalla-mobile 0.6.6 sources:
   `ValhallaConfig(tileExtractTar:)`, `Valhalla(_:configName:)`, `route(rawRequest:)`; against
   MapLibre 7 headers: `attributionButtonPosition`, `logoView`, `setCenter(_:zoomLevel:animated:)`.
 
@@ -83,9 +86,6 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   will surface fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
   The pre-build review below fixed what reading can prove wrong; it cannot prove the rest compiles.
 - The schema has not been applied to a live Postgres; that happens at M0.
-- iOS: `Assets.xcassets` has no `AppIcon` set, so the first build should warn that no set matched
-  `ASSETCATALOG_COMPILER_APPICON_NAME`. Sideloading does not need an app icon; the warning is
-  expected, not a fault.
 - iOS: `import ValhallaConfigModels` is the library's own documented usage, but that module is a
   dependency of valhalla-mobile rather than a product of it. If the first build reports "no such
   module", add `valhalla-openapi-models-swift` to `project.yml` and depend on its

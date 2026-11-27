@@ -56,7 +56,9 @@ jobs:
           python ios/tools/make-app-icon.py --self-test
 
   unsigned-ipa:
-    # Tags and manual runs only: a push to main runs the cheap icon job above instead.
+    # Tags and manual runs only. The asset gate lives in asset-check and this job waits for
+    # it rather than repeating it, so a stale icon fails before a Mac is ever booked.
+    needs: asset-check
     if: "github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')"
     # macos-15 is arm64 with Xcode 16; pin the Xcode if the project needs a specific one.
     runs-on: macos-15
@@ -65,19 +67,6 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
-
-      # A stale or hand-edited icon, or a launch colour that no longer matches Theme.bg,
-      # still compiles and still installs; it just ships the wrong look. The script is the
-      # source of truth, so this runs before the expensive steps rather than after them.
-      - name: Set up Python for the asset check
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Check the app icon and launch colour match their sources
-        run: |
-          python -m pip install --quiet --disable-pip-version-check pillow
-          python ios/tools/make-app-icon.py --check
 
       - name: Show toolchain
         run: |

@@ -57,8 +57,10 @@ jobs:
 
       # Nothing else reads the job graph, so nothing else would notice the archive job
       # dropping needs: or growing a second copy of the check.
-      - name: Check the workflow keeps one asset gate
-        run: python ios/tools/check-workflow.py
+      - name: Check the workflow keeps one asset gate, and prove the check's rules
+        run: |
+          python ios/tools/check-workflow.py
+          python ios/tools/check-workflow.py --self-test
 
   unsigned-ipa:
     # Tags and manual runs only. The asset gate lives in asset-check and this job waits for

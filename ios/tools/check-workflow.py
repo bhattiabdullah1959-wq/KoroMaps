@@ -21,6 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO / ".github" / "workflows" / "ios-ipa.yml"
 TOOL = "make-app-icon.py"
+GUARD = "check-workflow.py"
 ASSET_JOB = "asset-check"
 ARCHIVE_JOB = "unsigned-ipa"
 
@@ -74,6 +75,16 @@ def problems(workflow: dict, path: Path) -> list[str]:
     for flag in ("--check", "--self-test"):
         if not runs_tool_with(asset, flag):
             found.append(f"{ASSET_JOB} never runs the tool with {flag}, so that rule is unguarded")
+    # This script's own invocation is part of the gate it guards: delete the line and the
+    # workflow goes unchecked while every test of the other rules still passes.
+    guard_lines = [line.strip() for line in run_lines(asset) if GUARD in line]
+    if not any(line.endswith("--self-test") for line in guard_lines):
+        found.append(
+            f"{ASSET_JOB} never runs {GUARD} --self-test, so the cases that prove this check "
+            "could be deleted without anything noticing"
+        )
+    if not any(not line.endswith("--self-test") for line in guard_lines):
+        found.append(f"{ASSET_JOB} never runs {GUARD} itself, so the workflow would go unchecked")
     if runs(archive, TOOL):
         found.append(
             f"{ARCHIVE_JOB} runs {TOOL} itself; the gate lives in {ASSET_JOB} only, and a second "
@@ -143,6 +154,22 @@ def self_test() -> list[str]:
     def drop_tag_guard(jobs: dict) -> None:
         jobs[ARCHIVE_JOB]["if"] = "always()"
 
+    def drop_guard_self_test(jobs: dict) -> None:
+        for step in jobs[ASSET_JOB]["steps"]:
+            run = str(step.get("run", ""))
+            step["run"] = run.replace(f"python ios/tools/{GUARD} --self-test", "").rstrip()
+
+    def drop_guard_run(jobs: dict) -> None:
+        """Remove the bare check, keeping the --self-test line."""
+        for step in jobs[ASSET_JOB]["steps"]:
+            run = str(step.get("run", ""))
+            kept = [
+                line
+                for line in run.splitlines()
+                if not (f"ios/tools/{GUARD}" in line and "--self-test" not in line)
+            ]
+            step["run"] = "\n".join(kept)
+
     def case(name: str, expected: str | None, change=None) -> None:
         spec = copy.deepcopy(base) if change is None else broken(change)
         found = problems(spec, WORKFLOW)
@@ -169,6 +196,17 @@ def self_test() -> list[str]:
         "dropped --self-test fails",
         f"{ASSET_JOB} never runs the tool with --self-test, so that rule is unguarded",
         drop_self_test,
+    )
+    case(
+        "dropped the guard's --self-test fails",
+        f"{ASSET_JOB} never runs {GUARD} --self-test, so the cases that prove this check "
+        "could be deleted without anything noticing",
+        drop_guard_self_test,
+    )
+    case(
+        "dropped the bare guard run fails",
+        f"{ASSET_JOB} never runs {GUARD} itself, so the workflow would go unchecked",
+        drop_guard_run,
     )
     case(
         "conditional gate fails",

@@ -65,10 +65,14 @@ struct PacksScreen: View {
                         settings.settings.activePackID = pack.id
                         message = ("“\(pack.manifest.name)” is installed (\(pack.sizeText)) and is now the active pack.", .success)
                     } catch {
-                        message = (error.localizedDescription, .danger)
+                        Diagnostics.shared.log("Pack: import failed — \(error.localizedDescription)")
+                        message = (PackError.message(for: error, action: .importing), .danger)
                     }
                 case .failure(let error):
-                    message = (error.localizedDescription, .danger)
+                    // Files could not hand over the folder at all, which is not a pack
+                    // problem: nothing was read, so there is nothing to verify.
+                    Diagnostics.shared.log("Pack: picker failed — \(error.localizedDescription)")
+                    message = ("Files did not hand Michi that folder. Try picking it again.", .danger)
                 }
             }
             .confirmationDialog(
@@ -143,11 +147,16 @@ struct PacksScreen: View {
                         settings.settings.activePackID = pack.id
                     }
                     .buttonStyle(MichiButtonStyle(role: .secondary))
+                    // With more than one pack, every row offers the same three buttons:
+                    // the pack's name is the only thing that tells them apart.
+                    .accessibilityLabel("Use \(pack.manifest.name) for routing")
                 }
                 Button("Export") { export(pack) }
                     .buttonStyle(MichiButtonStyle(role: .secondary))
+                    .accessibilityLabel("Export \(pack.manifest.name)")
                 Button("Delete") { pendingDelete = pack }
                     .buttonStyle(MichiButtonStyle(role: .ghost))
+                    .accessibilityLabel("Delete \(pack.manifest.name)")
             }
         }
         .padding(Theme.s4)
@@ -169,7 +178,8 @@ struct PacksScreen: View {
             }
             message = ("“\(pack.manifest.name)” was deleted from this phone.", .info)
         } catch {
-            message = (error.localizedDescription, .danger)
+            Diagnostics.shared.log("Pack: delete failed — \(error.localizedDescription)")
+            message = (PackError.message(for: error, action: .deleting), .danger)
         }
     }
 
@@ -178,7 +188,8 @@ struct PacksScreen: View {
             let url = try packs.export(pack)
             message = ("Exported to Files → On My iPhone → Michi → Michi Export → \(url.lastPathComponent).", .success)
         } catch {
-            message = (error.localizedDescription, .danger)
+            Diagnostics.shared.log("Pack: export failed — \(error.localizedDescription)")
+            message = (PackError.message(for: error, action: .exporting), .danger)
         }
     }
 }

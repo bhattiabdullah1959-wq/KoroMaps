@@ -70,6 +70,44 @@ enum PackError: LocalizedError {
     }
 }
 
+extension PackError {
+
+    /// Where the failure happened, which decides what the person can do next.
+    enum Action {
+        case importing
+        case exporting
+        case deleting
+    }
+
+    /// The sentence the packs screen shows. Whatever the file system said stays in the
+    /// diagnostics log, where it is useful and nobody has to hear it read aloud.
+    var message: String {
+        switch self {
+        case .noManifest:
+            return "That folder has no pack.json, so Michi cannot tell what is in it. Import the pack folder exactly as it was built."
+        case .missingFile(let name):
+            return "The pack is missing \(name). Import the folder exactly as it was built."
+        case .checksumFailed(let name):
+            return "\(name) does not match the checksum in pack.json, so Michi did not install it. Build or copy the pack again."
+        case .copyFailed:
+            return "Michi could not copy the pack into its own storage. Check that this phone has free space, then try again."
+        }
+    }
+
+    /// Entry point for anything the screen catches, including errors that are not ours.
+    static func message(for error: Error, action: Action) -> String {
+        if let packError = error as? PackError { return packError.message }
+        switch action {
+        case .importing:
+            return "Michi could not import that folder. Check it is an unpacked pack folder with a pack.json in it, and that this phone has free space."
+        case .exporting:
+            return "Michi could not export the pack to Files. Check that this phone has free space, then try again."
+        case .deleting:
+            return "Michi could not delete the pack. Try again, and restart Michi if it keeps failing."
+        }
+    }
+}
+
 /// Region packs on disk: install, verify, list, delete, export.
 ///
 /// Everything lives in `Application Support/Michi/packs/<id>/`, outside the app

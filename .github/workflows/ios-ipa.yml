@@ -128,7 +128,7 @@ jobs:
           rm -rf build/Payload/Michi.app/_CodeSignature
           cd build
           zip -qry "Michi-$(date +%Y%m%d)-unsigned.ipa" Payload
-          ls -lh *.ipa
+          ls -lh ./*.ipa
 
       - name: Upload the IPA
         uses: actions/upload-artifact@v4

@@ -39,6 +39,11 @@ THEME = REPO / "ios/Michi/Design/Theme.swift"
 DEFAULT_OUT = REPO / "ios/Michi/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
 CATALOG_JSON = DEFAULT_OUT.parent / "Contents.json"
 PROJECT_SPEC = REPO / "ios/project.yml"
+# YAML allows the value to be quoted and commented, so match the setting rather than its
+# spelling: AppIcon, "AppIcon", 'AppIcon' and `AppIcon  # why` all set the same thing.
+APPICON_SETTING = re.compile(
+    r"^\s*ASSETCATALOG_COMPILER_APPICON_NAME:\s*[\"']?AppIcon[\"']?\s*(?:#.*)?$", re.MULTILINE
+)
 
 
 def theme_colour(name: str, fallback: tuple[int, int, int]) -> tuple[int, int, int]:
@@ -195,7 +200,7 @@ def check(icon: Image.Image) -> list[str]:
 
     if not PROJECT_SPEC.exists():
         problems.append(f"missing: {shown(PROJECT_SPEC)}")
-    elif "ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon" not in PROJECT_SPEC.read_text(encoding="utf-8"):
+    elif not APPICON_SETTING.search(PROJECT_SPEC.read_text(encoding="utf-8")):
         problems.append(
             f"{shown(PROJECT_SPEC)} no longer sets ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, so actool is never asked for the set"
         )

@@ -49,10 +49,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check the app icon and launch colour match their sources
+      - name: Check the app icon and launch colour, and prove the check's rules
         run: |
           python -m pip install --quiet --disable-pip-version-check pillow
           python ios/tools/make-app-icon.py --check
+          python ios/tools/make-app-icon.py --self-test
 
   unsigned-ipa:
     # Tags and manual runs only: a push to main runs the cheap icon job above instead.

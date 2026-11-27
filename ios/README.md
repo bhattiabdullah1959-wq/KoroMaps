@@ -1,0 +1,190 @@
+# Michi for iOS
+
+Native SwiftUI client for personal sideloading. It routes **on the device**, with
+Valhalla over the same tiles the server builds, and draws the map from a PMTiles
+basemap in the region pack. No account, no server, no network at runtime.
+
+Read `../replica/ios/routing-report.md` for why this stack, and `SIDELOADING.md` for
+getting it onto a phone with a free Apple ID.
+
+## What works, what does not
+
+Working, in this tree:
+
+- On-device routing (`route` through `valhalla-mobile` 0.6.6), offline, from a pack.
+- Offline basemap through MapLibre Native 7.1.0 reading `pmtiles://file://`.
+- Turn-by-turn with step advancement by shape index, spoken guidance, off-route
+  detection (4 fixes beyond 45 m) and rerouting from the current position.
+- Background navigation: `UIBackgroundModes: location`, screen-locked, with the blue
+  indicator on. No push, no CarPlay — neither is available to a free team.
+- Speed sign, remaining distance and time, arrival detection.
+- Region packs: import, verify (SHA-256), activate, export to Files, delete behind a
+  confirmation. Packs live in Application Support so re-signing keeps them.
+- Build-expiry countdown read from `embedded.mobileprovision`.
+- Diagnostics log of every fix, step change and background transition, shareable.
+
+Not in this tree yet:
+
+- **Text search.** On-device search needs a place index in the pack; the format has a
+  slot for it (`places.json`) but nothing reads it yet. Today you set a destination by
+  long-pressing the map or using Home/Work. The map screen says so instead of showing a
+  search field that cannot answer.
+- Incident reporting, camera/school-zone alerts, KIRA. Those are later phases.
+- Restoring an in-progress trip if iOS kills the app while backgrounded.
+
+## Requirements
+
+| Tool | Version | Why |
+|---|---|---|
+| macOS | 14+ | Xcode needs it |
+| Xcode | 16+ | `deploymentTarget` is iOS 16.4 |
+| XcodeGen | 2.40+ | the project is generated from `project.yml`, never committed |
+| An iPhone | iOS 16.4+ | the Valhalla package declares 16.4 |
+| A free Apple ID | — | signs the build for 7 days (see `SIDELOADING.md`) |
+
+```bash
+brew install xcodegen
+```
+
+## Build locally
+
+```bash
+cd ios
+xcodegen generate                       # writes Michi.xcodeproj
+open Michi.xcodeproj
+```
+
+In Xcode: select the **Michi** target → Signing & Capabilities → Team = your personal
+team, and change the bundle identifier if `app.michi.ios` is taken on your account
+(free teams share a global namespace per Apple ID, so a collision is possible).
+
+Connect the iPhone, enable **Developer Mode** on it (Settings → Privacy & Security →
+Developer Mode → on → restart), and run. First launch on the phone: Settings → General →
+VPN & Device Management → trust your Apple ID.
+
+Command line, same thing without the IDE:
+
+```bash
+cd ios
+xcodegen generate
+xcodebuild -project Michi.xcodeproj -scheme Michi \
+  -destination 'platform=iOS,name=Your iPhone' \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=YOURTEAMID build
+```
+
+An unsigned IPA, for the sideload tools, comes from CI (`.github/workflows/ios-ipa.yml`)
+or from:
+
+```bash
+cd ios && xcodegen generate
+xcodebuild -project Michi.xcodeproj -scheme Michi -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath build/Michi.xcarchive \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive
+mkdir -p build/Payload && cp -R build/Michi.xcarchive/Products/Applications/Michi.app build/Payload/
+(cd build && zip -qry Michi-unsigned.ipa Payload)
+```
+
+## The region pack
+
+A pack is a directory. Nothing in it is iOS-specific — the same directory is what the
+server consumes, which is the point.
+
+```
+au-vic/
+  pack.json          manifest, required
+  tiles.tar          Valhalla tiles, required
+  basemap.pmtiles    vector basemap, optional but the map is blank without it
+  style.json         MapLibre style, optional, should reference {{BASEMAP}}
+  places.json        place index, optional, not read yet
+```
+
+`pack.json`:
+
+```json
+{
+  "id": "au-vic",
+  "name": "Victoria",
+  "builtAt": "2026-11-27T00:00:00Z",
+  "bounds": [140.96, -39.16, 149.98, -33.98],
+  "tiles": "tiles.tar",
+  "basemap": "basemap.pmtiles",
+  "style": "style.json",
+  "places": "places.json",
+  "sha256": {
+    "tiles.tar": "…",
+    "basemap.pmtiles": "…",
+    "style.json": "…"
+  }
+}
+```
+
+`style.json` must write the basemap as the literal token `{{BASEMAP}}` — the app
+replaces it with a `pmtiles://file://` URL at load time, because only the device knows
+where it put the file:
+
+```json
+{ "sources": { "basemap": { "type": "vector", "url": "{{BASEMAP}}" } } }
+```
+
+The pack on disk is never rewritten; the resolved copy goes to
+`Application Support/Michi/engine/`, so the pack's checksum keeps meaning something.
+
+### Building a pack (on a host with Docker)
+
+```bash
+# 1. Valhalla tiles for the extract
+valhalla_build_config --mjolnir-tile-dir /tiles --mjolnir-tile-extract /out/tiles.tar …
+valhalla_build_tiles -c valhalla.json victoria.osm.pbf
+tar -cf tiles.tar -C /tiles .
+
+# 2. Basemap
+tippecanoe -o basemap.pmtiles -Z0 -z14 --no-tile-compression victoria.osm.pbf
+
+# 3. Manifest + checksums
+sha256sum tiles.tar basemap.pmtiles style.json
+```
+
+Copy the folder to the phone (AirDrop to Files, or `xcrun devicectl device copy`), then
+Settings → Region packs → Import a pack folder.
+
+## GitHub Actions cost
+
+`.github/workflows/ios-ipa.yml` runs on `macos-15` and uploads an unsigned IPA.
+
+On a **private** repo, GitHub Free includes $12 of compute a month and a macOS minute
+bills at roughly $0.062, so about **193 macOS minutes — 20-odd builds** of this job at
+~8 minutes each. It is an arm64 runner with a warm-ish Swift package cache; the first
+run is slower.
+
+Fallbacks, in the order I would take them:
+
+1. **Make the repo public.** Standard runners are unmetered on public repos, and there
+   is nothing secret in this workflow — no certificates, no keys.
+2. **A self-hosted Mac runner** (`runs-on: [self-hosted, macOS]`). Free minutes, and if
+   you already have a Mac it is the fastest path.
+3. **Build locally** with the command above. No minutes at all.
+
+What the workflow deliberately does not do: sign. Signing needs a certificate and a
+private key for one Apple ID, and the sideload tool has to re-sign every 7 days anyway.
+
+## Source map
+
+| Path | What it holds |
+|---|---|
+| `Michi/App/` | entry point, the map-or-driving switch |
+| `Michi/Design/Theme.swift` | tokens ported from `client/src/styles/tokens.css` |
+| `Michi/Routing/` | Valhalla wrapper, request/response JSON, polyline |
+| `Michi/Navigation/` | location, session state machine, route geometry |
+| `Michi/Packs/` | pack manifest, store, checksums, style resolution |
+| `Michi/UI/` | map, planned route sheet, driving screen, settings, packs, diagnostics |
+| `Michi/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
+
+## Honest status
+
+This tree was written and reviewed without a Mac: there is no Xcode, no simulator and
+no device in the environment that produced it. **It has not been compiled, and the
+layout has not been seen rendered.** The API surfaces it uses were checked against the
+upstream sources — `valhalla-mobile`'s `Valhalla.swift` and `ValhallaConfig.swift`,
+MapLibre's PMTiles and SwiftUI documentation — but the first `xcodebuild` will almost
+certainly produce a handful of fixable errors, and `TEST-PROTOCOL.md` is the test that
+matters.

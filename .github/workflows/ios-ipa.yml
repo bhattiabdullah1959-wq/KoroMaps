@@ -1,0 +1,107 @@
+name: iOS unsigned IPA
+
+# Produces an unsigned .ipa for sideloading with SideStore, AltStore or Sideloadly.
+#
+# It is unsigned on purpose. Signing needs a certificate tied to one Apple ID, and
+# putting that in CI would mean storing a private key and a password for the sake of a
+# personal build. The sideload tool signs with the user's own Apple ID at install time,
+# which is also what makes the 7-day refresh work.
+#
+# Cost, for a PRIVATE repo: GitHub Free includes $12 of compute a month and a macOS
+# minute bills at about $0.062, so roughly 193 macOS minutes — about 20 builds of this
+# job. Public repos are unmetered on standard runners. See ios/README.md for the
+# fallbacks (public repo, self-hosted Mac runner, or build locally).
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "ios-v*"
+
+jobs:
+  unsigned-ipa:
+    # macos-15 is arm64 with Xcode 16; pin the Xcode if the project needs a specific one.
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      # The two Swift packages are binary XCFrameworks; caching their checkouts turns a
+      # cold 3-4 minute resolve into seconds and cuts the macOS minutes we pay for.
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: ios/build/spm
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Resolve packages
+        working-directory: ios
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project Michi.xcodeproj \
+            -scheme Michi \
+            -clonedSourcePackagesDirPath build/spm
+
+      - name: Archive without signing
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Michi.xcodeproj \
+            -scheme Michi \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Michi.xcarchive \
+            -derivedDataPath build/dd \
+            -clonedSourcePackagesDirPath build/spm \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            | tee build/archive.log
+
+      - name: Package the unsigned IPA
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          APP="build/Michi.xcarchive/Products/Applications/Michi.app"
+          test -d "$APP"
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          # Sideload tools re-sign the whole bundle; any stale signature blocks that.
+          rm -rf build/Payload/Michi.app/_CodeSignature
+          cd build
+          zip -qry "Michi-$(date +%Y%m%d)-unsigned.ipa" Payload
+          ls -lh *.ipa
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: michi-unsigned-ipa
+          path: ios/build/*.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload the build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archive-log
+          path: ios/build/archive.log
+          retention-days: 7

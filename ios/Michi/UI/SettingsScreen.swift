@@ -1,0 +1,228 @@
+import SwiftUI
+
+/// Settings: packs, voice, saved places, and the two facts a sideloaded app owes its
+/// user — when the build expires, and what the log says happened.
+struct SettingsScreen: View {
+
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var packs: PackStore
+    @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var location: LocationService
+
+    @State private var showDiagnostics = false
+    @State private var showPacks = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.s6) {
+                    packsSection
+                    buildSection
+                    guidanceSection
+                    savedPlacesSection
+                    aboutSection
+                }
+                .padding(Theme.s4)
+            }
+            .background(Theme.bg)
+            .scrollContentBackground(.hidden)
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+            .toolbarBackground(Theme.surface, for: .navigationBar)
+            .sheet(isPresented: $showPacks) {
+                PacksScreen().presentationBackground(Theme.bg)
+            }
+            .sheet(isPresented: $showDiagnostics) {
+                DiagnosticsScreen().presentationBackground(Theme.bg)
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private var packsSection: some View {
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            FieldLabel(text: "Region packs")
+            let active = settings.activePack(in: packs.packs)
+            Button {
+                showPacks = true
+            } label: {
+                HStack(spacing: Theme.s3) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(active?.manifest.name ?? "No pack imported")
+                            .font(Typography.body)
+                            .foregroundStyle(active == nil ? Theme.textFaint : Theme.text)
+                        Text(active.map { "\($0.sizeText) on this phone" } ?? "Routing needs a pack")
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.textMuted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.textFaint)
+                }
+                .padding(Theme.s4)
+                .frame(minHeight: Theme.s14)
+                .background(Theme.surface)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var buildSection: some View {
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            FieldLabel(text: "This build")
+            VStack(alignment: .leading, spacing: Theme.s2) {
+                HStack {
+                    Text("Expires")
+                        .font(Typography.body)
+                        .foregroundStyle(Theme.text)
+                    Spacer()
+                    Text(ProvisioningProfile.expirationText())
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.textMuted)
+                }
+                if let days = ProvisioningProfile.daysRemaining() {
+                    Text(
+                        days <= 0
+                            ? "This build has expired. Re-sign it from your computer or SideStore to open it again."
+                            : "A free Apple ID signs this app for 7 days. Re-signing keeps your packs and settings."
+                    )
+                    .font(Typography.caption)
+                    .foregroundStyle(days <= 1 ? Theme.warning : Theme.textFaint)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                Divider().overlay(Theme.border)
+                Button {
+                    showDiagnostics = true
+                } label: {
+                    HStack {
+                        Text("Diagnostics log")
+                            .font(Typography.body)
+                            .foregroundStyle(Theme.text)
+                        Spacer()
+                        Text("\(Diagnostics.shared.fixes) fixes")
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.textMuted)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.textFaint)
+                    }
+                    .frame(minHeight: Theme.target)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(Theme.s4)
+            .background(Theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+        }
+    }
+
+    private var guidanceSection: some View {
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            FieldLabel(text: "Guidance")
+            Toggle(isOn: Binding(
+                get: { settings.settings.voiceEnabled },
+                set: { settings.settings.voiceEnabled = $0 }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Spoken directions")
+                        .font(Typography.body)
+                        .foregroundStyle(Theme.text)
+                    Text("Ducks music while it speaks")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.textMuted)
+                }
+            }
+            .tint(Theme.accent)
+            .padding(Theme.s4)
+            .frame(minHeight: Theme.s14)
+            .background(Theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+        }
+    }
+
+    private var savedPlacesSection: some View {
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            FieldLabel(text: "Saved places")
+            VStack(spacing: 0) {
+                savedRow(title: "Home", place: settings.settings.home) {
+                    settings.settings.home = nil
+                }
+                Divider().overlay(Theme.border)
+                savedRow(title: "Work", place: settings.settings.work) {
+                    settings.settings.work = nil
+                }
+            }
+            .background(Theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+        }
+    }
+
+    private func savedRow(title: String, place: SavedPlace?, clear: @escaping () -> Void) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(Typography.body)
+                    .foregroundStyle(Theme.text)
+                Text(place.map { String(format: "%.5f, %.5f", $0.latitude, $0.longitude) } ?? "Not set")
+                    .font(Typography.caption)
+                    .foregroundStyle(place == nil ? Theme.textFaint : Theme.textMuted)
+            }
+            Spacer()
+            if place != nil {
+                Button("Remove", action: clear)
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.danger)
+                    .frame(minHeight: Theme.target)
+            } else {
+                Button("Set here") {
+                    guard let here = location.location?.coordinate else { return }
+                    let saved = SavedPlace(
+                        id: title.lowercased(),
+                        name: title,
+                        latitude: here.latitude,
+                        longitude: here.longitude
+                    )
+                    if title == "Home" { settings.settings.home = saved } else { settings.settings.work = saved }
+                }
+                .font(Typography.caption)
+                .foregroundStyle(Theme.accent)
+                .frame(minHeight: Theme.target)
+            }
+        }
+        .padding(.horizontal, Theme.s4)
+        .padding(.vertical, Theme.s2)
+    }
+
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    }
+
+    private var aboutSection: some View {
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            FieldLabel(text: "About")
+            VStack(alignment: .leading, spacing: Theme.s2) {
+                Text("Michi \(appVersion)")
+                    .font(Typography.body)
+                    .foregroundStyle(Theme.text)
+                Text("Map data © OpenStreetMap contributors, available under the Open Database Licence. Routing by Valhalla (MIT). Map rendering by MapLibre (MIT).")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Link("openstreetmap.org/copyright", destination: URL(string: "https://www.openstreetmap.org/copyright")!)
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.accent)
+            }
+            .padding(Theme.s4)
+            .background(Theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+        }
+    }
+}

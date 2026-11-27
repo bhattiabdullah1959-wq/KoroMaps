@@ -1,0 +1,218 @@
+import Foundation
+import CoreLocation
+
+/// A region pack as the server builds it.
+///
+/// The pack is a directory holding Valhalla's tile tarball, an optional PMTiles
+/// basemap with the style that points at it, and an optional place index. Nothing in
+/// it is iOS-specific: the same directory is what a phone, a laptop or the server
+/// consumes.
+struct RegionPackManifest: Codable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let builtAt: String
+    /// [west, south, east, north]
+    let bounds: [Double]
+    let tiles: String
+    let basemap: String?
+    let style: String?
+    let places: String?
+    /// Hex SHA-256 per file name. Optional so a hand-made pack still imports, but
+    /// the importer says plainly when it could not verify.
+    let sha256: [String: String]?
+
+    var boundsRegion: CLLocationCoordinate2D? {
+        guard bounds.count == 4 else { return nil }
+        return CLLocationCoordinate2D(
+            latitude: (bounds[1] + bounds[3]) / 2,
+            longitude: (bounds[0] + bounds[2]) / 2
+        )
+    }
+
+    func contains(_ coordinate: CLLocationCoordinate2D) -> Bool {
+        guard bounds.count == 4 else { return true }
+        return coordinate.longitude >= bounds[0] && coordinate.longitude <= bounds[2]
+            && coordinate.latitude >= bounds[1] && coordinate.latitude <= bounds[3]
+    }
+}
+
+/// A pack on disk, ready to route.
+struct InstalledPack: Identifiable, Hashable {
+    let manifest: RegionPackManifest
+    let directory: URL
+    let bytes: Int64
+    /// False when a required file is missing or a checksum failed.
+    let verified: Bool
+
+    var id: String { manifest.id }
+    var tilesURL: URL { directory.appendingPathComponent(manifest.tiles) }
+    var basemapURL: URL? { manifest.basemap.map { directory.appendingPathComponent($0) } }
+    var styleURL: URL? { manifest.style.map { directory.appendingPathComponent($0) } }
+}
+
+enum PackError: LocalizedError {
+    case noManifest
+    case missingFile(String)
+    case checksumFailed(String)
+    case copyFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .noManifest:
+            return "That folder has no pack.json, so Michi does not know what is in it."
+        case .missingFile(let name):
+            return "The pack is missing \(name)."
+        case .checksumFailed(let name):
+            return "\(name) does not match the checksum in pack.json. The pack was not installed."
+        case .copyFailed(let reason):
+            return "The pack could not be copied into app storage: \(reason)"
+        }
+    }
+}
+
+/// Region packs on disk: install, verify, list, delete, export.
+///
+/// Everything lives in `Application Support/Michi/packs/<id>/`, outside the app
+/// bundle, so a weekly re-sign or an update install keeps it. Deleting is a
+/// deliberate, confirmed action — see `PacksScreen`.
+final class PackStore: ObservableObject {
+
+    @Published private(set) var packs: [InstalledPack] = []
+    @Published private(set) var lastError: String?
+
+    private let fileManager = FileManager.default
+
+    init() {
+        try? AppPaths.ensure()
+        reload()
+    }
+
+    func reload() {
+        var found: [InstalledPack] = []
+        let dirs = (try? fileManager.contentsOfDirectory(
+            at: AppPaths.packs,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+
+        for dir in dirs where (try? dir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+            guard
+                let data = try? Data(contentsOf: dir.appendingPathComponent("pack.json")),
+                let manifest = try? JSONDecoder().decode(RegionPackManifest.self, from: data)
+            else { continue }
+
+            let required = [manifest.tiles] + [manifest.basemap, manifest.style].compactMap { $0 }
+            let present = required.allSatisfy {
+                fileManager.fileExists(atPath: dir.appendingPathComponent($0).path)
+            }
+            found.append(
+                InstalledPack(
+                    manifest: manifest,
+                    directory: dir,
+                    bytes: Self.size(of: dir),
+                    verified: present
+                )
+            )
+        }
+        packs = found.sorted { $0.manifest.name < $1.manifest.name }
+    }
+
+    /// Imports a pack folder picked in Files. The folder is copied, never moved:
+    /// the user keeps their original as a backup.
+    func importPack(from source: URL) throws -> InstalledPack {
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+
+        let manifestURL = source.appendingPathComponent("pack.json")
+        guard let data = try? Data(contentsOf: manifestURL),
+              let manifest = try? JSONDecoder().decode(RegionPackManifest.self, from: data)
+        else { throw PackError.noManifest }
+
+        let required = [manifest.tiles] + [manifest.basemap, manifest.style].compactMap { $0 }
+        for name in required where !fileManager.fileExists(atPath: source.appendingPathComponent(name).path) {
+            throw PackError.missingFile(name)
+        }
+
+        if let checksums = manifest.sha256 {
+            for (name, expected) in checksums {
+                let url = source.appendingPathComponent(name)
+                guard fileManager.fileExists(atPath: url.path) else { throw PackError.missingFile(name) }
+                guard try SHA256.hex(of: url) == expected.lowercased() else {
+                    throw PackError.checksumFailed(name)
+                }
+            }
+        }
+
+        let destination = AppPaths.packs.appendingPathComponent(manifest.id, isDirectory: true)
+        do {
+            if fileManager.fileExists(atPath: destination.path) {
+                try fileManager.removeItem(at: destination)
+            }
+            try fileManager.copyItem(at: source, to: destination)
+        } catch {
+            throw PackError.copyFailed(error.localizedDescription)
+        }
+
+        reload()
+        guard let installed = packs.first(where: { $0.id == manifest.id }) else {
+            throw PackError.copyFailed("the copy did not appear on disk")
+        }
+        return installed
+    }
+
+    /// Copies the active pack to the Files-visible export folder, so it survives a
+    /// full app delete. The only path that can lose packs.
+    func export(_ pack: InstalledPack) throws -> URL {
+        try AppPaths.ensure()
+        let destination = AppPaths.exports.appendingPathComponent(pack.manifest.id, isDirectory: true)
+        if fileManager.fileExists(atPath: destination.path) {
+            try fileManager.removeItem(at: destination)
+        }
+        try fileManager.copyItem(at: pack.directory, to: destination)
+        return destination
+    }
+
+    func delete(_ pack: InstalledPack) throws {
+        try fileManager.removeItem(at: pack.directory)
+        reload()
+    }
+
+    /// Re-hashes every file the manifest lists. Slow on a few hundred MB, so it is a
+    /// button, not a launch check.
+    func verify(_ pack: InstalledPack) -> Bool {
+        guard let checksums = pack.manifest.sha256, !checksums.isEmpty else {
+            return pack.verified
+        }
+        for (name, expected) in checksums {
+            let url = pack.directory.appendingPathComponent(name)
+            guard let actual = try? SHA256.hex(of: url), actual == expected.lowercased() else {
+                return false
+            }
+        }
+        return true
+    }
+
+    private static func size(of directory: URL) -> Int64 {
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: keys,
+            options: [.skipsHiddenFiles]
+        ) else { return 0 }
+
+        var total: Int64 = 0
+        for case let url as URL in enumerator {
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            if values?.isRegularFile == true {
+                total += Int64(values?.fileSize ?? 0)
+            }
+        }
+        return total
+    }
+}
+
+extension InstalledPack {
+    var sizeText: String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+}

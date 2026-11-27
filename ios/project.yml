@@ -1,0 +1,80 @@
+# Michi iOS — XcodeGen spec.
+#
+# The Xcode project is generated, never committed: a .pbxproj is unreadable in a
+# diff and merges badly. `xcodegen generate` writes Michi.xcodeproj from this file.
+# See README.md for the one-time setup.
+
+name: Michi
+options:
+  bundleIdPrefix: app.michi
+  deploymentTarget:
+    iOS: "16.4"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+packages:
+  ValhallaMobile:
+    url: https://github.com/Rallista/valhalla-mobile
+    exactVersion: 0.6.6
+  MapLibre:
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    exactVersion: 7.1.0
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # Free personal team: no capabilities, no entitlements file. Adding one would
+    # fail signing with a free Apple ID; see SIDELOADING.md.
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  Michi:
+    type: application
+    platform: iOS
+    sources:
+      - path: Michi
+    dependencies:
+      - package: ValhallaMobile
+        product: Valhalla
+      - package: MapLibre
+        product: MapLibre
+    info:
+      path: Michi/Info.plist
+      properties:
+        CFBundleDisplayName: Michi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIRequiresFullScreen: true
+        # Navigation must keep running with the screen locked. Available to a
+        # free personal team; CarPlay and push are not, and are not requested.
+        UIBackgroundModes:
+          - location
+          - audio
+        NSLocationWhenInUseUsageDescription: Michi needs your location to show where you are and to guide you on a trip.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Michi keeps guiding you with the screen locked or the app in the background. Location is used only while a trip is active.
+        # Lets region packs and settings be exported to Files and re-imported after
+        # a full reinstall, which is the only case where the app container is lost.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIAppFonts:
+          - BarlowSemiCondensed-Medium.ttf
+          - BarlowSemiCondensed-SemiBold.ttf
+          - IBMPlexSans-Regular.ttf
+          - IBMPlexSans-Medium.ttf
+          - IBMPlexSans-SemiBold.ttf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.michi.ios
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
+        # The unsigned-IPA workflow builds with signing disabled; a local build
+        # fills DEVELOPMENT_TEAM from the environment (see README.md).
+        DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)

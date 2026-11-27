@@ -1,0 +1,134 @@
+import SwiftUI
+
+/// Driving mode. Everything here is sized to be read in a glance and hit with a thumb:
+/// one instruction at a time, the next turn underneath it, the speed on a sign.
+///
+/// No animation runs while the vehicle is moving. State changes are instant.
+struct NavigationScreen: View {
+
+    @EnvironmentObject private var navigation: NavigationSession
+    @EnvironmentObject private var location: LocationService
+    @EnvironmentObject private var settings: SettingsStore
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            MapView(
+                styleURL: nil,
+                route: navigation.route,
+                isNavigating: true,
+                onLongPress: { _ in }
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: Theme.s3) {
+                instructionCard
+                Spacer(minLength: 0)
+                bottomBar
+            }
+            .padding(.horizontal, Theme.s4)
+            .padding(.top, Theme.s2)
+            .padding(.bottom, Theme.s4)
+        }
+        .background(Theme.bg)
+        .preferredColorScheme(.dark)
+        .statusBarHidden(false)
+    }
+
+    // MARK: Instruction
+
+    private var instructionCard: some View {
+        HStack(alignment: .top, spacing: Theme.s3) {
+            Image(systemName: currentSymbol)
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(Theme.onAccent)
+                .frame(width: 56, height: 56)
+                .background(Theme.accent)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.rSM))
+
+            VStack(alignment: .leading, spacing: 0) {
+                if case .arrived = navigation.status {
+                    Text("Arrived")
+                        .font(Typography.turn)
+                        .foregroundStyle(Theme.text)
+                    Text("You are at the destination.")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.textMuted)
+                } else {
+                    Text(distanceText)
+                        .font(Typography.display(34))
+                        .foregroundStyle(Theme.text)
+                    Text(navigation.step?.instruction ?? "Follow the route")
+                        .font(Typography.turn)
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                    if let next = navigation.nextStep {
+                        Text("Then \(next.instruction.lowercased())")
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.textMuted)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Theme.s3)
+        .background(Theme.surface)
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.rMD).strokeBorder(Theme.border, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+    }
+
+    private var currentSymbol: String {
+        if case .arrived = navigation.status { return "flag.checkered" }
+        return navigation.step?.kind.symbol ?? "arrow.up"
+    }
+
+    private var distanceText: String {
+        if case .rerouting = navigation.status { return "Rerouting" }
+        let metres = navigation.distanceToManeuver
+        if metres < 30 { return "Now" }
+        return Format.distance(metres)
+    }
+
+    // MARK: Bottom
+
+    private var bottomBar: some View {
+        HStack(alignment: .bottom, spacing: Theme.s3) {
+            SpeedDisc(kph: navigation.speedKPH)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(Format.distance(navigation.remainingDistance)) · \(Format.duration(navigation.remainingTime))")
+                    .font(Typography.label)
+                    .foregroundStyle(Theme.text)
+                Text("Arrive \(Format.arrival(Date().addingTimeInterval(navigation.remainingTime)))")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.textMuted)
+                if navigation.offRoute {
+                    Text("Off route — finding a way back")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.warning)
+                }
+            }
+            .padding(Theme.s3)
+            .background(Theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.rSM))
+
+            Spacer(minLength: 0)
+
+            Button {
+                location.endNavigation()
+                navigation.stop()
+            } label: {
+                Text("End")
+                    .font(Typography.sans(15, weight: .semibold))
+                    .foregroundStyle(Theme.dangerInk)
+                    .frame(minWidth: 72, minHeight: Theme.s14)
+                    .background(Theme.danger)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.rSM))
+            }
+            .accessibilityLabel("End trip")
+        }
+    }
+}

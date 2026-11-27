@@ -1,0 +1,221 @@
+import CoreLocation
+import SwiftUI
+import UIKit
+
+/// The screen the app opens on: the map, and nothing that is not needed to leave.
+///
+/// There is no search field yet, and pretending otherwise would be worse than saying
+/// so: on-device search needs the pack's place index, and this screen shows exactly
+/// what the pack can do — saved places, a long-press destination, and a clear notice
+/// when something is missing.
+struct MapScreen: View {
+
+    @EnvironmentObject private var packs: PackStore
+    @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var location: LocationService
+    @EnvironmentObject private var navigation: NavigationSession
+
+    @State private var destination: Destination?
+    @State private var showSettings = false
+    @State private var showPacks = false
+    @State private var routeError: String?
+
+    struct Destination: Identifiable {
+        let id = UUID()
+        let coordinate: CLLocationCoordinate2D
+    }
+
+    private var activePack: InstalledPack? {
+        settings.activePack(in: packs.packs)
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            MapView(
+                styleURL: activePack.flatMap { PackStyle.styleURL(for: $0) },
+                route: navigation.route,
+                isNavigating: false,
+                onLongPress: { coordinate in
+                    destination = Destination(coordinate: coordinate)
+                }
+            )
+            .ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                topBar
+                Spacer(minLength: 0)
+                notices
+                bottomBar
+            }
+            .padding(.horizontal, Theme.s4)
+            .padding(.top, Theme.s2)
+            .padding(.bottom, Theme.s3)
+        }
+        .background(Theme.bg)
+        .sheet(item: $destination) { destination in
+            RoutePreviewSheet(
+                destination: destination.coordinate,
+                title: savedName(for: destination.coordinate)
+            )
+            .presentationDetents([.medium, .large])
+            .presentationBackground(Theme.surface)
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsScreen()
+                .presentationBackground(Theme.bg)
+        }
+        .sheet(isPresented: $showPacks) {
+            PacksScreen()
+                .presentationBackground(Theme.bg)
+        }
+        .task { location.requestPermission() }
+    }
+
+    // MARK: Top
+
+    private var topBar: some View {
+        HStack(spacing: Theme.s2) {
+            HStack(spacing: Theme.s2) {
+                Image(systemName: "map")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.textMuted)
+                Text(activePack?.manifest.name ?? "No region pack")
+                    .font(Typography.label)
+                    .foregroundStyle(activePack == nil ? Theme.textFaint : Theme.text)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, Theme.s3)
+            .frame(minHeight: Theme.target)
+            .background(Theme.surface)
+            .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1))
+            .clipShape(Capsule())
+            .onTapGesture { showPacks = true }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Region pack, \(activePack?.manifest.name ?? "none")")
+
+            Spacer(minLength: 0)
+
+            Button {
+                showSettings = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: Theme.target, height: Theme.target)
+                    .background(Theme.surface)
+                    .overlay(Circle().strokeBorder(Theme.border, lineWidth: 1))
+                    .clipShape(Circle())
+            }
+            .accessibilityLabel("Settings")
+        }
+    }
+
+    // MARK: Notices
+
+    @ViewBuilder
+    private var notices: some View {
+        VStack(spacing: Theme.s2) {
+            if location.isDenied {
+                Notice(
+                    level: .danger,
+                    title: "Location is off",
+                    message: "Michi cannot guide you without location. Turn it on for Michi in iOS Settings, then come back.",
+                    actionTitle: "Open settings",
+                    action: { openSystemSettings() }
+                )
+            } else if !location.hasPermission {
+                Notice(
+                    level: .warning,
+                    title: "Allow location",
+                    message: "Michi needs your location while a trip is active, including with the screen locked.",
+                    actionTitle: "Allow",
+                    action: { location.requestPermission() }
+                )
+            }
+
+            if packs.packs.isEmpty {
+                Notice(
+                    level: .warning,
+                    title: "No region pack",
+                    message: "Routing and the basemap come from a pack on this phone. Import one to start planning trips offline.",
+                    actionTitle: "Import",
+                    action: { showPacks = true }
+                )
+            }
+
+            if let routeError {
+                Notice(level: .danger, title: "Could not route", message: routeError)
+            }
+        }
+        .padding(.bottom, Theme.s3)
+    }
+
+    // MARK: Bottom
+
+    private var bottomBar: some View {
+        VStack(spacing: Theme.s2) {
+            HStack(spacing: Theme.s2) {
+                savedChip(title: "Home", place: settings.settings.home, symbol: "house")
+                savedChip(title: "Work", place: settings.settings.work, symbol: "briefcase")
+                Spacer(minLength: 0)
+                Button {
+                    location.startUpdates()
+                } label: {
+                    Image(systemName: "location.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(width: Theme.target, height: Theme.target)
+                        .background(Theme.accent)
+                        .clipShape(Circle())
+                }
+                .accessibilityLabel("Centre on me")
+            }
+
+            if settings.settings.home == nil || settings.settings.work == nil {
+                Text("Long-press the map to set a destination, or save it as Home or Work.")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(Theme.s3)
+                    .background(Theme.surface.opacity(0.92))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.rSM))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func savedChip(title: String, place: SavedPlace?, symbol: String) -> some View {
+        if let place {
+            Chip(title: place.name, systemImage: symbol) {
+                destination = Destination(coordinate: place.coordinate)
+            }
+        } else {
+            Chip(title: "Set \(title)", systemImage: "plus") {
+                if let here = location.location?.coordinate {
+                    let saved = SavedPlace(
+                        id: title.lowercased(),
+                        name: title,
+                        latitude: here.latitude,
+                        longitude: here.longitude
+                    )
+                    if title == "Home" { settings.settings.home = saved } else { settings.settings.work = saved }
+                } else {
+                    routeError = "Michi does not have a fix yet, so it cannot save \(title) here. Move somewhere with a view of the sky and try again."
+                }
+            }
+        }
+    }
+
+    private func savedName(for coordinate: CLLocationCoordinate2D) -> String? {
+        let candidates = [settings.settings.home, settings.settings.work].compactMap { $0 }
+        return candidates.first {
+            CLLocation(latitude: $0.latitude, longitude: $0.longitude)
+                .distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)) < 40
+        }?.name
+    }
+
+    private func openSystemSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+    }
+}

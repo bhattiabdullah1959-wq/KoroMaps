@@ -1,0 +1,177 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Region packs: what is installed, which one routes, and how to remove one without
+/// losing it by accident.
+///
+/// Deleting a pack is the only action in this app that destroys downloaded data, so it
+/// is the only action with a confirmation that names the pack, its size, and the fact
+/// that it can be re-imported.
+struct PacksScreen: View {
+
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var packs: PackStore
+    @EnvironmentObject private var settings: SettingsStore
+
+    @State private var isImporting = false
+    @State private var pendingDelete: InstalledPack?
+    @State private var message: (text: String, level: Notice.Level)?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.s4) {
+                    if packs.packs.isEmpty {
+                        emptyState
+                    } else {
+                        ForEach(packs.packs) { pack in
+                            row(pack)
+                        }
+                    }
+
+                    if let message {
+                        Notice(level: message.level, title: message.level == .danger ? "Not done" : "Done", message: message.text)
+                    }
+
+                    Button("Import a pack folder") { isImporting = true }
+                        .buttonStyle(MichiButtonStyle(role: .secondary))
+
+                    Text("Packs live in app storage, not in the app itself, so re-signing or updating Michi keeps them. Export one to Files before deleting the app: that is the only thing that removes them.")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.textFaint)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(Theme.s4)
+            }
+            .background(Theme.bg)
+            .scrollContentBackground(.hidden)
+            .navigationTitle("Region packs")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }.foregroundStyle(Theme.accent)
+                }
+            }
+            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.folder]) { result in
+                switch result {
+                case .success(let url):
+                    do {
+                        let pack = try packs.importPack(from: url)
+                        settings.settings.activePackID = pack.id
+                        message = ("“\(pack.manifest.name)” is installed (\(pack.sizeText)) and is now the active pack.", .success)
+                    } catch {
+                        message = (error.localizedDescription, .danger)
+                    }
+                case .failure(let error):
+                    message = (error.localizedDescription, .danger)
+                }
+            }
+            .confirmationDialog(
+                "Delete \(pendingDelete?.manifest.name ?? "pack")?",
+                isPresented: Binding(
+                    get: { pendingDelete != nil },
+                    set: { if !$0 { pendingDelete = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Delete \(pendingDelete?.sizeText ?? "")", role: .destructive) {
+                    if let pack = pendingDelete { delete(pack) }
+                    pendingDelete = nil
+                }
+                Button("Keep it", role: .cancel) { pendingDelete = nil }
+            } message: {
+                Text("This removes the tiles and basemap from this phone. You can import the pack again later; nothing is deleted from your computer.")
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            Text("No packs yet")
+                .font(Typography.title)
+                .foregroundStyle(Theme.text)
+            Text("A pack is a folder with pack.json, the Valhalla tiles, and optionally a basemap and a place index. Import one from Files, or from the folder the build script writes.")
+                .font(Typography.caption)
+                .foregroundStyle(Theme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Theme.s4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+    }
+
+    private func row(_ pack: InstalledPack) -> some View {
+        let isActive = settings.activePack(in: packs.packs)?.id == pack.id
+        return VStack(alignment: .leading, spacing: Theme.s3) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(pack.manifest.name)
+                        .font(Typography.body)
+                        .foregroundStyle(Theme.text)
+                    Text("\(pack.sizeText) · built \(pack.manifest.builtAt.prefix(10))")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.textMuted)
+                }
+                Spacer()
+                if isActive {
+                    Text("ACTIVE")
+                        .font(Typography.micro)
+                        .foregroundStyle(Theme.onAccent)
+                        .padding(.horizontal, Theme.s2)
+                        .padding(.vertical, 3)
+                        .background(Theme.accent)
+                        .clipShape(Capsule())
+                }
+            }
+
+            if !pack.verified {
+                Text("Files are missing. Re-import this pack.")
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.danger)
+            }
+
+            HStack(spacing: Theme.s2) {
+                if !isActive {
+                    Button("Use for routing") {
+                        settings.settings.activePackID = pack.id
+                    }
+                    .buttonStyle(MichiButtonStyle(role: .secondary))
+                }
+                Button("Export") { export(pack) }
+                    .buttonStyle(MichiButtonStyle(role: .secondary))
+                Button("Delete") { pendingDelete = pack }
+                    .buttonStyle(MichiButtonStyle(role: .ghost))
+            }
+        }
+        .padding(Theme.s4)
+        .background(Theme.surface)
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.rMD)
+                .strokeBorder(isActive ? Theme.borderInput : Theme.border, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+    }
+
+    private func delete(_ pack: InstalledPack) {
+        do {
+            try packs.delete(pack)
+            if settings.settings.activePackID == pack.id {
+                settings.settings.activePackID = packs.packs.first?.id
+            }
+            message = ("“\(pack.manifest.name)” was deleted from this phone.", .info)
+        } catch {
+            message = (error.localizedDescription, .danger)
+        }
+    }
+
+    private func export(_ pack: InstalledPack) {
+        do {
+            let url = try packs.export(pack)
+            message = ("Exported to Files → On My iPhone → Michi → Michi Export → \(url.lastPathComponent).", .success)
+        } catch {
+            message = (error.localizedDescription, .danger)
+        }
+    }
+}

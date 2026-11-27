@@ -1,0 +1,98 @@
+# The test that cannot be faked
+
+Airplane mode on, GPS on, screen locked, app backgrounded, a real drive. This is the
+acceptance test for the whole iOS client: everything else is in service of it.
+
+It cannot be run in the environment that wrote the code — there is no iPhone, no
+simulator and no Mac there. Run it on the phone and keep the diagnostics log.
+
+## 0. Before you drive (5 minutes, at a desk)
+
+1. Install the build and **trust the profile** (see `SIDELOADING.md`).
+2. iOS Settings → Michi → Location → **Always**, and **Precise Location** on.
+3. Open Michi. Allow location when asked.
+4. Settings → Region packs → Import a pack folder with `tiles.tar` and `basemap.pmtiles`.
+   Confirm the row shows the pack size and no "files are missing" warning.
+5. Back on the map: confirm the basemap draws streets, not just asphalt.
+6. Save **Home** and **Work** while you have a fix.
+7. Settings → This build: note the expiry date. If it is within 2 days, re-sign first —
+   do not start a drive on a profile that dies mid-route.
+
+## 1. Plan offline
+
+1. Turn on **Airplane Mode**. Leave **Wi-Fi off**. GPS stays available: airplane mode
+   does not disable it, and Core Location keeps working with no network.
+2. Force-quit Michi, then reopen it with airplane mode still on. This proves nothing
+   was cached from a previous session.
+3. Long-press a point about 8-12 minutes away. The route sheet should show distance,
+   time, arrival and the first turns.
+4. Confirm the route follows real roads on the basemap. If it draws straight lines
+   across the river, the tiles and the basemap are from different builds.
+
+**Pass:** a route appears with no network, in under ~3 seconds (first route includes
+mapping the tile extract; it is slower than the second).
+
+## 2. Drive, screen locked
+
+1. Tap **Start**. Voice should announce the first instruction.
+2. Lock the screen. Put the phone in a mount or a pocket, screen off.
+3. Drive the route for at least 5 minutes, including one turn onto a different road.
+4. Do not touch the phone.
+
+**Pass criteria**
+
+- Voice gives each instruction at the approach distance, screen off throughout.
+- The blue location indicator stays on the status bar (it is visible while locked).
+- No instruction is repeated every fix.
+- On arrival, "You have arrived" is spoken.
+- Battery: note the percentage before and after. A 30-minute drive should cost well
+  under 10%.
+
+## 3. Drive, app backgrounded
+
+1. Start a new trip (still airplane mode).
+2. Press the home indicator to background Michi, then lock the screen.
+3. Drive for 5 minutes.
+
+**Pass:** guidance continues exactly as in step 2. This is the case a WKWebView or a
+Capacitor shell fails, and the reason the client is native.
+
+## 4. Leave the route on purpose
+
+1. Mid-trip, take a turn the route did not ask for.
+2. Keep going for about 200 m.
+
+**Pass:** within a few seconds the app says it is off route, then announces a new
+route from where you are. It must not keep insisting on a U-turn behind you, and it must
+not reroute on a single bad fix (drive under a bridge first to check that).
+
+## 5. What to record
+
+Open Settings → Diagnostics before you end the trip.
+
+| Field | Expected |
+|---|---|
+| Fixes | increasing by roughly 1 per 5 m while moving |
+| Background | seconds that match the locked part of the drive |
+| Log lines | `App backgrounded` followed by `fix N …` lines at a steady cadence |
+| Gaps | no gap longer than ~30 s while the car was moving |
+
+Use the share button to export the log; it is the evidence for any bug report.
+
+## Failure diagnosis
+
+| Symptom | Likely cause | Check |
+|---|---|---|
+| Fixes stop after locking | background mode not active, or permission is "While Using" | iOS Settings → Michi → Location → Always; `UIBackgroundModes` contains `location` |
+| Fixes continue, voice stops | audio session deactivated or the phone is in silent mode with a non-playback route | Settings → Guidance; diagnostics shows `Voice: audio session unavailable` if it failed |
+| Route never appears | pack has no `tiles.tar`, or the point is outside `bounds` | Settings → Region packs, and the pack's `bounds` |
+| Map blank, routing works | pack has no `basemap.pmtiles`, or `style.json` has no `{{BASEMAP}}` token | re-import a complete pack |
+| Reroute never fires | off-route threshold not met (45 m for 4 fixes) | drive further away, not just a lane change |
+| App dies after ~7 days | profile expired | re-sign; see `SIDELOADING.md` |
+
+## Known limitation to confirm, not to fix yet
+
+If iOS terminates a backgrounded app during a long trip, the trip does not resume: the
+session is in memory only. On relaunch the app returns to the map. Preventing that needs
+persisted trip state, and it is not in this build. Note it if you see it, with the
+diagnostics log.

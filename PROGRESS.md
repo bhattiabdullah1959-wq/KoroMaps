@@ -17,6 +17,12 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   against `DESIGN.md`. The map draws a real OSM extract of Melbourne CBD/Southbank (1013 ways,
   ODbL, 2026-11-27) fetched by `scripts/fetch-fixture-osm.py`.
   Artifacts: `client/`, `client/public/fixtures/melbourne.geojson`, `replica/build/shots/`.
+- Phase 3 iOS client, written and awaiting a Mac: native SwiftUI + MapLibre Native 7.1.0 + the
+  approved valhalla-mobile 0.6.6, routing offline from a region pack, background navigation with
+  the screen locked, spoken guidance, off-route rerouting, speed sign, pack import/verify/export/
+  delete, build-expiry countdown, diagnostics log. Plus the macOS unsigned-IPA workflow and the
+  sideloading and airplane-mode test guides.
+  Artifacts: `ios/` (23 Swift files, `project.yml`, docs), `.github/workflows/ios-ipa.yml`.
 - Phase 3 pre-build gate: iOS on-device routing report, written for approval before any iOS code.
   Decision: Valhalla via `Rallista/valhalla-mobile` 0.6.6 (MIT, 21.39 MiB XCFramework, iOS 16.4+),
   with MapLibre Native iOS; the Organic Maps/CoMaps core is rejected as an app, not a library.
@@ -43,6 +49,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   cloud browser instead. On the user's machine, `npx playwright install --with-deps chromium` fixes it.
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
+- The iOS client has never been compiled: this environment has no macOS, no Xcode and no
+  simulator. The APIs it calls were checked against upstream sources, but the first `xcodebuild`
+  will surface fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
 - The schema has not been applied to a live Postgres; that happens at M0.
 
 ## Decisions
@@ -77,5 +86,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   is blank and no error is logged. Symptom to remember, not a workaround.
 - The fixture is handed to MapLibre as an inline FeatureCollection because the app already fetches
   it for search; one download, one snapshot, map and index always agree.
+- iOS is native SwiftUI, not Capacitor: WKWebView is suspended when the screen locks, which is
+  exactly when guidance has to keep running, and valhalla-mobile is a native framework anyway.
+  The PWA stays as the web client.
+- iOS region packs live in `Application Support/Michi/packs/`, never the app bundle, and can be
+  exported to Files, so a weekly re-sign or an update keeps them; deleting the app is the only
+  action that loses them and it is behind a confirmation that names the pack and its size.
+- iOS requests no paid-only capability: no push, no CarPlay, no App Groups, no iCloud. Background
+  location (`UIBackgroundModes: location`) is what keeps navigation alive, and it is available to a
+  free personal team.
 - Contrast is a token gate: `python3 replica/design/contrast.py replica/design/tokens.json` must
   exit 0. Currently 22 pairs, 0 failing AA.

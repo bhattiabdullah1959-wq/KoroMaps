@@ -4,10 +4,10 @@ import UIKit
 
 /// The screen the app opens on: the map, and nothing that is not needed to leave.
 ///
-/// There is no search field yet, and pretending otherwise would be worse than saying
-/// so: on-device search needs the pack's place index, and this screen shows exactly
-/// what the pack can do — saved places, a long-press destination, and a clear notice
-/// when something is missing.
+/// Search, a long-press on the map and Home/Work all end in the same route preview.
+/// Search reads the pack's own place index, so the list is exactly what this phone can
+/// route to offline; a pack without one says so rather than offering a field that
+/// cannot answer.
 struct MapScreen: View {
 
     @EnvironmentObject private var packs: PackStore
@@ -20,10 +20,13 @@ struct MapScreen: View {
     @State private var showPacks = false
     @State private var routeError: String?
     @State private var centre: MapView.CentreRequest?
+    @State private var showSearch = false
 
     struct Destination: Identifiable {
         let id = UUID()
         let coordinate: CLLocationCoordinate2D
+        /// Set when search chose it, so the preview names the place, not the pin.
+        var name: String?
     }
 
     private var activePack: InstalledPack? {
@@ -57,7 +60,7 @@ struct MapScreen: View {
         .sheet(item: $destination) { destination in
             RoutePreviewSheet(
                 destination: destination.coordinate,
-                title: savedName(for: destination.coordinate)
+                title: destination.name ?? savedName(for: destination.coordinate)
             )
             .presentationDetents([.medium, .large])
             .presentationBackground(Theme.surface)
@@ -69,6 +72,13 @@ struct MapScreen: View {
         .sheet(isPresented: $showPacks) {
             PacksScreen()
                 .presentationBackground(Theme.bg)
+        }
+        .sheet(isPresented: $showSearch) {
+            SearchScreen { place in
+                destination = Destination(coordinate: place.coordinate, name: place.name)
+            }
+            .presentationDetents([.large])
+            .presentationBackground(Theme.bg)
         }
         .task { location.requestPermission() }
     }
@@ -96,6 +106,19 @@ struct MapScreen: View {
             .accessibilityLabel("Region pack, \(activePack?.manifest.name ?? "none")")
 
             Spacer(minLength: 0)
+
+            Button {
+                showSearch = true
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: Theme.target, height: Theme.target)
+                    .background(Theme.surface)
+                    .overlay(Circle().strokeBorder(Theme.border, lineWidth: 1))
+                    .clipShape(Circle())
+            }
+            .accessibilityLabel("Search")
 
             Button {
                 showSettings = true
@@ -176,7 +199,7 @@ struct MapScreen: View {
             }
 
             if settings.settings.home == nil || settings.settings.work == nil {
-                Text("Long-press the map to set a destination, or save it as Home or Work.")
+                Text("Search or long-press the map to choose a destination, and save one as Home or Work.")
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textMuted)
                     .frame(maxWidth: .infinity, alignment: .leading)

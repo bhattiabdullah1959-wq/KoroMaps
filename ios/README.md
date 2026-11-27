@@ -20,6 +20,10 @@ Working, in this tree:
 - Background navigation: `UIBackgroundModes: location`, screen-locked, with the blue
   indicator on. No push, no CarPlay — neither is available to a free team.
 - Speed sign, remaining distance and time, arrival detection.
+- Search over the pack's own place index (`places.json`), ranked by where in the name the
+  match starts and then nearest first — the same order as the web client's results. No
+  network and no geocoder, so the list is exactly what the pack can route to offline; a
+  pack without an index says so rather than offering a field that cannot answer.
 - Region packs: import, verify (SHA-256), activate, export to Files, delete behind a
   confirmation. Packs live in Application Support so re-signing keeps them.
 - Build-expiry countdown read from `embedded.mobileprovision`.
@@ -31,10 +35,6 @@ Working, in this tree:
 
 Not in this tree yet:
 
-- **Text search.** On-device search needs a place index in the pack; the format has a
-  slot for it (`places.json`) but nothing reads it yet. Today you set a destination by
-  long-pressing the map or using Home/Work. The map screen says so instead of showing a
-  search field that cannot answer.
 - Incident reporting, camera/school-zone alerts, KIRA. Those are later phases.
 - Restoring an in-progress trip if iOS kills the app while backgrounded.
 
@@ -101,7 +101,7 @@ au-vic/
   tiles.tar          Valhalla tiles, required
   basemap.pmtiles    vector basemap, optional but the map is blank without it
   style.json         MapLibre style, optional, should reference {{BASEMAP}}
-  places.json        place index, optional, not read yet
+  places.json        place index, optional — search is empty without it
 ```
 
 `pack.json`:
@@ -134,6 +134,32 @@ where it put the file:
 
 The pack on disk is never rewritten; the resolved copy goes to
 `Application Support/Michi/engine/`, so the pack's checksum keeps meaning something.
+
+### places.json
+
+The index search reads: one row per named place, at the point the map labels it.
+
+```json
+{
+  "places": [
+    { "id": "246394338", "name": "Swanston Street", "kind": "primary",
+      "latitude": -37.8114, "longitude": 144.9632 }
+  ]
+}
+```
+
+`id`, `name`, `latitude` and `longitude` are required. `address` and `kind` are optional and
+become the row's second line, which is how two places with one name stay distinguishable.
+Unknown keys are ignored, so a pack may carry extra columns. The app decodes the file once,
+off the main thread, and folds each name for case, accents and punctuation — "st kilda"
+finds "St. Kilda Rd".
+
+`scripts/make-place-index.py` writes this shape from an OSM extract, which is how the
+fixture was made:
+
+```bash
+python3 scripts/make-place-index.py client/public/fixtures/melbourne.geojson places.json
+```
 
 ### Building a pack (on a host with Docker)
 
@@ -181,10 +207,11 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 | `Michi/Design/Theme.swift` | tokens ported from `client/src/styles/tokens.css` |
 | `Michi/Routing/` | Valhalla wrapper, one engine per pack, request/response JSON, polyline |
 | `Michi/Navigation/` | location, session state machine, route geometry |
-| `Michi/Packs/` | pack manifest, store, checksums, style resolution |
-| `Michi/UI/` | map, planned route sheet, driving screen, settings, packs, diagnostics |
+| `Michi/Packs/` | pack manifest, store, checksums, style resolution, and the place index search reads |
+| `Michi/UI/` | map, search, planned route sheet, driving screen, settings, packs, diagnostics |
 | `Michi/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
 | `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `Michi/Assets.xcassets`; `--check` fails CI when the PNG is stale or has alpha, when `Contents.json` does not list it, when the target stops naming `ASSETCATALOG_COMPILER_APPICON_NAME`, or when the `LaunchBackground` colourset drifts from `Theme.bg`; `--proof DIR` writes 20/29/40/60 proofs; `--self-test` proves the check's rules on fixtures, including a lossless palette PNG |
+| `../scripts/make-place-index.py` | writes a pack's `places.json` from an OSM extract, so search has something to read before the pack builder exists |
 | `tools/check-workflow.py` | asserts `.github/workflows/ios-ipa.yml` keeps the asset gate in one job and that `unsigned-ipa` declares `needs: asset-check`, so a later edit cannot drop the dependency or quietly re-duplicate the step; `--self-test` proves each of those rules fires |
 
 ## Honest status
@@ -196,3 +223,6 @@ upstream sources — `valhalla-mobile`'s `Valhalla.swift` and `ValhallaConfig.sw
 MapLibre's PMTiles and SwiftUI documentation — but the first `xcodebuild` will almost
 certainly produce a handful of fixable errors, and `TEST-PROTOCOL.md` is the test that
 matters.
+
+Search is the newest and least proven part: `PlaceIndex` and `SearchScreen` have never been
+compiled or run, so the ranking is a written rule rather than an observed one.

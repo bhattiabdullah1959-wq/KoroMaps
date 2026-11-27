@@ -48,6 +48,8 @@ struct InstalledPack: Identifiable, Hashable {
     var tilesURL: URL { directory.appendingPathComponent(manifest.tiles) }
     var basemapURL: URL? { manifest.basemap.map { directory.appendingPathComponent($0) } }
     var styleURL: URL? { manifest.style.map { directory.appendingPathComponent($0) } }
+    /// The place index search reads. Optional: a pack without one still routes.
+    var placesURL: URL? { manifest.places.map { directory.appendingPathComponent($0) } }
 }
 
 enum PackError: LocalizedError {

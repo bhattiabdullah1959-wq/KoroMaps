@@ -1,0 +1,225 @@
+import CoreLocation
+import SwiftUI
+
+/// Find a place in the pack, then plan a route to it.
+///
+/// Results come from the pack's own place index — no network and no geocoder — so the
+/// list is exactly what this phone can route to offline. When a pack has no index, or
+/// the file cannot be read, the screen says which of those it is instead of showing an
+/// empty list for every query.
+struct SearchScreen: View {
+
+    /// Called with the chosen place; the caller decides whether that becomes a
+    /// destination, a Home/Work slot or something else.
+    let onPick: (IndexedPlace) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var packs: PackStore
+    @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var location: LocationService
+
+    private enum LoadState {
+        case loading
+        case ready
+        case unavailable(String)
+        case failed(String)
+    }
+
+    @State private var index: PlaceIndex?
+    @State private var state: LoadState = .loading
+    @State private var query = ""
+    @FocusState private var typing: Bool
+
+    private var activePack: InstalledPack? { settings.activePack(in: packs.packs) }
+    private var origin: CLLocationCoordinate2D? { location.location?.coordinate }
+    private var results: [IndexedPlace] {
+        index?.search(query, near: origin) ?? []
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.s3) {
+            header
+            field
+            content
+            Spacer(minLength: 0)
+        }
+        .padding(Theme.s4)
+        .background(Theme.bg)
+        .task { await load() }
+        .onAppear { typing = true }
+    }
+
+    private var header: some View {
+        HStack(spacing: Theme.s2) {
+            FieldLabel(text: "Search")
+            Spacer(minLength: Theme.s2)
+            Button("Cancel") { dismiss() }
+                .buttonStyle(MichiButtonStyle(role: .ghost))
+                .fixedSize()
+                .accessibilityLabel("Cancel search")
+        }
+    }
+
+    private var field: some View {
+        HStack(spacing: Theme.s2) {
+            // Decoration: the field's own label already says what it is.
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Theme.textFaint)
+                .accessibilityHidden(true)
+
+            TextField("Road, suburb or place", text: $query)
+                .font(Typography.body)
+                .foregroundStyle(Theme.text)
+                .focused($typing)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .submitLabel(.search)
+                .accessibilityLabel("Search this pack")
+
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    typing = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 16))
+                        .foregroundStyle(Theme.textFaint)
+                        .frame(width: Theme.s8, height: Theme.s8)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, Theme.s3)
+        .frame(minHeight: Theme.s14)
+        .background(Theme.surface2)
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.rSM).strokeBorder(Theme.borderInput, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Theme.rSM))
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch state {
+        case .loading:
+            HStack(spacing: Theme.s3) {
+                ProgressView().tint(Theme.accent)
+                Text("Reading \(activePack?.manifest.name ?? "the pack")…")
+                    .font(Typography.body)
+                    .foregroundStyle(Theme.textMuted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+        case .unavailable(let message):
+            Notice(level: .warning, title: "No search in this pack", message: message)
+
+        case .failed(let message):
+            Notice(level: .danger, title: "Search unavailable", message: message)
+
+        case .ready:
+            resultsList
+        }
+    }
+
+    @ViewBuilder
+    private var resultsList: some View {
+        let total = index?.count ?? 0
+        if query.trimmingCharacters(in: .whitespacesAndNewlines).count < PlaceIndex.minimumQuery {
+            Text("Type at least two letters. Search covers the \(total) named places in this pack.")
+                .font(Typography.caption)
+                .foregroundStyle(Theme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if results.isEmpty {
+            Text(
+                "Nothing called “\(query)” in this pack. If it is just outside the region it is not in "
+                + "the index; long-press the map instead."
+            )
+            .font(Typography.caption)
+            .foregroundStyle(Theme.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(results) { place in
+                        row(place)
+                    }
+                }
+            }
+        }
+    }
+
+    private func row(_ place: IndexedPlace) -> some View {
+        Button {
+            typing = false
+            onPick(place)
+            dismiss()
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.s3) {
+                Image(systemName: "mappin")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(place.name)
+                        .font(Typography.sans(16, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    Text(place.subtitle)
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.textFaint)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: Theme.s2)
+
+                if let origin {
+                    Text(Format.distance(PlaceIndex.metres(from: origin, to: place.coordinate)))
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.textMuted)
+                }
+            }
+            .padding(.vertical, Theme.s3)
+            .frame(minHeight: Theme.target)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // One stop per result: the name, which place it is, and how far are one answer.
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Reads the active pack's index off the main thread. A whole region is a few
+    /// hundred thousand rows, and the sheet has to open at once either way.
+    private func load() async {
+        guard let pack = activePack else {
+            state = .unavailable(
+                "No region pack is active, so there is nothing to search. Import one in Settings → Region packs."
+            )
+            return
+        }
+        guard let url = pack.placesURL else {
+            state = .unavailable(
+                "“\(pack.manifest.name)” has no place index, so Michi cannot search it. "
+                + "Long-press the map to set a destination instead."
+            )
+            return
+        }
+
+        let packID = pack.id
+        do {
+            let loaded = try await Task.detached(priority: .userInitiated) {
+                try PlaceIndex.load(from: url, packID: packID)
+            }.value
+            index = loaded
+            state = .ready
+            Diagnostics.shared.log("Search: \(loaded.count) places from \(packID)")
+        } catch {
+            state = .failed(
+                "Michi could not read the place index in “\(pack.manifest.name)”. Re-import the pack."
+            )
+            Diagnostics.shared.log("Search: index unreadable — \(error.localizedDescription)")
+        }
+    }
+}

@@ -86,6 +86,17 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   skip it. Confirmed against valhalla-mobile 0.6.6 sources:
   `ValhallaConfig(tileExtractTar:)`, `Valhalla(_:configName:)`, `route(rawRequest:)`; against
   MapLibre 7 headers: `attributionButtonPosition`, `logoView`, `setCenter(_:zoomLevel:animated:)`.
+- Phase 3 iOS search. The pack's `places.json` is read at last: `PlaceIndex` folds each name
+  once at load (case, accents, punctuation), ranks matches by where in the name they start,
+  then nearest, then alphabetical — the order the web client uses — and shows at most eight.
+  `SearchScreen` replaces the old "there is no search field" note with a real field: it says
+  when the pack has no index or the file will not read, only searches from two letters, and
+  hands the picked place to the existing route preview, which now shows the place's name
+  instead of a coordinate. `scripts/make-place-index.py` writes the format from an OSM
+  extract (80 named places from the committed Melbourne fixture), so search has something
+  real to read before the pack builder exists.
+  Artifacts: `ios/Michi/Packs/PlaceIndex.swift`, `ios/Michi/UI/SearchScreen.swift`,
+  `scripts/make-place-index.py`.
 
 ## Next
 
@@ -106,6 +117,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   simulator. The APIs it calls were checked against upstream sources, but the first `xcodebuild`
   will surface fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
   The pre-build review below fixed what reading can prove wrong; it cannot prove the rest compiles.
+- iOS search has never run. `PlaceIndex`'s folding and ranking and `SearchScreen`'s load path
+  are written and reviewed only; the producer script does run, and its output matches the
+  shape `IndexedPlace` decodes.
 - The schema has not been applied to a live Postgres; that happens at M0.
 - iOS: `import ValhallaConfigModels` is the library's own documented usage, but that module is a
   dependency of valhalla-mobile rather than a product of it. If the first build reports "no such

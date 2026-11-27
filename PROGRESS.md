@@ -11,6 +11,12 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   41 API routes mapped to recon flows, 7 background jobs, "parts that bite", M0–M8 build order,
   risks, decisions resolved.
   Artifacts: `replica/architecture.md`, `replica/schema.sql`.
+- Stage 4 `replica-build` (in progress): client scaffolded on pinned versions (Vite 8.3.8, React
+  19.3.1, MapLibre GL JS 6.19.0, pmtiles 4.5.0, `npm install` done, `npm run build` passes).
+  M1 vertical slice started: S01 map and S02 search, both reviewed in the cloud browser at 390 px
+  against `DESIGN.md`. The map draws a real OSM extract of Melbourne CBD/Southbank (1013 ways,
+  ODbL, 2026-11-27) fetched by `scripts/fetch-fixture-osm.py`.
+  Artifacts: `client/`, `client/public/fixtures/melbourne.geojson`, `replica/build/shots/`.
 - Stage 3 `replica-design`: `DESIGN.md` (direction, palette, type, spacing, radius, icons, motion,
   ten anti-patterns), tokens as JSON + CSS, component specs, and a rendered primitives specimen
   reviewed twice in the cloud browser at 390 and 430 px.
@@ -31,7 +37,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - Playwright's local Chromium cannot run in this VM: `libglib-2.0.so.0` and 18 other shared
   libraries are missing and there is no root (`no new privileges`). Screenshots use the chat's
   cloud browser instead. On the user's machine, `npx playwright install --with-deps chromium` fixes it.
-- Nothing else. The schema has not been applied to a live Postgres; that happens at M0.
+- No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
+  run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
+- The schema has not been applied to a live Postgres; that happens at M0.
 
 ## Decisions
 
@@ -60,5 +68,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   Semi Condensed for driving text, IBM Plex Sans for everything else. Both OFL, bundled locally
   in `client/public/fonts/`. No gradients, no glow, no shadows on panels, no emoji, no motion
   while the vehicle is moving.
+- MapLibre GL JS must be excluded from Vite dependency pre-bundling (`optimizeDeps.exclude`). If it
+  is pre-bundled, its parser worker never starts: the style loads, no source ever resolves, the map
+  is blank and no error is logged. Symptom to remember, not a workaround.
+- The fixture is handed to MapLibre as an inline FeatureCollection because the app already fetches
+  it for search; one download, one snapshot, map and index always agree.
 - Contrast is a token gate: `python3 replica/design/contrast.py replica/design/tokens.json` must
   exit 0. Currently 22 pairs, 0 failing AA.

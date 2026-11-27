@@ -51,9 +51,14 @@ jobs:
 
       - name: Check the app icon and launch colour, and prove the check's rules
         run: |
-          python -m pip install --quiet --disable-pip-version-check pillow
+          python -m pip install --quiet --disable-pip-version-check pillow pyyaml
           python ios/tools/make-app-icon.py --check
           python ios/tools/make-app-icon.py --self-test
+
+      # Nothing else reads the job graph, so nothing else would notice the archive job
+      # dropping needs: or growing a second copy of the check.
+      - name: Check the workflow keeps one asset gate
+        run: python ios/tools/check-workflow.py
 
   unsigned-ipa:
     # Tags and manual runs only. The asset gate lives in asset-check and this job waits for

@@ -74,7 +74,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   `ubuntu-latest` job runs that same check on pull requests and on pushes to `main` touching `ios/`
   — the macOS archive job stays on tags and manual runs — so a hand-edit that skips a pull request
   still fails fast, and that job also runs the tool's `--self-test`, so the opacity and palette rules
-  are enforced on every run rather than demonstrated by hand. The launch colour is checked the same way: the `LaunchBackground` colourset must
+  are enforced on every run rather than demonstrated by hand. `ios/tools/check-workflow.py` reads
+  the job graph and fails the build if `unsigned-ipa` stops declaring `needs: asset-check`,
+  re-runs the tool, or loses its tags-or-manual guard.
+  The launch colour is checked the same way: the `LaunchBackground` colourset must
   still equal `Theme.bg` and the plist must still name it, because a colourset nothing points at
   launches in the wrong colour as quietly as a stale icon ships blank. The
   switchback it replaces was checked at those sizes and failed at 20 px — two bends and two dots

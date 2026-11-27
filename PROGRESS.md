@@ -57,8 +57,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   `Info.plist` exclusion was added, then removed on review: XcodeGen never adds an `Info.plist` to a
   build phase, so it was dead config; `import UIKit` added to `MapView` for `UIColor`. The fonts and
   the launch colour are now declared rather than inferred: `Michi/Fonts` is pinned to the resources
-  phase and `Assets.xcassets` carries `LaunchBackground` (#0B0E0F, the ground colour). Confirmed
-  against valhalla-mobile 0.6.6 sources:
+  phase, `Assets.xcassets` carries `LaunchBackground` (#0B0E0F, the ground colour), and
+  `UIStatusBarStyle` moved out of the inert `INFOPLIST_KEY_` build setting into the plist, where it
+  lights the status bar over that launch colour. Confirmed against valhalla-mobile 0.6.6 sources:
   `ValhallaConfig(tileExtractTar:)`, `Valhalla(_:configName:)`, `route(rawRequest:)`; against
   MapLibre 7 headers: `attributionButtonPosition`, `logoView`, `setCenter(_:zoomLevel:animated:)`.
 
@@ -85,9 +86,6 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - iOS: `Assets.xcassets` has no `AppIcon` set, so the first build should warn that no set matched
   `ASSETCATALOG_COMPILER_APPICON_NAME`. Sideloading does not need an app icon; the warning is
   expected, not a fault.
-- iOS: `INFOPLIST_KEY_UIStatusBarStyle` in `project.yml` does nothing, because that family of build
-  settings only feeds a plist Xcode generates itself and this target supplies its own via `info:`.
-  The status bar follows the app's colour scheme instead. Harmless, but the setting is misleading.
 - iOS: `import ValhallaConfigModels` is the library's own documented usage, but that module is a
   dependency of valhalla-mobile rather than a product of it. If the first build reports "no such
   module", add `valhalla-openapi-models-swift` to `project.yml` and depend on its

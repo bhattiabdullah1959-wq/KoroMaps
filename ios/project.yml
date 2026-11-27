@@ -60,6 +60,12 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # Set here, not as INFOPLIST_KEY_UIStatusBarStyle: that family of build settings
+        # only feeds a plist Xcode generates itself, and this target supplies its own
+        # via `info:` below, so the build setting never applied. With view-controller
+        # based appearance left on (the default) this is the style the launch screen
+        # uses: light text over LaunchBackground, which is near-black.
+        UIStatusBarStyle: UIStatusBarStyleLightContent
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UIRequiresFullScreen: true
@@ -85,7 +91,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.michi.ios
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
-        INFOPLIST_KEY_UIStatusBarStyle: UIStatusBarStyleLightContent
         # The unsigned-IPA workflow builds with signing disabled; a local build
         # fills DEVELOPMENT_TEAM from the environment (see README.md).
         DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)

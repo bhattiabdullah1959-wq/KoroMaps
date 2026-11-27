@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""Draw Michi's app icon from the design tokens in Theme.swift.
+
+The mark is drawn, not rendered as a picture. It has to survive 20 px, where a
+switchback's two bends and two dots collapsed into one smear, and a drawn shape
+is deterministic: same tokens and geometry in, same pixels out, every run.
+
+    python3 ios/tools/make-app-icon.py                 # write the asset catalog PNG
+    python3 ios/tools/make-app-icon.py --check         # exit 1 if the committed PNG is stale
+    python3 ios/tools/make-app-icon.py --proof BUILD   # also write 20/29/40/60 proofs to BUILD/
+
+Requires Pillow (python3 -m pip install pillow, or run it from a venv).
+
+Geometry is expressed in 1024-unit icon space, drawn at 4x and reduced with
+Lanczos, so every size iOS derives from the 1024 stays clean. Colours are read
+from Theme.swift rather than copied, so the icon follows the palette.
+
+Nothing may sit in the four corner squares iOS masks off: every run checks which
+ink pixels fall outside the corner radius and warns if the geometry drifts.
+
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+try:
+    from PIL import Image, ImageChops, ImageDraw, ImageFont
+except ImportError:  # pragma: no cover - environment problem, not a code path
+    sys.exit("Pillow is required: python3 -m pip install pillow")
+
+REPO = Path(__file__).resolve().parents[2]
+BASE = 1024
+SUPERSAMPLE = 4
+THEME = REPO / "ios/Michi/Design/Theme.swift"
+DEFAULT_OUT = REPO / "ios/Michi/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+
+
+def theme_colour(name: str, fallback: tuple[int, int, int]) -> tuple[int, int, int]:
+    """Read Theme.<name> from the Swift source, or warn and use the fallback."""
+    source = THEME.read_text(encoding="utf-8")
+    found = re.search(rf"static let {name} = Color\(hex: 0x([0-9A-Fa-f]{{6}})\)", source)
+    if not found:
+        print(f"warning: Theme.{name} not found; using {fallback}", file=sys.stderr)
+        return fallback
+    value = found.group(1)
+    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
+
+
+def draw(args: argparse.Namespace) -> Image.Image:
+    bg = theme_colour("bg", (0x0B, 0x0E, 0x0F))
+    accent = theme_colour("accent", (0xFF, 0xD2, 0x4A))
+    origin = theme_colour("success", (0x5F, 0xD0, 0x8A))
+    destination = theme_colour("text", (0xED, 0xF3, 0xF2)) if args.dest_colour == "text" else accent
+
+    k = SUPERSAMPLE  # icon units -> canvas px
+    canvas = Image.new("RGB", (BASE * SUPERSAMPLE, BASE * SUPERSAMPLE), bg)
+    pen = ImageDraw.Draw(canvas)
+    at = lambda x, y: (x * k, y * k)
+
+    near, far = args.margin, BASE - args.margin
+    # Axis-aligned Z: right along the bottom, diagonal up-left, right along the top.
+    route = [at(near, far), at(far, far), at(near, near), at(far, near)]
+    pen.line(route, fill=accent, width=round(args.stroke * k), joint="curve")
+    for point in (route[0], route[-1]):  # round caps on the two open ends
+        r = args.stroke * k / 2
+        pen.ellipse([point[0] - r, point[1] - r, point[0] + r, point[1] + r], fill=accent)
+
+    x, y = at(near, far)  # origin
+    r = args.dot * k
+    pen.ellipse([x - r, y - r, x + r, y + r], fill=origin)
+
+    x, y = at(far + args.dest_overhang, near)  # destination
+    r = args.dest_radius * k
+    if args.collar:  # a background gap, if the dot needs separating from the bar
+        gap = r + args.collar * k
+        pen.ellipse([x - gap, y - gap, x + gap, y + gap], fill=bg)
+    pen.ellipse([x - r, y - r, x + r, y + r], fill=destination)
+
+    return canvas.resize((BASE, BASE), Image.LANCZOS)
+
+
+def proof_sheet(icon: Image.Image, directory: Path, sizes=(20, 29, 40, 60), scale: int = 12) -> Path:
+    """True-size downscales, plus each blown up with NEAREST so pixels are visible."""
+    directory.mkdir(parents=True, exist_ok=True)
+    cells = []
+    for size in sizes:
+        small = icon.resize((size, size), Image.LANCZOS)
+        small.save(directory / f"icon-{size}.png")
+        cells.append((size, small.resize((size * scale, size * scale), Image.NEAREST)))
+
+    pad, gap, label = 24, 28, 34
+    width = pad * 2 + sum(cell.width for _, cell in cells) + gap * (len(cells) - 1)
+    height = pad * 2 + max(cell.height for _, cell in cells) + label
+    sheet = Image.new("RGB", (width, height), (0x12, 0x17, 0x19))
+    pen = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.load_default(size=24)
+    except TypeError:  # Pillow < 10
+        font = ImageFont.load_default()
+    x = pad
+    for size, cell in cells:
+        sheet.paste(cell, (x, pad))
+        pen.text((x, pad + cell.height + 6), f"{size}px  (x{scale})", fill=(0xA3, 0xB2, 0xB0), font=font)
+        x += cell.width + gap
+    out = directory / "icon-proof.png"
+    sheet.save(out)
+    return out
+
+
+def shown(path: Path) -> str:
+    """A path relative to the repo when it lives inside it, as given otherwise."""
+    resolved = path.resolve()
+    return str(resolved.relative_to(REPO)) if resolved.is_relative_to(REPO) else str(resolved)
+
+
+CORNER_RADIUS = 229  # ~0.2237 x 1024, the radius of the mask iOS applies to an app icon
+
+
+def clipped_corners(icon: Image.Image, bg: tuple[int, int, int]) -> int:
+    """Count ink pixels that the corner mask would cut away."""
+    pixels = icon.load()
+    clipped = 0
+    for origin_x, origin_y, step_x, step_y in (
+        (0, 0, 1, 1),
+        (BASE - 1, 0, -1, 1),
+        (0, BASE - 1, 1, -1),
+        (BASE - 1, BASE - 1, -1, -1),
+    ):
+        centre_x = origin_x + step_x * CORNER_RADIUS
+        centre_y = origin_y + step_y * CORNER_RADIUS
+        for dy in range(CORNER_RADIUS):
+            for dx in range(CORNER_RADIUS):
+                px, py = origin_x + step_x * dx, origin_y + step_y * dy
+                if (px - centre_x) ** 2 + (py - centre_y) ** 2 <= CORNER_RADIUS ** 2:
+                    continue  # inside the rounded corner, so the mask keeps it
+                r, g, b = pixels[px, py][:3]
+                if max(abs(r - bg[0]), abs(g - bg[1]), abs(b - bg[2])) > 12:
+                    clipped += 1
+    return clipped
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Draw Michi's app icon from the theme tokens.")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUT, help="where to write the 1024 PNG")
+    parser.add_argument("--margin", type=int, default=250, help="icon units kept clear on every edge")
+    parser.add_argument("--stroke", type=int, default=104, help="route weight, in icon units")
+    parser.add_argument("--dot", type=int, default=132, help="origin dot radius")
+    parser.add_argument("--dest-radius", type=int, default=160, help="destination dot radius")
+    parser.add_argument("--dest-overhang", type=int, default=22, help="push the destination dot past the bar end")
+    parser.add_argument("--dest-colour", choices=("accent", "text"), default="accent")
+    parser.add_argument("--collar", type=int, default=0, help="background gap around the destination dot")
+    parser.add_argument("--check", action="store_true", help="compare against the committed PNG instead of writing")
+    parser.add_argument("--proof", type=Path, help="write 20/29/40/60 proofs to this directory")
+    args = parser.parse_args()
+
+    icon = draw(args)
+    clipped = clipped_corners(icon, theme_colour("bg", (0x0B, 0x0E, 0x0F)))
+    if clipped:
+        print(f"warning: {clipped} px would fall outside the icon mask's corner radius", file=sys.stderr)
+    if args.check:
+        if not DEFAULT_OUT.exists():
+            print(f"missing: {DEFAULT_OUT}")
+            return 1
+        committed = Image.open(DEFAULT_OUT).convert("RGB")
+        # Pixel comparison, not bytes: PNG encoders may differ across Pillow versions.
+        differs = ImageChops.difference(committed, icon).getbbox()
+        if differs:
+            print(f"stale: {DEFAULT_OUT.relative_to(REPO)} differs in {differs}")
+            return 1
+        print(f"matches: {DEFAULT_OUT.relative_to(REPO)} is what the script draws")
+        return 0
+
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    icon.save(args.output, "PNG", optimize=True)
+    print(f"wrote {shown(args.output)}")
+    print(f"corner slivers: {clipped}")
+    if args.proof:
+        print(f"proof: {shown(proof_sheet(icon, args.proof))}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

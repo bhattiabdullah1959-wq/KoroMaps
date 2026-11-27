@@ -22,6 +22,7 @@ ink pixels fall outside the corner radius and warns if the geometry drifts.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -36,6 +37,8 @@ BASE = 1024
 SUPERSAMPLE = 4
 THEME = REPO / "ios/Michi/Design/Theme.swift"
 DEFAULT_OUT = REPO / "ios/Michi/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+CATALOG_JSON = DEFAULT_OUT.parent / "Contents.json"
+PROJECT_SPEC = REPO / "ios/project.yml"
 
 
 def theme_colour(name: str, fallback: tuple[int, int, int]) -> tuple[int, int, int]:
@@ -142,6 +145,64 @@ def clipped_corners(icon: Image.Image, bg: tuple[int, int, int]) -> int:
     return clipped
 
 
+def check(icon: Image.Image) -> list[str]:
+    """Every way the build could ship the wrong icon, not only a stale PNG.
+
+    Equal pixels are not enough. An icon that nothing points at is as invisible as one
+    that is out of date, and actool warns about neither: the catalog has to name the
+    file, the target has to name the catalog set, and the PNG has to be opaque.
+    """
+    problems: list[str] = []
+
+    if not DEFAULT_OUT.exists():
+        problems.append(f"missing: {shown(DEFAULT_OUT)}")
+    else:
+        try:
+            committed = Image.open(DEFAULT_OUT)
+            committed.load()
+        except OSError as error:
+            problems.append(f"unreadable: {shown(DEFAULT_OUT)} ({error})")
+        else:
+            if committed.size != (BASE, BASE):
+                problems.append(
+                    f"wrong size: {shown(DEFAULT_OUT)} is {committed.size[0]}x{committed.size[1]}, expected {BASE}x{BASE}"
+                )
+            if committed.mode != "RGB":
+                problems.append(
+                    f"alpha or palette: {shown(DEFAULT_OUT)} is {committed.mode}, expected RGB so the icon stays opaque"
+                )
+            # Pixels, not bytes: PNG encoders may differ across Pillow versions.
+            if ImageChops.difference(committed.convert("RGB"), icon).getbbox():
+                problems.append(f"stale: {shown(DEFAULT_OUT)} is not what the script draws")
+
+    if not CATALOG_JSON.exists():
+        problems.append(f"missing: {shown(CATALOG_JSON)}")
+    else:
+        try:
+            images = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))["images"]
+        except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
+            problems.append(f"unreadable: {shown(CATALOG_JSON)} ({error})")
+        else:
+            names = [image.get("filename") for image in images]
+            if names != [DEFAULT_OUT.name]:
+                problems.append(
+                    f"catalog points elsewhere: {shown(CATALOG_JSON)} lists {names}, expected ['{DEFAULT_OUT.name}']"
+                )
+            if [image.get("size") for image in images] != [f"{BASE}x{BASE}"]:
+                problems.append(f"catalog entry is not a single {BASE}x{BASE} icon: {images}")
+            if [image.get("platform") for image in images] != ["ios"]:
+                problems.append(f"catalog entry is not for platform ios: {images}")
+
+    if not PROJECT_SPEC.exists():
+        problems.append(f"missing: {shown(PROJECT_SPEC)}")
+    elif "ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon" not in PROJECT_SPEC.read_text(encoding="utf-8"):
+        problems.append(
+            f"{shown(PROJECT_SPEC)} no longer sets ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, so actool is never asked for the set"
+        )
+
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Draw Michi's app icon from the theme tokens.")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT, help="where to write the 1024 PNG")
@@ -161,16 +222,13 @@ def main() -> int:
     if clipped:
         print(f"warning: {clipped} px would fall outside the icon mask's corner radius", file=sys.stderr)
     if args.check:
-        if not DEFAULT_OUT.exists():
-            print(f"missing: {DEFAULT_OUT}")
+        problems = check(icon)
+        if problems:
+            for problem in problems:
+                print(problem, file=sys.stderr)
+            print(f"FAILED: {len(problems)} problem(s) with the app icon", file=sys.stderr)
             return 1
-        committed = Image.open(DEFAULT_OUT).convert("RGB")
-        # Pixel comparison, not bytes: PNG encoders may differ across Pillow versions.
-        differs = ImageChops.difference(committed, icon).getbbox()
-        if differs:
-            print(f"stale: {DEFAULT_OUT.relative_to(REPO)} differs in {differs}")
-            return 1
-        print(f"matches: {DEFAULT_OUT.relative_to(REPO)} is what the script draws")
+        print(f"ok: {shown(DEFAULT_OUT)} matches the script, the catalog points at it, and the target names it")
         return 0
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

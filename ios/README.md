@@ -184,7 +184,7 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 | `Michi/Packs/` | pack manifest, store, checksums, style resolution |
 | `Michi/UI/` | map, planned route sheet, driving screen, settings, packs, diagnostics |
 | `Michi/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
-| `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `Michi/Assets.xcassets`; `--check` fails CI when the committed PNG is stale, `--proof DIR` writes 20/29/40/60 proofs |
+| `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `Michi/Assets.xcassets`; `--check` fails CI when the PNG is stale, opaque-but-wrong (alpha), unlisted by `Contents.json`, or unnamed by `ASSETCATALOG_COMPILER_APPICON_NAME`; `--proof DIR` writes 20/29/40/60 proofs |
 
 ## Honest status
 

@@ -22,9 +22,9 @@ final class RouterStore: ObservableObject {
         for pack: InstalledPack,
         completion: @escaping (Result<ValhallaRouter, Error>) -> Void
     ) {
-        queue.async { [weak self] in
-            guard let self else { return }
-
+        // Held strongly: this store outlives every caller, and a weak capture would
+        // only create a path where the completion never fires.
+        queue.async {
             let result: Result<ValhallaRouter, Error>
             if let engine = self.engines[pack.id] {
                 result = .success(engine)
@@ -42,8 +42,6 @@ final class RouterStore: ObservableObject {
     /// Drops a pack's engine. Called when the pack is deleted or replaced: the tiles
     /// stay mapped in memory until the engine itself is released.
     func forget(_ packID: String) {
-        queue.async { [weak self] in
-            self?.engines[packID] = nil
-        }
+        queue.async { self.engines[packID] = nil }
     }
 }

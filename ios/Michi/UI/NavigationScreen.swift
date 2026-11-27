@@ -26,7 +26,7 @@ struct NavigationScreen: View {
             .ignoresSafeArea()
 
             VStack(spacing: Theme.s3) {
-                instructionCard
+                guidanceCard
                 Spacer(minLength: 0)
                 bottomBar
             }
@@ -39,7 +39,53 @@ struct NavigationScreen: View {
         .statusBarHidden(false)
     }
 
-    // MARK: Instruction
+    // MARK: Card
+
+    /// The turn card, or the reason there is no longer a turn to show. One or the
+    /// other, never both: a failed reroute and the instruction it replaced cannot both
+    /// be true, and the driver gets one thing to read.
+    @ViewBuilder
+    private var guidanceCard: some View {
+        if let failure = navigation.failure {
+            failureCard(failure)
+        } else {
+            instructionCard
+        }
+    }
+
+    private func failureCard(_ failure: NavigationSession.Failure) -> some View {
+        HStack(alignment: .top, spacing: Theme.s3) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(Theme.dangerInk)
+                .frame(width: 56, height: 56)
+                .background(Theme.danger)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.rSM))
+
+            VStack(alignment: .leading, spacing: Theme.s2) {
+                Text(failure.canRetry ? "Rerouting failed" : "No engine to reroute")
+                    .font(Typography.turn)
+                    .foregroundStyle(Theme.text)
+                Text(failure.reason)
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if failure.canRetry {
+                    Chip(title: "Try again", systemImage: "arrow.clockwise") {
+                        navigation.retry()
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Theme.s3)
+        .background(Theme.surface)
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.rMD).strokeBorder(Theme.danger, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+        .accessibilityElement(children: .combine)
+    }
 
     private var instructionCard: some View {
         HStack(alignment: .top, spacing: Theme.s3) {
@@ -110,7 +156,7 @@ struct NavigationScreen: View {
                 Text("Arrive \(Format.arrival(Date().addingTimeInterval(navigation.remainingTime)))")
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textMuted)
-                if navigation.offRoute {
+                if navigation.offRoute, navigation.failure == nil {
                     Text("Off route — finding a way back")
                         .font(Typography.caption)
                         .foregroundStyle(Theme.warning)

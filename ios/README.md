@@ -14,7 +14,9 @@ Working, in this tree:
 - On-device routing (`route` through `valhalla-mobile` 0.6.6), offline, from a pack.
 - Offline basemap through MapLibre Native 7.1.0 reading `pmtiles://file://`.
 - Turn-by-turn with step advancement by shape index, spoken guidance, off-route
-  detection (4 fixes beyond 45 m) and rerouting from the current position.
+  detection (4 fixes beyond 45 m) and rerouting from the current position. A reroute
+  that fails replaces the turn card with the reason and a retry, so the driver is never
+  left reading an instruction that no longer applies.
 - Background navigation: `UIBackgroundModes: location`, screen-locked, with the blue
   indicator on. No push, no CarPlay — neither is available to a free team.
 - Speed sign, remaining distance and time, arrival detection.

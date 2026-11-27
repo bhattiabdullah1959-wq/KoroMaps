@@ -29,7 +29,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   preview sheet and the session instead of mapping the tiles twice. `MapView` keeps the last route
   and camera intent and reapplies both when a style finishes loading, reuses an existing source and
   layer instead of adding duplicates, and no longer resets zoom on every redraw. Two force-unwraps
-  removed, step index clamped. Still uncompiled — see Broken.
+  removed, step index clamped. A failed reroute or a lost engine now replaces the turn card
+  with the reason, a retry button when retrying can work, and no claim of "finding a way back".
+  RouterStore and the map coordinator were cut back afterwards (no weak-self dance, no cached
+  source, one layer table instead of two copies). Still uncompiled — see Broken.
 - Phase 3 pre-build gate: iOS on-device routing report, written for approval before any iOS code.
   Decision: Valhalla via `Rallista/valhalla-mobile` 0.6.6 (MIT, 21.39 MiB XCFramework, iOS 16.4+),
   with MapLibre Native iOS; the Organic Maps/CoMaps core is rejected as an app, not a library.

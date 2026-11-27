@@ -66,8 +66,13 @@ struct MapView: UIViewRepresentable {
     final class Coordinator: NSObject, MLNMapViewDelegate {
 
         private static let routeSourceID = "michi-route"
-        private static let casingLayerID = "michi-route-casing"
-        private static let lineLayerID = "michi-route-line"
+
+        /// Casing first, line on top: the route has to read over a road of the same
+        /// width, and a single line disappears into a junction.
+        private static let routeLayers: [(id: String, colour: UIColor, width: Double)] = [
+            ("michi-route-casing", UIColor(Theme.bg), 11),
+            ("michi-route-line", UIColor(Theme.route), 7),
+        ]
 
         weak var mapView: MLNMapView?
 
@@ -79,7 +84,6 @@ struct MapView: UIViewRepresentable {
         private var onLongPress: (CLLocationCoordinate2D) -> Void = { _ in }
 
         private var routeID: UUID?
-        private var routeSource: MLNShapeSource?
 
         func update(
             route: Route?,
@@ -106,10 +110,9 @@ struct MapView: UIViewRepresentable {
         // MARK: Style
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
-            // A freshly loaded style has none of our layers. Forget the cached source
-            // and route id, then put both back: the shape goes on this style, and the
-            // camera follows the trip again if it was following before the reload.
-            routeSource = nil
+            // A freshly loaded style has none of our layers. Forget the route id so the
+            // shape is put on this style, and follow the trip again if it was following
+            // before the reload.
             routeID = nil
             show(route: route, on: mapView, style: style)
             followUser(isNavigating: isNavigating, on: mapView)
@@ -119,7 +122,9 @@ struct MapView: UIViewRepresentable {
 
         private func show(route: Route?, on map: MLNMapView, style: MLNStyle?) {
             guard let route else {
-                routeSource?.shape = nil
+                // Clearing the shape is enough: the source and its layers stay on the
+                // style for the next trip.
+                (style?.source(withIdentifier: Self.routeSourceID) as? MLNShapeSource)?.shape = nil
                 routeID = nil
                 return
             }
@@ -129,27 +134,21 @@ struct MapView: UIViewRepresentable {
             guard route.shape.count > 1, let style else { return }
             routeID = route.id
 
-            var coordinates = route.shape
-            let line = MLNPolyline(coordinates: &coordinates, count: UInt(coordinates.count))
-
-            // Reuse the source when this style already carries one. `addSource` with a
-            // duplicate identifier throws, and the style reload path is exactly where a
-            // stale coordinator could try it.
+            // Looked up on the style rather than cached: the style is replaced when the
+            // pack changes, and `addSource` with a duplicate id throws.
+            let source: MLNShapeSource
             if let existing = style.source(withIdentifier: Self.routeSourceID) as? MLNShapeSource {
-                existing.shape = line
-                routeSource = existing
-                addLayers(to: style, source: existing)
-            } else if let source = routeSource {
-                source.shape = line
-                addLayers(to: style, source: source)
+                source = existing
             } else {
-                let source = MLNShapeSource(identifier: Self.routeSourceID, shape: line, options: nil)
+                source = MLNShapeSource(identifier: Self.routeSourceID, shape: nil, options: nil)
                 style.addSource(source)
-                routeSource = source
-                addLayers(to: style, source: source)
             }
 
-            if !isFollowing(map) {
+            var coordinates = route.shape
+            source.shape = MLNPolyline(coordinates: &coordinates, count: UInt(coordinates.count))
+            addLayers(to: style, source: source)
+
+            if map.userTrackingMode == .none {
                 // Frame the trip the plain way: centre of the route's bounding box at a
                 // city zoom. Less tidy than fitting the bounds exactly, and one fewer
                 // API whose behaviour I cannot check here.
@@ -166,25 +165,13 @@ struct MapView: UIViewRepresentable {
             }
         }
 
-        /// Casing under the line, then the line. Each is added only if this style does
-        /// not already have it, so a repeated style load cannot stack duplicates or
-        /// throw on a duplicate layer identifier.
+        /// Each layer is added only when this style does not already have it, so a
+        /// repeated style load cannot stack duplicates or throw on a duplicate id.
         private func addLayers(to style: MLNStyle, source: MLNShapeSource) {
-            // Casing: the route has to read over a road of the same width, and a
-            // single line disappears into a junction.
-            if style.layer(withIdentifier: Self.casingLayerID) == nil {
-                let casing = MLNLineStyleLayer(identifier: Self.casingLayerID, source: source)
-                casing.lineColor = NSExpression(forConstantValue: UIColor(Theme.bg))
-                casing.lineWidth = NSExpression(forConstantValue: 11)
-                casing.lineJoin = NSExpression(forConstantValue: "round")
-                casing.lineCap = NSExpression(forConstantValue: "round")
-                style.addLayer(casing)
-            }
-
-            if style.layer(withIdentifier: Self.lineLayerID) == nil {
-                let layer = MLNLineStyleLayer(identifier: Self.lineLayerID, source: source)
-                layer.lineColor = NSExpression(forConstantValue: UIColor(Theme.route))
-                layer.lineWidth = NSExpression(forConstantValue: 7)
+            for spec in Self.routeLayers where style.layer(withIdentifier: spec.id) == nil {
+                let layer = MLNLineStyleLayer(identifier: spec.id, source: source)
+                layer.lineColor = NSExpression(forConstantValue: spec.colour)
+                layer.lineWidth = NSExpression(forConstantValue: spec.width)
                 layer.lineJoin = NSExpression(forConstantValue: "round")
                 layer.lineCap = NSExpression(forConstantValue: "round")
                 style.addLayer(layer)
@@ -206,8 +193,5 @@ struct MapView: UIViewRepresentable {
             }
         }
 
-        private func isFollowing(_ map: MLNMapView) -> Bool {
-            map.userTrackingMode != .none
-        }
     }
 }

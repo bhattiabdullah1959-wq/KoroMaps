@@ -59,12 +59,22 @@ final class VoiceGuide {
 /// asynchronous work is a reroute, which is dropped if a newer one supersedes it.
 final class NavigationSession: ObservableObject {
 
+    /// Something guidance could not do on its own.
+    ///
+    /// Shown in place of the turn card: a driver who has left the route needs to know
+    /// the reroute failed, not to keep reading instructions for a route they are no
+    /// longer on.
+    struct Failure {
+        let reason: String
+        /// False when there is nothing left to retry with: the engine itself is gone.
+        let canRetry: Bool
+    }
+
     enum Status: Equatable {
         case idle
         case running
         case rerouting
         case arrived
-        case failed(String)
     }
 
     @Published private(set) var status: Status = .idle
@@ -77,12 +87,14 @@ final class NavigationSession: ObservableObject {
     @Published private(set) var offRoute = false
     @Published private(set) var route: Route?
     @Published private(set) var progress: Double = 0
+    @Published private(set) var failure: Failure?
 
     private let guide = VoiceGuide()
     private var geometry: RouteGeometry?
     private var stepIndex = 0
     private var offRouteFixes = 0
     private var lastReroute = Date.distantPast
+    private var lastFix: CLLocationCoordinate2D?
     private var destination: CLLocationCoordinate2D?
     private var router: ValhallaRouter?
     private var rerouteGeneration = 0
@@ -106,6 +118,7 @@ final class NavigationSession: ObservableObject {
         remainingDistance = route.distanceMeters
         remainingTime = route.durationSeconds
         progress = 0
+        failure = nil
         status = .running
         guide.activate()
         guide.reset()
@@ -132,12 +145,15 @@ final class NavigationSession: ObservableObject {
         progress = 0
         offRoute = false
         offRouteFixes = 0
+        failure = nil
+        lastFix = nil
         Diagnostics.shared.log("Trip stopped: \(reason)")
     }
 
     func handle(fix: CLLocation) {
         guard status == .running || status == .rerouting, let geometry else { return }
 
+        lastFix = fix.coordinate
         speedKPH = max(0, Int((fix.speed * 3.6).rounded()))
         let nearest = geometry.nearest(to: fix.coordinate)
         progress = geometry.length > 0 ? min(1, nearest.along / geometry.length) : 0
@@ -149,6 +165,9 @@ final class NavigationSession: ObservableObject {
         } else {
             offRouteFixes = 0
             if offRoute { offRoute = false }
+            // Back on the route: whatever went wrong belongs to the failed attempt, and
+            // the turn card is the right thing to show the driver again.
+            if status == .running, failure != nil { failure = nil }
         }
 
         if offRouteFixes >= 4, status != .rerouting, Date().timeIntervalSince(lastReroute) > 8 {
@@ -177,6 +196,7 @@ final class NavigationSession: ObservableObject {
 
         let onLastStep = stepIndex >= (route?.steps.count ?? 1) - 1
         if remainingDistance < 25 || (onLastStep && distanceToManeuver < 40) {
+            failure = nil
             status = .arrived
             guide.announce("You have arrived.", id: "arrived")
             Diagnostics.shared.log("Arrived: \(Format.distance(remainingDistance)) from the destination")
@@ -215,13 +235,26 @@ final class NavigationSession: ObservableObject {
 
     // MARK: Reroute
 
+    /// Tries the reroute again on the driver's word. Offered only when retrying can
+    /// actually work, so the button never sits there unable to do anything.
+    func retry() {
+        guard failure?.canRetry == true, let coordinate = lastFix else { return }
+        failure = nil
+        reroute(from: coordinate)
+    }
+
     private func reroute(from coordinate: CLLocationCoordinate2D) {
+        lastReroute = Date()
+        offRouteFixes = 0
+
         guard let router, let destination else {
-            status = .failed("No engine available to reroute.")
+            failure = Failure(
+                reason: "Michi lost its routing engine. End the trip and plan it again.",
+                canRetry: false
+            )
             return
         }
         status = .rerouting
-        lastReroute = Date()
         rerouteGeneration += 1
         let generation = rerouteGeneration
         Diagnostics.shared.log("Off route — rerouting from the current position")
@@ -234,8 +267,10 @@ final class NavigationSession: ObservableObject {
                 self.offRoute = false
                 self.start(route: route)
             case .failure(let error):
+                // Still on the old route line, so guidance keeps advancing while the
+                // failure is on screen; the next off-route run tries again.
                 self.status = .running
-                self.offRouteFixes = 0
+                self.failure = Failure(reason: error.localizedDescription, canRetry: true)
                 Diagnostics.shared.log("Reroute failed: \(error.localizedDescription)")
             }
         }

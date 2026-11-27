@@ -243,6 +243,27 @@ final class NavigationSession: ObservableObject {
         reroute(from: coordinate)
     }
 
+    /// What the card says, in words a driver can use.
+    ///
+    /// The engine's own message goes to the diagnostics log; this sentence is the one
+    /// read aloud at 60 km/h, so it names what happened and what Michi is doing about
+    /// it, never a framework error string.
+    private static func driverMessage(for error: Error) -> String {
+        guard let routeError = error as? RouteError else {
+            return "Michi could not work out a way back. It keeps trying while you drive."
+        }
+        switch routeError {
+        case .noRoute:
+            return "There is no way back to the route from here. Michi keeps trying while you drive."
+        case .engineFailed:
+            return "The routing engine stopped responding. Michi keeps trying while you drive."
+        case .tileMissing:
+            return "The pack's routing tiles are missing. Re-import the pack when you have stopped."
+        case .noActivePack:
+            return "No region pack is active, so Michi cannot replan."
+        }
+    }
+
     private func reroute(from coordinate: CLLocationCoordinate2D) {
         lastReroute = Date()
         offRouteFixes = 0
@@ -270,7 +291,7 @@ final class NavigationSession: ObservableObject {
                 // Still on the old route line, so guidance keeps advancing while the
                 // failure is on screen; the next off-route run tries again.
                 self.status = .running
-                self.failure = Failure(reason: error.localizedDescription, canRetry: true)
+                self.failure = Failure(reason: Self.driverMessage(for: error), canRetry: true)
                 Diagnostics.shared.log("Reroute failed: \(error.localizedDescription)")
             }
         }

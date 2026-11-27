@@ -102,6 +102,9 @@ struct NavigationScreen: View {
                 .frame(width: 56, height: 56)
                 .background(Theme.accent)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.rSM))
+                // The instruction underneath already names the turn; the symbol is
+                // the same thing drawn, not a separate thing to hear.
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 0) {
                 if case .arrived = navigation.status {

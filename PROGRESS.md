@@ -156,8 +156,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   and the cap, and what a damaged `reports.json` adds: a queue that cannot be read is never
   reported as none, and an add over one refuses rather than saving an empty queue over it.
   The unreadable file is moved to `reports.unreadable-<epoch>.json` beside the queue, so the
-  only thing lost is the name `reports.json`; the sheet names the file it kept, and the next
-  tap starts a new queue. The reads throw for the same reason a read would otherwise be the
+  only thing lost is the name `reports.json`; the sheet reads the queue as it opens and names
+  the file it kept before the type menu, so the news does not cost a tap, and the next report
+  starts a new queue. The reads throw for the same reason a read would otherwise be the
   overwrite one step later: a `count()` returning 0 over a file it could not parse.
   TEST-PROTOCOL §8 is the on-device check. Not compiled: see Broken.
   The sheet and the Settings section take the outbox as a parameter defaulting to `.shared`,

@@ -58,6 +58,9 @@ struct ReportSheet: View {
             footer
         }
         .background(Theme.bg)
+        // The queue is read as the sheet opens, so a file that cannot be read is named
+        // before the person picks a type instead of costing them a tap to find out.
+        .task { await readQueue() }
         // The undo window: a saved report clears itself after three seconds unless the
         // person says otherwise. Nothing has been sent, so "undo" removes it from disk.
         .task(id: added?.id) {
@@ -256,6 +259,27 @@ struct ReportSheet: View {
 
     // MARK: Actions
 
+    private func readQueue() async {
+        do {
+            _ = try await outbox.count()
+        } catch let damaged as ReportOutbox.Unreadable {
+            message = Self.keptAside(damaged)
+        } catch {
+            // The file is still where it was and nothing was written; the write path reports
+            // its own failure if the person tries anyway.
+        }
+    }
+
+    /// One sentence for both ways the unreadable queue is found, because it is one fact: set
+    /// aside on this read, or set aside by the write that trips over it.
+    private static func keptAside(_ damaged: ReportOutbox.Unreadable) -> Message {
+        Message(
+            level: .warning,
+            title: "Queue kept, nothing overwritten",
+            message: "Michi could not read the reports saved on this phone, so it kept the file as \(damaged.keptAt.lastPathComponent) rather than write over it. The next report you add starts a new queue."
+        )
+    }
+
     /// No submitting flag: the outbox's own duplicate rule refuses a second report of the
     /// same kind at the same spot, so a double tap cannot add two.
     private func add(_ option: ReportKind) {
@@ -277,11 +301,7 @@ struct ReportSheet: View {
                 message = Message(level: .warning, title: "Not added", message: refusal.message)
                 Diagnostics.shared.log("Report refused: \(option.rawValue) \(refusal)")
             } catch let damaged as ReportOutbox.Unreadable {
-                message = Message(
-                    level: .warning,
-                    title: "Queue kept, nothing overwritten",
-                    message: "Michi could not read the reports saved on this phone. It kept the file as \(damaged.keptAt.lastPathComponent) rather than write over it. Tap Add report again to start a new queue."
-                )
+                message = Self.keptAside(damaged)
             } catch {
                 message = Message(
                     level: .danger,

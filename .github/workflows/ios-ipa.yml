@@ -104,41 +104,22 @@ jobs:
           key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
           restore-keys: spm-${{ runner.os }}-
 
-      - name: Resolve packages
-        working-directory: ios
-        run: |
-          xcodebuild -resolvePackageDependencies \
-            -project Michi.xcodeproj \
-            -scheme Michi \
-            -clonedSourcePackagesDirPath build/spm
-
-      # A generic destination needs no booted device and no simulator named in the runner
-      # image, so this step does not break when the image's device list changes. It still
-      # compiles for the simulator SDK, which is what the tests run on.
+      # One step, and nothing around it: build-for-testing resolves the packages itself, so
+      # there is no separate resolve to drift from it, and the job log is the log. The
+      # generic destination needs no booted device and no simulator named in the runner
+      # image, so this does not break when that image's device list changes.
       - name: Compile the app and its tests, unsigned
         working-directory: ios
         run: |
-          set -o pipefail
-          mkdir -p build
           xcodebuild build-for-testing \
             -project Michi.xcodeproj \
             -scheme Michi \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/dd \
             -clonedSourcePackagesDirPath build/spm \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            DEVELOPMENT_TEAM="" \
-            | tee build/compile.log
-
-      - name: Upload the compile log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: compile-log
-          path: ios/build/compile.log
-          retention-days: 7
+            DEVELOPMENT_TEAM=""
 
   unsigned-ipa:
     # Tags and manual runs only. The asset gate lives in asset-check and this job waits for

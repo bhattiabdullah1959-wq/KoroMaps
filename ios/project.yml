@@ -103,8 +103,9 @@ targets:
         # fills DEVELOPMENT_TEAM from the environment (see README.md).
         DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)
 
-  # Unit tests, including the one that schedules a decode in flight against forget. They
-  # need a simulator, so no CI job runs them yet; see README.md.
+  # Unit tests, including the one that schedules a decode in flight against forget. The
+  # ios-ipa workflow compiles them on every ios/ change with build-for-testing; running
+  # them still needs a booted simulator, which no job has yet. See README.md.
   MichiTests:
     type: bundle.unit-test
     platform: iOS

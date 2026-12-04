@@ -11,7 +11,15 @@ struct SettingsScreen: View {
 
     @State private var showDiagnostics = false
     @State private var showPacks = false
-    @State private var pendingReports = 0
+    @State private var queue: QueueState = .reading
+
+    /// What the Reports section knows about the queue. Three states rather than a count and
+    /// a flag: a queue this phone cannot read is not the same fact as an empty one.
+    private enum QueueState {
+        case reading
+        case count(Int)
+        case unreadable
+    }
 
     private let outbox: ReportOutbox
 
@@ -51,7 +59,13 @@ struct SettingsScreen: View {
             .sheet(isPresented: $showDiagnostics) {
                 DiagnosticsScreen().presentationBackground(Theme.bg)
             }
-            .task { pendingReports = await outbox.count() }
+            .task {
+                do {
+                    queue = .count(try await outbox.count())
+                } catch {
+                    queue = .unreadable
+                }
+            }
         }
         .preferredColorScheme(.dark)
     }
@@ -165,6 +179,21 @@ struct SettingsScreen: View {
         }
     }
 
+    /// One sentence per state: an empty queue and a queue that cannot be read are different
+    /// things, and only one of them means there is nothing waiting.
+    private var queueSummary: String {
+        switch queue {
+        case .reading:
+            return "Checking the queue on this phone."
+        case .count(0):
+            return "Nothing reported on this phone."
+        case .count(let count):
+            return "\(count) saved here. Michi has no server yet, so none has been sent."
+        case .unreadable:
+            return "Michi cannot read the queue on this phone. It kept the file rather than overwrite it; the next report starts a new queue."
+        }
+    }
+
     /// The two facts a report loop owes the person using it: which types are offered, and
     /// how many reports are sitting on this phone because there is nowhere to send them.
     private var reportSection: some View {
@@ -193,11 +222,7 @@ struct SettingsScreen: View {
                     Text("Waiting to send")
                         .font(Typography.body)
                         .foregroundStyle(Theme.text)
-                    Text(
-                        pendingReports == 0
-                            ? "Nothing reported on this phone."
-                            : "\(pendingReports) saved here. Michi has no server yet, so none has been sent."
-                    )
+                    Text(queueSummary)
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)

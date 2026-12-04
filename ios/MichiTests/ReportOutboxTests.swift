@@ -34,7 +34,7 @@ final class ReportOutboxTests: XCTestCase {
 
         // A second instance over the same file is what a relaunch does.
         let reopened = ReportOutbox(fileURL: fileURL)
-        let pending = await reopened.pending()
+        let pending = try await reopened.pending()
         XCTAssertEqual(pending.count, 1)
         XCTAssertEqual(pending.first?.kind, .traffic)
         XCTAssertEqual(pending.first?.subtype, "Stopped")
@@ -74,7 +74,7 @@ final class ReportOutboxTests: XCTestCase {
         // A minute later it is a new fact, not a repeat.
         clock.now = clock.now.addingTimeInterval(61)
         _ = try await outbox.add(kind: .traffic, subtype: "Slow", at: cbd)
-        let count = await outbox.count()
+        let count = try await outbox.count()
         XCTAssertEqual(count, 2)
     }
 
@@ -82,7 +82,7 @@ final class ReportOutboxTests: XCTestCase {
         let (outbox, _, _) = try makeOutbox()
         _ = try await outbox.add(kind: .traffic, subtype: "Stopped", at: cbd)
         _ = try await outbox.add(kind: .hazard, subtype: "On the road", at: cbd)
-        let count = await outbox.count()
+        let count = try await outbox.count()
         XCTAssertEqual(count, 2, "a crash and a hazard can both be true of one spot")
     }
 
@@ -108,8 +108,63 @@ final class ReportOutboxTests: XCTestCase {
         // The window slides: once the oldest is more than ten minutes old, there is room.
         clock.now = clock.now.addingTimeInterval(11 * 60)
         _ = try await outbox.add(kind: .camera, subtype: "Fixed", at: cbd)
-        let count = await outbox.count()
+        let count = try await outbox.count()
         XCTAssertEqual(count, 5)
+    }
+
+    // MARK: An unreadable file
+
+    /// A `reports.json` that exists but cannot be decoded, the way a half-written or
+    /// hand-edited one looks.
+    private func writeDamagedQueue(to fileURL: URL) throws {
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data(#"[{"id":"not a report"}]"#.utf8).write(to: fileURL)
+    }
+
+    func testAnUnreadableQueueIsNotReportedAsNone() async throws {
+        let (_, fileURL, _) = try makeOutbox()
+        try writeDamagedQueue(to: fileURL)
+        let damaged = try Data(contentsOf: fileURL)
+
+        let reader = ReportOutbox(fileURL: fileURL)
+        do {
+            let count = try await reader.count()
+            XCTFail("a queue it cannot read must not be reported as \(count) reports")
+        } catch let kept as ReportOutbox.Unreadable {
+            let keptBytes = try Data(contentsOf: kept.keptAt)
+            XCTAssertEqual(
+                keptBytes,
+                damaged,
+                "the bytes are kept, not swapped for an empty queue"
+            )
+            XCTAssertFalse(
+                FileManager.default.fileExists(atPath: fileURL.path),
+                "the unreadable file is moved aside, so nothing can write over it"
+            )
+        }
+    }
+
+    func testAnUnreadableQueueIsNotOverwrittenAndTheNextReportStartsANewOne() async throws {
+        let (outbox, fileURL, _) = try makeOutbox()
+        try writeDamagedQueue(to: fileURL)
+        let damaged = try Data(contentsOf: fileURL)
+
+        do {
+            _ = try await outbox.add(kind: .traffic, subtype: "Stopped", at: cbd)
+            XCTFail("an add over a queue it cannot read must refuse, not start from empty")
+        } catch let kept as ReportOutbox.Unreadable {
+            let keptBytes = try Data(contentsOf: kept.keptAt)
+            XCTAssertEqual(keptBytes, damaged)
+        }
+
+        // One tap later the loop works again: the file it could not read is out of the way.
+        _ = try await outbox.add(kind: .traffic, subtype: "Stopped", at: cbd)
+        let pending = try await outbox.pending()
+        XCTAssertEqual(pending.count, 1)
+        XCTAssertEqual(pending.first?.kind, .traffic)
     }
 
     // MARK: Undo and the cap
@@ -120,7 +175,7 @@ final class ReportOutboxTests: XCTestCase {
         try await outbox.remove(id: report.id)
 
         let reopened = ReportOutbox(fileURL: fileURL)
-        let pending = await reopened.pending()
+        let pending = try await reopened.pending()
         XCTAssertTrue(pending.isEmpty, "undo has to reach the file, not just the cache")
     }
 
@@ -135,7 +190,7 @@ final class ReportOutboxTests: XCTestCase {
             if index == 0 { firstID = report.id }
         }
 
-        let pending = await outbox.pending()
+        let pending = try await outbox.pending()
         XCTAssertEqual(pending.count, 200, "a queue without a cap is a queue that grows until the phone is full")
         XCTAssertFalse(pending.contains { $0.id == firstID }, "the oldest report is the one that goes")
     }

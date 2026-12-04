@@ -112,7 +112,12 @@ running must not be written back by that decode, and a re-import the size-and-da
 cannot tell apart must not serve the old index. The cache takes its loader as a parameter
 only so the test can hold a decode open instead of hoping one is slow enough.
 
-No CI job runs these: they need a simulator, and nothing in this tree has run on one.
+The workflow compiles them: its `compile` job runs `xcodebuild build-for-testing` on every
+`ios/` change, so a test that stops type-checking fails the pull request that broke it.
+Nothing runs them yet — that needs a booted simulator, and no job has done it.
+
+Honest status: the `compile` job has not run, because it only exists on a branch. Until it
+has a green run, treat this as the check that will happen, not one that has happened.
 
 ## The region pack
 
@@ -209,7 +214,10 @@ Settings → Region packs → Import a pack folder.
 
 ## GitHub Actions cost
 
-`.github/workflows/ios-ipa.yml` runs on `macos-15` and uploads an unsigned IPA.
+`.github/workflows/ios-ipa.yml` has three jobs: `asset-check` (Linux, the icon and launch
+colour, plus the check on this workflow's own shape), `compile` (macOS, `build-for-testing`
+for the app and its tests on every `ios/` change) and `unsigned-ipa` (macOS, tags and manual
+runs, uploads the IPA).
 
 On a **private** repo, GitHub Free includes $12 of compute a month and a macOS minute
 bills at roughly $0.062, so about **193 macOS minutes — 20-odd builds** of this job at

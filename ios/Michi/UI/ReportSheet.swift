@@ -276,6 +276,12 @@ struct ReportSheet: View {
             } catch let refusal as ReportRefusal {
                 message = Message(level: .warning, title: "Not added", message: refusal.message)
                 Diagnostics.shared.log("Report refused: \(option.rawValue) \(refusal)")
+            } catch let damaged as ReportOutbox.Unreadable {
+                message = Message(
+                    level: .warning,
+                    title: "Queue kept, nothing overwritten",
+                    message: "Michi could not read the reports saved on this phone. It kept the file as \(damaged.keptAt.lastPathComponent) rather than write over it. Tap Add report again to start a new queue."
+                )
             } catch {
                 message = Message(
                     level: .danger,

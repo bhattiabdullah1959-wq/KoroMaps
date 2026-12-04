@@ -50,6 +50,16 @@ actor ReportOutbox {
 
     static let shared = ReportOutbox()
 
+    /// A `reports.json` that exists but could not be read or decoded.
+    ///
+    /// Never treated as an empty queue: an empty queue is saved straight back over reports
+    /// nobody has read. The bytes are moved beside the queue first, so the only thing lost
+    /// is the name `reports.json`.
+    struct Unreadable: Error {
+        /// The same bytes as the queue it could not read, kept here instead.
+        let keptAt: URL
+    }
+
     /// The privacy rule from the architecture: a report says where the road is, not where
     /// the driver is. Three decimals is about 110 m of latitude and 88 m of longitude here.
     private static let coordinatePrecision = 1000.0
@@ -82,7 +92,7 @@ actor ReportOutbox {
     func add(kind: ReportKind, subtype: String, at coordinate: CLLocationCoordinate2D) throws -> QueuedReport {
         let moment = now()
         let point = Self.rounded(coordinate)
-        var all = load()
+        var all = try load()
 
         if let recent = all.first(where: { report in
             report.kind == kind
@@ -118,7 +128,7 @@ actor ReportOutbox {
     /// Undo, which is the only way a queued report goes away until there is a server to
     /// send it to.
     func remove(id: UUID) throws {
-        var all = load()
+        var all = try load()
         all.removeAll { $0.id == id }
         try save(all)
     }
@@ -126,12 +136,12 @@ actor ReportOutbox {
     // MARK: Reading
 
     /// Newest first: the sheet shows what was just added at the top.
-    func pending() -> [QueuedReport] {
-        load().sorted { $0.at > $1.at }
+    func pending() throws -> [QueuedReport] {
+        try load().sorted { $0.at > $1.at }
     }
 
-    func count() -> Int {
-        load().count
+    func count() throws -> Int {
+        try load().count
     }
 
     // MARK: Coordinates
@@ -145,19 +155,33 @@ actor ReportOutbox {
 
     // MARK: Disk
 
-    private func load() -> [QueuedReport] {
+    /// A missing file is a fresh install, and that is the only case that is an empty queue.
+    ///
+    /// A file that exists and cannot be read or decoded is moved aside before anything
+    /// reads it as nothing: decoding it to `[]` would let the very next save write an empty
+    /// queue over reports nobody has looked at.
+    private func load() throws -> [QueuedReport] {
         if let cached { return cached }
-        guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode([QueuedReport].self, from: data)
-        else {
-            // A missing file is a fresh install; an unreadable one is treated the same way
-            // rather than blocking reports forever. This is not the driving path, so the
-            // difference is not worth a notice here.
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
             cached = []
             return []
         }
-        cached = decoded
-        return decoded
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let decoded = try JSONDecoder().decode([QueuedReport].self, from: data)
+            cached = decoded
+            return decoded
+        } catch {
+            // Named for the second it was set aside, because the name is the only thing
+            // that dates it. If the move itself fails, a file error goes up instead and
+            // nothing is moved and nothing is written.
+            let keptAt = fileURL
+                .deletingLastPathComponent()
+                .appendingPathComponent("reports.unreadable-\(Int(now().timeIntervalSince1970)).json")
+            try FileManager.default.moveItem(at: fileURL, to: keptAt)
+            cached = []
+            throw Unreadable(keptAt: keptAt)
+        }
     }
 
     private func save(_ reports: [QueuedReport]) throws {

@@ -153,13 +153,26 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   and Settings → Reports both say the report is on this phone, and Settings carries the
   count. Police reports are the one type a region can hide, via a switch in Settings.
   `ReportOutboxTests` covers persistence across instances, the rounding, both refusals, undo
-  and the cap. TEST-PROTOCOL §8 is the on-device check. Not compiled: see Broken.
+  and the cap, and what a damaged `reports.json` adds: a queue that cannot be read is never
+  reported as none, and an add over one refuses rather than saving an empty queue over it.
+  The unreadable file is moved to `reports.unreadable-<epoch>.json` beside the queue, so the
+  only thing lost is the name `reports.json`; the sheet names the file it kept, and the next
+  tap starts a new queue. The reads throw for the same reason a read would otherwise be the
+  overwrite one step later: a `count()` returning 0 over a file it could not parse.
+  TEST-PROTOCOL §8 is the on-device check. Not compiled: see Broken.
   The sheet and the Settings section take the outbox as a parameter defaulting to `.shared`,
   the same seam as `PackStore`'s cache, so a test never reaches into the app's queue. Review
   cut what the loop did not use: `clear()`, two initialiser parameters no caller passed, the
   `Equatable` and `Hashable` and `Identifiable` conformances nothing compared or iterated, a
   submitting flag the duplicate rule already covers, and two notice states collapsed into
   one so the sheet cannot show a stale one.
+- A `compile` job in `.github/workflows/ios-ipa.yml`: on every `ios/` change it generates the
+  project and runs `xcodebuild build-for-testing` on `macos-15` for the app and `MichiTests`,
+  unsigned, against a generic simulator destination that needs no booted device. Tags are
+  excluded because `unsigned-ipa` builds the same tree there; it needs `asset-check`, so a
+  stale icon still fails before a Mac is booked. This is what stops the uncompiled tree
+  growing unnoticed — once it has run. It has not (see Broken), so today it is a check that
+  will happen rather than one that has happened.
 
 ## Next
 
@@ -176,14 +189,16 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   cloud browser instead. On the user's machine, `npx playwright install --with-deps chromium` fixes it.
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
-- The iOS report loop has never run: `ReportOutbox`'s rules are tested but the tests have
-  never executed, and the report sheet has never been rendered, so both the 390 pt layout
-  and the two-tap flow are written rather than observed. Nothing sends a report anywhere —
-  the queue is local until `replica-backend` exists.
 - The iOS client has never been compiled: this environment has no macOS, no Xcode and no
   simulator. The APIs it calls were checked against upstream sources, but the first `xcodebuild`
   will surface fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
   The pre-build review below fixed what reading can prove wrong; it cannot prove the rest compiles.
+  The `compile` job now on this branch is the first thing that would; until it has a green run,
+  nothing here has been compiled and no job has proved it can.
+- The iOS report loop has never run: `ReportOutbox`'s rules are tested but the tests have
+  never executed — including the two added for a damaged file — and the report sheet has never
+  been rendered, so both the 390 pt layout and the two-tap flow are written rather than
+  observed. Nothing sends a report anywhere — the queue is local until `replica-backend` exists.
 - iOS search has never run. `PlaceIndex`'s folding and ranking and `SearchScreen`'s load path
   are written and reviewed only; the producer script does run, and its output matches the
   shape `IndexedPlace` decodes.

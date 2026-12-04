@@ -13,6 +13,14 @@ struct SettingsScreen: View {
     @State private var showPacks = false
     @State private var pendingReports = 0
 
+    private let outbox: ReportOutbox
+
+    /// `.shared` by default, so every call site stays `SettingsScreen()` and a test can give
+    /// it its own outbox.
+    init(outbox: ReportOutbox = .shared) {
+        self.outbox = outbox
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -43,7 +51,7 @@ struct SettingsScreen: View {
             .sheet(isPresented: $showDiagnostics) {
                 DiagnosticsScreen().presentationBackground(Theme.bg)
             }
-            .task { pendingReports = await ReportOutbox.shared.count() }
+            .task { pendingReports = await outbox.count() }
         }
         .preferredColorScheme(.dark)
     }

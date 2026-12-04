@@ -154,6 +154,12 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   count. Police reports are the one type a region can hide, via a switch in Settings.
   `ReportOutboxTests` covers persistence across instances, the rounding, both refusals, undo
   and the cap. TEST-PROTOCOL §8 is the on-device check. Not compiled: see Broken.
+  The sheet and the Settings section take the outbox as a parameter defaulting to `.shared`,
+  the same seam as `PackStore`'s cache, so a test never reaches into the app's queue. Review
+  cut what the loop did not use: `clear()`, two initialiser parameters no caller passed, the
+  `Equatable` and `Hashable` and `Identifiable` conformances nothing compared or iterated, a
+  submitting flag the duplicate rule already covers, and two notice states collapsed into
+  one so the sheet cannot show a stale one.
 
 ## Next
 

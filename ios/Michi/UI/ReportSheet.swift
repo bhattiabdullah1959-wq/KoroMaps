@@ -14,14 +14,26 @@ struct ReportSheet: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var location: LocationService
 
-    private var outbox: ReportOutbox { .shared }
+    private let outbox: ReportOutbox
+
+    /// `.shared` by default, so the two screens that present this need no plumbing and a
+    /// test can hand it an outbox of its own instead of reaching into the app's.
+    init(outbox: ReportOutbox = .shared) {
+        self.outbox = outbox
+    }
 
     @State private var kind: ReportKind?
     @State private var subtype = ""
-    @State private var refusal: ReportRefusal?
-    @State private var problem: String?
+    @State private var message: Message?
     @State private var added: QueuedReport?
-    @State private var working = false
+
+    /// One slot for every refusal and failure. The sheet can only be reading one thing, and
+    /// two states that each render a notice are two chances to show a stale one.
+    private struct Message {
+        let level: Notice.Level
+        let title: String
+        let message: String
+    }
 
     private var policeReports: Bool { settings.settings.policeReports ?? true }
 
@@ -30,6 +42,9 @@ struct ReportSheet: View {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.s4) {
+                    if let message {
+                        Notice(level: message.level, title: message.title, message: message.message)
+                    }
                     if let added {
                         addedCard(added)
                     } else if let kind {
@@ -86,8 +101,7 @@ struct ReportSheet: View {
     private func typeButton(_ option: ReportKind) -> some View {
         Button {
             subtype = option.defaultSubtype
-            refusal = nil
-            problem = nil
+            message = nil
             kind = option
         } label: {
             VStack(alignment: .leading, spacing: Theme.s2) {
@@ -133,8 +147,7 @@ struct ReportSheet: View {
                 Spacer(minLength: 0)
                 Button("Change") {
                     kind = nil
-                    refusal = nil
-                    problem = nil
+                    message = nil
                 }
                 .font(Typography.label)
                 .foregroundStyle(Theme.accent)
@@ -153,21 +166,12 @@ struct ReportSheet: View {
                 }
             }
 
-            if let refusal {
-                Notice(level: .warning, title: "Not added", message: refusal.message)
-            }
-
-            if let problem {
-                Notice(level: .danger, title: "Not saved", message: problem)
-            }
-
             Button {
                 add(option)
             } label: {
-                Text(working ? "Saving…" : "Add report")
+                Text("Add report")
             }
             .buttonStyle(MichiButtonStyle(role: .primary, large: true))
-            .disabled(working)
         }
     }
 
@@ -252,26 +256,33 @@ struct ReportSheet: View {
 
     // MARK: Actions
 
+    /// No submitting flag: the outbox's own duplicate rule refuses a second report of the
+    /// same kind at the same spot, so a double tap cannot add two.
     private func add(_ option: ReportKind) {
         guard let fix = location.location?.coordinate else {
-            problem = "Michi does not have a fix, so it cannot say where the report is. Move somewhere with a view of the sky and try again."
+            message = Message(
+                level: .danger,
+                title: "No fix yet",
+                message: "Michi does not have a fix, so it cannot say where the report is. Move somewhere with a view of the sky and try again."
+            )
             return
         }
-        working = true
-        refusal = nil
-        problem = nil
+        message = nil
         Task {
             do {
                 let report = try await outbox.add(kind: option, subtype: subtype, at: fix)
                 Diagnostics.shared.log("Report saved: \(option.rawValue)/\(subtype)")
                 added = report
             } catch let refusal as ReportRefusal {
-                self.refusal = refusal
+                message = Message(level: .warning, title: "Not added", message: refusal.message)
                 Diagnostics.shared.log("Report refused: \(option.rawValue) \(refusal)")
             } catch {
-                problem = "Michi could not save the report on this phone. Check that there is free space, then try again."
+                message = Message(
+                    level: .danger,
+                    title: "Not saved",
+                    message: "Michi could not save the report on this phone. Check that there is free space, then try again."
+                )
             }
-            working = false
         }
     }
 
@@ -280,9 +291,16 @@ struct ReportSheet: View {
             do {
                 try await outbox.remove(id: report.id)
                 Diagnostics.shared.log("Report removed: \(report.kind.rawValue)")
+                // Back to the menu, not to the compose step: the person who just took a
+                // report back is starting again, not retrying the same tap.
                 added = nil
+                kind = nil
             } catch {
-                problem = "Michi could not remove the report. Check the diagnostics log, and remove it again."
+                message = Message(
+                    level: .danger,
+                    title: "Not removed",
+                    message: "Michi could not remove the report. Check the diagnostics log, and try again."
+                )
             }
         }
     }

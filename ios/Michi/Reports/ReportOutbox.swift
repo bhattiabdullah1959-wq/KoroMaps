@@ -2,7 +2,7 @@ import CoreLocation
 import Foundation
 
 /// A report this phone has taken, waiting for somewhere to go.
-struct QueuedReport: Codable, Identifiable, Hashable, Sendable {
+struct QueuedReport: Codable, Sendable {
     let id: UUID
     let kind: ReportKind
     let subtype: String
@@ -20,7 +20,7 @@ struct QueuedReport: Codable, Identifiable, Hashable, Sendable {
 ///
 /// Both cases are refusals rather than failures: the person did nothing wrong, and the
 /// sentence they get says what Michi does about it.
-enum ReportRefusal: Error, Equatable {
+enum ReportRefusal: Error {
     case duplicate(QueuedReport)
     case rateLimited(retryAfter: TimeInterval, limit: Int)
 
@@ -52,13 +52,13 @@ actor ReportOutbox {
 
     /// The privacy rule from the architecture: a report says where the road is, not where
     /// the driver is. Three decimals is about 110 m of latitude and 88 m of longitude here.
-    static let coordinatePrecision = 1000.0
+    private static let coordinatePrecision = 1000.0
 
     private let fileURL: URL
     private let now: @Sendable () -> Date
 
-    private let limitPerWindow: Int
-    private let window: TimeInterval
+    private let limitPerWindow = 4
+    private let window: TimeInterval = 10 * 60
     private let duplicateWindow: TimeInterval = 60
     private let duplicateMetres: CLLocationDistance = 150
     private let maxQueued = 200
@@ -67,15 +67,13 @@ actor ReportOutbox {
     /// every open.
     private var cached: [QueuedReport]?
 
+    /// The file and the clock are the only things a test needs to vary; the three rules
+    /// are the product's, so they are constants rather than parameters nobody passes.
     init(
         fileURL: URL = AppPaths.reports,
-        limitPerWindow: Int = 4,
-        window: TimeInterval = 10 * 60,
         now: @escaping @Sendable () -> Date = Date.init
     ) {
         self.fileURL = fileURL
-        self.limitPerWindow = limitPerWindow
-        self.window = window
         self.now = now
     }
 
@@ -123,10 +121,6 @@ actor ReportOutbox {
         var all = load()
         all.removeAll { $0.id == id }
         try save(all)
-    }
-
-    func clear() throws {
-        try save([])
     }
 
     // MARK: Reading

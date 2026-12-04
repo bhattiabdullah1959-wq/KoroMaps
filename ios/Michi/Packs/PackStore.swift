@@ -128,9 +128,13 @@ final class PackStore: ObservableObject {
     /// Holds one folder per pack. Injected so a test can import into a throwaway directory
     /// instead of the app's storage; every production path takes the default.
     private let directory: URL
+    /// The decoded-index cache an import or delete invalidates. Injected so a test observes
+    /// its own instance rather than reaching into the app's singleton.
+    private let indexCache: PlaceIndexCache
 
-    init(directory: URL = AppPaths.packs) {
+    init(directory: URL = AppPaths.packs, indexCache: PlaceIndexCache = .shared) {
         self.directory = directory
+        self.indexCache = indexCache
         if directory == AppPaths.packs {
             try? AppPaths.ensure()
         } else {
@@ -216,7 +220,7 @@ final class PackStore: ObservableObject {
         // Awaited, not spawned: the import is not finished until what we knew about the old
         // contents is gone. The key is size and date, which cannot tell a same-second
         // same-size re-import apart, and a decode already running is discarded too.
-        await PlaceIndexCache.shared.forget(packID: installed.id)
+        await indexCache.forget(packID: installed.id)
         return installed
     }
 
@@ -238,7 +242,7 @@ final class PackStore: ObservableObject {
     func delete(_ pack: InstalledPack) async throws {
         try fileManager.removeItem(at: pack.directory)
         reload()
-        await PlaceIndexCache.shared.forget(packID: pack.id)
+        await indexCache.forget(packID: pack.id)
     }
 
     /// Re-hashes every file the manifest lists. Slow on a few hundred MB, so it is a

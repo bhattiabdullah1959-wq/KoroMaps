@@ -7,17 +7,16 @@ import XCTest
 /// produce a file with both unchanged. So `importPack` forgets the old decode and waits for
 /// it: a search started the moment the import returns has to see the pack now installed.
 ///
-/// This goes through the real `PackStore` with a real pack folder in a directory of its own,
-/// so it covers the path the packs screen uses rather than only the cache underneath it.
+/// This goes through the real `PackStore` with a real pack folder in a directory of its own
+/// and its own `PlaceIndexCache`, so it covers the path the packs screen uses rather than only
+/// the cache underneath it, and no state is shared with the app or another test.
 ///
 /// On the old code the spawned forget usually still won, so this pins the ordering instead
 /// of reproducing the scheduler's choice: it fails when the ordering is broken rather than
 /// on every run of the old code. It has not been run — there is no simulator here.
 final class PackStoreImportTests: XCTestCase {
 
-    /// Unique per test instance: the cache is a process-wide singleton and a leftover entry
-    /// under a reused id could make the first search of the next run look cached.
-    private let packID = "test-import-\(UUID().uuidString)"
+    private let packID = "au-vic-test"
     /// One date for every version of `places.json`, so the size-and-date key really does
     /// collide and the test measures the forget rather than the key.
     private let stamp = Date(timeIntervalSince1970: 1_700_000_000)
@@ -75,14 +74,17 @@ final class PackStoreImportTests: XCTestCase {
         let storeRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("michi-packs-\(UUID().uuidString)", isDirectory: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: storeRoot) }
-        let store = PackStore(directory: storeRoot)
+        // Its own cache: the test must not inherit an entry from another test, and nothing it
+        // decodes should outlive it in the app's singleton.
+        let cache = PlaceIndexCache()
+        let store = PackStore(directory: storeRoot, indexCache: cache)
 
         // First install, then make the cache hold its index: a stale answer is only possible
         // if there was something to be stale.
         let firstFolder = try makePackFolder(street: "Alpha Street")
         let first = try await store.importPack(from: firstFolder)
         let placesURL = try XCTUnwrap(first.placesURL, "the fixture pack declares places.json")
-        let warm = try await PlaceIndexCache.shared.index(for: placesURL, packID: first.id)
+        let warm = try await cache.index(for: placesURL, packID: first.id)
         XCTAssertFalse(warm.fromCache, "nothing is cached for a pack imported for the first time")
         XCTAssertEqual(warm.index.search("Street", near: nil).map(\.name), ["Alpha Street"])
         let before = try attributes(of: placesURL)
@@ -96,7 +98,7 @@ final class PackStoreImportTests: XCTestCase {
         XCTAssertEqual(after.modified, before.modified, "same date or the key cannot collide and this proves nothing")
 
         // The search the fix exists for: started the moment the import returned.
-        let hit = try await PlaceIndexCache.shared.index(for: replacedURL, packID: second.id)
+        let hit = try await cache.index(for: replacedURL, packID: second.id)
         XCTAssertFalse(
             hit.fromCache,
             "the import must not return while the replaced pack's decode is still cached"
@@ -110,7 +112,5 @@ final class PackStoreImportTests: XCTestCase {
             hit.index.search("Alpha", near: nil).isEmpty,
             "the replaced pack's street must not be reachable"
         )
-
-        await PlaceIndexCache.shared.forget(packID: packID)
     }
 }

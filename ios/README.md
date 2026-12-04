@@ -26,6 +26,12 @@ Working, in this tree:
   offline. It searches streets only — not suburbs, businesses or addresses — and the field
   and empty state say so rather than promising a geocoder; a pack without an index says
   that too.
+- Incident reports: six types — traffic, crash, hazard, closed road, camera, police — in a
+  two-tap sheet reachable from the map and from the driving screen, with a subtype and an
+  undo window. Each one is written to a queue in Application Support with the location
+  rounded to about 100 m, one per type per spot per minute and at most four in ten minutes.
+  **Nothing is sent:** there is no server in this build, and the sheet and Settings both say
+  so rather than implying a report reached anyone.
 - Region packs: import, verify (SHA-256), activate, export to Files, delete behind a
   confirmation. Packs live in Application Support so re-signing keeps them.
 - Build-expiry countdown read from `embedded.mobileprovision`.
@@ -37,7 +43,8 @@ Working, in this tree:
 
 Not in this tree yet:
 
-- Incident reporting, camera/school-zone alerts, KIRA. Those are later phases.
+- Sending reports. The queue is local until `replica-backend` exists; until then a report
+  is a note on this phone. Camera and school-zone alerts, and KIRA, are later phases.
 - Restoring an in-progress trip if iOS kills the app while backgrounded.
 
 ## Requirements
@@ -229,10 +236,11 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 | `Michi/Routing/` | Valhalla wrapper, one engine per pack, request/response JSON, polyline |
 | `Michi/Navigation/` | location, session state machine, route geometry |
 | `Michi/Packs/` | pack manifest, store, checksums, style resolution, and the place index search reads |
-| `Michi/UI/` | map, search, planned route sheet, driving screen, settings, packs, diagnostics |
+| `Michi/Reports/` | report types and subtypes, and the on-disk outbox with its rounding, duplicate and rate rules |
+| `Michi/UI/` | map, search, planned route sheet, report sheet, driving screen, settings, packs, diagnostics |
 | `Michi/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
 | `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `Michi/Assets.xcassets`; `--check` fails CI when the PNG is stale or has alpha, when `Contents.json` does not list it, when the target stops naming `ASSETCATALOG_COMPILER_APPICON_NAME`, or when the `LaunchBackground` colourset drifts from `Theme.bg`; `--proof DIR` writes 20/29/40/60 proofs; `--self-test` proves the check's rules on fixtures, including a lossless palette PNG |
-| `MichiTests/` | unit tests for the place-index cache, including a decode held open while its pack is forgotten |
+| `MichiTests/` | unit tests for the place-index cache (including a decode held open while its pack is forgotten), the store-level import ordering, and the report outbox |
 | `../scripts/make-place-index.py` | writes a pack's `places.json` from an OSM extract's named streets, so search has something real to read before the pack builder exists |
 | `tools/check-workflow.py` | asserts `.github/workflows/ios-ipa.yml` keeps the asset gate in one job and that `unsigned-ipa` declares `needs: asset-check`, so a later edit cannot drop the dependency or quietly re-duplicate the step; `--self-test` proves each of those rules fires |
 
@@ -250,4 +258,6 @@ The tests have never been run either — they are written for a simulator this e
 does not have, so they are a description of the intended behaviour until someone runs them.
 
 Search is the newest and least proven part: `PlaceIndex` and `SearchScreen` have never been
-compiled or run, so the ranking is a written rule rather than an observed one.
+compiled or run, so the ranking is a written rule rather than an observed one. The report
+loop is close behind it: `ReportOutbox`'s rules are tested but never executed, and the sheet
+has not been seen rendered, so the layout at 390 pt is a claim rather than an observation.

@@ -20,22 +20,22 @@ GPS speedometer,safety,must,yes,no,
 Mirrored HUD night mode,safety,should,no,no,Requested; not a Waze feature
 Trip stats: distance time average max,safety,should,partial,no,
 km/h and mph units,settings,should,yes,no,
-Report crash,reports,must,yes,no,
-Report hazard: construction object pothole broken light,reports,must,yes,no,Help 13739290
-Report police,reports,must,yes,no,Region-gated; user reports only
-Report road closure,reports,must,yes,no,Help 13753511
-Report stopped vehicle or car on shoulder,reports,must,yes,no,
-Report heavy or standstill traffic,reports,should,yes,no,
-Report camera,reports,must,yes,no,
+Report crash,reports,must,yes,partial,Queue on the phone; nothing sends yet
+Report hazard: construction object pothole broken light,reports,must,yes,partial,"Help 13739290; Hazard type with three subtypes, not per object"
+Report police,reports,must,yes,partial,Region-gated; user reports only; Settings switch hides the type; no region table
+Report road closure,reports,must,yes,partial,Help 13753511; Queue on the phone; nothing sends yet
+Report stopped vehicle or car on shoulder,reports,must,yes,partial,"Crash and hazard carry an ""On the shoulder"" subtype"
+Report heavy or standstill traffic,reports,should,yes,partial,Traffic type with Stopped/Slow/Heavy
+Report camera,reports,must,yes,partial,Fixed and mobile subtypes; no live camera data
 Report school zone,reports,should,partial,no,
-One-tap report while moving,safety,must,yes,no,
+One-tap report while moving,safety,must,yes,partial,"Two taps: type, then Add report"
 Hands-free voice reporting,safety,should,yes,no,Waze "Talk to report"; Michi co-pilot
 Confirm a report ("there"),reports,must,yes,no,
 Dismiss a report ("not there"),reports,must,yes,no,
 Automatic expiry per report type,reports,must,partial,no,Tuned per type; never show stale as current
-Queue reports with no signal,offline,must,no,no,
+Queue reports with no signal,offline,must,no,partial,Outbox on disk survives relaunch; no server to flush to
 Anonymous reports with no username,privacy,must,partial,no,No accounts at all
-Rate limit and ban spam reporters,abuse,must,partial,no,
+Rate limit and ban spam reporters,abuse,must,partial,partial,Four per ten minutes on the phone; no accounts to ban
 Show report age and confidence,reports,must,no,no,
 Fixed speed camera alerts,cameras,must,yes,no,Help 15758855
 Red light camera alerts,cameras,must,yes,no,

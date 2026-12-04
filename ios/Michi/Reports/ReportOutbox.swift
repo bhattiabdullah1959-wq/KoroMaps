@@ -1,0 +1,178 @@
+import CoreLocation
+import Foundation
+
+/// A report this phone has taken, waiting for somewhere to go.
+struct QueuedReport: Codable, Identifiable, Hashable, Sendable {
+    let id: UUID
+    let kind: ReportKind
+    let subtype: String
+    /// Already rounded to three decimals — about 100 m — before it is written down.
+    let latitude: Double
+    let longitude: Double
+    let at: Date
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+}
+
+/// Why a report was not taken.
+///
+/// Both cases are refusals rather than failures: the person did nothing wrong, and the
+/// sentence they get says what Michi does about it.
+enum ReportRefusal: Error, Equatable {
+    case duplicate(QueuedReport)
+    case rateLimited(retryAfter: TimeInterval, limit: Int)
+
+    var message: String {
+        switch self {
+        case .duplicate(let report):
+            return "You already reported \(report.kind.title.lowercased()) here less than a minute ago. Michi keeps one report per spot so a busy road does not become a list."
+        case .rateLimited(let retryAfter, let limit):
+            let minutes = max(1, Int((retryAfter / 60).rounded(.up)))
+            return "Michi has taken \(limit) reports in the last ten minutes. Try again in about \(minutes) \(minutes == 1 ? "minute" : "minutes")."
+        }
+    }
+}
+
+/// Reports on disk, oldest first, with the three rules that keep a queue useful: one
+/// report per kind per spot per minute, a cap on how fast they can be added, and a limit
+/// on how many are kept.
+///
+/// **Nothing leaves the phone.** There is no server in this build — `replica-backend` has
+/// not run — so this queue is the whole feature for now. Every surface says so in words
+/// rather than implying a report was delivered; when a backend exists, the only change is
+/// a flush that reads this file.
+///
+/// An actor, like `PlaceIndexCache`, so the file is never read and written at once from
+/// two places, and the JSON-on-disk pattern matches settings.
+actor ReportOutbox {
+
+    static let shared = ReportOutbox()
+
+    /// The privacy rule from the architecture: a report says where the road is, not where
+    /// the driver is. Three decimals is about 110 m of latitude and 88 m of longitude here.
+    static let coordinatePrecision = 1000.0
+
+    private let fileURL: URL
+    private let now: @Sendable () -> Date
+
+    private let limitPerWindow: Int
+    private let window: TimeInterval
+    private let duplicateWindow: TimeInterval = 60
+    private let duplicateMetres: CLLocationDistance = 150
+    private let maxQueued = 200
+
+    /// Read once, then kept: the file is a few kilobytes and the sheet asks for it on
+    /// every open.
+    private var cached: [QueuedReport]?
+
+    init(
+        fileURL: URL = AppPaths.reports,
+        limitPerWindow: Int = 4,
+        window: TimeInterval = 10 * 60,
+        now: @escaping @Sendable () -> Date = Date.init
+    ) {
+        self.fileURL = fileURL
+        self.limitPerWindow = limitPerWindow
+        self.window = window
+        self.now = now
+    }
+
+    // MARK: Writing
+
+    func add(kind: ReportKind, subtype: String, at coordinate: CLLocationCoordinate2D) throws -> QueuedReport {
+        let moment = now()
+        let point = Self.rounded(coordinate)
+        var all = load()
+
+        if let recent = all.first(where: { report in
+            report.kind == kind
+                && moment.timeIntervalSince(report.at) < duplicateWindow
+                && PlaceIndex.metres(from: report.coordinate, to: point) < duplicateMetres
+        }) {
+            throw ReportRefusal.duplicate(recent)
+        }
+
+        let inWindow = all.filter { moment.timeIntervalSince($0.at) < window }
+        if inWindow.count >= limitPerWindow {
+            let oldest = inWindow.map(\.at).min() ?? moment
+            throw ReportRefusal.rateLimited(
+                retryAfter: max(0, window - moment.timeIntervalSince(oldest)),
+                limit: limitPerWindow
+            )
+        }
+
+        let report = QueuedReport(
+            id: UUID(),
+            kind: kind,
+            subtype: subtype,
+            latitude: point.latitude,
+            longitude: point.longitude,
+            at: moment
+        )
+        all.append(report)
+        if all.count > maxQueued { all.removeFirst(all.count - maxQueued) }
+        try save(all)
+        return report
+    }
+
+    /// Undo, which is the only way a queued report goes away until there is a server to
+    /// send it to.
+    func remove(id: UUID) throws {
+        var all = load()
+        all.removeAll { $0.id == id }
+        try save(all)
+    }
+
+    func clear() throws {
+        try save([])
+    }
+
+    // MARK: Reading
+
+    /// Newest first: the sheet shows what was just added at the top.
+    func pending() -> [QueuedReport] {
+        load().sorted { $0.at > $1.at }
+    }
+
+    func count() -> Int {
+        load().count
+    }
+
+    // MARK: Coordinates
+
+    static func rounded(_ coordinate: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        CLLocationCoordinate2D(
+            latitude: (coordinate.latitude * coordinatePrecision).rounded() / coordinatePrecision,
+            longitude: (coordinate.longitude * coordinatePrecision).rounded() / coordinatePrecision
+        )
+    }
+
+    // MARK: Disk
+
+    private func load() -> [QueuedReport] {
+        if let cached { return cached }
+        guard let data = try? Data(contentsOf: fileURL),
+              let decoded = try? JSONDecoder().decode([QueuedReport].self, from: data)
+        else {
+            // A missing file is a fresh install; an unreadable one is treated the same way
+            // rather than blocking reports forever. This is not the driving path, so the
+            // difference is not worth a notice here.
+            cached = []
+            return []
+        }
+        cached = decoded
+        return decoded
+    }
+
+    private func save(_ reports: [QueuedReport]) throws {
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let data = try JSONEncoder().encode(reports)
+        try data.write(to: fileURL, options: .atomic)
+        cached = reports
+    }
+}

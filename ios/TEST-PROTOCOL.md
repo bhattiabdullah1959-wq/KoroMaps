@@ -175,6 +175,39 @@ first time the code is exercised.
 **Pass:** the list only ever contains streets from the active pack, a query never returns
 something the phone cannot route to, and opening the sheet twice decodes the file once.
 
+## 8. Reporting (5 minutes at a desk, 2 in a car)
+
+The report loop writes to a queue on the phone. There is no server in this build, so nothing
+in this section should ever show a report leaving, and the copy must not suggest it does.
+None of it has been run: no compiler and no device existed in the environment that wrote it.
+
+1. Open the map, then tap **Report**. **Pass:** six types in a two-column grid, each with a
+   name and a line saying what it means ("Traffic — Slow or stopped"), every tile at least
+   88 pt tall, and a footer saying the location is rounded to about 100 m.
+2. Settings → Reports → turn **Police reports** off, then open the report sheet again.
+   **Pass:** five types, and a line saying police reports are hidden and where to show them.
+   Turn it back on and the sixth returns.
+3. Tap **Traffic**, keep the preselected **Stopped**, tap **Add report**. **Pass:** two taps
+   from the sheet opening to saved; a card says "Traffic saved" and "on this phone", never
+   "sent"; it closes by itself after about three seconds; Settings → Reports now counts one
+   more, and says none has been sent.
+4. Kill the app and open it again, then Settings → Reports. **Pass:** the count is unchanged
+   — the queue is a file, not memory.
+5. Report **Traffic** at the same spot again immediately. **Pass:** the report is refused
+   with a sentence saying you already reported traffic there less than a minute ago, and the
+   count does not go up. Wait a minute and it is accepted.
+6. Report four different types quickly. The fifth. **Pass:** refused, naming the limit of
+   four in ten minutes and roughly how long to wait.
+7. Add a report and tap **Undo** within the three seconds. **Pass:** the count goes back
+   down and `reports.json` no longer holds it.
+8. Turn location off (or deny it), then try to report. **Pass:** "Michi does not have a fix,
+   so it cannot say where the report is" — not a silent failure and not a report at 0,0.
+9. VoiceOver: swipe through the grid. **Pass:** each type is one stop that names the type
+   and what it means; the subtype chips announce which one is selected.
+
+**Pass:** every report is two taps, nothing claims to have been sent, the count in Settings
+matches the queue after a relaunch, and no report ever carries more than three decimals.
+
 ## Failure diagnosis
 
 | Symptom | Likely cause | Check |

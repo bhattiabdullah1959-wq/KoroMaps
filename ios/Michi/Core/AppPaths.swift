@@ -18,6 +18,9 @@ enum AppPaths {
     static var packs: URL { root.appendingPathComponent("packs", isDirectory: true) }
     static var settings: URL { root.appendingPathComponent("settings.json") }
     static var diagnostics: URL { root.appendingPathComponent("diagnostics.log") }
+    /// Reports taken on this phone and not yet sent. Same reasoning as settings: it has to
+    /// survive a re-sign, and there is no server to hold it instead.
+    static var reports: URL { root.appendingPathComponent("reports.json") }
     /// Valhalla writes the config it is handed here; kept out of the packs tree so a
     /// pack delete can never take the engine's config with it.
     static var engine: URL { root.appendingPathComponent("engine", isDirectory: true) }

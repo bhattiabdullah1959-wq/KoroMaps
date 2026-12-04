@@ -11,6 +11,7 @@ struct SettingsScreen: View {
 
     @State private var showDiagnostics = false
     @State private var showPacks = false
+    @State private var pendingReports = 0
 
     var body: some View {
         NavigationStack {
@@ -19,6 +20,7 @@ struct SettingsScreen: View {
                     packsSection
                     buildSection
                     guidanceSection
+                    reportSection
                     savedPlacesSection
                     aboutSection
                 }
@@ -41,6 +43,7 @@ struct SettingsScreen: View {
             .sheet(isPresented: $showDiagnostics) {
                 DiagnosticsScreen().presentationBackground(Theme.bg)
             }
+            .task { pendingReports = await ReportOutbox.shared.count() }
         }
         .preferredColorScheme(.dark)
     }
@@ -149,6 +152,52 @@ struct SettingsScreen: View {
             .tint(Theme.accent)
             .padding(Theme.s4)
             .frame(minHeight: Theme.s14)
+            .background(Theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+        }
+    }
+
+    /// The two facts a report loop owes the person using it: which types are offered, and
+    /// how many reports are sitting on this phone because there is nowhere to send them.
+    private var reportSection: some View {
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            FieldLabel(text: "Reports")
+            VStack(alignment: .leading, spacing: Theme.s3) {
+                Toggle(isOn: Binding(
+                    get: { settings.settings.policeReports ?? true },
+                    set: { settings.settings.policeReports = $0 }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Police reports")
+                            .font(Typography.body)
+                            .foregroundStyle(Theme.text)
+                        Text("Shows the Police button in the report menu. Turn it off where reporting police is not allowed.")
+                            .font(Typography.caption)
+                            .foregroundStyle(Theme.textMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(Theme.accent)
+
+                Divider().overlay(Theme.border)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Waiting to send")
+                        .font(Typography.body)
+                        .foregroundStyle(Theme.text)
+                    Text(
+                        pendingReports == 0
+                            ? "Nothing reported on this phone."
+                            : "\(pendingReports) saved here. Michi has no server yet, so none has been sent."
+                    )
+                    .font(Typography.caption)
+                    .foregroundStyle(Theme.textMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                // The count and what it means are one fact, read as one stop.
+                .accessibilityElement(children: .combine)
+            }
+            .padding(Theme.s4)
             .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
         }

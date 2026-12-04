@@ -21,6 +21,10 @@ struct AppSettings: Codable {
     var work: SavedPlace?
     var voiceEnabled: Bool = true
     var avoidHighways: Bool = false
+    /// Optional so a settings file written before the switch existed still decodes: the
+    /// synthesised decoder would otherwise throw on the missing key and silently reset
+    /// Home and Work. Read it through `?? true`.
+    var policeReports: Bool? = nil
 }
 
 /// Settings live in `Application Support/Michi/settings.json`, next to the packs, so

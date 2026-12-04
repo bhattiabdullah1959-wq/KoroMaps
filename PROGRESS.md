@@ -142,6 +142,18 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   date, and searched again the moment the import returns. `PackStore` takes its pack
   directory as an argument (default `AppPaths.packs`) so that import happens in a temp
   folder, and only the default path runs `AppPaths.ensure()`.
+- Phase 3 iOS report loop, the M2 step in `Next`. Six report types (traffic, crash, hazard,
+  closed road, camera, police) in a two-tap sheet reachable from the map and from the
+  driving screen: tap a type, keep or change the preselected subtype, tap Add, with a
+  three-second undo. `ReportOutbox` is an actor over `reports.json` in Application Support,
+  so a report survives a re-sign, and it applies the three rules that keep a queue useful:
+  one per type per spot per minute, four per ten minutes, two hundred kept. Coordinates are
+  rounded to three decimals — about 100 m — before they are written, per the architecture's
+  privacy rule. Nothing is sent, because there is no server in this build: the saved card
+  and Settings → Reports both say the report is on this phone, and Settings carries the
+  count. Police reports are the one type a region can hide, via a switch in Settings.
+  `ReportOutboxTests` covers persistence across instances, the rounding, both refusals, undo
+  and the cap. TEST-PROTOCOL §8 is the on-device check. Not compiled: see Broken.
 
 ## Next
 
@@ -158,6 +170,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   cloud browser instead. On the user's machine, `npx playwright install --with-deps chromium` fixes it.
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
+- The iOS report loop has never run: `ReportOutbox`'s rules are tested but the tests have
+  never executed, and the report sheet has never been rendered, so both the 390 pt layout
+  and the two-tap flow are written rather than observed. Nothing sends a report anywhere —
+  the queue is local until `replica-backend` exists.
 - The iOS client has never been compiled: this environment has no macOS, no Xcode and no
   simulator. The APIs it calls were checked against upstream sources, but the first `xcodebuild`
   will surface fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
@@ -214,5 +230,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   free personal team.
 - One Valhalla engine per process: built lazily per pack on a serial background queue, shared by
   route planning and mid-trip rerouting, and dropped when the pack is deleted or replaced.
+- Reports are queued on the phone and never claimed as sent. There is no server in this
+  build, so copy in the sheet and in Settings says the report is on this phone; the
+  alternative — a button that says "sending" with nothing to send to — is the kind of
+  invented feedback the design rules ban. Coordinates are rounded to three decimals before
+  they are written, not when they would be uploaded.
 - Contrast is a token gate: `python3 replica/design/contrast.py replica/design/tokens.json` must
   exit 0. Currently 22 pairs, 0 failing AA.

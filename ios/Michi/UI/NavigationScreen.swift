@@ -11,6 +11,8 @@ struct NavigationScreen: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var packs: PackStore
 
+    @State private var showReport = false
+
     private var activePack: InstalledPack? { settings.activePack(in: packs.packs) }
 
     var body: some View {
@@ -29,6 +31,28 @@ struct NavigationScreen: View {
             VStack(spacing: Theme.s3) {
                 guidanceCard
                 Spacer(minLength: 0)
+                // The report button sits above the bottom bar rather than inside it: at
+                // 390 pt the speed sign, the arrival card and End already fill that row,
+                // and a fourth control would shrink all three.
+                HStack {
+                    Spacer(minLength: 0)
+                    Button {
+                        showReport = true
+                    } label: {
+                        VStack(spacing: 2) {
+                            Image(systemName: "exclamationmark.bubble.fill")
+                                .font(.system(size: 18, weight: .semibold))
+                                .accessibilityHidden(true)
+                            Text("Report")
+                                .font(Typography.sans(11, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(width: Theme.s14, height: Theme.s14)
+                        .background(Theme.accent)
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.rSM))
+                    }
+                    .accessibilityLabel("Report an incident")
+                }
                 bottomBar
             }
             .padding(.horizontal, Theme.s4)
@@ -38,6 +62,11 @@ struct NavigationScreen: View {
         .background(Theme.bg)
         .preferredColorScheme(.dark)
         .statusBarHidden(false)
+        .sheet(isPresented: $showReport) {
+            ReportSheet()
+                .presentationDetents([.medium, .large])
+                .presentationBackground(Theme.bg)
+        }
     }
 
     // MARK: Card

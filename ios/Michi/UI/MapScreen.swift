@@ -21,6 +21,7 @@ struct MapScreen: View {
     @State private var routeError: String?
     @State private var centre: MapView.CentreRequest?
     @State private var showSearch = false
+    @State private var showReport = false
 
     struct Destination: Identifiable {
         let id = UUID()
@@ -79,6 +80,11 @@ struct MapScreen: View {
             }
             .presentationDetents([.large])
             .presentationBackground(Theme.bg)
+        }
+        .sheet(isPresented: $showReport) {
+            ReportSheet()
+                .presentationDetents([.medium, .large])
+                .presentationBackground(Theme.bg)
         }
         .task { location.requestPermission() }
     }
@@ -181,6 +187,28 @@ struct MapScreen: View {
 
     private var bottomBar: some View {
         VStack(spacing: Theme.s2) {
+            // The report action has its own row: the shortcut chips already fill theirs at
+            // 390 pt, and "Set Home"/"Set Work" are the longest labels in the app.
+            HStack {
+                Spacer(minLength: 0)
+                Button {
+                    showReport = true
+                } label: {
+                    HStack(spacing: Theme.s2) {
+                        Image(systemName: "exclamationmark.bubble.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .accessibilityHidden(true)
+                        Text("Report").font(Typography.label)
+                    }
+                    .foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, Theme.s4)
+                    .frame(minHeight: Theme.target)
+                    .background(Theme.accent)
+                    .clipShape(Capsule())
+                }
+                .accessibilityLabel("Report an incident")
+            }
+
             HStack(spacing: Theme.s2) {
                 savedChip(title: "Home", place: settings.settings.home, symbol: "house")
                 savedChip(title: "Work", place: settings.settings.work, symbol: "briefcase")

@@ -167,6 +167,12 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   `Equatable` and `Hashable` and `Identifiable` conformances nothing compared or iterated, a
   submitting flag the duplicate rule already covers, and two notice states collapsed into
   one so the sheet cannot show a stale one.
+- The report-queue tests run without a Mac. `ios/tools/linux-probe.sh` builds a throwaway
+  Swift package from the four app files the tests read plus a two-type `CoreLocation` stub,
+  copies the test file, and runs `swift test`; `ios/tools/README.md` has the Swift 6.2 install
+  steps. The copies are the real sources, so the probe cannot pass on a copy that has drifted.
+  Run under Swift 6.2 on Ubuntu 24.04: 9 tests, 0 failures, and `--filter` is passed through.
+  First real run of these tests — but not in a simulator, and SwiftUI still needs a Mac.
 - A `compile` job in `.github/workflows/ios-ipa.yml`: on every `ios/` change it generates the
   project and runs `xcodebuild build-for-testing` on `macos-15` for the app and `MichiTests`,
   unsigned, against a generic simulator destination that needs no booted device. Tags are
@@ -196,9 +202,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   The pre-build review below fixed what reading can prove wrong; it cannot prove the rest compiles.
   The `compile` job now on this branch is the first thing that would; until it has a green run,
   nothing here has been compiled and no job has proved it can.
-- The iOS report loop has never run: `ReportOutbox`'s rules are tested but the tests have
-  never executed — including the two added for a damaged file — and the report sheet has never
-  been rendered, so both the 390 pt layout and the two-tap flow are written rather than
+- The iOS report loop has never run in a simulator: `ReportOutbox`'s rules pass under
+  `ios/tools/linux-probe.sh` on Linux, with a stubbed CoreLocation, but the report sheet has
+  never been rendered, so both the 390 pt layout and the two-tap flow are written rather than
   observed. Nothing sends a report anywhere — the queue is local until `replica-backend` exists.
 - iOS search has never run. `PlaceIndex`'s folding and ranking and `SearchScreen`'s load path
   are written and reviewed only; the producer script does run, and its output matches the

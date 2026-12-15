@@ -429,6 +429,16 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   no page errors) repeated calendar open/pick, month nav, spinner steps and 00:00/23:59
   disabled ends, typed entry, hint/blur reset, Escape focus, outside press, scroll close and
   "Now" reset. Typed entry, calendar popup and spinner look the same as the pass above.
+- **360 px and dark check (15 Dec 2026).** At 360×740 in light and dark, the picker fits with no
+  horizontal overflow (48 px controls; date input 226 px; time input 97 px with "Now" shown;
+  Now 65×48). The calendar is 352 px wide (4 px margins) with 48.9×48.9 px days and fits the
+  viewport. Dark contrast measured from rendered styles: input 13.1, placeholder 5.9, icons
+  13.1, input border 7.2, hint 8.2, calendar title/days 14.9, weekdays 6.7, selected day 7.6,
+  today ring 5.6, arrows 14.9. Fix: the popup is placed once per open, so switching from a
+  5-row month (322 px) to a 6-row month (370 px) covered the date row at 360 px; `CalendarPopup`
+  now re-places on `view` change, giving top 113 / bottom 483, 6 px above the 489 date row in
+  light and dark. Build cache `michi-shell-eefebd0ffe99`; verification screenshots
+  `final-pt-360-{light,cal,dark,dark-cal,dark-cal-nov,dark-hint}.png`.
 
 ## 5. Final steps, in order
 
@@ -487,9 +497,10 @@ range. Nothing is invented to fill that gap.
   window show a note and still plan on that weekday's representative timetable. The date and
   time fields are plain text in Australian order (`dd/mm/yyyy`, 24-hour `HH:MM`) with a small
   calendar popup (previous/next month only; closes when the sheet scrolls or the window
-  resizes) and 15-minute minus/plus buttons; other orders and AM/PM show a hint and are not
-  used. There is no "arrive by" mode or next-day search. Not tested on a real phone; the
-  timetable fixture and the trail fixture together make the precache about 28 MB.
+  resizes) and 15-minute minus/plus buttons; checked at 360×740 in light and dark but not on a
+  real phone; other orders and AM/PM show a hint and are not used. There is no "arrive by" mode
+  or next-day search; the timetable fixture and the trail fixture together make the precache
+  about 28 MB.
 - Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
   palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
 - Reports are still a placeholder button: nothing is sent. The invite link for a group drive

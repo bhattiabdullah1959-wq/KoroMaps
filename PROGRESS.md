@@ -4,6 +4,25 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Picker at 360 px phone width, light and dark (15 Dec 2026, ninth).
+  Checked Torquay → Public transport at 360×740 in both themes. The picker itself fits: no
+  horizontal overflow in the sheet body, picker or page; controls are 48 px tall; the date row
+  is 226 px input + 48 px calendar button; the time row is 48 px minus + input + 48 px plus, and
+  with "Now" visible the time input narrows to 97 px and still fits `10:00` (Now is 65×48). The
+  calendar at 360 px is 352 px wide (4 px side margins) with 48.9×48.9 px day buttons and fits
+  the viewport. Dark mode text contrast measured in the browser: input text 13.1, placeholder
+  5.9, icon-button icon 13.1, input border 7.2 (invalid border same), hint 8.2, calendar title
+  and day numbers 14.9, weekday labels 6.7, selected day 7.6, today ring 5.6, month arrows 14.9
+  – all above 4.5:1.
+  - **Fix.** The calendar is placed once on open, sized by the month shown; moving from
+    December 2026 (5 rows, 322 px) to November 2026 (6 rows, 370 px) made the taller popup
+    cover the date row at 360 px. `CalendarPopup` now re-runs its layout effect when `view`
+    changes, so November moves up (top 113, bottom 483, 6 px above the 489 date row) in both
+    themes, and picking a day from it works.
+  - Verified: light/dark screenshots (`final-pt-360-light.png`, `final-pt-360-cal.png`,
+    `final-pt-360-dark.png`, `final-pt-360-dark-cal.png`, `final-pt-360-dark-cal-nov.png`,
+    `final-pt-360-dark-hint.png`); build cache `michi-shell-eefebd0ffe99`; 71 Node tests,
+    contrast, icon and workflow checks pass.
 - Pickers review and cut pass (15 Dec 2026, eighth).
   - `CalendarPopup` is now its own component inside `TravelControls.tsx`; it owns the viewed
     month, placement and close listeners, so `LeavePicker` only holds the open flag and the two
@@ -65,9 +84,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     `15/12/2026` `21:35` and hid the button. Screenshots: `final-pt-leave.png` and new
     `final-pt-calendar.png`.
   - Limits: the calendar cannot jump straight to a month or year (only previous/next month);
-    time steps are 15 minutes only; the popup was checked at 500×796 and 360 px width was not
-    measured, though the popup width is capped at `100vw - 8px`. It closes when the sheet
-    scrolls or the window resizes.
+    time steps are 15 minutes only; the popup was checked at 500×796 and 360×740 in light and
+    dark, not on a real phone. It closes when the sheet scrolls or the window resizes.
 - Australian date and time format in the departure picker (15 Dec 2026, sixth).
   The browser's native date and time inputs always follow the device language, so they showed
   12/19/2026 and 10:00 AM on a US-English browser. `LeavePicker` now uses plain text inputs:

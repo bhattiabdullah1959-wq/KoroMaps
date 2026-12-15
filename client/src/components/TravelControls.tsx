@@ -56,7 +56,7 @@ function CalendarPopup({ dateYmd, todayYmd, anchorRef, pickerRef, onPick, onClos
     let top = r.bottom + 6;
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
     setPos({ top, left });
-  }, [anchorRef]);
+  }, [anchorRef, view]);
 
   // Close on a press outside, Escape, or any scroll/resize (the button may have moved).
   useEffect(() => {

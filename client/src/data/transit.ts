@@ -2,11 +2,11 @@
  * Public transport planning over the saved Victorian timetable
  * (scripts/build-pt-fixture.py, from the official PTV GTFS Schedule feed).
  *
- * The planner is offline and timetable-based: trains, trams, regional coaches
- * and regional buses leave at their scheduled times, one ride or two rides
- * with one change. Walking to and from stops is an estimate (straight-line
- * distance plus 20% at 4.8 km/h), not a footpath route. There are no live
- * delays and no metropolitan or town buses yet.
+ * The planner is offline and timetable-based: trains, trams, city and town
+ * buses and regional coaches and buses leave at their scheduled times, one
+ * ride or two rides with one change. Walking to and from stops is an estimate
+ * (straight-line distance plus 20% at 4.8 km/h), not a footpath route. There
+ * are no live delays.
  */
 import { metresBetween, type LngLat } from './geo.ts';
 import type { RouteResult } from './network.ts';
@@ -334,9 +334,9 @@ export function planTransit(
     },
   });
 
-  // All stops within reach each side (up to 400), so a coach terminal or station is not crowded out
-  // by closer tram stops in the city.
-  const accessList = nearby(net, from, MAX_STOP_WALK_M).slice(0, 400);
+  // All stops within reach each side, so a coach terminal or station is not crowded out
+  // by closer tram and bus stops in the city.
+  const accessList = nearby(net, from, MAX_STOP_WALK_M);
   if (accessList.length === 0) {
     if (walkOnlyAllowed) return walkOnly();
     return {
@@ -344,7 +344,7 @@ export function planTransit(
       error: `No train, tram, coach or bus stop within ${MAX_STOP_WALK_M / 1000} km of ${originName} on the saved timetable.`,
     };
   }
-  const egressList = nearby(net, to, MAX_STOP_WALK_M).slice(0, 400);
+  const egressList = nearby(net, to, MAX_STOP_WALK_M);
   if (egressList.length === 0) {
     if (walkOnlyAllowed) return walkOnly();
     return {
@@ -485,7 +485,7 @@ export function planTransit(
       ok: false,
       error:
         `No public transport route to ${destName} at this time on the saved timetable. ` +
-        'It covers trains, trams, regional coaches and regional buses; there are no city or town buses in it yet.',
+        'It covers trains, trams, city and town buses, and regional coaches.',
     };
   }
 

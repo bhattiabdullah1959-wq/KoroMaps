@@ -7,11 +7,11 @@ Creative Commons Attribution 4.0. The download is one zip holding one nested zip
 per mode:
 
     1  Regional train (V/Line)       2  Metropolitan train
-    3  Metropolitan tram              5  Regional coach (V/Line)
-    6  Regional bus                   4  Metropolitan and regional town buses
+    3  Metropolitan tram              4  Metropolitan and regional town buses
+    5  Regional coach (V/Line)        6  Regional bus
     10 Interstate train               11 SkyBus
 
-This script reads folders 1, 2, 3, 5 and 6 and writes a compact timetable that the
+This script reads folders 1, 2, 3, 4, 5 and 6 and writes a compact timetable that the
 app can plan with offline:
 
     client/public/fixtures/victoria-transit.json
@@ -21,8 +21,7 @@ one representative weekday, Saturday and Sunday inside that window: every active
 trip is grouped by route, direction and stop pattern, its running times become
 stop offsets, and its first-stop departure time is stored per day type. Trips
 that leave after midnight (24:00 or later) are left out. No live delays or
-disruptions are included. Metropolitan and town buses (folder 4) are not read
-yet.
+disruptions are included.
 
     python3 scripts/build-pt-fixture.py                      # downloads the feed
     python3 scripts/build-pt-fixture.py --from-zip /tmp/gtfs.zip
@@ -48,13 +47,14 @@ GTFS_URL = (
 )
 OUT = pathlib.Path("client/public/fixtures/victoria-transit.json")
 
-# folder: (mode, GTFS route_type)
+# folder -> mode shown in the app
 FOLDERS = {
-    "1": "train",   # regional train
+    "1": "train",   # regional train (V/Line)
     "2": "train",   # metropolitan train
-    "3": "tram",
-    "5": "coach",
-    "6": "bus",
+    "3": "tram",    # metropolitan tram
+    "4": "bus",     # metropolitan and regional town buses
+    "5": "coach",   # regional coach (V/Line)
+    "6": "bus",     # regional bus
 }
 HOLIDAYS = {(12, 25), (12, 26), (1, 1), (1, 26)}
 # Two trips on the same route and stops are one pattern when every stop offset is
@@ -210,7 +210,7 @@ def main() -> int:
                     continue
                 if rid.endswith("-R"):
                     continue
-                key = (mode, rid)
+                key = (folder, rid)
                 if key not in route_index:
                     route_index[key] = len(routes)
                     routes.append([short[:24], long[:60], mode, (r.get("route_color") or "").strip().lower()[:6]])

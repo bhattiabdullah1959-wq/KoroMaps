@@ -7,8 +7,8 @@
  *    no motorways, 22 km/h average.
  *  - Walk: footpaths, shared paths, hiking tracks and roads, no motorways,
  *    5 km/h average.
- *  - Public transport: trains, trams and regional coaches from the saved
- *    timetable (see transit.ts).
+ *  - Public transport: trains, trams, city and town buses, and regional
+ *    coaches from the saved timetable (see transit.ts).
  * Every non-car time is a stated average pace, not a slope-aware estimate.
  */
 export type Activity = 'car' | 'mtb' | 'roadbike' | 'walk' | 'pt';
@@ -71,7 +71,7 @@ export const ACTIVITIES: ActivityProfile[] = [
     avgKph: null,
     allowMotorways: false,
     usesFuel: false,
-    note: 'Trains, trams and regional coaches from the saved timetable.',
+    note: 'Trains, trams, city and town buses, and regional coaches from the saved timetable.',
   },
 ];
 

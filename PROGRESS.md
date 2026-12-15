@@ -4,6 +4,42 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- City and town buses (15 Dec 2026, fourth): GTFS folder 4 (metropolitan and regional town buses)
+  is now in the timetable fixture and the planner.
+  - `scripts/build-pt-fixture.py` reads folders 1, 2, 3, 4, 5 and 6; routes are keyed by
+    (folder, route id) so folder 4 and folder 6 bus routes cannot collide. Folder 4 adds 742
+    routes, 22,602 stops in the feed and 27,171 weekday trips (57,487 trips on the three chosen
+    days) → 5,173 patterns. Build takes 35 s; the fixture is now `victoria-transit.json` 1,057
+    routes (949 bus, 53 coach, 31 train, 24 tram), 28,271 stops, 7,016 patterns, 5.0 MB (was 315
+    routes, 5,910 stops, 1,843 patterns, 776 KB).
+  - `client/src/data/transit.ts` no longer caps access/egress stops at 400: all stops within
+    2.5 km are used (510 around the CBD start, up from 335 before buses), so the coach terminal
+    and railway stations are reached alongside bus stops. Error text and the Public transport
+    activity note now say trains, trams, city and town buses, and regional coaches. Header text
+    updated. No other planner rule changed: one ride or one change, 2-minute buffer, walking legs
+    straight-line × 1.2 at 4.8 km/h, walk-only short trips.
+  - `MapScreen` error sheet now shows the travel-mode chips (it previously hid them when the
+    car route failed), so a destination with no driving road in the fixture (Torquay, Warburton)
+    can be switched to Public transport, Mountain bike or Walk from that sheet. Heading reads
+    "No route for this mode" for bike/walk failures.
+  - **Verified** in Node probes: from the CBD, Torquay by Geelong train to Marshall Station then
+    bus 52 (154 min, arrives 11:34); Warburton by Lilydale train then bus 683 to Warburton Post
+    Office (172 min); Healesville by Lilydale train then bus 685 (110 min); Ocean Grove bus 56,
+    Leopold bus 32, Gisborne bus 74, Melton train to Sunshine/Albion then bus 456 (97 min),
+    Kilmore train to Kilmore East then bus; weekday, Saturday and Sunday plans all use buses
+    where they run. Planner load+index 143 ms, plans 74–190 ms. In the cloud browser: searched
+    Torquay, the Car sheet said "No route on this map" with the mode chips, switched to Public
+    transport → "about 2 h 20 min · arrive 22:24": walk 1.8 km to Southern Cross, Geelong train
+    20:35→21:50 Marshall Station, walk 90 m, Bus 52 21:56→22:20 Letham Lane/Beach Rd, walk 320 m
+    to Torquay; map showed the train line and four numbered pins. New service-worker cache
+    `michi-shell-bf35cbd0163c` (18 files) holds the 5.0 MB timetable.
+  - **Tests:** 69 Node tests pass (1 new: city and town buses reach places beyond the rail lines —
+    Torquay bus 52, Warburton bus 683, Healesville bus 685, Melton bus 456; the Geelong train test
+    now accepts boarding at Southern Cross or Footscray and checks > 900 routes, > 20,000 stops,
+    > 700 bus routes and route 200 present).
+  - Artifacts: `scripts/build-pt-fixture.py`, `client/public/fixtures/victoria-transit.json`,
+    `client/src/data/{transit,activity}.ts`, `client/src/screens/MapScreen.tsx`,
+    `client/tests/transit.test.ts`, `replica/build/shots/final-pt-bus.png`.
 - Outdoor trails and public transport (15 Dec 2026, third): real bike trails, cycleways, tracks and
   footpaths from OpenStreetMap, plus an offline public transport planner.
   - **Trail data.** `scripts/fetch-victoria-trails.py` reads a Victoria OpenStreetMap PBF
@@ -378,8 +414,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   for garage, fuel stops, invites, live group drives, accounts, dark mode and activities, then
   the first real compile on a Mac or tag CI → harden the live group relay (rooms in the real
   backend, code expiry, rate limits, notifications) → accounts round 2 (email verification,
-  password reset, rate limits, real backend) → public transport round 2 (city and town buses from
-  GTFS folder 4, next-day services, a date/time picker, walking legs along real footpaths) and
+  password reset, rate limits, real backend) → public transport round 2 (next-day services, a
+  date/time picker, walking legs along real footpaths, school/event services if wanted) and
   iOS parity for trails, activities and transit → finish the offline shell (install prompt,
   saved-copy screen) and real or removed Home/Work/Report controls → `replica-launch`;
   `replica-deploy` only when the user asks.
@@ -439,16 +475,17 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   seasonally gated tracks are not modelled.
 - Public transport is an offline timetable snapshot from the official PTV GTFS Schedule feed
   (CC BY 4.0), valid 9 Dec 2026 – 14 Mar 2027, with one representative weekday, Saturday and
-  Sunday (15, 19, 20 Dec 2026): trains, trams, regional coaches and regional buses (315 routes,
-  5,910 stops). No city or town buses, no school or event specials, no live delays or
-  disruptions, no next-day service (the planner looks only at the current service day, so a
-  country coach missed in the morning can mean a long wait or "No public transport route at this
-  time"), at most one change, walking legs are straight-line × 1.2 at 4.8 km/h (not footpath
-  routes), and trips departing after midnight are left out of the fixture. Planning uses the
-  device's current Melbourne time; dates outside the window show a note. The Geelong plan walked
-  to Town Hall Station and changed at Sunshine, which is valid by the timetable but may not be
-  the simplest platform choice; the planner picks earliest arrival, then fewer rides, then less
-  walking.
+  Sunday (15, 19, 20 Dec 2026): trains (regional and metro), trams, city and regional town buses
+  (GTFS folder 4) and regional coaches/buses (folder 6) — 1,057 routes, 28,271 stops, 7,016
+  patterns, 5.0 MB. No live delays or disruptions, no next-day service (the planner looks only at
+  the current service day, so a missed one-a-day coach can mean a long wait or "No public
+  transport route at this time"), at most one change, walking legs are straight-line × 1.2 at
+  4.8 km/h (not footpath routes), and trips departing after midnight are left out of the
+  fixture. Planning uses the device's current Melbourne time; dates outside the window show a
+  note. The planner picks earliest arrival, then fewer rides, then less walking; it may walk to a
+  station and change there (e.g. Flinders Street → Footscray → Geelong) when the timetable makes
+  that quicker than boarding at Southern Cross. Some bus routes have no short name in the feed
+  (the sheet shows "Bus towards …" without a number).
 - Dark mode has its own AA-checked tokens (45 light + 46 dark pairs) and a night map palette;
   looked at in Chromium screenshots only, not on a real phone or in bright sunlight.
 - Fuel prices are a committed snapshot (updated 13 Dec 2026, fetched 14–15 Dec 2026) about 24 h
@@ -573,7 +610,12 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   fewer rides, then less walking; a 2-minute buffer at changes; a walk-only plan is returned
   when the destination is within 2.5 km and walking is no slower than the best ride. The GTFS
   builder keeps one pattern per (route, direction, stop list, 5-minute running-time bucket) in a
-  list rather than a dict so evening departures are not overwritten.
+  list rather than a dict so evening departures are not overwritten. Every stop within 2.5 km of
+  the start or destination is considered for a trip (no cap), so bus stops cannot crowd out a
+  station or coach terminal; GTFS folder 4 buses are part of the same fixture, keyed by (folder,
+  route id). When a destination has no route for the chosen mode, the sheet still shows the mode
+  chips so another mode can be tried (e.g. Public transport where the saved road map has no
+  driving road).
 - Offline (15 Dec 2026): the built web app is a saved copy. A service worker precaches the shell,
   assets, fonts and fixtures; pages are network-first with the cached shell as fallback, assets
   cache-first. Offline means saved information only: drives, search, garage, fuel stops and the

@@ -8,8 +8,8 @@ new features, what was fixed, and the ordered steps left to ship.
 
 | Part | State |
 | --- | --- |
-| Web client (`client/`) | Map, search over Melbourne streets, 187 Victorian towns and 7,066 named trails, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker); groups, accounts and reports switch off offline. 68 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
-| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 315 routes, 5,910 stops, 1,843 patterns, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
+| Web client (`client/`) | Map, search over Melbourne streets, 187 Victorian towns and 7,066 named trails, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker); groups, accounts and reports switch off offline. 69 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
+| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
 | iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. |
 | Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |
 
@@ -313,17 +313,17 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   trails are chosen over a main road up to ~40% longer; reported metres and time are true
   length, and `offroadM` drives the sheet's "Off-road" stat. Multi-candidate start (12 nodes,
   1 km) and goal (32 nodes, 2.5 km) keep rides and walks connected to the network.
-- **Public transport.** `scripts/build-pt-fixture.py` builds `victoria-transit.json` (776 KB;
-  315 routes, 5,910 stops, 1,843 patterns) from PTV's official GTFS Schedule (regional train,
-  metro train, tram, regional coach, regional bus), one representative weekday/Saturday/Sunday
-  (15, 19, 20 Dec 2026). `client/src/data/transit.ts` plans at the current Melbourne time:
-  direct ride or one change (same stop or ≤ 200 m walk, 2-minute buffer), walking legs
-  straight-line × 1.2 at 4.8 km/h, walk-only for trips within 2.5 km when no ride is quicker,
-  every stop within 2.5 km up to 400 stops a side. `DriveSheet` shows "about 1 h 46 min · arrive
-  21:38", each leg with times and stops, "Change at …" at the same station, walking / on-board
-  distance and the timetable attribution; `MapScreen` draws the line with numbered stop pins.
-  The fifth activity chip is "Public transport"; invite v3 carries activity `pt` and trail
-  kind `r`.
+- **Public transport.** `scripts/build-pt-fixture.py` builds `victoria-transit.json` from PTV's
+  official GTFS Schedule (regional train, metro train, tram, city and regional town buses,
+  regional coach and regional bus), one representative weekday/Saturday/Sunday (15, 19, 20 Dec
+  2026). `client/src/data/transit.ts` plans at the current Melbourne time: direct ride or one
+  change (same stop or ≤ 200 m walk, 2-minute buffer), walking legs straight-line × 1.2 at
+  4.8 km/h, walk-only for trips within 2.5 km when no ride is quicker, every stop within 2.5 km.
+  `DriveSheet` shows "about 1 h 46 min · arrive 21:38", each leg with times and stops,
+  "Change at …" at the same station, walking / on-board distance and the timetable
+  attribution; `MapScreen` draws the line with numbered stop pins. The fifth activity chip is
+  "Public transport"; invite v3 carries activity `pt` and trail kind `r`. City and town buses
+  were added in a follow-up (see below).
 - **Bug fixed during verification.** The GTFS builder keyed patterns by stop shape and a coarse
   timing signature, so groups with the same key overwrote each other and evening trains vanished
   (the 22:45 Geelong train was missing, and a browser check at 19:49 said no route to Geelong).
@@ -335,6 +335,33 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   390 × 844: MTB/Walk/PT sheets above, trail lines on the map, offline reload with the relay
   stopped planning both a ride and a train trip. Screenshots:
   `replica/build/shots/final-{mtb-trail,walk-trail,pt-geelong,offline-pt}.png`.
+
+### City and town buses (15 Dec 2026, follow-up)
+
+- **Feed.** `scripts/build-pt-fixture.py` now reads GTFS folder 4 (metropolitan and regional town
+  buses) alongside folders 1, 2, 3, 5 and 6, and keys routes by (folder, route id). Folder 4
+  adds 742 routes, 22,602 stops and 27,171 weekday trips (57,487 on the three chosen days), and
+  5,173 patterns. Rebuilt fixture: 5.0 MB, 1,057 routes (949 bus, 53 coach, 31 train, 24 tram),
+  28,271 stops, 7,016 patterns; the build takes 35 s.
+- **Planner.** The 400-stop cap per side is gone: all stops within 2.5 km are considered (510
+  around the CBD start), so bus stops do not push out Southern Cross Station or the coach
+  terminal. Rules are unchanged; error text and the Public transport note now name city and town
+  buses.
+- **Error sheet.** `MapScreen` now shows the travel-mode chips when a route fails, so a
+  destination with no driving road in the fixture (Torquay, Warburton) can be switched to Public
+  transport, Mountain bike or Walk; bike/walk failures read "No route for this mode".
+- **Verified.** Node probes: Torquay = Geelong train to Marshall + bus 52; Warburton = Lilydale
+  train + bus 683; Healesville = Lilydale train + bus 685; Ocean Grove bus 56, Leopold bus 32,
+  Gisborne bus 74, Melton train + bus 456; weekday, Saturday and Sunday use buses where they
+  run; plans take 74–190 ms, load+index 143 ms. Cloud browser: Car to Torquay showed "No route
+  on this map" with the chips; Public transport then gave "about 2 h 20 min · arrive 22:24":
+  walk 1.8 km to Southern Cross, Geelong train 20:35→21:50 Marshall Station, walk 90 m, Bus 52
+  21:56→22:20 Letham Lane/Beach Rd, walk 320 m to Torquay, with four numbered pins on the map.
+  Service-worker cache `michi-shell-bf35cbd0163c` (18 files) holds the new fixture.
+- **Tests.** 69 Node tests pass (1 new: city and town buses — Torquay 52, Warburton 683,
+  Healesville 685, Melton 456; the Geelong train test accepts Southern Cross or Footscray and
+  checks > 900 routes, > 20,000 stops, > 700 bus routes, route 200). Screenshot:
+  `replica/build/shots/final-pt-bus.png`.
 
 ## 5. Final steps, in order
 
@@ -349,7 +376,7 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 | 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. |
 | 8 | Finish the offline shell: web app manifest and install prompt, a screen to see and clear the saved copy, saved-area packs once real routing lands; replace the microphone and Home/Work placeholders with real behaviour or remove them | Nothing | The app, map data and fixtures are already saved by the service worker; this makes the saved copy visible to the driver and the app installable. |
 | 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Deliberately skipped so far; logged in `replica/skipped.md`. |
-| 10 | Accounts and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, iOS parity for accounts, dark mode, activities, trails and transit; public transport round 2: city/town buses (GTFS folder 4), next-day services, date/time picker, walking legs along real footpaths; refresh trail and timetable fixtures as OSM and the feed change | A host, and a decision on how often to refresh fixtures | Rides and walks now use the statewide OSM trail fixture (no residential streets; 1 km / 2.5 km straight-line approaches), and transit covers trains, trams, regional coaches and regional buses only, for the current service day, with timetable valid to 14 Mar 2027. |
+| 10 | Accounts and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, iOS parity for accounts, dark mode, activities, trails and transit; public transport round 2: next-day services, date/time picker, walking legs along real footpaths; refresh trail and timetable fixtures as OSM and the feed change | A host, and a decision on how often to refresh fixtures | Rides and walks use the statewide OSM trail fixture (no residential streets; 1 km / 2.5 km straight-line approaches), and transit covers trains, trams, city and town buses and regional coaches for the current service day, with timetable valid to 14 Mar 2027. |
 
 Speed is not car-specific by design: the official list has no top speed or acceleration figures,
 so drive time comes from road speed limits and the car supplies fuel type, consumption, tank and
@@ -381,14 +408,16 @@ range. Nothing is invented to fill that gap.
   way. The compact graph is built on first use in the browser (~1.4 s and ~600 MB in Node; slower
   and heavier on a phone) and kept in memory. Times are stated averages (16 / 22 / 5 km/h), not
   slope- or surface-aware.
-- Public transport is an offline timetable snapshot (PTV GTFS Schedule, CC BY 4.0) valid 9 Dec
-  2026 – 14 Mar 2027 with one representative weekday, Saturday and Sunday (15, 19, 20 Dec 2026):
-  trains, trams and regional coaches/buses only — no metropolitan or town buses (GTFS folder 4).
-  No live delays or disruptions, no next-day services (the current service day only; a missed
-  one-a-day coach can mean a long wait or "No public transport route at this time"), at most one
-  change, and trips departing after midnight are left out. Walking legs are straight-line × 1.2 at
-  4.8 km/h, not footpath routes. Planning uses the device's current Melbourne time; dates outside
-  the window show a note. Not tested on a real phone.
+- Public transport is an offline timetable snapshot (PTV GTFS Schedule, CC BY 4.0), 5.0 MB,
+  1,057 routes and 28,271 stops, valid 9 Dec 2026 – 14 Mar 2027 with one representative weekday,
+  Saturday and Sunday (15, 19, 20 Dec 2026): trains, trams, Melbourne and regional town buses
+  (GTFS folder 4) and regional coaches/buses. No live delays or disruptions, no next-day services
+  (the current service day only; a missed one-a-day coach can mean a long wait or "No public
+  transport route at this time"), at most one change, and trips departing after midnight are left
+  out. Some bus routes have no short name in the feed, so the sheet shows "Bus towards …" with
+  no number. Walking legs are straight-line × 1.2 at 4.8 km/h, not footpath routes. Planning uses
+  the device's current Melbourne time; dates outside the window show a note. Not tested on a real
+  phone; the timetable fixture and the trail fixture together make the precache about 28 MB.
 - Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
   palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
 - Reports are still a placeholder button: nothing is sent. The invite link for a group drive

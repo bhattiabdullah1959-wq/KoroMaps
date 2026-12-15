@@ -19,7 +19,7 @@ import {
   STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
   rememberedName, saveName, stopLabel, type Role, type StopRequest, type StopType,
 } from '../data/group';
-import { activityProfile, type Activity } from '../data/activity';
+import { ACTIVITIES, activityProfile, type Activity } from '../data/activity';
 import {
   applyTheme, loadThemePref, resolveTheme, saveThemePref, systemPrefersDark, type ThemePref,
 } from '../data/theme';
@@ -28,7 +28,7 @@ import {
 } from '../data/account';
 import { useGroup } from '../useGroup';
 import {
-  AlertIcon, BrandMark, CarIcon, CloseIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon, MoonIcon,
+  ActivityGlyph, AlertIcon, BrandMark, CarIcon, CloseIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon, MoonIcon,
   PersonIcon, PlusIcon, StopGlyph, SunIcon, WorkIcon,
 } from '../components/icons';
 import { SearchResults } from './SearchResults';
@@ -937,11 +937,30 @@ export function MapScreen({ state }: { state: ScreenState }) {
             </button>
           </div>
           <div className="sheet__body">
+            {/* A missing route for one mode is often fine in another (no driving road, but a trail or a bus). */}
+            <div className="activity-row" role="group" aria-label="Travel by">
+              {ACTIVITIES.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={`activity-chip ${activity === a.id ? 'activity-chip--on' : ''}`}
+                  aria-pressed={activity === a.id}
+                  onClick={() => changeActivity(a.id)}
+                >
+                  <ActivityGlyph id={a.id} size={18} />
+                  <span>{a.label}</span>
+                </button>
+              ))}
+            </div>
             {routeError ? (
               <div className="fuel-warn" role="status">
                 <AlertIcon className="fuel-warn__icon" />
                 <div>
-                  <b>{activity === 'pt' ? 'No public transport route' : 'No route on this map'}</b>
+                  <b>
+                    {activity === 'pt' ? 'No public transport route'
+                      : activity === 'car' ? 'No route on this map'
+                      : 'No route for this mode'}
+                  </b>
                   <p>{routeError}</p>
                 </div>
               </div>

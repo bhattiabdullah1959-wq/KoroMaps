@@ -222,9 +222,11 @@ const street = (name: string): Pt => {
 };
 const wd = W(9 * 60);
 
-test('real timetable: a train from Southern Cross to Geelong, and the name of the line', () => {
+test('real timetable: trains from the city to Geelong, and the name of the line', () => {
   const net = real();
-  assert.ok(net.routes.length > 250 && net.stops.length > 4000, 'trains, trams, coaches and buses are in the fixture');
+  assert.ok(net.routes.length > 900 && net.stops.length > 20_000, 'trains, trams, city and town buses, coaches and regional buses are in the fixture');
+  assert.ok(net.routes.filter((r) => r.mode === 'bus').length > 700, 'the city and town bus network is in the fixture');
+  assert.ok(net.routes.some((r) => r.mode === 'bus' && r.short === '200'), 'a Melbourne city bus route is kept');
   const res = planTransit(net, ORIGIN, town('Geelong'), wd, 'Geelong');
   assert.ok(res.ok, res.ok ? '' : res.error);
   const rs = rides(res.plan);
@@ -232,7 +234,7 @@ test('real timetable: a train from Southern Cross to Geelong, and the name of th
   const toGeelong = rs[rs.length - 1];
   assert.equal(toGeelong.mode, 'train');
   assert.match(toGeelong.alight.name, /Geelong Station/);
-  assert.ok(toGeelong.board.name.startsWith('Southern Cross'), `boards at Southern Cross, got ${toGeelong.board.name}`);
+  assert.match(toGeelong.board.name, /Southern Cross|Footscray/, `boards at Southern Cross or Footscray, got ${toGeelong.board.name}`);
   assert.ok(res.plan.arriveMin > 9 * 60 + 60 && res.plan.arriveMin < 9 * 60 + 180, 'arrives in Geelong between 10:00 and 12:00');
   assert.ok(planToRoute(res.plan).coordinates.length > 5, 'the map line follows the stops');
 });
@@ -251,6 +253,44 @@ test('real timetable: regional coaches extend it to towns without a train', () =
   assert.ok(bright.ok);
   const rs = rides(bright.plan);
   assert.match(rs[rs.length - 1].alight.name, /Alpine Hotel|Anderson St/);
+});
+
+test('real timetable: city and town buses reach places beyond the rail lines', () => {
+  const net = real();
+  // Geelong is the end of the train line; bus 52 runs on to Torquay from Marshall or Geelong Station.
+  const torquay = planTransit(net, ORIGIN, town('Torquay'), wd, 'Torquay');
+  assert.ok(torquay.ok, torquay.ok ? '' : torquay.error);
+  const tRides = rides(torquay.plan);
+  assert.equal(tRides[0].mode, 'train');
+  const tBus = tRides[tRides.length - 1];
+  assert.equal(tBus.mode, 'bus', 'the last leg to Torquay is a town bus');
+  assert.match(tBus.board.name, /Geelong Station|Marshall Station/);
+  assert.match(tBus.alight.name, /Beach Rd|Coast|Torquay/i);
+  assert.ok(torquay.plan.arriveMin < 9 * 60 + 180, 'reaches Torquay before noon');
+
+  // Warburton and Healesville: train to Lilydale, then a town bus up the valley.
+  for (const [name, bus, alight] of [
+    ['Warburton', '683', /Warburton/],
+    ['Healesville', '685', /Healesville|Maroondah/],
+  ] as const) {
+    const res = planTransit(net, ORIGIN, town(name), wd, name);
+    assert.ok(res.ok, `${name}: ${res.ok ? '' : res.error}`);
+    const rs = rides(res.plan);
+    assert.equal(rs[0].mode, 'train');
+    assert.equal(rs[0].alight.name, 'Lilydale Station');
+    assert.equal(rs[rs.length - 1].mode, 'bus');
+    assert.equal(rs[rs.length - 1].route.short, bus);
+    assert.match(rs[rs.length - 1].alight.name, alight);
+  }
+
+  // Melton: a city bus (456) from Sunshine Station after the train.
+  const melton = planTransit(net, ORIGIN, town('Melton'), wd, 'Melton');
+  assert.ok(melton.ok, melton.ok ? '' : melton.error);
+  const mRides = rides(melton.plan);
+  assert.equal(mRides[0].mode, 'train');
+  assert.equal(mRides[mRides.length - 1].mode, 'bus');
+  assert.equal(mRides[mRides.length - 1].route.short, '456');
+  assert.match(mRides[mRides.length - 1].board.name, /Sunshine Station/);
 });
 
 test('real timetable: a short city street is quicker on foot than waiting for a ride', () => {

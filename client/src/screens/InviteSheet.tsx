@@ -45,6 +45,10 @@ export function InviteSheet({ link, destinationName, distanceM, onClose }: Props
           <UsersIcon size={18} />
           <span>Drive to {destinationName} · {formatDistance(distanceM)}</span>
         </p>
+        <p className="invite-note" role="status">
+          <UsersIcon size={18} />
+          Live group drive: friends who open this link appear on your map, and you on theirs.
+        </p>
         <label className="field">
           <span className="field__label">Invite link</span>
           <textarea
@@ -57,8 +61,9 @@ export function InviteSheet({ link, destinationName, distanceM, onClose }: Props
           />
         </label>
         <p className="t-caption">
-          Anyone who opens this link gets this drive in Michi: the same destination and route.
-          The link carries no live position, and nothing is sent to a server.
+          Anyone who opens this link gets this drive in Michi and joins your group drive. While the
+          drive is open, you see each other’s live position on the map and vote on stop requests.
+          The link itself carries no live position; positions and votes go only to your Michi relay.
         </p>
         {failed && (
           <p className="field__error" role="alert">Could not reach the clipboard. Press and hold the link above to copy it.</p>

@@ -1,0 +1,354 @@
+/**
+ * Michi group-drive relay. Self-hosted, no accounts, no database, no third-party
+ * service: one Node process keeps live group drives in memory while people are
+ * connected. Built-ins only.
+ *
+ *   GET  /api/health
+ *   GET  /api/group/:room/events?client=&name=&role=   Server-Sent Events stream of the room state
+ *   POST /api/group/:room/location  { client, lng, lat }
+ *   POST /api/group/:room/request   { client, id, type, lng, lat }
+ *   POST /api/group/:room/vote      { client, requestId, vote: 'accept' | 'decline' }
+ *
+ * With STATIC_DIR set it also serves the built web client, so one process runs
+ * the whole app (`PORT=3000 STATIC_DIR=client/dist node relay/server.mjs`).
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { evaluateRequest } from './decide.mjs';
+
+const ROOM_RE = /^[a-z0-9]{6,24}$/;
+const CLIENT_RE = /^[a-z0-9]{6,24}$/i;
+const REQUEST_RE = /^[a-z0-9]{6,24}$/i;
+const STOP_TYPES = new Set(['lookout', 'food', 'fuel', 'other']);
+const MAX_BODY = 16 * 1024;
+const MAX_OPEN_REQUESTS = 12;
+const MAX_MEMBERS = 16;
+const HEARTBEAT_MS = 20_000;
+const CLEANUP_MS = 5 * 60_000;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.geojson': 'application/geo+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.map': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+/** Names are shown next to a dot on other people's maps: strip control characters and cap the length. */
+const cleanText = (value, max) =>
+  typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '';
+
+export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000 } = {}) {
+  /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, lastActive } */
+  const rooms = new Map();
+
+  const sendJson = (res, code, body) => {
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(body));
+  };
+
+  function snapshot(room) {
+    return {
+      room: room.id,
+      members: [...room.members.values()].map((m) => ({ id: m.id, name: m.name, role: m.role, lng: m.lng, lat: m.lat, at: m.at })),
+      requests: [...room.requests.values()],
+      serverTime: Date.now(),
+    };
+  }
+
+  function broadcast(room) {
+    room.lastActive = Date.now();
+    const frame = `event: state\ndata: ${JSON.stringify(snapshot(room))}\n\n`;
+    for (const m of room.members.values()) {
+      try {
+        m.res.write(frame);
+      } catch {
+        // The socket is gone; its close handler removes the member.
+      }
+    }
+  }
+
+  /** Settle every open request that the current members and votes already decide. */
+  function settleRoom(room) {
+    const memberIds = [...room.members.keys()];
+    let changed = false;
+    for (const r of room.requests.values()) {
+      if (r.status !== 'open') continue;
+      const outcome = evaluateRequest({ requesterId: r.by, memberIds, votes: r.votes });
+      if (outcome.status !== 'open') {
+        r.status = outcome.status;
+        r.decidedAt = Date.now();
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  function readJson(req) {
+    return new Promise((resolve) => {
+      let size = 0;
+      const chunks = [];
+      req.on('data', (chunk) => {
+        size += chunk.length;
+        if (size > MAX_BODY) {
+          req.destroy();
+          resolve(null);
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on('end', () => {
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        } catch {
+          resolve(null);
+        }
+      });
+      req.on('error', () => resolve(null));
+    });
+  }
+
+  function joinEvents(req, res, url, roomId) {
+    const client = url.searchParams.get('client') ?? '';
+    if (!CLIENT_RE.test(client)) return sendJson(res, 400, { error: 'bad client' });
+    let room = rooms.get(roomId);
+    if (!room) {
+      room = { id: roomId, members: new Map(), requests: new Map(), lastActive: Date.now() };
+      rooms.set(roomId, room);
+    }
+    const existing = room.members.get(client);
+    if (!existing && room.members.size >= MAX_MEMBERS) return sendJson(res, 409, { error: 'group full' });
+
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-store, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.write('retry: 2500\n\n');
+
+    const name = cleanText(url.searchParams.get('name'), 20) || existing?.name || 'Guest';
+    const askedRole = url.searchParams.get('role') === 'host' ? 'host' : 'member';
+    // The first host stays the host for the life of the room.
+    const role = existing?.role === 'host' ? 'host' : askedRole;
+    const member = existing ?? { id: client, name, role, lng: null, lat: null, at: Date.now(), res: null };
+    if (existing?.res && existing.res !== res) {
+      try {
+        existing.res.end();
+      } catch {
+        // Old stream already closed.
+      }
+    }
+    member.name = name;
+    member.role = role;
+    member.res = res;
+    room.members.set(client, member);
+    broadcast(room);
+
+    const beat = setInterval(() => {
+      try {
+        res.write(': ping\n\n');
+      } catch {
+        // Closed.
+      }
+    }, HEARTBEAT_MS);
+
+    req.on('close', () => {
+      clearInterval(beat);
+      const current = rooms.get(roomId)?.members.get(client);
+      if (!current || current.res !== res) return; // replaced by a newer connection, or room cleaned up
+      room.members.delete(client);
+      room.lastActive = Date.now();
+      settleRoom(room);
+      if (room.members.size === 0 && room.requests.size === 0) rooms.delete(roomId);
+      else broadcast(room);
+    });
+  }
+
+  async function handleApi(req, res, url) {
+    const parts = url.pathname.split('/').filter(Boolean); // api / group / :room / :action
+    if (parts.length === 2 && parts[1] === 'health' && req.method === 'GET') {
+      return sendJson(res, 200, { ok: true, rooms: rooms.size });
+    }
+    if (parts.length !== 4 || parts[1] !== 'group') return sendJson(res, 404, { error: 'not found' });
+    const roomId = parts[2];
+    const action = parts[3];
+    if (!ROOM_RE.test(roomId)) return sendJson(res, 400, { error: 'bad room' });
+    if (req.method === 'GET' && action === 'events') return joinEvents(req, res, url, roomId);
+    if (req.method !== 'POST') return sendJson(res, 405, { error: 'method not allowed' });
+
+    const body = await readJson(req);
+    if (!body || typeof body !== 'object') return sendJson(res, 400, { error: 'bad body' });
+    const room = rooms.get(roomId);
+    if (!room) return sendJson(res, 404, { error: 'no such group drive' });
+    const client = typeof body.client === 'string' ? body.client : '';
+    const member = room.members.get(client);
+    if (!member) return sendJson(res, 403, { error: 'join the group drive first' });
+
+    if (action === 'location') {
+      const lng = Number(body.lng);
+      const lat = Number(body.lat);
+      if (!Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng) > 180 || Math.abs(lat) > 90) {
+        return sendJson(res, 400, { error: 'bad position' });
+      }
+      member.lng = lng;
+      member.lat = lat;
+      member.at = Date.now();
+      broadcast(room);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (action === 'request') {
+      const id = typeof body.id === 'string' ? body.id : '';
+      if (!REQUEST_RE.test(id)) return sendJson(res, 400, { error: 'bad request id' });
+      if (room.requests.has(id)) return sendJson(res, 409, { error: 'duplicate request' });
+      const open = [...room.requests.values()].filter((r) => r.status === 'open').length;
+      if (open >= MAX_OPEN_REQUESTS) return sendJson(res, 409, { error: 'too many open requests' });
+      const type = STOP_TYPES.has(body.type) ? body.type : null;
+      const lng = Number(body.lng);
+      const lat = Number(body.lat);
+      if (!type || !Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng) > 180 || Math.abs(lat) > 90) {
+        return sendJson(res, 400, { error: 'bad stop' });
+      }
+      room.requests.set(id, {
+        id,
+        by: client,
+        byName: member.name,
+        type,
+        lng,
+        lat,
+        status: 'open',
+        votes: { accept: [], decline: [] },
+        createdAt: Date.now(),
+      });
+      broadcast(room);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (action === 'vote') {
+      const id = typeof body.requestId === 'string' ? body.requestId : '';
+      const vote = body.vote === 'accept' || body.vote === 'decline' ? body.vote : null;
+      if (!vote) return sendJson(res, 400, { error: 'bad vote' });
+      const r = room.requests.get(id);
+      if (!r) return sendJson(res, 404, { error: 'no such request' });
+      if (r.status !== 'open') return sendJson(res, 409, { error: 'request already settled' });
+      if (r.by === client) return sendJson(res, 403, { error: 'the requester does not vote on their own stop' });
+      // One vote per member; a member may change it while the request is open.
+      r.votes.accept = r.votes.accept.filter((c) => c !== client);
+      r.votes.decline = r.votes.decline.filter((c) => c !== client);
+      r.votes[vote].push(client);
+      const outcome = evaluateRequest({ requesterId: r.by, memberIds: [...room.members.keys()], votes: r.votes });
+      if (outcome.status !== 'open') {
+        r.status = outcome.status;
+        r.decidedAt = Date.now();
+      }
+      broadcast(room);
+      return sendJson(res, 200, { ok: true, status: r.status });
+    }
+
+    return sendJson(res, 404, { error: 'not found' });
+  }
+
+  function serveStatic(req, res, pathname) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Method not allowed');
+      return;
+    }
+    let rel;
+    try {
+      rel = decodeURIComponent(pathname);
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Bad request');
+      return;
+    }
+    if (rel === '/') rel = '/index.html';
+    const root = path.resolve(staticDir);
+    const file = path.resolve(root, '.' + rel);
+    if (file !== root && !file.startsWith(root + path.sep)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Forbidden');
+      return;
+    }
+    fs.stat(file, (err, stat) => {
+      if (err || !stat.isFile()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(file).toLowerCase();
+      const noCache = file.endsWith('index.html') || file.endsWith('sw.js');
+      res.writeHead(200, {
+        'Content-Type': MIME[ext] ?? 'application/octet-stream',
+        'Content-Length': stat.size,
+        'Cache-Control': noCache ? 'no-cache' : 'public, max-age=3600',
+      });
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
+      }
+      fs.createReadStream(file).pipe(res);
+    });
+  }
+
+  const server = http.createServer((req, res) => {
+    let url;
+    try {
+      url = new URL(req.url ?? '/', 'http://relay.local');
+    } catch {
+      res.writeHead(400);
+      res.end();
+      return;
+    }
+    if (url.pathname.startsWith('/api/')) {
+      handleApi(req, res, url).catch(() => {
+        if (!res.headersSent) sendJson(res, 500, { error: 'server error' });
+        else {
+          try {
+            res.end();
+          } catch {
+            // Already closed.
+          }
+        }
+      });
+      return;
+    }
+    if (staticDir) {
+      serveStatic(req, res, url.pathname);
+      return;
+    }
+    sendJson(res, 404, { error: 'not found' });
+  });
+
+  const cleanup = setInterval(() => {
+    const now = Date.now();
+    for (const [id, room] of rooms) {
+      if (room.members.size === 0 && now - room.lastActive > idleMs) rooms.delete(id);
+    }
+  }, CLEANUP_MS);
+  cleanup.unref();
+  server.on('close', () => clearInterval(cleanup));
+
+  return server;
+}
+
+const isMain = process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url;
+if (isMain) {
+  const port = Number(process.env.PORT || 8787);
+  const host = process.env.HOST || '0.0.0.0';
+  const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : null;
+  const server = createRelayServer({ staticDir });
+  server.listen(port, host, () => {
+    console.log(`michi relay on http://${host}:${port}${staticDir ? ` · serving ${staticDir}` : ''}`);
+  });
+}

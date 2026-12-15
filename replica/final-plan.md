@@ -8,7 +8,7 @@ new features, what was fixed, and the ordered steps left to ship.
 
 | Part | State |
 | --- | --- |
-| Web client (`client/`) | Map, search over Melbourne streets and 187 Victorian towns, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links. Works fully offline from a saved copy after one online visit (service worker); group drives and reports switch off offline. 24 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
+| Web client (`client/`) | Map, search over Melbourne streets and 187 Victorian towns, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote. Works fully offline from a saved copy after one online visit (service worker); group drives and reports switch off offline. 36 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
 | Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
 | iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops or invites yet. |
 | Backend | Not started (M0). Nothing leaves the device; there is no server, account, cookie or third-party runtime request. |
@@ -42,7 +42,7 @@ marked "not verified".
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Open data only, no account | Yes (OSM, GVG, Service Victoria) | No | No | No | Yes (OSM) ([site](https://organicmaps.app/)) | Yes (OSM) ([routing](https://docs.osmand.net/docs/user/navigation/routing/osmand-routing/)) | No | No | No |
 | Offline maps | Fixtures bundled with the app (covered area only); real offline tiles still to do | Not verified | Downloadable areas ([help](https://support.google.com/maps/answer/6291838?hl=en)) | Downloadable maps ([support](https://support.apple.com/en-us/105084)) | Yes | Yes ([docs](https://docs.osmand.net/docs/user/navigation/setup/route-navigation/)) | Yes ([site](https://www.magicearth.com/offline-maps)) | Yes ([TomTom](https://www.tomtom.com/newsroom/product-focus/go-navigation-app-premium-experience)) | Yes ([compare](https://copilotgps.com/en-us/compare-features)) |
-| Share a drive | Static invite link (`#drive=`), same destination and route; no live position | Share live drive progress and arrival ([help](https://support.google.com/waze/answer/6273627?hl=EN)) | Share trip progress and ETA ([help](https://support.google.com/maps/answer/15437054?co=GENIE.Platform%3DiOS&hl=en)) | Not verified | No | No | No | Not verified | Not verified |
+| Share a drive | Invite link with a room code: friends join a live group drive, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop); accepted stops are placed along the route. Needs your own relay; no accounts | Share live drive progress and arrival ([help](https://support.google.com/waze/answer/6273627?hl=EN)) | Share trip progress and ETA ([help](https://support.google.com/maps/answer/15437054?co=GENIE.Platform%3DiOS&hl=en)) | Not verified | No | No | No | Not verified | Not verified |
 | Fuel prices along the route | Cheapest station for the car's fuel on the route, off-route distance, litres to buy, cost; 24 h behind the pump | Users update prices, sort by price ([help](https://support.google.com/waze/answer/13739802), [help](https://support.google.com/waze/answer/6274027?hl=en)) | Not verified | Not verified | No | Not verified | Not verified | Premium live fuel prices on supported GO services ([TomTom](https://www.tomtom.com/en_gb/navigation/maps-services/premium-services)) | Not verified |
 | Plan built around your car | Year/make/model/variant from the official list; fuel type, L/100 km, tank entered by driver, range, litres, cost, stops | No | Eco-friendly routes in some regions ([help](https://support.google.com/maps/answer/11470237?hl=en)) | No | No | Car and truck profiles ([docs](https://docs.osmand.net/docs/user/navigation/routing/osmand-routing/)) | No | Not verified | Car, RV and truck navigation ([compare](https://copilotgps.com/en-us/compare-features)) |
 | Avoid freeways | "Prefer back roads": x4 time penalty on motorways; says how much freeway is still used | "Avoid freeways" setting ([help](https://support.google.com/waze/answer/6262566?hl=en)) | Avoid highways ([help](https://support.google.com/maps/answer/144339?hl=en-en&ref_topic=3292869)) | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
@@ -169,6 +169,55 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   files. The dev server (`npm run dev`) does not register the worker; try offline with
   `npm run build && npx vite preview --port 3000` in the built app.
 
+### Live group drives (follow-up, 15 Dec 2026)
+
+- `relay/server.mjs` is a self-hosted group-drive relay written with Node built-ins only: no
+  accounts, no database, no third-party service. Rooms live in memory while people are
+  connected. It speaks Server-Sent Events (`GET /api/group/:room/events`) for room state and
+  small JSON POSTs for position, stop requests and votes. With `STATIC_DIR` it also serves the
+  built client, so one process runs the whole web app: `PORT=3000 STATIC_DIR=client/dist node
+  relay/server.mjs`. In dev, `npm run relay` starts it on 8787 and Vite passes `/api` through.
+- **Live positions.** The invite link now carries a room code (invite version 2; links without a
+  room still open the drive without a group). Opening the Invite sheet creates the room, puts the
+  code in the link and joins the host; a friend who opens the link joins the same room. Every
+  member sends their position from the browser's location when allowed, otherwise the start of
+  the route (the dev map's fixed position), and fetches it at most every few metres. Friends are
+  drawn on the map as coloured initials pins with their name; you are the cobalt dot. The group
+  sheet lists everyone, with "Live" or "Waiting".
+- **Stop requests.** Any member can ask for a Lookout, Fuel station, Food or Stop at a point on
+  the map: the picker shows the kind of stop at the top, a dashed amber pin snapped to the route
+  and "x km along the route" at the bottom. Sending it opens a vote card in the group sheet with
+  the along-route distance, counts and Accept/Decline buttons (the requester does not vote on
+  their own request; a voter can change their mind while the vote is open).
+- **Vote rule** (`relay/decide.mjs`, tested): the request is accepted when at least as many
+  people accept as decline, and declined when more people decline than accept. It settles when
+  everyone other than the requester has voted, or earlier when the missing votes cannot change
+  the result. So with two people the one other vote decides; with four people one accept and two
+  declines drops the stop; a 1-1 split with everyone voted passes.
+- **Results.** An accepted stop is placed on the map along the route (a cobalt circle with the
+  stop's icon) and listed in the drive sheet under "Stops from the group" with how far along and
+  who asked. A declined stop never reaches the map. The requester gets a popup either way:
+  "Stop request declined — More people declined your Lookout stop than accepted it, so it was
+  dropped from the drive. 2 declined, 1 accepted." or "Stop added to the route". Decided requests
+  stay in the group sheet under "Decided".
+- The drive sheet header shows a group chip with the number of people in the drive; it opens the
+  group sheet, where you can change your name. The Invite sheet now says that friends who open
+  the link appear on your map and you on theirs, and that positions and votes go only to your
+  Michi relay. The service worker never caches `/api/`; offline the group chip, group sheet and
+  picker are hidden, Invite stays disabled, and the offline note still says group drives need
+  the internet.
+- Verified in the built app (served by the relay) at 390 × 844: host creates a link with room
+  `w3z2zw5wtoq5`; three other members joining the same relay appear as pins on the host map and
+  the host's position reaches them (member roles, positions in the relay state); picker + request
+  (Lookout, 46.2 km along); with one accept and two declines the requester gets the declined
+  popup and nothing is added; with two accepts the stop appears on the map and in the drive
+  sheet; the host accepts a request from another member and declines another, with the counts in
+  the history; opening the invite link itself joins the room as a member and shows the others;
+  reloading with the relay stopped falls back to the offline saved copy; starting the relay and
+  an `online` event rejoins the group. `client/tests/group.test.ts` covers the vote rules, the
+  along-route snapping and the relay end to end (positions, votes, early settle, rejected
+  strangers and bad input). Screenshots: `replica/build/shots/final-group-*.png`.
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -179,7 +228,7 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 | 4 | Reports on web: reuse the iOS report type list and outbox rules, add "road defect" as a type | Nothing | Closes the dead Report button and answers the r/waze and r/GoogleMaps requests. Needs step 1 to send anything. |
 | 5 | Car-guy features round 2: scenic alternatives (Valhalla costing), road-quality weighting, trip log (opt-in, export GPX/CSV), speed-camera warnings where the data licence allows, EV charging for electric cars | Decisions on which regions and data sources | The deferred items from §3 that need real routing data. |
 | 6 | iOS parity for this pass: Garage, car line and fuel block in the plan sheet, fuel-alert sheet, stop badges on the map, invite link via share sheet | A Mac with Xcode, or a CI runner on a tag, to compile and run `ios/TEST-PROTOCOL.md` | The iOS tree has none of these features yet and has never been compiled. |
-| 7 | Convoy / live drive (optional): short-lived drive session on the backend with live positions and join codes; the static invite link stays the offline fallback | Explicit yes, because it means sharing a live location through a server | "Invite friends" currently shares the route only, never a position. |
+| 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. |
 | 8 | Finish the offline shell: web app manifest and install prompt, a screen to see and clear the saved copy, saved-area packs once real routing lands; replace the microphone and Home/Work placeholders with real behaviour or remove them | Nothing | The app, map data and fixtures are already saved by the service worker; this makes the saved copy visible to the driver and the app installable. |
 | 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Deliberately skipped so far; logged in `replica/skipped.md`. |
 
@@ -190,8 +239,15 @@ range. Nothing is invented to fill that gap.
 ## 6. Known limits and what was not verified
 
 - iOS: never compiled or run here (no macOS/Xcode/simulator). The new features are not in it.
-- No backend: invites carry destination and route preference only; no live positions, no friends
-  list, no reports sent. The invite text says so.
+- Live group drives use the new self-hosted relay (`relay/server.mjs`): rooms, positions and
+  votes live in memory on that process and vanish when it restarts or after 30 minutes empty.
+  There are no accounts; the room code in the invite link is the only key. Positions come from
+  the browser's location when allowed, otherwise the start of the route. Each member's name,
+  position, stop requests and votes go to whoever runs the relay. Not tested across two real
+  devices: verified with one real browser tab (host, then friend via the invite link) plus three
+  simulated members hitting the same relay from inside that tab.
+- Reports are still a placeholder button: nothing is sent. The invite link for a group drive
+  needs the relay to be running; without it the group sheet says "Can't reach the group relay".
 - Fuel prices are a snapshot (prices updated 13 Dec 2026, fetched 14–15 Dec 2026) and about 24 h
   behind the pump. They are a guide, not live pump prices.
 - Routing uses fixtures: Melbourne CBD streets plus Victorian motorways and trunk roads and their
@@ -207,7 +263,9 @@ range. Nothing is invented to fill that gap.
 - Web placeholders still present, unchanged from before this pass: voice search button, Report
   button and Home/Work chips do nothing.
 - Tested only in Chromium in the cloud browser at 390 × 844; not on a physical phone, iOS Safari,
-  Firefox or desktop widths. The dev server runs with `npm run dev -- --port 3000`.
+  Firefox or desktop widths. The dev server runs with `npm run dev -- --port 3000` (with the
+  relay on 8787); the cloud preview was served by `PORT=3000 STATIC_DIR=client/dist node
+  relay/server.mjs`.
 - Not run here: Playwright locally in the VM (missing system libraries), Swift tests (no Swift in
   the restored sandbox), `replica-test`/`replica-diff` browser suites.
 

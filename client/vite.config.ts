@@ -1,5 +1,10 @@
 import { defineConfig } from 'vite';
 
+// Group drives talk to the self-hosted relay (relay/server.mjs). In dev and in
+// `vite preview`, /api is passed through to it; in production one relay process
+// can serve the built client and the API together (STATIC_DIR).
+const relay = process.env.MICHI_RELAY ?? 'http://127.0.0.1:8787';
+
 // The preview hostname changes per cloud session, so it is passed in through
 // __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS (comma separated) rather than being
 // written into this file or replaced by a wildcard.
@@ -8,6 +13,10 @@ export default defineConfig({
     host: true,
     port: 5173,
     strictPort: true,
+    proxy: { '/api': { target: relay } },
+  },
+  preview: {
+    proxy: { '/api': { target: relay } },
   },
   esbuild: {
     jsx: 'automatic',

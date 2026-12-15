@@ -1,0 +1,262 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import { evaluateRequest } from '../../relay/decide.mjs';
+import { createRelayServer } from '../../relay/server.mjs';
+import { STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, voteSummary } from '../src/data/group.ts';
+
+const votes = (accept: string[], decline: string[]) => ({ accept, decline });
+
+test('with two people the one other vote decides', () => {
+  assert.deepEqual(evaluateRequest({ requesterId: 'a', memberIds: ['a', 'b'], votes: votes(['b'], []) }), { status: 'accepted', accept: 1, decline: 0, waiting: 0 });
+  assert.deepEqual(evaluateRequest({ requesterId: 'a', memberIds: ['a', 'b'], votes: votes([], ['b']) }), { status: 'declined', accept: 0, decline: 1, waiting: 0 });
+});
+
+test('a request never passes before anyone votes', () => {
+  assert.equal(evaluateRequest({ requesterId: 'a', memberIds: ['a'], votes: votes([], []) }).status, 'open');
+  assert.equal(evaluateRequest({ requesterId: 'a', memberIds: ['a', 'b', 'c'], votes: votes([], []) }).status, 'open');
+});
+
+test('more declines drops the stop, and the requester is not a voter', () => {
+  // a asks; b, c and d vote: one accepts, two decline -> declined
+  const three = ['a', 'b', 'c', 'd'];
+  let outcome = evaluateRequest({ requesterId: 'a', memberIds: three, votes: votes(['b'], []) });
+  assert.equal(outcome.status, 'open');
+  assert.equal(outcome.waiting, 2);
+  outcome = evaluateRequest({ requesterId: 'a', memberIds: three, votes: votes(['b'], ['c']) });
+  assert.equal(outcome.status, 'open', 'one accept, one decline, one still to vote');
+  assert.deepEqual(evaluateRequest({ requesterId: 'a', memberIds: three, votes: votes(['b'], ['c', 'd']) }), {
+    status: 'declined', accept: 1, decline: 2, waiting: 0,
+  });
+});
+
+test('a stop passes when everyone or more people accept; a tie passes', () => {
+  const four = ['a', 'b', 'c', 'd'];
+  assert.equal(evaluateRequest({ requesterId: 'a', memberIds: four, votes: votes(['b', 'c'], []) }).status, 'accepted');
+  assert.equal(evaluateRequest({ requesterId: 'a', memberIds: four, votes: votes(['b', 'c'], ['d']) }).status, 'accepted');
+  // Everyone accepted.
+  assert.equal(evaluateRequest({ requesterId: 'a', memberIds: four, votes: votes(['b', 'c', 'd'], []) }).status, 'accepted');
+  // Two people: a tie is impossible; in a four-person drive a 1-1 split with nobody left is accepted.
+  assert.equal(evaluateRequest({ requesterId: 'a', memberIds: ['a', 'b', 'c'], votes: votes(['b'], ['c']) }).status, 'accepted');
+});
+
+test('the vote settles early once the missing votes cannot change the outcome', () => {
+  const four = ['a', 'b', 'c', 'd'];
+  // Two accepts, one still to vote: even a decline leaves 2-1.
+  assert.deepEqual(evaluateRequest({ requesterId: 'a', memberIds: four, votes: votes(['b', 'c'], []) }), {
+    status: 'accepted', accept: 2, decline: 0, waiting: 1,
+  });
+  // Two declines, one still to vote: even an accept leaves 2-1 for decline.
+  assert.deepEqual(evaluateRequest({ requesterId: 'a', memberIds: four, votes: votes([], ['b', 'c']) }), {
+    status: 'declined', accept: 0, decline: 2, waiting: 1,
+  });
+});
+
+test('ids, names and stop helpers behave', () => {
+  const room = makeRoomId();
+  assert.match(room, /^[a-z0-9]{12}$/);
+  assert.equal(cleanName('  Sam   the  Driver  '), 'Sam the Driver');
+  assert.equal(cleanName('x'.repeat(40)).length, 20);
+  assert.equal(initials('Sam'), 'SA');
+  assert.equal(initials('Uncle Joe'), 'UJ');
+  assert.equal(initials(''), '?');
+  assert.ok([0, 1, 2, 3].includes(avatarIndex('abcdef123456')));
+  assert.equal(STOP_TYPES.length, 4);
+  assert.equal(voteSummary({ id: 'r', by: 'a', byName: 'A', type: 'fuel', lng: 0, lat: 0, status: 'open', votes: votes(['b'], []), createdAt: 0 }, [
+    { id: 'a', name: 'A', role: 'host', lng: null, lat: null, at: 0 },
+    { id: 'b', name: 'B', role: 'member', lng: null, lat: null, at: 0 },
+    { id: 'c', name: 'C', role: 'member', lng: null, lat: null, at: 0 },
+  ]), '1 accepted · 0 declined · 1 waiting');
+});
+
+test('a stop snaps onto the route at the right distance along it', () => {
+  const route: [number, number][] = [[144.96, -37.81], [144.97, -37.81], [144.97, -37.80]];
+  const onFirst = alongRoute(route, [144.965, -37.8105]);
+  assert.ok(onFirst);
+  assert.ok(Math.abs(onFirst.point[0] - 144.965) < 1e-6);
+  assert.ok(Math.abs(onFirst.point[1] - -37.81) < 1e-6);
+  assert.ok(Math.abs(onFirst.alongM - 440) < 25, `about 440 m along, got ${onFirst.alongM}`);
+  assert.ok(onFirst.offRouteM > 40 && onFirst.offRouteM < 70);
+  const onSecond = alongRoute(route, [144.9705, -37.805]);
+  assert.ok(onSecond);
+  // 880 m along the first leg, then 556 m up the second leg.
+  assert.ok(Math.abs(onSecond.alongM - 1436) < 30, `about 1.44 km along, got ${onSecond.alongM}`);
+  assert.equal(alongRoute([], [144.96, -37.81]), null);
+});
+
+// ---- the relay, end to end -------------------------------------------------
+
+type Snapshot = {
+  room: string;
+  members: { id: string; name: string; role: string; lng: number | null; lat: number | null }[];
+  requests: { id: string; by: string; status: string; votes: { accept: string[]; decline: string[] } }[];
+};
+
+async function startRelay() {
+  const server = createRelayServer();
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return { server, base: `http://127.0.0.1:${port}` };
+}
+
+async function post(base: string, path: string, body: unknown) {
+  const res = await fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+async function join(base: string, room: string, client: string, name: string, role: 'host' | 'member') {
+  const ctrl = new AbortController();
+  const res = await fetch(`${base}/api/group/${room}/events?client=${client}&name=${encodeURIComponent(name)}&role=${role}`, { signal: ctrl.signal });
+  assert.equal(res.status, 200);
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let last: Snapshot | null = null;
+  const listeners = new Set<() => void>();
+  void (async () => {
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let cut = buffer.indexOf('\n\n');
+        while (cut >= 0) {
+          const frame = buffer.slice(0, cut);
+          buffer = buffer.slice(cut + 2);
+          const line = frame.split('\n').find((l) => l.startsWith('data: '));
+          if (line) {
+            last = JSON.parse(line.slice(6)) as Snapshot;
+            for (const fn of [...listeners]) fn();
+          }
+          cut = buffer.indexOf('\n\n');
+        }
+      }
+    } catch {
+      // Aborted in cleanup.
+    }
+  })();
+  const until = async (pred: (s: Snapshot) => boolean) => {
+    const deadline = Date.now() + 3000;
+    for (;;) {
+      if (last && pred(last)) return last;
+      if (Date.now() > deadline) throw new Error(`timed out; last state: ${JSON.stringify(last)}`);
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          listeners.delete(done);
+          resolve();
+        };
+        listeners.add(done);
+        setTimeout(done, 50);
+      });
+    }
+  };
+  return { until, close: () => ctrl.abort(), state: () => last };
+}
+
+test('relay: live positions reach the whole group', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomlivetest';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  try {
+    await host.until((s) => s.members.length === 2);
+    assert.deepEqual(sam.state()!.members.map((m) => m.name).sort(), ['Driver', 'Sam']);
+    const pos = await post(base, `/api/group/${room}/location`, { client: 'sam0000002', lng: 144.8, lat: -37.85 });
+    assert.equal(pos.status, 200);
+    const seen = await host.until((s) => s.members.some((m) => m.id === 'sam0000002' && m.lng === 144.8 && m.lat === -37.85));
+    assert.equal(seen.members.find((m) => m.id === 'host000001')!.lng, null, 'host has not shared a position yet');
+    await post(base, `/api/group/${room}/location`, { client: 'host000001', lng: 144.969, lat: -37.8165 });
+    const samSeesHost = await sam.until((s) => s.members.some((m) => m.id === 'host000001' && m.lng === 144.969));
+    assert.equal(samSeesHost.members.find((m) => m.id === 'host000001')!.role, 'host');
+  } finally {
+    host.close();
+    sam.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('relay: a stop request passes when more people accept, and lands in the state', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomvoteyes1';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  try {
+    await host.until((s) => s.members.length === 2);
+    const made = await post(base, `/api/group/${room}/request`, { client: 'host000001', id: 'req0000001', type: 'lookout', lng: 144.9, lat: -37.7 });
+    assert.equal(made.status, 200);
+    await sam.until((s) => s.requests.length === 1 && s.requests[0].status === 'open');
+    // The requester cannot vote on their own stop.
+    const self = await post(base, `/api/group/${room}/vote`, { client: 'host000001', requestId: 'req0000001', vote: 'accept' });
+    assert.equal(self.status, 403);
+    const accepted = await post(base, `/api/group/${room}/vote`, { client: 'sam0000002', requestId: 'req0000001', vote: 'accept' });
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.body.status, 'accepted');
+    const seen = await host.until((s) => s.requests[0].status === 'accepted');
+    assert.deepEqual(seen.requests[0].votes, { accept: ['sam0000002'], decline: [] });
+    // A settled request no longer takes votes.
+    const late = await post(base, `/api/group/${room}/vote`, { client: 'sam0000002', requestId: 'req0000001', vote: 'decline' });
+    assert.equal(late.status, 409);
+  } finally {
+    host.close();
+    sam.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('relay: with four people a stop is declined only when more people decline', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomvoteno12';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  const alex = await join(base, room, 'alex000003', 'Alex', 'member');
+  const jo = await join(base, room, 'jo00000004', 'Jo', 'member');
+  try {
+    await host.until((s) => s.members.length === 4);
+    await post(base, `/api/group/${room}/request`, { client: 'host000001', id: 'req0000002', type: 'fuel', lng: 144.9, lat: -37.7 });
+    await sam.until((s) => s.requests.length === 1);
+    await post(base, `/api/group/${room}/vote`, { client: 'sam0000002', requestId: 'req0000002', vote: 'accept' });
+    const oneOne = await jo.until((s) => s.requests[0].votes.accept.length === 1);
+    assert.equal(oneOne.requests[0].status, 'open');
+    await post(base, `/api/group/${room}/vote`, { client: 'alex000003', requestId: 'req0000002', vote: 'decline' });
+    const middle = await jo.until((s) => s.requests[0].votes.decline.length === 1);
+    assert.equal(middle.requests[0].status, 'open', 'one accept, one decline, one left to vote');
+    await post(base, `/api/group/${room}/vote`, { client: 'jo00000004', requestId: 'req0000002', vote: 'decline' });
+    const declined = await host.until((s) => s.requests[0].status === 'declined');
+    assert.deepEqual(declined.requests[0].votes, { accept: ['sam0000002'], decline: ['alex000003', 'jo00000004'] });
+
+    // While the vote is still open a voter can change their mind.
+    await post(base, `/api/group/${room}/request`, { client: 'host000001', id: 'req0000005', type: 'food', lng: 144.9, lat: -37.7 });
+    await sam.until((s) => s.requests.length === 2);
+    await post(base, `/api/group/${room}/vote`, { client: 'sam0000002', requestId: 'req0000005', vote: 'accept' });
+    await post(base, `/api/group/${room}/vote`, { client: 'alex000003', requestId: 'req0000005', vote: 'decline' });
+    const changed = await post(base, `/api/group/${room}/vote`, { client: 'alex000003', requestId: 'req0000005', vote: 'accept' });
+    assert.equal(changed.status, 200);
+    const accepted = await host.until((s) => s.requests.find((r) => r.id === 'req0000005')!.status === 'accepted');
+    assert.deepEqual(accepted.requests.find((r) => r.id === 'req0000005')!.votes, {
+      accept: ['sam0000002', 'alex000003'], decline: [],
+    });
+  } finally {
+    host.close();
+    sam.close();
+    alex.close();
+    jo.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('relay: strangers cannot vote, request without joining, or reach a bad room', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomguard123';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  try {
+    await host.until((s) => s.members.length === 1);
+    assert.equal((await post(base, `/api/group/${room}/request`, { client: 'stranger001', id: 'req0000003', type: 'food', lng: 144.9, lat: -37.7 })).status, 403);
+    assert.equal((await post(base, `/api/group/${room}/location`, { client: 'host000001', lng: 999, lat: -37.7 })).status, 400);
+    assert.equal((await post(base, `/api/group/${room}/request`, { client: 'host000001', id: 'req0000004', type: 'casino', lng: 144.9, lat: -37.7 })).status, 400);
+    assert.equal((await post(base, '/api/group/BAD!/location', { client: 'host000001', lng: 144.9, lat: -37.7 })).status, 400);
+    assert.equal((await fetch(`${base}/api/health`)).status, 200);
+  } finally {
+    host.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

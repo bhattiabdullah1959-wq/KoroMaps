@@ -5,6 +5,7 @@ import type { Feature, FeatureCollection, LineString } from 'geojson';
 import { buildStyle, highwayLayers } from './style';
 import type { LngLat } from '../data/geo';
 import type { RoadFeature } from '../data/network';
+import type { StopType } from '../data/group';
 
 if (import.meta.env.PROD) {
   // MapLibre resolves its parser worker next to its own module. In a built app
@@ -14,7 +15,14 @@ if (import.meta.env.PROD) {
 
 export type StreetLabel = { id: number; name: string; x: number; y: number; angle: number };
 export type StopLabel = { id: string; x: number; y: number; index: number };
+export type FriendLabel = { id: string; name: string; x: number; y: number };
+export type GroupStopLabel = { id: string; type: StopType; x: number; y: number };
 export type { RoadFeature };
+
+/** A friend's live position to draw on the map. */
+export type FriendPin = { id: string; name: string; lng: number; lat: number };
+/** A stop the group accepted, already snapped onto the route. */
+export type GroupStopPin = { id: string; type: StopType; lng: number; lat: number };
 
 export type MapOverlay = {
   route: LngLat[] | null;
@@ -22,9 +30,15 @@ export type MapOverlay = {
   destination: LngLat | null;
   /** Height in px of the sheet that covers the bottom of the map, so the route fits above it. */
   bottomPad?: number;
+  friends?: FriendPin[];
+  groupStops?: GroupStopPin[];
+  /** Where a new stop request would land while picking a spot for it. */
+  draft?: LngLat | null;
 };
 
-export const NO_OVERLAY: MapOverlay = { route: null, stops: [], destination: null, bottomPad: 0 };
+export const NO_OVERLAY: MapOverlay = {
+  route: null, stops: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null,
+};
 
 const CENTRE: [number, number] = [144.969, -37.8165];
 const ZOOM = 14.4;
@@ -76,6 +90,20 @@ function collectStops(map: MLMap, stops: MapOverlay['stops']): StopLabel[] {
   });
 }
 
+function collectFriends(map: MLMap, friends: FriendPin[] = []): FriendLabel[] {
+  return friends.map((friend) => {
+    const p = map.project([friend.lng, friend.lat]);
+    return { id: friend.id, name: friend.name, x: p.x, y: p.y };
+  });
+}
+
+function collectGroupStops(map: MLMap, stops: GroupStopPin[] = []): GroupStopLabel[] {
+  return stops.map((stop) => {
+    const p = map.project([stop.lng, stop.lat]);
+    return { id: stop.id, type: stop.type, x: p.x, y: p.y };
+  });
+}
+
 function emptyCollection(): FeatureCollection {
   return { type: 'FeatureCollection', features: [] };
 }
@@ -84,15 +112,21 @@ export function useMap(
   container: React.RefObject<HTMLDivElement | null>,
   features: RoadFeature[],
   overlay: MapOverlay = NO_OVERLAY,
+  onMapClick?: (lngLat: LngLat) => void,
 ) {
   const mapRef = useRef<MLMap | null>(null);
   const featuresRef = useRef<RoadFeature[]>(features);
   featuresRef.current = features;
   const overlayRef = useRef<MapOverlay>(overlay);
   overlayRef.current = overlay;
+  const clickRef = useRef(onMapClick);
+  clickRef.current = onMapClick;
 
   const [labels, setLabels] = useState<StreetLabel[]>([]);
   const [stops, setStops] = useState<StopLabel[]>([]);
+  const [friends, setFriends] = useState<FriendLabel[]>([]);
+  const [groupStops, setGroupStops] = useState<GroupStopLabel[]>([]);
+  const [draftPin, setDraftPin] = useState<{ x: number; y: number } | null>(null);
   const [me, setMe] = useState<{ x: number; y: number } | null>(null);
   const [destPin, setDestPin] = useState<{ x: number; y: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -101,11 +135,16 @@ export function useMap(
   const refresh = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
+    const current = overlayRef.current;
     setLabels(collectLabels(map, featuresRef.current));
-    setStops(collectStops(map, overlayRef.current.stops));
+    setStops(collectStops(map, current.stops));
+    setFriends(collectFriends(map, current.friends));
+    setGroupStops(collectGroupStops(map, current.groupStops));
+    const draft = current.draft;
+    setDraftPin(draft ? map.project(draft) : null);
     const point = map.project(CENTRE);
     setMe({ x: point.x, y: point.y });
-    const dest = overlayRef.current.destination;
+    const dest = current.destination;
     setDestPin(dest ? map.project(dest) : null);
   }, []);
 
@@ -130,16 +169,17 @@ export function useMap(
     map.on('load', () => { setLoaded(true); refresh(); });
     map.on('moveend', refresh);
     map.on('dragstart', () => setPanned(true));
+    map.on('click', (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
 
     return () => { map.remove(); mapRef.current = null; };
   }, [container, ready, refresh]);
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, overlay.stops, overlay.destination, loaded, refresh]);
+  }, [features, overlay.stops, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, loaded, refresh]);
 
-  // Route line: one setData each time the plan changes. The destination pin is a
-  // DOM element projected here, like the position dot and the stop badges.
+  // Route line: one setData each time the plan changes. The destination pin,
+  // friends, group stops and the draft stop are DOM elements projected here.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
@@ -180,7 +220,7 @@ export function useMap(
     setPanned(false);
   }, []);
 
-  return { labels, stops, me, destPin, loaded, panned, recentre, mapRef };
+  return { labels, stops, friends, groupStops, draftPin, me, destPin, loaded, panned, recentre, mapRef };
 }
 
 /**

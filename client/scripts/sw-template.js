@@ -31,6 +31,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // The live group relay (events stream, positions, votes) is never saved or
+  // served from the cache: it only works online.
+  if (url.pathname.startsWith('/api/')) return;
 
   // Pages: fresh when the network answers with the app page, the saved page
   // when the network is dead or only a proxy error comes back.

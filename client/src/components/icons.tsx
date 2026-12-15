@@ -1,3 +1,5 @@
+import type { StopType } from '../data/group';
+
 type Props = { size?: number; className?: string };
 
 const base = {
@@ -135,3 +137,26 @@ export const CloseIcon = ({ size = 20, className }: Props) => (
     <path d="M6 6l12 12M18 6L6 18" />
   </svg>
 );
+
+/** A scenic view: hills and a sun. */
+export const LookoutIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M2 19l6-10 4 6.5 2.5-3.5L21 19z" />
+    <circle cx="17" cy="6" r="2" />
+  </svg>
+);
+
+export const FoodIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M5 9h11v4.5A5.5 5.5 0 0 1 10.5 19h-1A4.5 4.5 0 0 1 5 14.5z" />
+    <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+    <path d="M8 3v3M12 3v3" />
+  </svg>
+);
+
+/** The icon for a stop request type. */
+export const StopGlyph = ({ type, size = 18, className }: Props & { type: StopType }) =>
+  type === 'lookout' ? <LookoutIcon size={size} className={className} />
+    : type === 'fuel' ? <FuelIcon size={size} className={className} />
+      : type === 'food' ? <FoodIcon size={size} className={className} />
+        : <PinIcon size={size} className={className} />;

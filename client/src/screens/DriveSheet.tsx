@@ -2,7 +2,8 @@ import { CLASS_LABEL, type Destination } from '../data/streets';
 import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
-import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, UsersIcon } from '../components/icons';
+import type { StopType } from '../data/group';
+import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, StopGlyph, UsersIcon } from '../components/icons';
 
 type Props = {
   destination: Destination;
@@ -17,6 +18,10 @@ type Props = {
   offline: boolean;
   stopsAccepted: boolean;
   rootRef?: React.RefObject<HTMLElement | null>;
+  /** Stops the group accepted, already placed along the route. */
+  groupStops?: { id: string; type: StopType; label: string; byName: string; alongM: number }[];
+  groupCount?: number;
+  onOpenGroup?: () => void;
   onOpenGarage: () => void;
   onInvite: () => void;
   onShowStops: () => void;
@@ -30,7 +35,7 @@ function kindLine(d: Destination): string {
 
 export function DriveSheet({
   destination, route, avoidBack, onToggleBack, car, fuelPlan, fuelFailed, priceNote,
-  invited, offline, stopsAccepted, rootRef, onOpenGarage, onInvite, onShowStops, onClose,
+  invited, offline, stopsAccepted, rootRef, groupStops, groupCount, onOpenGroup, onOpenGarage, onInvite, onShowStops, onClose,
 }: Props) {
   const fuelName = car ? fuelLabel(car.fuel) : '';
   const buyTotal = fuelPlan ? fuelPlan.stops.reduce((sum, s) => sum + s.costAud, 0) : 0;
@@ -49,6 +54,17 @@ export function DriveSheet({
             {kindLine(destination)} · {formatDistance(destination.distance ?? 0)} from you
           </p>
         </div>
+        {onOpenGroup && (
+          <button
+            className="sheet__group"
+            type="button"
+            onClick={onOpenGroup}
+            aria-label={`Group drive, ${groupCount ?? 1} in the drive`}
+          >
+            <UsersIcon size={18} />
+            <span>{groupCount ?? 1}</span>
+          </button>
+        )}
         <button className="sheet__close" type="button" onClick={onClose} aria-label="Close drive plan">
           <CloseIcon />
         </button>
@@ -208,6 +224,23 @@ export function DriveSheet({
             </>
           )}
         </div>
+
+        {groupStops && groupStops.length > 0 && (
+          <div className="group-stops" aria-label="Stops from the group">
+            <span className="t-micro faint">Stops from the group</span>
+            <ul className="group-stops__list">
+              {groupStops.map((s) => (
+                <li key={s.id} className="group-stop">
+                  <span className="group-stop__icon"><StopGlyph type={s.type} size={16} /></span>
+                  <span className="group-stop__main">
+                    <span className="group-stop__name">{s.label}</span>
+                    <span className="group-stop__sub">{formatDistance(s.alongM)} along · asked by {s.byName}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {offline && (

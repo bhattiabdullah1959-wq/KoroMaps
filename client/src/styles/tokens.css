@@ -33,6 +33,12 @@
   --sign-red: #D42A1E;
   --sign-white: #FFFFFF;
 
+  /* friend avatars on the map and in the group sheet (white initials) */
+  --avatar-1: #1565D8;
+  --avatar-2: #0E7490;
+  --avatar-3: #146C3A;
+  --avatar-4: #965A00;
+
   /* map-adjacent overlays: labelled, not text roles */
   --scrim: rgba(20, 33, 46, 0.45);
   --attrib-bg: rgba(255, 255, 255, 0.78);

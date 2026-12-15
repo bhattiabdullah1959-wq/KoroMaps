@@ -4,6 +4,35 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Live group drives (15 Dec 2026): friends who open an invite link now join a live group drive
+  through a new self-hosted relay, `relay/server.mjs` (Node built-ins only, no accounts, no
+  database, no third-party service; rooms in memory). Invite version 2 carries a room code; the
+  first share creates the room and joins the host. `client/src/useGroup.ts` streams room state
+  over Server-Sent Events and sends your position (browser location when allowed, otherwise the
+  route start), stop requests and votes. Friends appear on the map as coloured initials pins with
+  names; the drive sheet header shows a group chip with the member count; the new `GroupSheet`
+  lists who is live, lets you change your name, shows open stop requests with Accept/Decline
+  buttons and vote counts, and keeps a short decided history. `MapScreen` has a stop picker on
+  the map (Lookout, Fuel station, Food, Stop; the pin snaps to the route and shows the distance
+  along it), sends requests (`POST /api/group/:room/request`) and votes (`.../vote`). Accepted
+  stops are drawn on the map and listed in the drive sheet under "Stops from the group". The
+  requester gets a popup with the result, including "Stop request declined — More people
+  declined your … stop than accepted it" with the tally. Vote rule (`relay/decide.mjs`):
+  accepted when accepts ≥ declines, declined when declines > accepts; settles when everyone
+  other than the requester has voted or earlier when the missing votes cannot change the
+  result. The service worker skips `/api/`; online only. `client/vite.config.ts` proxies `/api`
+  in dev/preview; `npm run relay` starts the relay. Verified in the built app served by the
+  relay: host + three other members (one injected per-member client, three as simulated members
+  using the real endpoints), live positions both ways, stop request declare/accept/decline
+  paths including requester popups, votes on another member's request, joining by invite link,
+  offline fallback with the relay stopped and rejoin when it returns. 36 Node tests pass (12 new:
+  vote rules, snapping, relay end to end, invite v2). Artifacts: `relay/decide.mjs`,
+  `relay/server.mjs`, `client/src/data/group.ts`, `client/src/useGroup.ts`,
+  `client/src/screens/{GroupSheet,GroupAlert,MapScreen,DriveSheet,InviteSheet}.tsx`,
+  `client/src/data/invite.ts`, `client/src/map/useMap.ts`, `client/src/components/icons.tsx`,
+  `client/tests/{group,invite}.test.ts`, `client/scripts/sw-template.js`, `client/vite.config.ts`,
+  `client/package.json`, `client/src/styles/{tokens,app}.css`, `replica/design/tokens.json`,
+  `replica/build/shots/final-group-*.png`, `replica/final-plan.md` §4 "Live group drives".
 - New visual direction "Michi Daylight" (15 Dec 2026, after the user asked for a distinct
   look, not a dark dashboard): the web app is now a sunlit paper map. Warm off-white map with
   white streets, pale-yellow through-roads and orange motorways; cobalt route with a red
@@ -242,10 +271,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
   Valhalla/Photon/PMTiles behind a switch → live Fair Fuel API with an approved Consumer ID →
   web reports (incl. a "road defect" type) → scenic/road-quality/trip-log features → iOS parity
-  for garage, fuel stops and invites, then the first real compile on a Mac or tag CI → optional
-  live convoy with explicit consent → finish the offline shell (install prompt, saved-copy screen)
-  and real or removed Mic/Home/Work controls → `replica-launch`; `replica-deploy` only when the
-  user asks.
+  for garage, fuel stops, invites and live group drives, then the first real compile on a Mac or
+  tag CI → harden the live group relay (rooms in the real backend, code expiry, rate limits,
+  notifications) → finish the offline shell (install prompt, saved-copy screen) and real or
+  removed Mic/Home/Work controls → `replica-launch`; `replica-deploy` only when the user asks.
 - Remaining replica stages not yet run: `replica-backend`, `replica-test`, `replica-diff`,
   `replica-entrepreneur`, `replica-brand`. `replica-launch` and `replica-deploy` are skipped so
   far, logged in `replica/skipped.md`.
@@ -277,8 +306,12 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   `ValhallaConfigModels` product.
 - The 15 Dec 2026 web features have never run on iOS: the SwiftUI tree has no garage, fuel-stop
   planner or invite sheet, and it still cannot be compiled here.
-- Invites are static links (destination and route preference only). There is no live position,
-  friends list or server; live convoy needs a backend and explicit consent.
+- Live group drives use a new self-hosted relay (`relay/server.mjs`) with rooms in memory: no
+  accounts, no database; rooms and their votes vanish when the relay restarts or after 30
+  minutes empty. Positions come from the browser location when allowed, otherwise the start of
+  the route. Verified with one real browser tab (host, then friend via the invite link) and
+  three simulated members posting to the same relay from inside that tab; not across two real
+  devices, phones or networks. Reports still send nothing.
 - Fuel prices are a committed snapshot (updated 13 Dec 2026, fetched 14–15 Dec 2026) about 24 h
   behind the pump. Live fetching needs an approved Service Victoria Fair Fuel Consumer ID
   (`MICHI_FAIR_FUEL_CONSUMER_ID`).

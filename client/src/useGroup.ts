@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useState } from 'react';
+import { makeRequestId, type GroupState, type Role, type StopType, type Vote } from './data/group';
+import type { LngLat } from './data/geo';
+
+export type GroupStatus = 'off' | 'connecting' | 'live' | 'reconnecting';
+
+type Args = {
+  room: string | null;
+  clientId: string;
+  name: string;
+  role: Role;
+  /** Only true while a drive is open and Michi is online; group drives never work offline. */
+  enabled: boolean;
+  /** Sent as your position until the browser gives a real location. */
+  fallback: LngLat;
+};
+
+/**
+ * Joins a group drive over the self-hosted relay (Server-Sent Events for state,
+ * small POSTs for position, stop requests and votes). The relay is the referee:
+ * this hook only shows the room state it sends.
+ */
+export function useGroup({ room, clientId, name, role, enabled, fallback }: Args) {
+  const [state, setState] = useState<GroupState | null>(null);
+  const [status, setStatus] = useState<GroupStatus>('off');
+
+  // ---- room stream (also re-runs on rename, which reconnects with the new name) ----
+  useEffect(() => {
+    if (!room || !enabled) {
+      setState(null);
+      setStatus('off');
+      return;
+    }
+    setState(null);
+    setStatus('connecting');
+    const query = new URLSearchParams({ client: clientId, name, role });
+    const source = new EventSource(`/api/group/${encodeURIComponent(room)}/events?${query.toString()}`);
+    const onState = (event: MessageEvent) => {
+      try {
+        const next = JSON.parse(String(event.data)) as GroupState;
+        if (next && next.room === room && Array.isArray(next.members) && Array.isArray(next.requests)) setState(next);
+      } catch {
+        // A malformed frame is ignored; the next state frame replaces it.
+      }
+    };
+    source.addEventListener('state', onState as EventListener);
+    source.onopen = () => setStatus('live');
+    source.onerror = () => setStatus('reconnecting');
+    return () => {
+      source.removeEventListener('state', onState as EventListener);
+      source.close();
+      setStatus('off');
+    };
+  }, [room, enabled, clientId, name, role]);
+
+  // ---- live position: browser location when allowed, else the map's start point ----
+  useEffect(() => {
+    if (!room || !enabled || status !== 'live') return;
+    let stopped = false;
+    let sent: LngLat | null = null;
+    const post = (lngLat: LngLat) => {
+      if (stopped) return;
+      // Skip updates smaller than about a metre (0.00001 degrees).
+      if (sent && Math.abs(sent[0] - lngLat[0]) < 1e-5 && Math.abs(sent[1] - lngLat[1]) < 1e-5) return;
+      sent = lngLat;
+      void fetch(`/api/group/${encodeURIComponent(room)}/location`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client: clientId, lng: lngLat[0], lat: lngLat[1] }),
+      }).catch(() => {
+        // The relay went away; EventSource reconnects and the effect runs again.
+      });
+    };
+    const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined;
+    const fallbackTimer = window.setTimeout(() => {
+      if (!sent) post(fallback);
+    }, 2500);
+    let watchId: number | null = null;
+    if (geo) {
+      watchId = geo.watchPosition(
+        (pos) => post([pos.coords.longitude, pos.coords.latitude]),
+        () => {
+          // Denied, unavailable or timed out: the fallback timer sends the start point.
+        },
+        { enableHighAccuracy: false, maximumAge: 10_000, timeout: 8000 },
+      );
+    }
+    return () => {
+      stopped = true;
+      window.clearTimeout(fallbackTimer);
+      if (watchId !== null && geo) geo.clearWatch(watchId);
+    };
+  }, [room, enabled, status, clientId, fallback]);
+
+  const post = useCallback(
+    async (action: string, body: Record<string, unknown>): Promise<boolean> => {
+      if (!room || !enabled) return false;
+      try {
+        const response = await fetch(`/api/group/${encodeURIComponent(room)}/${action}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ client: clientId, ...body }),
+        });
+        return response.ok;
+      } catch {
+        return false;
+      }
+    },
+    [room, enabled, clientId],
+  );
+
+  const requestStop = useCallback(
+    (input: { type: StopType; lng: number; lat: number }) =>
+      post('request', { id: makeRequestId(), type: input.type, lng: input.lng, lat: input.lat }),
+    [post],
+  );
+
+  const vote = useCallback(
+    (requestId: string, choice: Vote) => post('vote', { requestId, vote: choice }),
+    [post],
+  );
+
+  return {
+    status,
+    state,
+    members: state?.members ?? [],
+    requests: state?.requests ?? [],
+    requestStop,
+    vote,
+  };
+}

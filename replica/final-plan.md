@@ -8,10 +8,10 @@ new features, what was fixed, and the ordered steps left to ship.
 
 | Part | State |
 | --- | --- |
-| Web client (`client/`) | Map, search over Melbourne streets and 187 Victorian towns, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote. Works fully offline from a saved copy after one online visit (service worker); group drives and reports switch off offline. 36 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
+| Web client (`client/`) | Map, search over Melbourne streets and 187 Victorian towns, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and four travel activities (Car, Mountain bike, Road bike, Walk). Works fully offline from a saved copy after one online visit (service worker); groups, accounts and reports switch off offline. 49 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
 | Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
-| iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops or invites yet. |
-| Backend | Not started (M0). Nothing leaves the device; there is no server, account, cookie or third-party runtime request. |
+| iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode or activities yet. |
+| Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |
 
 Verified in the cloud browser at 390 × 844 (Chromium):
 
@@ -30,6 +30,23 @@ Verified in the cloud browser at 390 × 844 (Chromium):
 - Invite: link copied, opened cold in a fresh tab with an empty garage — drive opens with "You
   were invited to this drive.", "Prefer back roads" on, correct destination heading; closing the
   plan clears the hash.
+- Follow-up (15 Dec 2026, second pass): reopening my own invite link after a reload shows the saved name
+  (Driver, or the name I set, or the account name) instead of Guest; renaming to Mat and reloading keeps Mat.
+- Mountain bike on Exhibition Street: 430 m, about 2 min at 16 km/h; speed limits and the back-roads
+  switch hidden, card reads "Average pace 16 km/h · Motorways left out". Road bike about 1 min at
+  22 km/h; Walk about 5 min at 5 km/h; Car about 1 min with speed limits back. Mountain bike to
+  Geelong shows "No mountain bike route to Geelong on this map…" because the saved roads there are
+  motorways. The invite line follows the mode ("Walk to Exhibition Street · 430 m").
+- Dark mode: the moon/sun button switches the whole app and the map to the night palette (ground
+  #0E141B, card #161F29, route #5AA2FF; labels and pins still readable), survives a reload, and the
+  Account sheet's Appearance control offers Auto / Light / Dark. Contrast tool: 45 light pairs and
+  46 dark pairs, 0 failing AA.
+- Account: created on the relay (name, email, 8+ character password); signed out and back in (a wrong
+  password shows "That email and password do not match an account."); renamed to Mat Rider and the
+  name carried into a group drive and across a reload. Google and Facebook buttons are visible but
+  disabled with a note, because this preview relay has no keys for them.
+- Offline reload with the relay stopped still opens the saved map, shows the Offline notice, keeps
+  the chosen theme, and the Account sheet explains that sign-in needs the internet.
 
 Screenshots: `replica/build/shots/final-*.png`.
 
@@ -176,7 +193,8 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   connected. It speaks Server-Sent Events (`GET /api/group/:room/events`) for room state and
   small JSON POSTs for position, stop requests and votes. With `STATIC_DIR` it also serves the
   built client, so one process runs the whole web app: `PORT=3000 STATIC_DIR=client/dist node
-  relay/server.mjs`. In dev, `npm run relay` starts it on 8787 and Vite passes `/api` through.
+  relay/server.mjs`. Dark mode, accounts and activities were checked in the same 390 × 844
+  Chromium window; they were not checked on real devices or in other browsers. In dev, `npm run relay` starts it on 8787 and Vite passes `/api` through.
 - **Live positions.** The invite link now carries a room code (invite version 2; links without a
   room still open the drive without a group). Opening the Invite sheet creates the room, puts the
   code in the link and joins the host; a friend who opens the link joins the same room. Every
@@ -218,6 +236,54 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   along-route snapping and the relay end to end (positions, votes, early settle, rejected
   strangers and bad input). Screenshots: `replica/build/shots/final-group-*.png`.
 
+### Accounts, dark mode and travel activities (follow-up, 15 Dec 2026)
+
+- **Remembered names.** `rememberedName()` saves the fallback the first time a person hosts ("Driver")
+  or joins by link ("Guest"), so reopening your own invite link after a reload, or hosting again,
+  keeps the name you had. A rename is saved too; a signed-in account's name wins and is saved on
+  sign-in. (Before this, the fallback was set in memory only, so a reload turned the host into a
+  new "Guest".)
+- **Accounts (optional).** `relay/auth.mjs` adds email + password accounts (salted scrypt hashes,
+  30-day HttpOnly SameSite=Lax session cookie) and Google/Facebook OAuth. Accounts and sessions
+  live in `relay/.data/accounts.json` (git-ignored; `ACCOUNTS_FILE` changes the path; delete the
+  file to reset). Endpoints: `GET /api/auth/config`, `POST /api/auth/register|login|logout`,
+  `GET|PATCH /api/auth/me`, `GET /api/auth/oauth/:provider/start|callback`. The Account sheet
+  (person button in the search bar, or your initials when signed in) creates an account, signs
+  in and out, renames you, and holds the Appearance control. Google sign-in turns on with
+  `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`, Facebook with `FACEBOOK_CLIENT_ID` +
+  `FACEBOOK_CLIENT_SECRET`; `PUBLIC_URL` sets the OAuth redirect base when it differs from the
+  request host. Without keys the buttons stay visible, disabled, with a note that says what the
+  relay owner must add. An account stores only your name and email; the garage, settings and
+  rides stay on the device. Signing in with Google using the email of an email account links the
+  two; a password sign-up cannot claim an email that already has an account.
+- **Dark mode.** `client/src/styles/tokens.css` gains a `[data-theme="dark"]` block for the same
+  roles, and `replica/design/tokens.json` carries `color-dark` and `pairs-dark`; `contrast.py`
+  checks both sets (45 light pairs, 46 dark pairs, all AA). `client/src/data/theme.ts` stores
+  Auto / Light / Dark in localStorage, follows the device on Auto and updates
+  `<meta name="theme-color">`. The map has a night palette (`MAP_PALETTES` in
+  `client/src/map/style.ts`); `applyMapTheme` repaints existing layers in place, so switching
+  never reloads the style, route or fitted bounds. A moon/sun button on the home screen toggles
+  light and dark in one tap; the Account sheet has the full three-way control. Text and icons on
+  light surfaces now use `--primary-ink`, and `--primary` is kept for fills, outlines and primary
+  buttons, so both themes keep readable contrast.
+- **Travel activities.** `client/src/data/activity.ts` defines Car, Mountain bike (16 km/h), Road
+  bike (22 km/h) and Walk (5 km/h). The drive sheet has a "Travel by" chip row; switching mode
+  keeps the destination and recalculates the route. Non-car modes leave motorway edges out
+  (`noMotorways`), minimise distance and take their time from the stated pace (`fixedSpeedKph`),
+  so speed limits, the back-roads switch, fuel and the fuel popup are hidden and a pace/motorway
+  card is shown instead. Invite version 3 carries the activity (older links still open as a car
+  drive). The saved map has roads only — no trails, cycleways or footpaths — so the app says so:
+  "The saved map has no dirt trails yet, so this ride keeps to public roads and leaves out
+  motorways." In the CBD that gives real rides and walks on the street network (76 of 80 named
+  streets have a motorway-free route); towns reached only by motorway show an honest "No mountain
+  bike route …" message. Tested in `client/tests/activity.test.ts` with a motorway-versus-street
+  graph.
+- **Tests.** 49 Node tests pass (13 new: 6 accounts, 4 activities, 2 theme/name, 1 invite v3).
+  Relay end-to-end account tests cover register, login, rename, sign-out, persistence across a
+  restart, OAuth start/callback with a stubbed provider, state replay refusal, open-redirect
+  refusal, unconfigured providers and Facebook. Screenshots:
+  `replica/build/shots/final-{account,dark,activity,group}-*.png`.
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -231,6 +297,7 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 | 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. |
 | 8 | Finish the offline shell: web app manifest and install prompt, a screen to see and clear the saved copy, saved-area packs once real routing lands; replace the microphone and Home/Work placeholders with real behaviour or remove them | Nothing | The app, map data and fixtures are already saved by the service worker; this makes the saved copy visible to the driver and the app installable. |
 | 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Deliberately skipped so far; logged in `replica/skipped.md`. |
+| 10 | Accounts, trails and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, import real OSM cycleways/trails and footpaths for Mountain bike and Walk, iOS parity for accounts, dark mode and activities | A host, and a decision on which trail regions to import | Accounts store only a name and email today, and rides/walks use roads only because the saved map has no trails. |
 
 Speed is not car-specific by design: the official list has no top speed or acceleration figures,
 so drive time comes from road speed limits and the car supplies fuel type, consumption, tank and
@@ -241,11 +308,25 @@ range. Nothing is invented to fill that gap.
 - iOS: never compiled or run here (no macOS/Xcode/simulator). The new features are not in it.
 - Live group drives use the new self-hosted relay (`relay/server.mjs`): rooms, positions and
   votes live in memory on that process and vanish when it restarts or after 30 minutes empty.
-  There are no accounts; the room code in the invite link is the only key. Positions come from
+  Accounts are optional and separate from group rooms; the room code in the invite link is still
+  the key to a room. Positions come from
   the browser's location when allowed, otherwise the start of the route. Each member's name,
   position, stop requests and votes go to whoever runs the relay. Not tested across two real
   devices: verified with one real browser tab (host, then friend via the invite link) plus three
   simulated members hitting the same relay from inside that tab.
+- Accounts (optional, self-hosted relay): name and email only, stored in `relay/.data/accounts.json`.
+  There is no email verification, password reset or login rate limit yet, and sessions and OAuth
+  states are held by the single relay process. Google/Facebook sign-in was tested with a stubbed
+  provider (no real keys are set on this preview), so the live Google/Facebook consent screens were
+  not exercised here. The Account sheet needs the internet; offline it says so and keeps the theme
+  control working.
+- Travel activities reuse the saved street/highway map, which has no trails, cycleways or footpaths:
+  Mountain bike, Road bike and Walk follow public roads and leave out motorways. That works on the
+  Melbourne street map (76 of 80 named streets); most towns are reachable only by motorway in the
+  fixture and show a no-route message instead of a fake trail route. Times are stated averages (16 /
+  22 / 5 km/h), not slope- or surface-aware.
+- Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
+  palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
 - Reports are still a placeholder button: nothing is sent. The invite link for a group drive
   needs the relay to be running; without it the group sheet says "Can't reach the group relay".
 - Fuel prices are a snapshot (prices updated 13 Dec 2026, fetched 14–15 Dec 2026) and about 24 h
@@ -260,8 +341,8 @@ range. Nothing is invented to fill that gap.
   internet once. Group drives, reports and anything live are off by design when offline. Tested
   offline by stopping the preview server in the cloud browser; not tested on a real phone or with
   the OS network fully disconnected.
-- Web placeholders still present, unchanged from before this pass: voice search button, Report
-  button and Home/Work chips do nothing.
+- Web placeholders still present: the Report button and the Home/Work chips do nothing. The old
+  voice-search button in the search bar is now the Account button.
 - Tested only in Chromium in the cloud browser at 390 × 844; not on a physical phone, iOS Safari,
   Firefox or desktop widths. The dev server runs with `npm run dev -- --port 3000` (with the
   relay on 8787); the cloud preview was served by `PORT=3000 STATIC_DIR=client/dist node

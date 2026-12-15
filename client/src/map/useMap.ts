@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Map as MLMap, setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { Feature, FeatureCollection, LineString } from 'geojson';
-import { buildStyle, highwayLayers } from './style';
+import { applyMapTheme, buildStyle, highwayLayers, type MapTheme } from './style';
 import type { LngLat } from '../data/geo';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
@@ -113,7 +113,10 @@ export function useMap(
   features: RoadFeature[],
   overlay: MapOverlay = NO_OVERLAY,
   onMapClick?: (lngLat: LngLat) => void,
+  theme: MapTheme = 'light',
 ) {
+  const themeRef = useRef<MapTheme>(theme);
+  themeRef.current = theme;
   const mapRef = useRef<MLMap | null>(null);
   const featuresRef = useRef<RoadFeature[]>(features);
   featuresRef.current = features;
@@ -154,7 +157,7 @@ export function useMap(
     if (!container.current || !ready) return;
     const map = new MLMap({
       container: container.current,
-      style: buildStyle(featuresRef.current),
+      style: buildStyle(featuresRef.current, themeRef.current),
       center: CENTRE,
       zoom: ZOOM,
       attributionControl: false,
@@ -177,6 +180,14 @@ export function useMap(
   useEffect(() => {
     if (loaded) refresh();
   }, [features, overlay.stops, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, loaded, refresh]);
+
+  // Theme change: repaint the existing layers in place; no style reload, so the
+  // route, fitted bounds and pins stay exactly where they are.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    applyMapTheme(map, theme);
+  }, [theme, loaded]);
 
   // Route line: one setData each time the plan changes. The destination pin,
   // friends, group stops and the draft stop are DOM elements projected here.
@@ -227,7 +238,7 @@ export function useMap(
  * Adds the state-wide motorway/trunk layer to a loaded map, under the route.
  * Called once when roads outside the CBD are first shown.
  */
-export function showHighways(map: MLMap, features: RoadFeature[]) {
+export function showHighways(map: MLMap, features: RoadFeature[], theme: MapTheme = 'light') {
   if (map.getSource('highways')) {
     const source = map.getSource('highways') as unknown as { setData?: (data: FeatureCollection) => void };
     source.setData?.({ type: 'FeatureCollection', features: features as unknown as Feature<LineString>[] });
@@ -238,7 +249,7 @@ export function showHighways(map: MLMap, features: RoadFeature[]) {
     data: { type: 'FeatureCollection', features: features as unknown as Feature<LineString>[] },
   });
   const before = map.getLayer('route-casing') ? 'route-casing' : undefined;
-  for (const layer of highwayLayers()) {
+  for (const layer of highwayLayers(theme)) {
     map.addLayer(layer, before);
   }
 }

@@ -1,0 +1,309 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  PROVIDER_LABEL, oauthStartUrl, registerAccount, renameAccount, signInAccount, signOutAccount,
+  type AccountUser, type AuthConfig,
+} from '../data/account';
+import { avatarIndex, cleanName, initials } from '../data/group';
+import type { ThemePref } from '../data/theme';
+import { CloseIcon } from '../components/icons';
+
+type Props = {
+  user: AccountUser | null;
+  config: AuthConfig;
+  /** Message from an OAuth return or a finished sign-in. Cleared when the sheet closes. */
+  notice: string | null;
+  offline: boolean;
+  themePref: ThemePref;
+  effectiveTheme: 'light' | 'dark';
+  onTheme: (pref: ThemePref) => void;
+  onUser: (user: AccountUser | null) => void;
+  onClose: () => void;
+};
+
+const THEME_OPTIONS: { pref: ThemePref; label: string }[] = [
+  { pref: 'auto', label: 'Auto' },
+  { pref: 'light', label: 'Light' },
+  { pref: 'dark', label: 'Dark' },
+];
+
+export function AccountSheet({
+  user, config, notice, offline, themePref, effectiveTheme, onTheme, onUser, onClose,
+}: Props) {
+  const [mode, setMode] = useState<'create' | 'signin'>('create');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [nameDraft, setNameDraft] = useState(user?.name ?? '');
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [renamed, setRenamed] = useState(false);
+  // Sync the draft only when a different account appears; saving a new name must
+  // not wipe the "Name saved" message that follows it.
+  useEffect(() => {
+    setNameDraft(user?.name ?? '');
+    setRenamed(false);
+  }, [user?.id]);
+
+  const goToProvider = (provider: 'google' | 'facebook') => {
+    const next = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    window.location.assign(oauthStartUrl(provider, next));
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy || offline) return;
+    setError(null);
+    const clean = cleanName(name);
+    const mail = email.trim();
+    if (mode === 'create' && !clean) {
+      setError('Enter your name.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    if (mode === 'create' && password.length < 8) {
+      setError('The password needs at least 8 characters.');
+      return;
+    }
+    if (mode === 'signin' && password.length === 0) {
+      setError('Enter your password.');
+      return;
+    }
+    setBusy(true);
+    const result = mode === 'create'
+      ? await registerAccount({ name: clean, email: mail, password })
+      : await signInAccount({ email: mail, password });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setPassword('');
+    onUser(result.data.user);
+  };
+
+  const saveName = async () => {
+    if (!user || busy || offline) return;
+    const clean = cleanName(nameDraft);
+    if (!clean || clean === user.name) return;
+    setBusy(true);
+    setRenameError(null);
+    const result = await renameAccount(clean);
+    setBusy(false);
+    if (!result.ok) {
+      setRenameError(result.error);
+      return;
+    }
+    setRenamed(true);
+    onUser(result.data.user);
+  };
+
+  const logout = async () => {
+    if (busy) return;
+    setBusy(true);
+    const result = await signOutAccount();
+    setBusy(false);
+    if (result.ok) {
+      setError(null);
+      setPassword('');
+      onUser(null);
+    } else {
+      setError(result.error);
+    }
+  };
+
+  const appearance = (
+    <>
+      <hr className="rule" />
+      <span className="t-micro faint">Appearance</span>
+      <div className="seg" role="group" aria-label="Appearance">
+        {THEME_OPTIONS.map((o) => (
+          <button
+            key={o.pref}
+            type="button"
+            className="seg__btn"
+            aria-pressed={themePref === o.pref}
+            onClick={() => onTheme(o.pref)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="t-caption">
+        {themePref === 'auto'
+          ? `Auto follows this device, which is set to ${effectiveTheme === 'dark' ? 'dark' : 'light'} right now.`
+          : effectiveTheme === 'dark'
+            ? 'Dark mode: night map and dark cards.'
+            : 'Light mode: the daylight map and light cards.'}
+      </p>
+    </>
+  );
+
+  return (
+    <section className="sheet" aria-label="Account">
+      <div className="sheet__head">
+        <h2 className="t-title">Account</h2>
+        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close account">
+          <CloseIcon />
+        </button>
+      </div>
+
+      {user ? (
+        <div className="sheet__body account-form">
+          {notice && <p className="info-line" role="status">{notice}</p>}
+          {error && <p className="field__error" role="alert">{error}</p>}
+          <div className="account-head">
+            <span className={`account-head__avatar avatar--${avatarIndex(user.id)}`} aria-hidden="true">
+              {initials(user.name)}
+            </span>
+            <div className="account-head__main">
+              <span className="account-head__name">{user.name}</span>
+              <span className="account-head__sub">
+                {user.email ?? 'No email on this account'} · signed in with {PROVIDER_LABEL[user.provider]}
+              </span>
+            </div>
+          </div>
+
+          <label className="field">
+            <span className="field__label">Name in group drives</span>
+            <input
+              className="field__input"
+              type="text"
+              maxLength={20}
+              autoComplete="nickname"
+              value={nameDraft}
+              onChange={(e) => { setNameDraft(e.target.value); setRenamed(false); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void saveName(); } }}
+            />
+          </label>
+          {renameError && <p className="field__error" role="alert">{renameError}</p>}
+          {renamed && <p className="info-line" role="status">Name saved. It is used in every group drive you join.</p>}
+          {offline && <p className="info-line info-line--warn" role="status">Offline. Changing your account needs the internet.</p>}
+          <div className="account-actions">
+            <button
+              className="btn btn--secondary"
+              type="button"
+              disabled={busy || offline || !cleanName(nameDraft) || cleanName(nameDraft) === user.name}
+              onClick={() => { void saveName(); }}
+            >
+              Save name
+            </button>
+            <button className="btn btn--ghost" type="button" disabled={busy || offline} onClick={() => { void logout(); }}>
+              Sign out
+            </button>
+          </div>
+          {appearance}
+        </div>
+      ) : (
+        <form className="sheet__body account-form" onSubmit={submit}>
+          {notice && <p className="info-line info-line--warn" role="status">{notice}</p>}
+          <p className="t-caption">
+            An account keeps your name in group drives on every device where you sign in. Michi works without one.
+          </p>
+          <div className="seg" role="tablist" aria-label="Account">
+            <button
+              type="button"
+              role="tab"
+              className="seg__btn"
+              aria-selected={mode === 'create'}
+              onClick={() => { setMode('create'); setError(null); }}
+            >
+              Create account
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className="seg__btn"
+              aria-selected={mode === 'signin'}
+              onClick={() => { setMode('signin'); setError(null); }}
+            >
+              Sign in
+            </button>
+          </div>
+
+          {mode === 'create' && (
+            <label className="field">
+              <span className="field__label">Your name</span>
+              <input
+                className="field__input"
+                type="text"
+                maxLength={20}
+                autoComplete="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+          )}
+          <label className="field">
+            <span className="field__label">Email</span>
+            <input
+              className="field__input"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span className="field__label">Password</span>
+            <input
+              className="field__input"
+              type="password"
+              autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
+              placeholder={mode === 'create' ? 'At least 8 characters' : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && <p className="field__error" role="alert">{error}</p>}
+          {offline && (
+            <p className="info-line info-line--warn" role="status">
+              Offline. Creating an account or signing in needs the internet.
+            </p>
+          )}
+          <button className="btn btn--primary btn--lg" type="submit" disabled={busy || offline}>
+            {busy ? 'Please wait…' : mode === 'create' ? 'Create account' : 'Sign in'}
+          </button>
+
+          <p className="account-divider">or continue with</p>
+          <button
+            type="button"
+            className="provider-btn"
+            disabled={!config.google || busy || offline}
+            onClick={() => goToProvider('google')}
+          >
+            <span className="provider-btn__badge" aria-hidden="true">G</span>
+            <span>Continue with Google</span>
+          </button>
+          {!config.google && (
+            <p className="provider-note">
+              Google sign-in is not set up on this relay. Its owner adds GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET there to turn it on.
+            </p>
+          )}
+          <button
+            type="button"
+            className="provider-btn"
+            disabled={!config.facebook || busy || offline}
+            onClick={() => goToProvider('facebook')}
+          >
+            <span className="provider-btn__badge" aria-hidden="true">f</span>
+            <span>Continue with Facebook</span>
+          </button>
+          {!config.facebook && (
+            <p className="provider-note">
+              Facebook sign-in is not set up on this relay. Its owner adds FACEBOOK_CLIENT_ID and FACEBOOK_CLIENT_SECRET there to turn it on.
+            </p>
+          )}
+          {appearance}
+        </form>
+      )}
+    </section>
+  );
+}

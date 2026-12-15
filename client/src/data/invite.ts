@@ -1,10 +1,13 @@
 /**
  * An invite to a drive is a link that carries the destination, the route
- * preference and (for a group drive) the room code in the URL hash. A friend
- * who opens it gets the same drive plan. The link itself carries no live
- * position: while the drive is open, positions and stop requests go only to
- * the Michi relay the group is connected to.
+ * preference, the activity (car, mountain bike, road bike or walk) and (for a
+ * group drive) the room code in the URL hash. A friend who opens it gets the
+ * same plan. The link itself carries no live position: while the drive is
+ * open, positions and stop requests go only to the Michi relay the group is
+ * connected to.
  */
+import { isActivity, type Activity } from './activity.ts';
+
 export type DriveInvite = {
   name: string;
   kind: 'street' | 'town';
@@ -15,6 +18,8 @@ export type DriveInvite = {
   klass?: string;
   /** Group-drive room code; joins the friend to the live group drive when present. */
   room?: string;
+  /** How the trip is made: mountain bike, road bike or walk. Absent or 'car' means driving. */
+  activity?: Activity;
 };
 
 export const INVITE_HASH_KEY = 'drive';
@@ -43,6 +48,7 @@ function fromBase64Url(text: string): Uint8Array | null {
  * Compact JSON array, base64url.
  * Version 1: [1, name, kind, lng, lat, avoidFreeways, klass?]
  * Version 2: [2, name, kind, lng, lat, avoidFreeways, klass ('' if none), room]
+ * Version 3: [3, name, kind, lng, lat, avoidFreeways, klass ('' if none), room ('' if none), activity ('' if car)]
  */
 export function encodeInvite(invite: DriveInvite): string {
   const base: (string | number)[] = [
@@ -52,8 +58,13 @@ export function encodeInvite(invite: DriveInvite): string {
     Number(invite.lat.toFixed(5)),
     invite.avoidFreeways ? 1 : 0,
   ];
-  const payload: (string | number)[] = invite.room && ROOM_RE.test(invite.room)
-    ? [2, ...base, (invite.klass ?? '').slice(0, 24), invite.room]
+  const room = invite.room && ROOM_RE.test(invite.room) ? invite.room : '';
+  const activity = invite.activity && invite.activity !== 'car' ? invite.activity : '';
+  // Version 3 is used whenever there is a room, an activity, or the caller asked
+  // for the newer shape by passing activity 'car' explicitly.
+  const v3 = room !== '' || invite.activity !== undefined;
+  const payload: (string | number)[] = v3
+    ? [3, ...base, (invite.klass ?? '').slice(0, 24), room, activity]
     : [1, ...base, ...(invite.klass ? [invite.klass.slice(0, 24)] : [])];
   return toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
 }
@@ -67,11 +78,14 @@ export function decodeInvite(payload: string): DriveInvite | null {
   } catch {
     return null;
   }
-  if (!Array.isArray(parsed) || (parsed[0] !== 1 && parsed[0] !== 2)) return null;
+  if (!Array.isArray(parsed) || (parsed[0] !== 1 && parsed[0] !== 2 && parsed[0] !== 3)) return null;
   const version = parsed[0];
   if (version === 1 && parsed.length !== 6 && parsed.length !== 7) return null;
   if (version === 2 && parsed.length !== 8) return null;
-  const [, name, kind, lng, lat, avoid, klass, room] = parsed as [number, unknown, unknown, unknown, unknown, unknown, unknown?, unknown?];
+  if (version === 3 && parsed.length !== 9) return null;
+  const [, name, kind, lng, lat, avoid, klass, room, activity] = parsed as [
+    number, unknown, unknown, unknown, unknown, unknown, unknown?, unknown?, unknown?,
+  ];
   if (typeof name !== 'string' || name.length === 0 || name.length > 80) return null;
   if (kind !== 't' && kind !== 's') return null;
   if (typeof lng !== 'number' || !Number.isFinite(lng) || Math.abs(lng) > 180) return null;
@@ -86,6 +100,19 @@ export function decodeInvite(payload: string): DriveInvite | null {
     if (typeof room !== 'string' || !ROOM_RE.test(room)) return null;
     cleanRoom = room;
   }
+  let cleanActivity: Activity | undefined;
+  if (version === 3) {
+    if (typeof room !== 'string') return null;
+    if (room.length > 0) {
+      if (!ROOM_RE.test(room)) return null;
+      cleanRoom = room;
+    }
+    if (typeof activity !== 'string') return null;
+    if (activity.length > 0) {
+      if (!isActivity(activity)) return null;
+      if (activity !== 'car') cleanActivity = activity;
+    }
+  }
   return {
     name,
     kind: kind === 't' ? 'town' : 'street',
@@ -94,6 +121,7 @@ export function decodeInvite(payload: string): DriveInvite | null {
     avoidFreeways: avoid === 1 || avoid === true,
     ...(cleanKlass ? { klass: cleanKlass } : {}),
     ...(cleanRoom ? { room: cleanRoom } : {}),
+    ...(cleanActivity ? { activity: cleanActivity } : {}),
   };
 }
 

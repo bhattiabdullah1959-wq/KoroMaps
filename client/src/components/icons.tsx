@@ -160,3 +160,66 @@ export const StopGlyph = ({ type, size = 18, className }: Props & { type: StopTy
     : type === 'fuel' ? <FuelIcon size={size} className={className} />
       : type === 'food' ? <FoodIcon size={size} className={className} />
         : <PinIcon size={size} className={className} />;
+
+/** Account: a simple person outline. */
+export const PersonIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <circle cx="12" cy="8" r="3.4" />
+    <path d="M5 20c0-3.4 3-5.6 7-5.6s7 2.2 7 5.6" />
+  </svg>
+);
+
+export const SunIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
+  </svg>
+);
+
+export const MoonIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+  </svg>
+);
+
+/** Mountain bike: knobbly look through a small bike with a low frame and a hill line. */
+export const BikeIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <circle cx="5.5" cy="16.5" r="3" />
+    <circle cx="18.5" cy="16.5" r="3" />
+    <path d="M5.5 16.5l4-7.5h5l4 7.5" />
+    <path d="M9.5 9h4.5" />
+    <path d="M8 16.5h6.5" />
+    <path d="M12 6.5l1.5 2.5" />
+  </svg>
+);
+
+/** Road bike: drop bars and a slimmer frame. */
+export const RoadBikeIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <circle cx="5.5" cy="16.5" r="3" />
+    <circle cx="18.5" cy="16.5" r="3" />
+    <path d="M5.5 16.5l4.5-8h5.5l3 8" />
+    <path d="M10 8.5h5" />
+    <path d="M17 8.5h1.5a1.5 1.5 0 0 1 0 3H17" />
+    <path d="M10 16.5h6" />
+  </svg>
+);
+
+/** Walking: one person mid-step. */
+export const WalkIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <circle cx="13" cy="4.5" r="1.9" />
+    <path d="M12 8.5l-1.5 5.5 3 3v4" />
+    <path d="M10.5 14l-3 3.5-1 2.5" />
+    <path d="M12 9.5l3.5 2.5 1.5 4" />
+    <path d="M12.5 10.5L9 13" />
+  </svg>
+);
+
+/** The travel-mode icon for the activity chooser. */
+export const ActivityGlyph = ({ id, size = 18, className }: Props & { id: 'car' | 'mtb' | 'roadbike' | 'walk' }) =>
+  id === 'car' ? <CarIcon size={size} className={className} />
+    : id === 'mtb' ? <BikeIcon size={size} className={className} />
+      : id === 'roadbike' ? <RoadBikeIcon size={size} className={className} />
+        : <WalkIcon size={size} className={className} />;

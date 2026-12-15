@@ -98,6 +98,19 @@ export function saveName(name: string): void {
   }
 }
 
+/**
+ * The name to use in a group drive: the one this browser saved before, or the
+ * fallback ("Driver" when hosting, "Guest" when joining by link). The fallback
+ * is saved too, so reopening your own invite link after a reload keeps the name
+ * you had instead of turning you into a new Guest.
+ */
+export function rememberedName(fallback: 'Driver' | 'Guest'): string {
+  const saved = loadName();
+  if (saved) return saved;
+  saveName(fallback);
+  return fallback;
+}
+
 /** "Sam" -> "S", "Uncle Joe" -> "UJ". */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);

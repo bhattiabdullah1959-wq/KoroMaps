@@ -42,6 +42,14 @@ export type RouteOptions = {
    * network a hard ban can disconnect the start from everywhere.
    */
   freewayPenalty?: number;
+  /** Leaves motorway and motorway-link edges out entirely (bikes, walking). */
+  noMotorways?: boolean;
+  /**
+   * Fixed average speed in km/h for the whole trip, for modes whose time comes
+   * from a stated pace instead of road speed limits. The route then takes the
+   * shortest distance, sets the time from that pace and reports no speed limits.
+   */
+  fixedSpeedKph?: number;
 };
 
 export type SpeedLimitUse = {
@@ -235,6 +243,8 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   const start = nearestNode(graph, from);
   const goal = nearestNode(graph, to);
   if (!start || !goal) return null;
+  const fixedMps = options.fixedSpeedKph && options.fixedSpeedKph > 0 ? options.fixedSpeedKph / 3.6 : null;
+  const noMotorways = options.noMotorways === true;
 
   const best = new Map<string, number>([[start, 0]]);
   const previous = new Map<string, string>();
@@ -250,7 +260,9 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     if (key === goal) break;
     const penalty = options.freewayPenalty ?? 1;
     for (const edge of graph.adjacency.get(key) ?? []) {
-      const weight = edge.freeway ? edge.seconds * penalty : edge.seconds;
+      if (noMotorways && edge.freeway) continue;
+      // A fixed-pace trip minimises distance, because time is distance over that pace.
+      const weight = fixedMps ? edge.metres : edge.freeway ? edge.seconds * penalty : edge.seconds;
       const next = cost + weight;
       if (next < (best.get(edge.to) ?? Infinity)) {
         best.set(edge.to, next);
@@ -276,6 +288,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   let durationS = 0;
   let freewayM = 0;
   const speedMetres = new Map<number, number>();
+  const approachSpeed = fixedMps ?? APPROACH_SPEED_MPS;
 
   const first = graph.coordinates.get(start);
   if (first) {
@@ -284,7 +297,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     if (approach > 15) {
       coordinates.unshift(from);
       distanceM += approach;
-      durationS += approach / APPROACH_SPEED_MPS;
+      durationS += approach / approachSpeed;
     }
   }
   for (let i = 1; i < keys.length; i++) {
@@ -294,9 +307,9 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     const edge = viaEdge.get(keys[i]);
     if (edge) {
       distanceM += edge.metres;
-      durationS += edge.seconds;
+      if (!fixedMps) durationS += edge.seconds;
       if (edge.freeway) freewayM += edge.metres;
-      speedMetres.set(edge.speedKph, (speedMetres.get(edge.speedKph) ?? 0) + edge.metres);
+      if (!fixedMps) speedMetres.set(edge.speedKph, (speedMetres.get(edge.speedKph) ?? 0) + edge.metres);
     }
   }
   const last = coordinates[coordinates.length - 1];
@@ -305,13 +318,17 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     if (approach > 15) {
       coordinates.push(to);
       distanceM += approach;
-      durationS += approach / APPROACH_SPEED_MPS;
+      durationS += approach / approachSpeed;
     }
   }
-  const speedLimits: SpeedLimitUse[] = [...speedMetres.entries()]
-    .filter(([, metres]) => metres >= MIN_SPEED_LIMIT_M)
-    .map(([kph, metres]) => ({ kph, metres }))
-    .sort((a, b) => a.kph - b.kph);
+  // A fixed-pace trip is the whole distance at that pace; road limits do not apply.
+  if (fixedMps) durationS = distanceM / fixedMps;
+  const speedLimits: SpeedLimitUse[] = fixedMps
+    ? []
+    : [...speedMetres.entries()]
+        .filter(([, metres]) => metres >= MIN_SPEED_LIMIT_M)
+        .map(([kph, metres]) => ({ kph, metres }))
+        .sort((a, b) => a.kph - b.kph);
   return { coordinates, distanceM, durationS, freewayM, speedLimits };
 }
 

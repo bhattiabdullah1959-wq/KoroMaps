@@ -4,33 +4,78 @@ import type { RoadFeature } from '../data/network';
 
 /**
  * Map colours are deliberately NOT in tokens.json: they are map terrain, not UI
- * chrome. They follow DESIGN.md ("Michi Daylight"): a sunlit paper map with white
- * streets, warm yellow through-roads and orange motorways, so the cobalt route
- * and the red destination pin are the only loud things on it.
+ * chrome. Two palettes follow the app theme:
+ *  - "Michi Daylight" (light): a sunlit paper map with white streets, warm yellow
+ *    through-roads and orange motorways, so the cobalt route and the red
+ *    destination pin are the only loud things on it.
+ *  - Night: the same hues dimmed onto a deep slate ground; the route turns a
+ *    brighter blue so it stays the loudest line on the map.
  */
-export const MAP_COLOURS = {
-  ground: '#F2EFE7',
-  water: '#BBD9F2',
-  park: '#CFE3C2',
-  road: {
-    motorway: '#FFC65C',
-    primary: '#FFE08A',
-    secondary: '#FFFFFF',
-    tertiary: '#FFFFFF',
-    local: '#FFFFFF',
+export type MapTheme = 'light' | 'dark';
+
+type RoadClass = 'motorway' | 'primary' | 'secondary' | 'tertiary' | 'local';
+
+export type MapPalette = {
+  ground: string;
+  water: string;
+  park: string;
+  road: Record<RoadClass, string>;
+  casing: Record<RoadClass, string>;
+  route: string;
+  routeCasing: string;
+  accent: string;
+};
+
+export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
+  light: {
+    ground: '#F2EFE7',
+    water: '#BBD9F2',
+    park: '#CFE3C2',
+    road: {
+      motorway: '#FFC65C',
+      primary: '#FFE08A',
+      secondary: '#FFFFFF',
+      tertiary: '#FFFFFF',
+      local: '#FFFFFF',
+    },
+    casing: {
+      motorway: '#DFA23C',
+      primary: '#DDBB62',
+      secondary: '#D2CAB9',
+      tertiary: '#D2CAB9',
+      local: '#D2CAB9',
+    },
+    // The route is tokens.css --route; stops are --accent.
+    route: '#1565D8',
+    routeCasing: '#0E4FB5',
+    accent: '#FFC22E',
   },
-  casing: {
-    motorway: '#DFA23C',
-    primary: '#DDBB62',
-    secondary: '#D2CAB9',
-    tertiary: '#D2CAB9',
-    local: '#D2CAB9',
+  dark: {
+    ground: '#0E141B',
+    water: '#12314D',
+    park: '#143122',
+    road: {
+      motorway: '#D99A3C',
+      primary: '#A88B45',
+      secondary: '#3D4C5E',
+      tertiary: '#3D4C5E',
+      local: '#3D4C5E',
+    },
+    casing: {
+      motorway: '#6E4A1B',
+      primary: '#5C4C26',
+      secondary: '#232F3D',
+      tertiary: '#232F3D',
+      local: '#232F3D',
+    },
+    route: '#5AA2FF',
+    routeCasing: '#194A94',
+    accent: '#FFC22E',
   },
-  // The route is tokens.css --route (#1565D8); stops are --accent (#FFC22E).
-  route: '#1565D8',
-  routeCasing: '#0E4FB5',
-  accent: '#FFC22E',
-} as const;
+};
+
+/** The daylight palette, kept for callers that only need the default colours. */
+export const MAP_COLOURS = MAP_PALETTES.light;
 
 const ROAD_LAYERS = [
   ['motorway', 8, 1.4],
@@ -49,13 +94,18 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
  *
  * Route and the town-highway layer start empty and are filled in through
  * `setData`/`addSource`, so the style is built once and the map is never torn
- * down when a drive is planned.
+ * down when a drive is planned. A theme change repaints the layers in place
+ * with `applyMapTheme`.
  */
-export function buildStyle(features: Feature<LineString, Record<string, unknown>>[]): StyleSpecification {
+export function buildStyle(
+  features: Feature<LineString, Record<string, unknown>>[],
+  theme: MapTheme = 'light',
+): StyleSpecification {
   const data: FeatureCollection = { type: 'FeatureCollection', features };
+  const colours = MAP_PALETTES[theme];
   return {
     version: 8,
-    name: 'michi-day-fixture',
+    name: `michi-${theme}-fixture`,
     sources: {
       osm: {
         type: 'geojson',
@@ -65,7 +115,7 @@ export function buildStyle(features: Feature<LineString, Record<string, unknown>
       route: { type: 'geojson', data: EMPTY },
     },
     layers: [
-      { id: 'ground', type: 'background', paint: { 'background-color': MAP_COLOURS.ground } },
+      { id: 'ground', type: 'background', paint: { 'background-color': colours.ground } },
       // Casing first, then fill, so junctions join cleanly instead of showing seams.
       ...ROAD_LAYERS.flatMap(([cls, width, extra]) => [
         {
@@ -75,7 +125,7 @@ export function buildStyle(features: Feature<LineString, Record<string, unknown>
           filter: ['==', ['get', 'class'], cls] as never,
           layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
           paint: {
-            'line-color': MAP_COLOURS.casing[cls],
+            'line-color': colours.casing[cls],
             'line-width': width + extra * 2,
           },
         },
@@ -86,7 +136,7 @@ export function buildStyle(features: Feature<LineString, Record<string, unknown>
           filter: ['==', ['get', 'class'], cls] as never,
           layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
           paint: {
-            'line-color': MAP_COLOURS.road[cls],
+            'line-color': colours.road[cls],
             'line-width': ['interpolate', ['linear'], ['zoom'], 11, width * 0.55, 16, width] as never,
           },
         },
@@ -96,17 +146,51 @@ export function buildStyle(features: Feature<LineString, Record<string, unknown>
         type: 'line',
         source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': MAP_COLOURS.routeCasing, 'line-width': 10.5 },
+        paint: { 'line-color': colours.routeCasing, 'line-width': 10.5 },
       },
       {
         id: 'route-line',
         type: 'line',
         source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': MAP_COLOURS.route, 'line-width': 6.5 },
+        paint: { 'line-color': colours.route, 'line-width': 6.5 },
       },
     ],
   };
+}
+
+/**
+ * Recovers the layer id suffix from a road class name. Kept tiny so the theme
+ * repaint does not need to rebuild the style or reload the fixture.
+ */
+const LAYER_PAINTS: { id: string; prop: 'background-color' | 'line-color'; colour: (p: MapPalette) => string }[] = [
+  { id: 'ground', prop: 'background-color', colour: (p) => p.ground },
+  ...ROAD_LAYERS.flatMap(([cls]) => [
+    { id: `casing-${cls}`, prop: 'line-color' as const, colour: (p: MapPalette) => p.casing[cls] },
+    { id: `road-${cls}`, prop: 'line-color' as const, colour: (p: MapPalette) => p.road[cls] },
+  ]),
+  { id: 'route-casing', prop: 'line-color', colour: (p) => p.routeCasing },
+  { id: 'route-line', prop: 'line-color', colour: (p) => p.route },
+  { id: 'highway-primary-casing', prop: 'line-color', colour: (p) => p.casing.primary },
+  { id: 'highway-primary', prop: 'line-color', colour: (p) => p.road.primary },
+  { id: 'highway-motorway-casing', prop: 'line-color', colour: (p) => p.casing.motorway },
+  { id: 'highway-motorway', prop: 'line-color', colour: (p) => p.road.motorway },
+];
+
+/** Repaints every map layer in place for the chosen theme (light or dark). */
+export function applyMapTheme(map: {
+  getLayer: (id: string) => unknown;
+  setPaintProperty: (layer: string, name: string, value: unknown) => unknown;
+}, theme: MapTheme): void {
+  const colours = MAP_PALETTES[theme];
+  for (const layer of LAYER_PAINTS) {
+    if (!map.getLayer(layer.id)) continue;
+    try {
+      map.setPaintProperty(layer.id, layer.prop, layer.colour(colours));
+    } catch {
+      // A layer that is still loading is repainted by the next theme change.
+    }
+  }
 }
 
 /**
@@ -114,16 +198,17 @@ export function buildStyle(features: Feature<LineString, Record<string, unknown>
  * when a drive leaves the CBD, because it is 29,000 ways of geometry. Each road
  * class gets a casing under its fill so the lines read the same as the CBD grid.
  */
-export function highwayLayers(): NonNullable<StyleSpecification['layers']> {
+export function highwayLayers(theme: MapTheme = 'light'): NonNullable<StyleSpecification['layers']> {
+  const colours = MAP_PALETTES[theme];
   return [
     {
       id: 'highway-primary-casing',
       type: 'line',
       source: 'highways',
       filter: ['==', ['get', 'class'], 'primary'] as never,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
       paint: {
-        'line-color': MAP_COLOURS.casing.primary,
+        'line-color': colours.casing.primary,
         'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.4, 12, 4.4, 15, 6.4] as never,
       },
     },
@@ -132,9 +217,9 @@ export function highwayLayers(): NonNullable<StyleSpecification['layers']> {
       type: 'line',
       source: 'highways',
       filter: ['==', ['get', 'class'], 'primary'] as never,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
       paint: {
-        'line-color': MAP_COLOURS.road.primary,
+        'line-color': colours.road.primary,
         'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 12, 3.2, 15, 4.8] as never,
       },
     },
@@ -143,9 +228,9 @@ export function highwayLayers(): NonNullable<StyleSpecification['layers']> {
       type: 'line',
       source: 'highways',
       filter: ['==', ['get', 'class'], 'motorway'] as never,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
       paint: {
-        'line-color': MAP_COLOURS.casing.motorway,
+        'line-color': colours.casing.motorway,
         'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2, 12, 6, 15, 8.4] as never,
       },
     },
@@ -154,9 +239,9 @@ export function highwayLayers(): NonNullable<StyleSpecification['layers']> {
       type: 'line',
       source: 'highways',
       filter: ['==', ['get', 'class'], 'motorway'] as never,
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
       paint: {
-        'line-color': MAP_COLOURS.road.motorway,
+        'line-color': colours.road.motorway,
         'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 12, 4.6, 15, 6.8] as never,
       },
     },

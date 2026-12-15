@@ -4,6 +4,49 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Follow-up pass (15 Dec 2026, second): remembered names, optional accounts, dark mode and travel
+  activities.
+  - **Name memory.** `rememberedName()` in `client/src/data/group.ts` saves the fallback name the
+    first time a person hosts ("Driver") or joins by invite link ("Guest"); `MapScreen` uses it in
+    `openInvite`/`applyInvite`, renames save, and a signed-in account's name wins and is saved.
+    Reopening your own invite link after a reload now shows "Driver"/your name instead of "Guest".
+    Verified in the cloud browser: host name saved on opening Invite, own link reopened after a
+    reload showed "Driver YOU HOST", renamed to Mat, reloaded again and still "Mat".
+  - **Accounts (optional, self-hosted).** `relay/auth.mjs` (Node built-ins only) adds email +
+    password accounts (scrypt hashes, 30-day HttpOnly SameSite=Lax cookie) and Google/Facebook
+    OAuth; accounts and sessions persist in `relay/.data/accounts.json` (git-ignored,
+    `ACCOUNTS_FILE` overrides). Endpoints: `GET /api/auth/config`, `POST
+    /api/auth/register|login|logout`, `GET|PATCH /api/auth/me`, `GET
+    /api/auth/oauth/:provider/start|callback`. Google turns on with `GOOGLE_CLIENT_ID` +
+    `GOOGLE_CLIENT_SECRET`, Facebook with `FACEBOOK_CLIENT_ID` + `FACEBOOK_CLIENT_SECRET`;
+    `PUBLIC_URL` sets the OAuth redirect base. New `AccountSheet` (opened from the person button
+    in the search bar; initials when signed in) creates an account, signs in/out, renames you and
+    holds the Appearance control. Without provider keys the Google/Facebook buttons show disabled
+    with a note naming the env vars. An account stores name + email only; garage and settings stay
+    on the device. Verified: create, rename, sign out, wrong password message, sign in, session
+    kept across reload, name "Mat Rider" carried into a reopened group invite link.
+  - **Dark mode.** `tokens.css` `[data-theme="dark"]` block, `tokens.json` `color-dark` /
+    `pairs-dark`, `contrast.py` checks both themes (45 light + 46 dark pairs, 0 failing AA),
+    `client/src/data/theme.ts` (Auto / Light / Dark in localStorage, follows the device on Auto,
+    updates `meta theme-color`), night map palette + `applyMapTheme` in-place repaint in
+    `client/src/map/style.ts`/`useMap.ts`, a sun/moon FAB and the Account sheet's Appearance
+    control. Text/icons on light surfaces moved to `--primary-ink`, fills stay `--primary`; new
+    roles `--danger-fill`, `--on-sign`. Verified: toggle + reload persistence, dark map and
+    sheets, Auto/Light/Dark control.
+  - **Travel activities.** `client/src/data/activity.ts` (Car, Mountain bike 16 km/h, Road bike
+    22 km/h, Walk 5 km/h); `network.route` options `noMotorways` + `fixedSpeedKph`; `DriveSheet`
+    "Travel by" chips, non-car hides speed limits/back-roads/fuel and shows pace + "Motorways
+    left out"; `MapScreen` replans on change, fuel/popup only for Car; invite v3 carries the
+    activity (v1/v2 still open). Verified on Exhibition Street: Car 1 min, Mountain bike 2 min,
+    Road bike 1 min, Walk 5 min; Geelong by Mountain bike shows the honest no-route message
+    because the saved roads there are motorways. 49 Node tests pass (13 new: 6 accounts, 4
+    activities, 2 theme/name, 1 invite v3).
+  - Artifacts: `relay/auth.mjs`, `relay/server.mjs`, `.gitignore`, `client/src/data/{account,
+    activity,theme,group,invite,network}.ts`, `client/src/screens/{AccountSheet,DriveSheet,
+    InviteSheet,MapScreen}.tsx`, `client/src/map/{style,useMap}.ts`, `client/src/components/icons.tsx`,
+    `client/src/styles/{tokens,app}.css`, `client/index.html`, `client/tests/{account,activity,
+    theme,invite}.test.ts`, `replica/design/{tokens.json,contrast.py}`, `replica/final-plan.md`
+    section "Accounts, dark mode and travel activities", `replica/build/shots/final-*`.
 - Live group drives (15 Dec 2026): friends who open an invite link now join a live group drive
   through a new self-hosted relay, `relay/server.mjs` (Node built-ins only, no accounts, no
   database, no third-party service; rooms in memory). Invite version 2 carries a room code; the
@@ -271,10 +314,13 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
   Valhalla/Photon/PMTiles behind a switch → live Fair Fuel API with an approved Consumer ID →
   web reports (incl. a "road defect" type) → scenic/road-quality/trip-log features → iOS parity
-  for garage, fuel stops, invites and live group drives, then the first real compile on a Mac or
-  tag CI → harden the live group relay (rooms in the real backend, code expiry, rate limits,
-  notifications) → finish the offline shell (install prompt, saved-copy screen) and real or
-  removed Mic/Home/Work controls → `replica-launch`; `replica-deploy` only when the user asks.
+  for garage, fuel stops, invites, live group drives, accounts, dark mode and activities, then
+  the first real compile on a Mac or tag CI → harden the live group relay (rooms in the real
+  backend, code expiry, rate limits, notifications) → accounts round 2 (email verification,
+  password reset, rate limits, real backend) and real OSM trails/cycleways/footpaths for
+  Mountain bike and Walk → finish the offline shell (install prompt, saved-copy screen) and real
+  or removed Home/Work/Report controls → `replica-launch`; `replica-deploy` only when the user
+  asks.
 - Remaining replica stages not yet run: `replica-backend`, `replica-test`, `replica-diff`,
   `replica-entrepreneur`, `replica-brand`. `replica-launch` and `replica-deploy` are skipped so
   far, logged in `replica/skipped.md`.
@@ -307,11 +353,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - The 15 Dec 2026 web features have never run on iOS: the SwiftUI tree has no garage, fuel-stop
   planner or invite sheet, and it still cannot be compiled here.
 - Live group drives use a new self-hosted relay (`relay/server.mjs`) with rooms in memory: no
-  accounts, no database; rooms and their votes vanish when the relay restarts or after 30
-  minutes empty. Positions come from the browser location when allowed, otherwise the start of
-  the route. Verified with one real browser tab (host, then friend via the invite link) and
-  three simulated members posting to the same relay from inside that tab; not across two real
-  devices, phones or networks. Reports still send nothing.
+  database; rooms and their votes vanish when the relay restarts or after 30 minutes empty.
+  Positions come from the browser location when allowed, otherwise the start of the route.
+  Verified with one real browser tab (host, then friend via the invite link) and three simulated
+  members posting to the same relay from inside that tab; not across two real devices, phones or
+  networks. Reports still send nothing.
+- Accounts (optional, self-hosted relay) store only name and email in `relay/.data/accounts.json`.
+  There is no email verification, password reset or login rate limit yet; sessions and OAuth
+  states live in the single relay process. Google/Facebook sign-in was tested end to end against
+  a stubbed provider (real keys are not set on this preview), so the live Google/Facebook
+  consent screens were not exercised. Accounts need the internet; offline the Account sheet says
+  so and the theme control still works.
+- Travel activities reuse the saved road map, which has no trails, cycleways or footpaths.
+  Mountain bike, Road bike and Walk follow public roads and leave out motorways: that covers 76
+  of 80 named Melbourne streets, but most towns are reached only by motorway in the fixture and
+  show a no-route message instead of a fake trail route. Times use stated averages (16 / 22 / 5
+  km/h), not slope or surface.
+- Dark mode has its own AA-checked tokens (45 light + 46 dark pairs) and a night map palette;
+  looked at in Chromium screenshots only, not on a real phone or in bright sunlight.
 - Fuel prices are a committed snapshot (updated 13 Dec 2026, fetched 14–15 Dec 2026) about 24 h
   behind the pump. Live fetching needs an approved Service Victoria Fair Fuel Consumer ID
   (`MICHI_FAIR_FUEL_CONSUMER_ID`).
@@ -319,7 +378,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   A town off that network reports "No driving route"; time comes from speed limits, not traffic.
   The Swanston Street route ends at the destination point but loops on the one-way carriageways.
 - Web placeholders unchanged: the voice-search button, Report button and Home/Work chips do
-  nothing. Tested only in Chromium at 390 × 844; not on a real phone or other browsers.
+  nothing (the old voice-search button in the search bar is now the Account button). Tested only
+  in Chromium at 390 × 844; not on a real phone or other browsers.
 - Web offline only works in a production build (`npm run build`, then `vite preview` or a static
   host); `npm run dev` does not register the service worker. The first visit needs the internet
   once to save the files. Offline was tested by stopping the preview server in the cloud browser,
@@ -331,13 +391,39 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Decisions
 
+- **Name memory (15 Dec 2026):** save the fallback name (host "Driver", join "Guest") the first
+  time it is used, not only when the person types a name. That keeps the name across reloads and
+  when reopening your own invite link; an account name overrides it and is saved on sign-in.
+- **Accounts (15 Dec 2026):** the service catalogue offered no auth provider, and Michi keeps its
+  self-hosted, no-third-party-runtime promise, so accounts are built into the relay with Node
+  built-ins: scrypt password hashes, an HttpOnly SameSite=Lax cookie session, and an accounts
+  JSON file. Email + password works out of the box; Google and Facebook OAuth are real code paths
+  that switch on only when the owner sets client id/secret env vars, so no keys are ever needed
+  to run Michi and the buttons explain themselves when unconfigured. Sessions are cookies
+  (not localStorage) so scripts cannot read them; OAuth state is single-use, expires in 10
+  minutes and only allows same-site `next` paths. Accounts carry only the name; the garage and
+  settings stay local.
+- **Dark mode (15 Dec 2026):** a second value set for the same roles (`[data-theme="dark"]` and
+  `color-dark`/`pairs-dark`), both checked by `contrast.py`; the map repaints its existing layers
+  in place instead of rebuilding the style, so the route and fitted bounds never jump. `--primary-ink`
+  is the text/icon blue, `--primary` is the fill; this was needed because one blue cannot be
+  readable both as white-button background and as text on a dark surface.
+- **Activities (15 Dec 2026):** Car keeps speed limits and fuel; Mountain bike (16 km/h), Road
+  bike (22 km/h) and Walk (5 km/h) leave motorways out, minimise distance and use the stated
+  pace. The saved map has no trails or footpaths, so the app says that plainly and never invents
+  a trail; CBD streets work, motorway-only towns show a no-route message. Invite v3 carries the
+  activity so a friend joins with the same mode.
+
 - Recon used public help pages, store listings and public reviews only. No app binary, no private
   API, no Waze tiles/traffic/branding, no Waze account.
 - Scope was the everyday-driving loop. Ads, gamification, accounts, live traffic, social graph
   and carpool stay `skip` by design. On 15 Dec 2026 the user asked for fuel prices, a personal
   garage and drive invites, so those three are now in scope **on-device**: government fuel prices
   and the official car list as open-data snapshots, a localStorage garage, and static invite
-  links. Nothing added needs an account, a cookie or a third-party runtime service.
+  links. Those three stay on-device. On 15 Dec 2026 (follow-up) the user asked for remembered
+  names, optional accounts, dark mode, mountain biking and other modes: accounts now live on the
+  self-hosted relay (email + password by default; Google/Facebook only when the owner sets keys)
+  and nothing in Michi requires an account or a third-party runtime service.
 - Feature priorities use must / should / could / skip in `replica/features.csv`; `clone` column
   starts at `no` and is filled in during the build and diff stages.
 - Size judged XL; build order rescoped into milestones M0–M8 in `replica/architecture.md`.

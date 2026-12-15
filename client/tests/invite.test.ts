@@ -64,3 +64,27 @@ test('an invite link stays short enough to paste into a message', () => {
   });
   assert.ok(link.length < 300);
 });
+
+test('a link carries the travel activity, and older links still open', () => {
+  const mtb: DriveInvite = { ...invite, activity: 'mtb' };
+  assert.deepEqual(decodeInvite(encodeInvite(mtb)), mtb);
+  const roomRide: DriveInvite = { ...invite, room: 'k3j9x2m8q1ab', activity: 'roadbike' };
+  assert.deepEqual(decodeInvite(encodeInvite(roomRide)), roomRide);
+  const roomWalk: DriveInvite = { ...invite, room: 'k3j9x2m8q1ab', activity: 'walk' };
+  assert.deepEqual(decodeInvite(encodeInvite(roomWalk)), roomWalk);
+  // A car group drive is version 3 with an empty activity slot and decodes without an activity.
+  const carGroup: DriveInvite = { ...invite, room: 'k3j9x2m8q1ab' };
+  assert.deepEqual(decodeInvite(encodeInvite(carGroup)), carGroup);
+  // Version 2 links (room, no activity) open as a car drive.
+  const v2 = btoa(JSON.stringify([2, 'Geelong', 't', 144.35982, -38.14932, 0, 'city', 'k3j9x2m8q1ab']))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  assert.deepEqual(decodeInvite(v2), {
+    name: 'Geelong', kind: 'town', lng: 144.35982, lat: -38.14932, avoidFreeways: false, klass: 'city', room: 'k3j9x2m8q1ab',
+  });
+  // A version 3 payload with an unknown activity or a bad room is rejected whole.
+  const b64 = (payload: unknown[]) => btoa(JSON.stringify(payload)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  assert.equal(decodeInvite(b64([3, 'X', 't', 144, -37, 0, '', '', 'helicopter'])), null);
+  assert.equal(decodeInvite(b64([3, 'X', 't', 144, -37, 0, '', 'bad room!', 'mtb'])), null);
+  assert.equal(decodeInvite(b64([3, 'X', 't', 144, -37, 0, '', ''])), null, 'wrong length');
+  assert.equal(decodeInvite(b64([4, 'X', 't', 144, -37, 0, '', '', ''])), null, 'unknown version');
+});

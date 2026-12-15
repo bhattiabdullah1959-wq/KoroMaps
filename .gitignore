@@ -43,3 +43,6 @@ ios/Michi.xcodeproj/
 ios/build/
 *.ipa
 .DS_Store
+
+# relay runtime data (local accounts, never commit)
+relay/.data/

@@ -12,12 +12,19 @@ import type { VehicleFile } from '../data/cars';
 import { formatDistance, metresBetween, type LngLat } from '../data/geo';
 import {
   STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
-  saveName, stopLabel, type Role, type StopRequest, type StopType,
+  rememberedName, saveName, stopLabel, type Role, type StopRequest, type StopType,
 } from '../data/group';
+import { activityProfile, type Activity } from '../data/activity';
+import {
+  applyTheme, loadThemePref, resolveTheme, saveThemePref, systemPrefersDark, type ThemePref,
+} from '../data/theme';
+import {
+  AUTH_ERRORS, fetchAuthConfig, fetchMe, renameAccount, takeAuthReturn, type AccountUser, type AuthConfig,
+} from '../data/account';
 import { useGroup } from '../useGroup';
 import {
-  AlertIcon, BrandMark, CarIcon, CloseIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon, MicIcon,
-  PlusIcon, StopGlyph, WorkIcon,
+  AlertIcon, BrandMark, CarIcon, CloseIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon, MoonIcon,
+  PersonIcon, PlusIcon, StopGlyph, SunIcon, WorkIcon,
 } from '../components/icons';
 import { SearchResults } from './SearchResults';
 import { DriveSheet } from './DriveSheet';
@@ -26,13 +33,14 @@ import { GarageSheet } from './GarageSheet';
 import { InviteSheet } from './InviteSheet';
 import { GroupSheet } from './GroupSheet';
 import { GroupAlert } from './GroupAlert';
+import { AccountSheet } from './AccountSheet';
 
 export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 
 const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne CBD
 /** How much the "Prefer back roads" switch multiplies motorway time in the router. */
 const FREEWAY_PENALTY = 4;
-type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group';
+type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account';
 
 export function MapScreen({ state }: { state: ScreenState }) {
   const mapEl = useRef<HTMLDivElement>(null);
@@ -60,6 +68,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [fuelFile, setFuelFile] = useState<FuelFile | null>(null);
   const [fuelFailed, setFuelFailed] = useState(false);
   const [highways, setHighways] = useState<RoadFeature[] | null>(null);
+
+  // ---- activity, theme, account ------------------------------------------
+  const [activity, setActivity] = useState<Activity>('car');
+  const [themePref, setThemePref] = useState<ThemePref>(() => loadThemePref());
+  const [systemDark, setSystemDark] = useState(() => systemPrefersDark());
+  const [account, setAccount] = useState<AccountUser | null>(null);
+  const [authConfig, setAuthConfig] = useState<AuthConfig>({ local: true, google: false, facebook: false });
+  const [accountNotice, setAccountNotice] = useState<string | null>(null);
+  const accountRef = useRef<AccountUser | null>(null);
+  accountRef.current = account;
 
   // ---- group drive state -------------------------------------------------
   const [clientId] = useState(() => getClientId());
@@ -141,20 +159,25 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return graph;
   }, [ensureHighways]);
 
-  const plan = useCallback(async (dest: Destination, avoid: boolean) => {
+  const plan = useCallback(async (dest: Destination, avoid: boolean, act: Activity) => {
     setPlanning(true);
     setRouteError(null);
+    const profile = activityProfile(act);
     try {
       const graph = dest.kind === 'town' ? await ensureFullGraph() : await ensureCbdGraph();
       const result = findRoute(graph, ORIGIN, [dest.lng, dest.lat], {
-        freewayPenalty: avoid ? FREEWAY_PENALTY : 1,
+        freewayPenalty: profile.id === 'car' && avoid ? FREEWAY_PENALTY : 1,
+        noMotorways: !profile.allowMotorways,
+        ...(profile.avgKph != null ? { fixedSpeedKph: profile.avgKph } : {}),
       });
       if (!result) {
         setRouteResult(null);
         setRouteError(
-          dest.kind === 'town'
-            ? `No driving route to ${dest.name} on this map. The dev road network has Melbourne's city streets and Victoria's motorways and major highways only.`
-            : `No driving route to ${dest.name} on this map.`,
+          profile.id === 'car'
+            ? (dest.kind === 'town'
+              ? `No driving route to ${dest.name} on this map. The dev road network has Melbourne's city streets and Victoria's motorways and major highways only.`
+              : `No driving route to ${dest.name} on this map.`)
+            : `No ${profile.label.toLowerCase()} route to ${dest.name} on this map. The saved roads that reach it include motorways, and this mode leaves motorways out. There are no separate paths or trails in the saved map yet.`,
         );
       } else {
         setRouteResult(result);
@@ -178,7 +201,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     seededRoomRef.current = null;
   }, []);
 
-  const chooseDestination = useCallback((dest: Destination, byInvite = false, avoid = avoidBack) => {
+  const chooseDestination = useCallback((dest: Destination, byInvite = false, avoid = avoidBack, act = activity) => {
     setFocused(false);
     setQuery('');
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -189,18 +212,28 @@ export function MapScreen({ state }: { state: ScreenState }) {
     alertedKeyRef.current = null;
     setRouteResult(null);
     setPanel('drive');
-    void plan(dest, avoid);
-  }, [plan, avoidBack]);
+    void plan(dest, avoid, act);
+  }, [plan, avoidBack, activity]);
 
   const toggleBackRoads = useCallback(() => {
-    if (!destination) return;
+    if (!destination || activity !== 'car') return;
     const next = !avoidBack;
     setAvoidBack(next);
     setStopsAccepted(false);
     setAlertOpen(false);
     alertedKeyRef.current = null;
-    void plan(destination, next);
-  }, [avoidBack, destination, plan]);
+    void plan(destination, next, activity);
+  }, [activity, avoidBack, destination, plan]);
+
+  /** Switching activity keeps the destination and recalculates the route, time and fuel rules. */
+  const changeActivity = useCallback((next: Activity) => {
+    if (next === activity) return;
+    setActivity(next);
+    setStopsAccepted(false);
+    setAlertOpen(false);
+    alertedKeyRef.current = null;
+    if (destination) void plan(destination, avoidBack, next);
+  }, [activity, avoidBack, destination, plan]);
 
   const closePlan = useCallback(() => {
     // Drop the invite payload from the address bar so a reload starts fresh.
@@ -215,6 +248,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setStopsAccepted(false);
     setAlertOpen(false);
     setInvited(false);
+    setActivity('car');
     alertedKeyRef.current = null;
     leaveGroup();
   }, [leaveGroup]);
@@ -235,7 +269,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
         klass: invite.klass ?? (invite.kind === 'town' ? 'town' : 'local'),
         distance: metresBetween(ORIGIN, [invite.lng, invite.lat]),
       };
+      const invitedActivity = invite.activity ?? 'car';
       setAvoidBack(invite.avoidFreeways);
+      setActivity(invitedActivity);
       setInvited(true);
       setDestination(dest);
       setStopsAccepted(false);
@@ -246,17 +282,67 @@ export function MapScreen({ state }: { state: ScreenState }) {
       if (invite.room) {
         setGroupRole('member');
         setGroupRoom(invite.room);
-        if (!loadName()) setMyName('Guest');
+        // Keep the name this browser had; the fallback is saved too so a reload keeps it.
+        setMyName(accountRef.current?.name ?? rememberedName('Guest'));
       } else {
         setGroupRoom(null);
       }
       setPanel('drive');
-      void plan(dest, invite.avoidFreeways);
+      void plan(dest, invite.avoidFreeways, invitedActivity);
     };
     applyInvite();
     window.addEventListener('hashchange', applyInvite);
     return () => window.removeEventListener('hashchange', applyInvite);
   }, [plan]);
+
+  // ---- account and theme ------------------------------------------------
+
+  const applyAccount = useCallback((user: AccountUser | null) => {
+    setAccount(user);
+    if (user) {
+      // A signed-in account carries its name into every group drive on this browser.
+      setMyName(user.name);
+      saveName(user.name);
+    }
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => setSystemDark(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const mapTheme = resolveTheme(themePref, systemDark);
+  useEffect(() => { applyTheme(mapTheme); }, [mapTheme]);
+  const changeThemePref = useCallback((pref: ThemePref) => { setThemePref(pref); saveThemePref(pref); }, []);
+  const toggleTheme = useCallback(() => {
+    changeThemePref(mapTheme === 'dark' ? 'light' : 'dark');
+  }, [changeThemePref, mapTheme]);
+
+  useEffect(() => {
+    if (offline) return;
+    let alive = true;
+    fetchAuthConfig().then((c) => { if (alive) setAuthConfig(c); });
+    fetchMe().then((u) => { if (alive && u) applyAccount(u); });
+    return () => { alive = false; };
+  }, [offline, applyAccount]);
+
+  // Back from a Google/Facebook sign-in: the relay returns ?michi_auth=ok or an error code.
+  useEffect(() => {
+    const ret = takeAuthReturn(window.location.href);
+    if (ret.result === null) return;
+    setPanel('account');
+    if (ret.result === 'ok') {
+      void fetchMe().then((u) => {
+        if (u) {
+          applyAccount(u);
+          setAccountNotice(`Signed in as ${u.name}.`);
+        }
+      });
+    } else {
+      setAccountNotice(AUTH_ERRORS[ret.error ?? ''] ?? AUTH_ERRORS.oauth_failed);
+    }
+  }, [applyAccount]);
 
   // Group drive features cannot be used without the internet; fall back to the drive.
   useEffect(() => {
@@ -344,13 +430,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, []);
 
   const fuelPlan = useMemo<FuelPlan | null>(() => {
-    if (!routeResult || !activeCar || !fuelFile) return null;
+    if (!routeResult || !activeCar || !fuelFile || activity !== 'car') return null;
     return planFuel(routeResult, activeCar, fuelFile.stations, fuelFile.fuelTypes);
-  }, [routeResult, activeCar, fuelFile]);
+  }, [routeResult, activeCar, fuelFile, activity]);
 
   // The popup appears whenever one tank cannot cover the drive: with stops to offer,
   // or with the reason no stop could be planned.
-  const alertKey = destination && routeResult && activeCar && fuelPlan && fuelPlan.needsStop
+  const alertKey = activity === 'car' && destination && routeResult && activeCar && fuelPlan && fuelPlan.needsStop
     && (fuelPlan.stops.length > 0 || fuelPlan.failure)
     ? `${destination.id}|${destination.lng},${destination.lat}|${avoidBack ? 'b' : 'f'}|${activeCar.id}|${activeCar.tankL}`
     : null;
@@ -436,13 +522,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const {
     labels, stops: stopLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, destPin,
     loaded, panned, recentre, mapRef,
-  } = useMap(mapEl, features, overlay, onMapClick);
+  } = useMap(mapEl, features, overlay, onMapClick, mapTheme);
 
   // Long-distance roads appear on the map the first time a drive leaves the CBD.
   useEffect(() => {
     if (!highways || !loaded || !mapRef.current) return;
-    showHighways(mapRef.current, highways);
-  }, [highways, loaded, mapRef]);
+    showHighways(mapRef.current, highways, mapTheme);
+  }, [highways, loaded, mapRef, mapTheme]);
 
   // ---- search ------------------------------------------------------------
 
@@ -467,16 +553,20 @@ export function MapScreen({ state }: { state: ScreenState }) {
       // and the host joins it straight away.
       setGroupRoom(makeRoomId());
       setGroupRole('host');
-      if (!loadName()) setMyName('Driver');
+      // The host's name is saved on first use, so a reload or reopening the invite keeps it.
+      setMyName(account?.name ?? rememberedName('Driver'));
     }
     setPanel('invite');
-  }, [offline, groupRoom]);
+  }, [account, offline, groupRoom]);
 
   const renameMe = useCallback((next: string) => {
     const clean = cleanName(next);
     if (!clean) return;
     setMyName(clean);
     saveName(clean);
+    if (accountRef.current) {
+      void renameAccount(clean).then((res) => { if (res.ok) setAccount(res.data.user); });
+    }
   }, []);
 
   const startPick = useCallback(() => {
@@ -516,6 +606,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         lat: destination.lat,
         avoidFreeways: avoidBack,
         klass: destination.klass,
+        activity,
         ...(groupRoom ? { room: groupRoom } : {}),
       })
     : '';
@@ -620,8 +711,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 onFocus={() => setFocused(true)}
                 onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); setFocused(false); (e.target as HTMLInputElement).blur(); } }}
               />
-              <button className="searchbar__mic" type="button" aria-label="Search by voice">
-                <MicIcon />
+              <button
+                className={`searchbar__account ${account ? `avatar--${avatarIndex(account.id)} searchbar__account--in` : ''}`}
+                type="button"
+                aria-label={account ? `Account: ${account.name}` : 'Account'}
+                onClick={() => { setAccountNotice(null); setPanel('account'); }}
+              >
+                {account ? initials(account.name) : <PersonIcon size={20} />}
               </button>
             </div>
 
@@ -701,6 +797,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
         <DriveSheet
           destination={destination}
           route={routeResult}
+          activity={activity}
+          onChangeActivity={changeActivity}
           avoidBack={avoidBack}
           onToggleBack={toggleBackRoads}
           car={activeCar}
@@ -765,7 +863,22 @@ export function MapScreen({ state }: { state: ScreenState }) {
           link={inviteLink}
           destinationName={destination.name}
           distanceM={routeResult.distanceM}
+          activity={activity}
           onClose={() => setPanel('drive')}
+        />
+      )}
+
+      {panel === 'account' && (
+        <AccountSheet
+          user={account}
+          config={authConfig}
+          notice={accountNotice}
+          offline={offline}
+          themePref={themePref}
+          effectiveTheme={mapTheme}
+          onTheme={changeThemePref}
+          onUser={(u) => { applyAccount(u); setAccountNotice(null); }}
+          onClose={() => { setAccountNotice(null); setPanel(destination ? 'drive' : 'none'); }}
         />
       )}
 
@@ -837,6 +950,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
           )}
           <button className="fab fab--small" type="button" onClick={openGarage} aria-label="Garage">
             <CarIcon />
+          </button>
+          <button
+            className="fab fab--small"
+            type="button"
+            onClick={toggleTheme}
+            aria-label={mapTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {mapTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
           </button>
           {!offline && (
             <button className="fab fab--report" type="button">

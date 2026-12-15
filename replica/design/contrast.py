@@ -127,25 +127,41 @@ def main(argv=None):
     ap.add_argument("args", nargs="+", help="tokens.json, or two hex colours")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
+    runs = []
     try:
         if len(a.args) == 2 and all(HEX.match(x) for x in a.args):
             cols = {"fg": a.args[0], "bg": a.args[1]}
-            pairs = [["fg", "bg"]]
+            runs.append(("", cols, [["fg", "bg"]]))
         else:
             with open(a.args[0], encoding="utf-8") as fh:
                 tokens = json.load(fh)
-            cols = colours(tokens)
-            pairs = tokens.get("pairs") or default_pairs(cols)
+            light = colours(tokens)
+            runs.append(("Light", light, tokens.get("pairs") or default_pairs(light)))
+            dark_tokens = tokens.get("color-dark")
+            if isinstance(dark_tokens, dict) and dark_tokens:
+                dark = {k: v for k, v in flatten(dark_tokens).items() if HEX.match(v)}
+                runs.append(("Dark", dark, tokens.get("pairs-dark") or default_pairs(dark)))
     except (OSError, ValueError) as exc:
         print("contrast: %s" % exc, file=sys.stderr)
         return 2
-    if not pairs:
+    if not runs or not all(pairs for _, _, pairs in runs):
         print('contrast: no pairs to check. Add a "pairs" list to the token file.',
               file=sys.stderr)
         return 2
-    rows = check(cols, pairs)
-    print(json.dumps(rows, indent=2) if a.json else render(rows))
-    return 1 if any("error" in r or not r["aa"] for r in rows) else 0
+    all_rows = []
+    out = []
+    for name, cols, pairs in runs:
+        rows = check(cols, pairs)
+        all_rows.extend(rows)
+        if len(runs) > 1:
+            out.append("%s theme:" % name)
+        out.append(render(rows))
+        out.append("")
+    if a.json:
+        print(json.dumps(all_rows, indent=2))
+    else:
+        print("\n".join(out).rstrip())
+    return 1 if any("error" in r or not r["aa"] for r in all_rows) else 0
 
 
 if __name__ == "__main__":

@@ -1,15 +1,19 @@
 import { useState } from 'react';
 import { CheckIcon, CloseIcon, CopyIcon, UsersIcon } from '../components/icons';
 import { formatDistance } from '../data/geo';
+import { activityProfile, type Activity } from '../data/activity';
 
 type Props = {
   link: string;
   destinationName: string;
   distanceM: number;
+  /** Carries the travel mode in the link so a friend gets the same plan. */
+  activity?: Activity;
   onClose: () => void;
 };
 
-export function InviteSheet({ link, destinationName, distanceM, onClose }: Props) {
+export function InviteSheet({ link, destinationName, distanceM, activity = 'car', onClose }: Props) {
+  const profile = activityProfile(activity);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
@@ -43,7 +47,7 @@ export function InviteSheet({ link, destinationName, distanceM, onClose }: Props
       <div className="sheet__body">
         <p className="invite-to">
           <UsersIcon size={18} />
-          <span>Drive to {destinationName} · {formatDistance(distanceM)}</span>
+          <span>{profile.id === 'car' ? 'Drive' : profile.label} to {destinationName} · {formatDistance(distanceM)}</span>
         </p>
         <p className="invite-note" role="status">
           <UsersIcon size={18} />

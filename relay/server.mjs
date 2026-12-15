@@ -1,13 +1,16 @@
 /**
- * Michi group-drive relay. Self-hosted, no accounts, no database, no third-party
- * service: one Node process keeps live group drives in memory while people are
- * connected. Built-ins only.
+ * Michi relay. Self-hosted, no database, no third-party runtime service: one
+ * Node process keeps live group drives in memory while people are connected and
+ * optional accounts in a small JSON file (relay/.data/accounts.json). Built-ins
+ * only.
  *
  *   GET  /api/health
  *   GET  /api/group/:room/events?client=&name=&role=   Server-Sent Events stream of the room state
  *   POST /api/group/:room/location  { client, lng, lat }
  *   POST /api/group/:room/request   { client, id, type, lng, lat }
  *   POST /api/group/:room/vote      { client, requestId, vote: 'accept' | 'decline' }
+ *   …and /api/auth/* (see relay/auth.mjs): optional accounts, email + password,
+ *   plus Google/Facebook sign-in when their keys are set.
  *
  * With STATIC_DIR set it also serves the built web client, so one process runs
  * the whole app (`PORT=3000 STATIC_DIR=client/dist node relay/server.mjs`).
@@ -15,8 +18,9 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateRequest } from './decide.mjs';
+import { createAuth } from './auth.mjs';
 
 const ROOM_RE = /^[a-z0-9]{6,24}$/;
 const CLIENT_RE = /^[a-z0-9]{6,24}$/i;
@@ -47,9 +51,11 @@ const MIME = {
 const cleanText = (value, max) =>
   typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
-export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000 } = {}) {
+export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {} } = {}) {
   /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, lastActive } */
   const rooms = new Map();
+  /** Optional accounts (email + password, Google, Facebook). Memory-only unless auth.file is set. */
+  const accounts = createAuth(auth ?? {});
 
   const sendJson = (res, code, body) => {
     res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -179,6 +185,7 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000 } = {
     if (parts.length === 2 && parts[1] === 'health' && req.method === 'GET') {
       return sendJson(res, 200, { ok: true, rooms: rooms.size });
     }
+    if (parts.length >= 2 && parts[1] === 'auth') return accounts.handle(req, res, url);
     if (parts.length !== 4 || parts[1] !== 'group') return sendJson(res, 404, { error: 'not found' });
     const roomId = parts[2];
     const action = parts[3];
@@ -347,8 +354,17 @@ if (isMain) {
   const port = Number(process.env.PORT || 8787);
   const host = process.env.HOST || '0.0.0.0';
   const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : null;
-  const server = createRelayServer({ staticDir });
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const auth = {
+    file: process.env.ACCOUNTS_FILE ? path.resolve(process.env.ACCOUNTS_FILE) : path.join(here, '.data', 'accounts.json'),
+    publicUrl: process.env.PUBLIC_URL || null,
+    google: { clientId: process.env.GOOGLE_CLIENT_ID || '', clientSecret: process.env.GOOGLE_CLIENT_SECRET || '' },
+    facebook: { clientId: process.env.FACEBOOK_CLIENT_ID || '', clientSecret: process.env.FACEBOOK_CLIENT_SECRET || '' },
+  };
+  const server = createRelayServer({ staticDir, auth });
   server.listen(port, host, () => {
-    console.log(`michi relay on http://${host}:${port}${staticDir ? ` · serving ${staticDir}` : ''}`);
+    const id = Boolean(auth.google.clientId && auth.google.clientSecret);
+    const fb = Boolean(auth.facebook.clientId && auth.facebook.clientSecret);
+    console.log(`michi relay on http://${host}:${port}${staticDir ? ` · serving ${staticDir}` : ''} · accounts: email + password${id ? ', Google' : ''}${fb ? ', Facebook' : ''}`);
   });
 }

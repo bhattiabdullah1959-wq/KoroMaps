@@ -3,11 +3,15 @@ import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
 import type { StopType } from '../data/group';
-import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, StopGlyph, UsersIcon } from '../components/icons';
+import { ACTIVITIES, activityProfile, type Activity } from '../data/activity';
+import { ActivityGlyph, AlertIcon, CarIcon, CloseIcon, DestPinIcon, StopGlyph, UsersIcon } from '../components/icons';
 
 type Props = {
   destination: Destination;
   route: RouteResult;
+  /** How you travel: car, mountain bike, road bike or walk. */
+  activity: Activity;
+  onChangeActivity: (activity: Activity) => void;
   avoidBack: boolean;
   onToggleBack: () => void;
   car: Car | null;
@@ -34,9 +38,11 @@ function kindLine(d: Destination): string {
 }
 
 export function DriveSheet({
-  destination, route, avoidBack, onToggleBack, car, fuelPlan, fuelFailed, priceNote,
+  destination, route, activity, onChangeActivity, avoidBack, onToggleBack, car, fuelPlan, fuelFailed, priceNote,
   invited, offline, stopsAccepted, rootRef, groupStops, groupCount, onOpenGroup, onOpenGarage, onInvite, onShowStops, onClose,
 }: Props) {
+  const profile = activityProfile(activity);
+  const isCar = profile.id === 'car';
   const fuelName = car ? fuelLabel(car.fuel) : '';
   const buyTotal = fuelPlan ? fuelPlan.stops.reduce((sum, s) => sum + s.costAud, 0) : 0;
   const stopPlanReady = Boolean(fuelPlan && fuelPlan.needsStop && !fuelPlan.failure && fuelPlan.stops.length > 0);
@@ -78,37 +84,85 @@ export function DriveSheet({
           </p>
         )}
 
+        <div className="activity-row" role="group" aria-label="Travel by">
+          {ACTIVITIES.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              className={`activity-chip ${activity === a.id ? 'activity-chip--on' : ''}`}
+              aria-pressed={activity === a.id}
+              onClick={() => onChangeActivity(a.id)}
+            >
+              <ActivityGlyph id={a.id} size={18} />
+              <span>{a.label}</span>
+            </button>
+          ))}
+        </div>
+
         <div className="drive-summary">
           <span className="drive-summary__num">{formatDistance(route.distanceM)}</span>
           <span className="drive-summary__time">{formatDuration(route.durationS)}</span>
         </div>
-        <p className="t-caption">
-          {route.freewayM > 100
-            ? `Uses ${formatDistance(route.freewayM)} of freeway.`
-            : 'No freeways on this route.'}{' '}
-          Time is worked out from road speed limits. No live traffic.
-        </p>
+        {isCar ? (
+          <p className="t-caption">
+            {route.freewayM > 100
+              ? `Uses ${formatDistance(route.freewayM)} of freeway.`
+              : 'No freeways on this route.'}{' '}
+            Time is worked out from road speed limits. No live traffic.
+          </p>
+        ) : (
+          <p className="t-caption">{profile.note}</p>
+        )}
 
-        <p className="speed-limits">
-          <span className="t-micro faint">Speed limits on this drive</span>
-          <span className="speed-limits__value">{formatSpeedLimits(route.speedLimits)}</span>
-        </p>
+        {isCar && (
+          <p className="speed-limits">
+            <span className="t-micro faint">Speed limits on this drive</span>
+            <span className="speed-limits__value">{formatSpeedLimits(route.speedLimits)}</span>
+          </p>
+        )}
 
-        <div className="toggle-row">
-          <div className="toggle-row__text">
-            <span className="toggle-row__label" id="back-roads-label">Prefer back roads</span>
-            <span className="toggle-row__sub">Avoids motorways where the map has another way through.</span>
+        {isCar && (
+          <div className="toggle-row">
+            <div className="toggle-row__text">
+              <span className="toggle-row__label" id="back-roads-label">Prefer back roads</span>
+              <span className="toggle-row__sub">Avoids motorways where the map has another way through.</span>
+            </div>
+            <button
+              className="toggle"
+              type="button"
+              role="switch"
+              aria-checked={avoidBack}
+              aria-labelledby="back-roads-label"
+              onClick={onToggleBack}
+            />
           </div>
-          <button
-            className="toggle"
-            type="button"
-            role="switch"
-            aria-checked={avoidBack}
-            aria-labelledby="back-roads-label"
-            onClick={onToggleBack}
-          />
-        </div>
+        )}
 
+        {!isCar && (
+          <div className="fuel-block">
+            <span className="t-micro faint">{profile.label}</span>
+            <dl className="fuel-stats">
+              <div>
+                <dt>Average pace</dt>
+                <dd>{profile.avgKph} km/h</dd>
+              </div>
+              <div>
+                <dt>Motorways</dt>
+                <dd>Left out</dd>
+              </div>
+            </dl>
+            <p className="t-caption">
+              {profile.id === 'mtb'
+                ? 'No dirt trails in the saved map yet: this ride follows public roads.'
+                : profile.id === 'walk'
+                  ? 'The saved map has no footpaths yet: this walk follows public roads.'
+                  : 'This ride follows public roads.'}
+            </p>
+          </div>
+        )}
+
+        {isCar && (
+          <>
         <hr className="rule" />
 
         <div className="fuel-block">
@@ -224,6 +278,8 @@ export function DriveSheet({
             </>
           )}
         </div>
+          </>
+        )}
 
         {groupStops && groupStops.length > 0 && (
           <div className="group-stops" aria-label="Stops from the group">
@@ -262,7 +318,7 @@ export function DriveSheet({
           </button>
         ) : (
           <button className="btn btn--primary btn--lg" type="button" disabled={offline} onClick={onInvite}>
-            <UsersIcon size={18} /> Invite friends to this drive
+            <UsersIcon size={18} /> Invite friends to this {profile.verb}
           </button>
         )}
       </div>

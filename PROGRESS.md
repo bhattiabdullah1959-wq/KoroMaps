@@ -4,6 +4,47 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Car routes checked for every place and the search list widened to suburbs and villages
+  (15 Dec 2026, twelfth).
+  - Cause of the long routes: the old road fixture held only motorways, trunk roads and their
+    own links, and each way was simplified without pinning shared junctions. 18 towns had no
+    car route (Wallan, Woodend, Healesville, Broadford, ...), 20 more went the long way round
+    (Ballarat 216.6 km via the north, Corryong 1015.6 km, Mansfield 265.7 km, Daylesford
+    171.5 km), and search held only 187 city/town nodes.
+  - `scripts/fetch-victoria-roads.py` now cuts roads from a Victoria OSM PBF (or downloads
+    one, like the trails script): motorways, trunk, primary, secondary and all their link
+    roads, plus numbered connector roads (tertiary, unclassified, residential and living
+    streets carrying a `ref`, which adds the 50 m B110 link into Queenscliff). Every shared
+    junction node is pinned during the 25 m simplification so ways stay connected. Fixture:
+    80,363 ways, 20.6 MB (was 29,092 ways, 7.4 MB); properties kept as before (name, ref,
+    speed limit, one-way).
+  - `victoria-towns.geojson` now holds 1,188 places: 10 cities, 186 towns, 571 suburbs and
+    421 villages (was 187 cities/towns), 184 KB. Mambourin and Yaapeet were dropped because
+    no car route reaches them on the dev roads; every remaining place has a route.
+  - Checked all 1,188 places with `route(graph, cityOrigin, place)`: 0 null routes. Previously
+    long or missing towns now: Ballarat 216.6 -> 113.4 km / 70 min (101.9 km freeway),
+    Corryong 1015.6 -> 429.0 km / 258 min, Mansfield 265.7 -> 175.9 km, Daylesford 171.5 ->
+    112.1 km, Trentham 184.4 -> 93.1 km, Alexandra 201.1 -> 129.8 km, Penshurst 453 ->
+    272.8 km, Mount Beauty 437.9 -> 341.6 km, Creswick 198.8 -> 120.0 km, Wallan none ->
+    46.6 km, Woodend none -> 72.3 km, Healesville none -> 64.2 km, Queenscliff none ->
+    104.7 km; Melton 43.6 km, Melton South 44.0 km, Werribee 31.2 km, Frankston 46.0 km.
+    The only places with a distance/straight-line ratio above 1.9 are around Port Phillip
+    Bay and Western Port (Indented Head, Portarlington, St Leonards, Ventnor) plus Omeo in
+    the Alps; those are real driving detours around the water and mountains, not gaps. No
+    route has a time-equivalent distance ratio above 1.6 at 50 km/h.
+  - UI: `placeKindLabel` shows `Suburb · Victoria`, `Village · Victoria` and `Town · Victoria`
+    in search and the drive sheet; empty-search copy now mentions suburbs and Werribee.
+    `network.test.ts` checks the wider place fixture, Ballarat and six routes; `cars.test.ts`
+    checks Werribee's suburb label and `placeKindLabel`. 71 Node tests pass.
+  - Verified: build cache `michi-shell-4147f3a50679`, script `/assets/index-B3KFLmKh.js`, dist
+    45 MB, gates pass (contrast 46 pairs 0 failing, icon, workflow). Preview browser at plain
+    URL shows search `Werribee` -> "Suburb · Victoria" and `Ballarat` -> "City · Victoria";
+    the Car sheet shows "113 km · about 1 h 10 min", "Uses 102 km of freeway", with the route
+    line running down the M8. Screenshots `final-places-search.png` and
+    `final-places-ballarat.png`.
+  - Limit: still Victoria only, and the road fixture has no local streets or driveways, so a
+    destination can have a short straight approach leg from the nearest main road, and roads
+    without an OSM speed limit use the class default.
 - Open tabs pick up a new build by themselves (15 Dec 2026, eleventh).
   After the Melton fix the user's preview still showed the old 250 km route. The server and
   the preview host were already serving the new page (`/`, `/index.html` and `/sw.js` all

@@ -259,7 +259,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         setRouteError(
           profile.id === 'car'
             ? (dest.kind !== 'street'
-              ? `No driving route to ${dest.name} on this map. The dev road network has Melbourne's city streets and Victoria's motorways and major highways only.`
+              ? `No driving route to ${dest.name} on this map. The dev road network has Melbourne's city streets and Victoria's main highways and connecting roads only.`
               : `No driving route to ${dest.name} on this map.`)
             : profile.id === 'roadbike'
               ? `No road bike route to ${dest.name} on the saved map. Road bikes stay on roads and sealed paths, and rough tracks, steps and motorway-only links are left out.`

@@ -9,7 +9,7 @@ new features, what was fixed, and the ordered steps left to ship.
 | Part | State |
 | --- | --- |
 | Web client (`client/`) | Map, search over Melbourne streets, 187 Victorian towns and 7,066 named trails, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker); groups, accounts and reports switch off offline. 71 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
-| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
+| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian main roads (motorway/trunk/primary/secondary + links + numbered connectors, 80,363 ways) and 1,188 cities, towns, suburbs and villages (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
 | iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. |
 | Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |
 
@@ -449,8 +449,8 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   Regression assertions added for Melton in `network.test.ts`. Verified: 71 Node tests pass,
   build cache `michi-shell-a75f1c895e70`, gates pass, browser shows "44.6 km · about 31 min",
   "Uses 41.5 km of freeway", back-roads option 45.4 km / 33 min. Screenshot
-  `replica/build/shots/final-car-melton.png`. Ballarat is still 216.6 km via the north
-  (separate gap in the dev highways fixture between Ballan and Ballarat).
+  `replica/build/shots/final-car-melton.png`. Ballarat was still 216.6 km via the north at
+  that point (gap in the old sparse highways fixture); fixed in the road audit below.
 - **Stale open tab (15 Dec 2026).** The preview still showed the old route because the loaded
   document kept the old bundle; the server and preview host already served
   `index-BQ5XVFg2.js` / `michi-shell-b8dbc7aad908`. `main.tsx` now reloads the page once on
@@ -459,13 +459,32 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   updating from a temporary build `michi-shell-dd66b38af742` to `michi-shell-b8dbc7aad908` in
   the open preview tab: it reloaded itself into the new bundle, and Melton showed 44.6 km /
   31 min. Tabs opened before this build need one manual reload or reopen first.
+- **Road audit and places (15 Dec 2026).** The old fixture (motorways, trunk and their own
+  links, simplified without pinning shared junctions) left 18 towns with no car route and 20
+  more going the long way round; Ballarat was 216.6 km via the north. `fetch-victoria-roads.py`
+  now takes motorways, trunk, primary and secondary roads with all their links plus numbered
+  connector roads (local-class ways with a `ref`) from a Victoria OSM PBF, pinning every
+  shared junction during the 25 m simplification: 80,363 ways, 20.6 MB. `victoria-towns.geojson`
+  now lists 1,188 places (10 cities, 186 towns, 571 suburbs, 421 villages; Mambourin and
+  Yaapeet dropped as unreachable on the dev roads). All 1,188 car routes from the city origin
+  were checked: 0 null. Ballarat 113.4 km / 70 min (101.9 km freeway), Corryong 429.0 km,
+  Mansfield 175.9 km, Daylesford 112.1 km, Trentham 93.1 km, Wallan 46.6 km, Queenscliff
+  104.7 km, Melton 43.6 km, Werribee 31.2 km. The only high distance/straight-line ratios are
+  real detours around Port Phillip Bay / Western Port and the Alps (Portarlington,
+  Indented Head, St Leonards, Ventnor, Cowes, Drysdale, Point Lonsdale, Omeo). Search and the
+  drive sheet label suburbs and villages, and the empty-search text mentions suburbs. The
+  precache grows from about 28 MB to about 45 MB. Verified in the preview browser: search
+  `Werribee` shows "Suburb · Victoria", search `Ballarat` shows "City · Victoria", and the Car
+  sheet shows 113 km / about 1 h 10 min / 102 km freeway on the M8; screenshots
+  `final-places-search.png` and `final-places-ballarat.png`; build cache
+  `michi-shell-4147f3a50679`.
 
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
 | --- | --- | --- | --- |
 | 1 | M0 backend: Postgres/PostGIS + FastAPI + Valhalla 3.9.3 + Photon + PMTiles with Docker on a host | A host with Docker (or permission to choose one) | Real search and routing for all of Australia instead of fixtures; the schema and routes already exist in `replica/architecture.md` / `schema.sql`. |
-| 2 | Move the web client onto those services behind a runtime switch; keep the fixtures for tests and the no-backend mode | Nothing | Driving uses Melbourne CBD streets plus Victorian motorways/trunk roads and towns (a town off that network returns "No driving route"); rides and walks use the statewide OSM trail fixture and public transport uses the saved timetable. |
+| 2 | Move the web client onto those services behind a runtime switch; keep the fixtures for tests and the no-backend mode | Nothing | Driving uses Melbourne CBD streets plus Victorian main roads (motorway/trunk/primary/secondary + numbered connectors) and 1,188 cities, towns, suburbs and villages; rides and walks use the statewide OSM trail fixture and public transport uses the saved timetable. |
 | 3 | Official live fuel prices: approved Consumer ID on the server, refresh job, same CC BY 4.0 attribution | Free application for a Service Victoria Fair Fuel Consumer ID, stored as a server secret (`MICHI_FAIR_FUEL_CONSUMER_ID`) | Replaces the once-fetched community copy; removes the 24 h delay beyond the state's own ~24 h. |
 | 4 | Reports on web: reuse the iOS report type list and outbox rules, add "road defect" as a type | Nothing | Closes the dead Report button and answers the r/waze and r/GoogleMaps requests. Needs step 1 to send anything. |
 | 5 | Car-guy features round 2: scenic alternatives (Valhalla costing), road-quality weighting, trip log (opt-in, export GPX/CSV), speed-camera warnings where the data licence allows, EV charging for electric cars | Decisions on which regions and data sources | The deferred items from §3 that need real routing data. |
@@ -519,16 +538,20 @@ range. Nothing is invented to fill that gap.
   calendar popup (previous/next month only; closes when the sheet scrolls or the window
   resizes) and 15-minute minus/plus buttons; checked at 360×740 in light and dark but not on a
   real phone; other orders and AM/PM show a hint and are not used. There is no "arrive by" mode
-  or next-day search; the timetable fixture and the trail fixture together make the precache
-  about 28 MB.
+  or next-day search; the timetable, trail and road fixtures together make the precache
+  about 45 MB.
 - Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
   palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
 - Reports are still a placeholder button: nothing is sent. The invite link for a group drive
   needs the relay to be running; without it the group sheet says "Can't reach the group relay".
 - Fuel prices are a snapshot (prices updated 13 Dec 2026, fetched 14–15 Dec 2026) and about 24 h
   behind the pump. They are a guide, not live pump prices.
-- Routing uses fixtures: Melbourne CBD streets plus Victorian motorways and trunk roads and their
-  links. Towns outside that network show "No driving route". Times use speed limits, not traffic.
+- Routing uses fixtures: Melbourne CBD streets plus Victorian motorways, trunk, primary and
+  secondary roads and their links, and numbered connector roads (80,363 ways, 20.6 MB). Local
+  streets and driveways are not in the network, so a destination can have a short straight
+  approach leg from the nearest main road, and a place with no road in the fixture would show
+  "No driving route" (the 1,188 listed places all have a route). Times use speed limits, not
+  traffic.
 - The Swanston Street route (1.7 km) ends at the destination point but loops past it on the
   one-way carriageways in the fixture; shortest legal path on the supplied OSM geometry.
 - A car's tank size is asked in the garage (5–400 L): the Green Vehicle Guide does not publish it.

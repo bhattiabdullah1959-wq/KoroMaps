@@ -102,10 +102,15 @@ test('the real fixtures: the CBD and Victoria route to Mildura and Geelong', () 
   const hw = fixture('victoria-highways.geojson').features as RoadFeature[];
   const towns = fixture('victoria-towns.geojson').features as {
     geometry: { coordinates: LngLat };
-    properties: { name: string };
+    properties: { name: string; place: string };
   }[];
   const graph = buildGraph([...mel, ...hw]);
   const origin: LngLat = [144.969, -37.8165];
+  assert.ok(towns.length > 1000, `the place list has ${towns.length} places`);
+  assert.ok(towns.some((t) => t.properties.name === 'Werribee' && t.properties.place === 'suburb'));
+  assert.ok(towns.some((t) => t.properties.name === 'Melton South' && t.properties.place === 'suburb'));
+  assert.ok(towns.some((t) => t.properties.name === 'Queenscliff' && t.properties.place === 'suburb'));
+  assert.ok(towns.some((t) => t.properties.place === 'village'));
   const town = (name: string) => {
     const found = towns.find((t) => t.properties.name === name);
     assert.ok(found, `${name} is in the towns fixture`);
@@ -140,6 +145,27 @@ test('the real fixtures: the CBD and Victoria route to Mildura and Geelong', () 
   assert.ok(melton.freewayM > 20_000, 'the drive uses the M8');
   const meltonBack = route(graph, town('Melton'), origin);
   assert.ok(meltonBack && meltonBack.distanceM < 60_000, 'the trip back to the city is just as direct');
+
+  // The denser road fixture reaches towns that used to detour on the north or fail to route:
+  // Ballarat was 216 km via Daylesford and is now 113 km down the M8.
+  const ballarat = route(graph, origin, town('Ballarat'));
+  assert.ok(ballarat, 'Ballarat is reachable by car');
+  assert.ok(ballarat.distanceM > 100_000 && ballarat.distanceM < 130_000, `Ballarat is about 113 km, got ${ballarat.distanceM}`);
+  assert.ok(ballarat.durationS < 95 * 60, `Ballarat takes ${Math.round(ballarat.durationS / 60)} min`);
+  assert.ok(ballarat.freewayM > 80_000, 'the drive to Ballarat follows the M8');
+  const distances: [string, number, number][] = [
+    ['Daylesford', 100_000, 135_000],
+    ['Mansfield', 150_000, 210_000],
+    ['Corryong', 390_000, 480_000],
+    ['Wallan', 35_000, 70_000],
+    ['Queenscliff', 90_000, 125_000],
+    ['Melton South', 30_000, 60_000],
+  ];
+  for (const [name, low, high] of distances) {
+    const r = route(graph, origin, town(name));
+    assert.ok(r, `${name} is reachable by car`);
+    assert.ok(r.distanceM > low && r.distanceM < high, `${name} is ${Math.round(r.distanceM / 1000)} km, expected ${low / 1000}-${high / 1000} km`);
+  }
 
   // A CBD street is reachable on the CBD fixture alone.
   const cbd = buildGraph(mel);

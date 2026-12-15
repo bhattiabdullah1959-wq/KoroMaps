@@ -205,9 +205,11 @@ export function applyMapTheme(map: {
 }
 
 /**
- * Long-distance layer: Victoria's motorways and trunk roads. Added lazily only
- * when a drive leaves the CBD, because it is 29,000 ways of geometry. Each road
- * class gets a casing under its fill so the lines read the same as the CBD grid.
+ * Long-distance layer: Victoria's motorways and main roads. Added lazily only
+ * when a drive leaves the CBD, because it is about 80,000 ways of geometry.
+ * Secondary and connector roads stay in the routing graph only; the map draws
+ * the motorway and primary classes. Each drawn class gets a casing under its
+ * fill so the lines read the same as the CBD grid.
  */
 export function highwayLayers(theme: MapTheme = 'light'): NonNullable<StyleSpecification['layers']> {
   const colours = MAP_PALETTES[theme];

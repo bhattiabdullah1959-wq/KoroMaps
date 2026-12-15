@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fold, searchVehicles, vehicleTitle, type VehicleFile } from '../src/data/cars.ts';
-import { rankDestinations, toStreets, type Town } from '../src/data/streets.ts';
+import { placeKindLabel, rankDestinations, toStreets, type Town } from '../src/data/streets.ts';
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`../public/fixtures/${name}`, import.meta.url), 'utf8'));
@@ -53,6 +53,14 @@ test('destination search folds case, accents and punctuation and mixes streets w
 
   const stKilda = rankDestinations(streets, towns, 'st kilda', origin);
   assert.ok(stKilda.some((d) => d.name.toLowerCase().includes('st kilda')), 'punctuation is folded');
+
+  const werribee = rankDestinations(streets, towns, 'werribee', origin);
+  assert.equal(werribee[0].name, 'Werribee');
+  assert.equal(werribee[0].klass, 'suburb');
+  assert.equal(placeKindLabel('city'), 'City');
+  assert.equal(placeKindLabel('suburb'), 'Suburb');
+  assert.equal(placeKindLabel('village'), 'Village');
+  assert.equal(placeKindLabel('town'), 'Town');
 
   const swan = rankDestinations(streets, towns, 'swanston', origin);
   assert.equal(swan[0].name, 'Swanston Street');

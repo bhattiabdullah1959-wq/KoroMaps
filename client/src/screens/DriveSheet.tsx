@@ -1,4 +1,4 @@
-import { CLASS_LABEL, TRAIL_KIND_LABEL, type Destination } from '../data/streets';
+import { CLASS_LABEL, TRAIL_KIND_LABEL, placeKindLabel, type Destination } from '../data/streets';
 import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
@@ -41,7 +41,7 @@ type Props = {
 
 function kindLine(d: Destination): string {
   if (d.kind === 'trail') return `${TRAIL_KIND_LABEL[d.klass] ?? 'Trail'}, Victoria`;
-  if (d.kind === 'town') return `${d.klass === 'city' ? 'City' : 'Town'}, Victoria`;
+  if (d.kind === 'town') return `${placeKindLabel(d.klass)}, Victoria`;
   return `${CLASS_LABEL[d.klass] ?? 'Road'}, Melbourne`;
 }
 

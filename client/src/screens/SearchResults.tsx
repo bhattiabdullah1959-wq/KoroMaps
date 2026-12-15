@@ -1,5 +1,5 @@
 import { formatDistance } from '../data/geo';
-import { CLASS_LABEL, TRAIL_KIND_LABEL, type Destination } from '../data/streets';
+import { CLASS_LABEL, TRAIL_KIND_LABEL, placeKindLabel, type Destination } from '../data/streets';
 import { PinIcon } from '../components/icons';
 
 type Props = {
@@ -11,7 +11,7 @@ type Props = {
 
 function subtitle(d: Destination): string {
   if (d.kind === 'trail') return `${TRAIL_KIND_LABEL[d.klass] ?? 'Trail'} · Victoria`;
-  if (d.kind === 'town') return `${d.klass === 'city' ? 'City' : 'Town'} · Victoria`;
+  if (d.kind === 'town') return `${placeKindLabel(d.klass)} · Victoria`;
   return `${CLASS_LABEL[d.klass] ?? 'Road'} · Melbourne`;
 }
 
@@ -39,7 +39,7 @@ export function SearchResults({ query, results, onPick, onClose }: Props) {
           <p className="t-caption">
             {tooShort
               ? 'Search needs at least two letters.'
-              : 'The dev map holds Melbourne CBD street names, Victorian towns and named trails. Try a street in the CBD, a town like Bendigo, or a trail like Main Yarra Trail.'}
+              : 'The dev map holds Melbourne CBD street names, Victorian suburbs and towns and named trails. Try a street in the CBD, a suburb like Werribee, a town like Bendigo, or a trail like Main Yarra Trail.'}
           </p>
         </div>
       ) : (

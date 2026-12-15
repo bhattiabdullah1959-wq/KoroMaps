@@ -163,6 +163,14 @@ export function toTowns(fixture: TownFixture): Town[] {
   return towns;
 }
 
+/** Display noun for a place node, used before the state name in search and the drive sheet. */
+export function placeKindLabel(place: string): string {
+  if (place === 'city') return 'City';
+  if (place === 'suburb') return 'Suburb';
+  if (place === 'village') return 'Village';
+  return 'Town';
+}
+
 /** Case, accents and punctuation folded, so "st kilda" finds "St. Kilda Rd". */
 export function fold(text: string): string {
   return text
@@ -174,7 +182,8 @@ export function fold(text: string): string {
 }
 
 /**
- * One ranked list of streets in the dev map, Victorian towns and named trails.
+ * One ranked list of streets in the dev map, Victorian places (cities, towns,
+ * suburbs and villages) and named trails.
  * Matches on the folded name, earliest match first, then nearest, then
  * alphabetical — the order the iOS PlaceIndex uses. A query shorter than two
  * letters returns nothing.

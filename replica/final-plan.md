@@ -1,0 +1,174 @@
+# Michi — comparison, final plan and the 15 Dec 2026 pass
+
+Michi is a self-hosted, MIT, open-data, offline-first map. This file records what the web client
+can do today, how that compares with current map apps, which car-enthusiast requests drove the
+new features, what was fixed, and the ordered steps left to ship.
+
+## 1. Where Michi stands
+
+| Part | State |
+| --- | --- |
+| Web client (`client/`) | Map, search over Melbourne streets and 187 Victorian towns, drive plan with distance and time, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links. 22 Node tests pass; `npm run build` passes. |
+| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
+| iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops or invites yet. |
+| Backend | Not started (M0). Nothing leaves the device; there is no server, account, cookie or third-party runtime request. |
+
+Verified in the cloud browser at 390 × 844 (Chromium):
+
+- Mildura 561 km, about 5 h 41 min, 127 km of freeway. 2005 Subaru Impreza WRX (Premium 95,
+  10.9 L/100 km, 60 L tank, 550 km range): popup "One tank is not enough"; accepted plan stops at
+  APCO Kangaroo Flat (Premium 95 188.3 c/L, 153 km along, 21 m off route), put in 16.6 L for
+  $31.35.
+- 2012 Holden Calais LPG (12.3 L/100 km, 60 L tank, 488 km range): one stop, APCO Kangaroo Flat
+  (LPG 99.9 c/L), 18.8 L for $18.77.
+- 5 L tank (41 km range): popup with a plain failure reason ("No station selling Liquefied
+  Petroleum Gas with a published price is within reach of the fuel left (about 41 km), so Michi
+  cannot plan fuel stops for this drive.") and a single Close button; no stop is invented.
+- Swanston Street 1.7 km: no popup, "One full tank covers this drive, arriving with about 4.8 L."
+- Garage: search "hilux 2024" (5 results), "2005 wrx" (1 result), tank validation (3 L rejected),
+  optional nickname, switch active car, remove, survives reload (localStorage).
+- Invite: link copied, opened cold in a fresh tab with an empty garage — drive opens with "You
+  were invited to this drive.", "Prefer back roads" on, correct destination heading; closing the
+  plan clears the hash.
+
+Screenshots: `replica/build/shots/final-*.png`.
+
+## 2. Comparison with current map apps
+
+Only claims from the apps' official pages are listed; anything the research could not confirm is
+marked "not verified".
+
+| Feature | Michi (web, today) | Waze | Google Maps | Apple Maps | Organic Maps | OsmAnd | Magic Earth | TomTom GO | CoPilot |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Open data only, no account | Yes (OSM, GVG, Service Victoria) | No | No | No | Yes (OSM) ([site](https://organicmaps.app/)) | Yes (OSM) ([routing](https://docs.osmand.net/docs/user/navigation/routing/osmand-routing/)) | No | No | No |
+| Offline maps | Fixtures bundled with the app (covered area only); real offline tiles still to do | Not verified | Downloadable areas ([help](https://support.google.com/maps/answer/6291838?hl=en)) | Downloadable maps ([support](https://support.apple.com/en-us/105084)) | Yes | Yes ([docs](https://docs.osmand.net/docs/user/navigation/setup/route-navigation/)) | Yes ([site](https://www.magicearth.com/offline-maps)) | Yes ([TomTom](https://www.tomtom.com/newsroom/product-focus/go-navigation-app-premium-experience)) | Yes ([compare](https://copilotgps.com/en-us/compare-features)) |
+| Share a drive | Static invite link (`#drive=`), same destination and route; no live position | Share live drive progress and arrival ([help](https://support.google.com/waze/answer/6273627?hl=EN)) | Share trip progress and ETA ([help](https://support.google.com/maps/answer/15437054?co=GENIE.Platform%3DiOS&hl=en)) | Not verified | No | No | No | Not verified | Not verified |
+| Fuel prices along the route | Cheapest station for the car's fuel on the route, off-route distance, litres to buy, cost; 24 h behind the pump | Users update prices, sort by price ([help](https://support.google.com/waze/answer/13739802), [help](https://support.google.com/waze/answer/6274027?hl=en)) | Not verified | Not verified | No | Not verified | Not verified | Premium live fuel prices on supported GO services ([TomTom](https://www.tomtom.com/en_gb/navigation/maps-services/premium-services)) | Not verified |
+| Plan built around your car | Year/make/model/variant from the official list; fuel type, L/100 km, tank entered by driver, range, litres, cost, stops | No | Eco-friendly routes in some regions ([help](https://support.google.com/maps/answer/11470237?hl=en)) | No | No | Car and truck profiles ([docs](https://docs.osmand.net/docs/user/navigation/routing/osmand-routing/)) | No | Not verified | Car, RV and truck navigation ([compare](https://copilotgps.com/en-us/compare-features)) |
+| Avoid freeways | "Prefer back roads": x4 time penalty on motorways; says how much freeway is still used | "Avoid freeways" setting ([help](https://support.google.com/waze/answer/6262566?hl=en)) | Avoid highways ([help](https://support.google.com/maps/answer/144339?hl=en-en&ref_topic=3292869)) | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
+| Reports | Web: placeholder button, nothing sent. iOS: local queue only | Hazards and road reports ([help](https://support.google.com/waze/answer/13739290)) | Traffic incidents ([help](https://support.google.com/maps/answer/9770907?hl=en)) | Incidents ([support](https://support.apple.com/en-us/105024)) | No | No | Live traffic and incidents, by region ([site](https://www.magicearth.com/traffic)) | Warnings in AmiGO ([support](https://help.tomtom.com/hc/en-us/articles/360013957659-Warnings-in-the-AmiGO-app)) | Not verified |
+| Live traffic | No (time from speed limits; stated in the sheet) | Yes | Yes | Yes | No | No | Yes | Yes | Not verified |
+| Scenic routes, road-quality routing, trip log | No (listed in §5) | Not verified | Not verified | Guides ([apple.com](https://www.apple.com/maps)) | No | No | No | No | No |
+
+What this means: Michi is not a full Waze or Google Maps replacement. It is the only one here that
+plans the drive around a specific car from a published government list using government fuel
+prices, and it is honest about what it does not know (no traffic, delayed prices, no live sharing).
+The gaps that matter most for daily use are live traffic, real search/routing beyond the fixtures,
+and reports that actually send.
+
+## 3. Car-enthusiast requests found online
+
+| Request | Source | What was done |
+| --- | --- | --- |
+| Cheapest petrol stations along a route, for the fuel the car takes | [r/drivingUK, 14 Dec 2025](https://www.reddit.com/r/drivingUK/comments/1pm2zf3/apps_that_show_fuel_prices_along_your_route) | Built: garage → popup when one tank is short → cheapest reachable station(s) selling the car's fuel, with litres, cost and off-route detour; marks stops on the map. |
+| Avoid highways actually avoids highways | [r/GoogleMaps, 8 Oct 2025](https://www.reddit.com/r/GoogleMaps/comments/1o1ckgy/avoid_highways_still_takes_me_on_highways_any) | Built as "Prefer back roads" (x4 motorway time penalty). A hard ban would disconnect the CBD from every town on this road network, so it is a preference, and the sheet still reports the freeway kilometres left in the route. |
+| Fuel use and trip cost while planning | [r/roadtrip, 25 Feb 2025](https://www.reddit.com/r/roadtrip/comments/1iy7q88/app_that_uses_gps_to_record_route_for_display_on) (tracks mileage, time and fuel; not a single-app request) | Built: range on a full tank, litres for the drive, cost at the cheapest station, litres and cost bought on the way. |
+| Route suggestions that weigh road quality | [r/GoogleMaps, 19 Aug 2025](https://www.reddit.com/r/GoogleMaps/comments/1mucwvc/new_feature_request) | Deferred: needs road-surface data and reports that reach a server. |
+| A general "road defect" hazard type | [r/waze, 30 Jul 2026](https://www.reddit.com/r/waze/comments/1vazfjp/road_defect_option_for_hazard) | Deferred: belongs with the iOS report types and the report backend. |
+| Scenic routes | [r/roadtrip, 24 Jul 2024](https://www.reddit.com/r/roadtrip/comments/1eaq0ey/which_gps_apps_are_the_best_for_scenic_routes) | Deferred: needs OSM scenic/landuse data or Valhalla costing options. |
+
+These are the requests that "make sense" inside Michi's rules (open data, no accounts, no invented
+figures). Features that would need a live service or tracking were left for later and listed below.
+
+## 4. What changed in this pass
+
+New modules: `client/src/data/geo.ts`, `network.ts` (Dijkstra over the road graph, oneway
+handling, speed limits, freeway cost, projection onto the route), `fuel.ts` (range, stations on
+route by fuel code, stop planner), `cars.ts` (search over the car list), `invite.ts` (base64url
+invite in the URL hash), `garage.ts` (localStorage). New screens: `DriveSheet`, `FuelAlert`,
+`GarageSheet`, `InviteSheet`. `MapScreen`, `useMap`, `style`, `SearchResults`, `icons`, `app.css`
+updated. Data scripts `scripts/fetch-victoria-roads.py`, `fetch-fuel-prices.py`,
+`fetch-vehicles.py`; fixtures in `client/public/fixtures/`. Tests in `client/tests/`
+(`npm test`, 22 tests).
+
+Rules the planner follows:
+
+- The car starts on a full tank.
+- A stop is only a station on the route (≤ 2 km off) that publishes a price for the car's fuel.
+- Reachable means the fuel left gets you there. Among reachable stations Michi prefers the
+  cheapest one from which a full tank reaches the destination (so it never adds 4 L at a station
+  30 km in when one later stop does the job). If none can finish, it fills up at the cheapest
+  reachable one and repeats. It buys just enough when that is less than a full tank.
+- No price, no stop. If the plan fails, the popup and sheet say why with a distance, and no
+  station is shown.
+
+Issues found and fixed in this pass:
+
+1. Car list: the GVG API's year filter returns 758 pre-2004 rows; the feed also carries 5 plug-ins
+   labelled as ordinary hybrids with 1.8–2.5 L/100 km, one 2006 Peugeot row with 701 L/100 km,
+   and many entries repeated with different display ids. `fetch-vehicles.py` now keeps 2004–2026
+   and 3–30 L/100 km and collapses entries with the same year, make, model, variant, fuel and
+   figure: 17,724 rows down to 14,246 cars.
+2. Fuel planner stopped 31.6 km into a drive at a station 1.9 km off route to add 3.9 L (saving
+   3 cents, adding a detour and a stop). Fixed with the "can finish" preference above; the same
+   drive is now one stop.
+3. Failure text named a station from the discarded stop list ("reachable from Kuppers Fuel Stop")
+   while showing no stops. Rewritten to name only the distance the fuel left covers.
+4. The drive sheet grew to 83 % of the screen once a car and stops were shown, hiding the map and
+   the stop markers. Capped at 58 % with a scrolling body; the map now fits the route above the
+   sheet's measured height (`ResizeObserver` → `bottomPad`).
+5. The fuel popup appeared while the garage was open, and accepting it left the garage covering
+   the plan. Accepting now always returns to the drive sheet; a failed plan also opens the popup
+   (it previously only showed in the sheet), with a single Close action.
+6. Invite links lost the road class, so an invited main road would open as "Street, Melbourne".
+   The invite now carries `klass` (old 6-field links still open), applies on `hashchange` too, and
+   closing the plan removes `#drive=` from the address bar.
+7. Three of the four new test suites had wrong expectations (metres vs kilometres, degrees vs
+   metres, a synthetic graph where the motorway was not actually faster). The tests were corrected
+   against computed values; no assertion was weakened. One test message was updated with the new
+   failure wording.
+8. Settings applied during this pass: "Prefer back roads" resets an accepted stop plan when
+   toggled (the route changed, so the fuel plan is re-checked and the popup can show again).
+
+Design and source rules kept: no gradients, no shadows on panels, accent `#FFD24A` used for the
+primary action or active state, no emoji, controls ≥ 48 px, stationary text ≥ 13 px and body
+16 px, every warning carries an icon and text, every data source named on screen. Contrast gate:
+22 pairs, 0 failing AA. Icon `--check` and workflow check pass.
+
+## 5. Final steps, in order
+
+| # | Step | Needs from the user | Why |
+| --- | --- | --- | --- |
+| 1 | M0 backend: Postgres/PostGIS + FastAPI + Valhalla 3.9.3 + Photon + PMTiles with Docker on a host | A host with Docker (or permission to choose one) | Real search and routing for all of Australia instead of fixtures; the schema and routes already exist in `replica/architecture.md` / `schema.sql`. |
+| 2 | Move the web client onto those services behind a runtime switch; keep the fixtures for tests and the no-backend mode | Nothing | Today only Melbourne streets and Victorian motorways/trunk roads are routable; a town off that network returns "No driving route". |
+| 3 | Official live fuel prices: approved Consumer ID on the server, refresh job, same CC BY 4.0 attribution | Free application for a Service Victoria Fair Fuel Consumer ID, stored as a server secret (`MICHI_FAIR_FUEL_CONSUMER_ID`) | Replaces the once-fetched community copy; removes the 24 h delay beyond the state's own ~24 h. |
+| 4 | Reports on web: reuse the iOS report type list and outbox rules, add "road defect" as a type | Nothing | Closes the dead Report button and answers the r/waze and r/GoogleMaps requests. Needs step 1 to send anything. |
+| 5 | Car-guy features round 2: scenic alternatives (Valhalla costing), road-quality weighting, trip log (opt-in, export GPX/CSV), speed-camera warnings where the data licence allows, EV charging for electric cars | Decisions on which regions and data sources | The deferred items from §3 that need real routing data. |
+| 6 | iOS parity for this pass: Garage, car line and fuel block in the plan sheet, fuel-alert sheet, stop badges on the map, invite link via share sheet | A Mac with Xcode, or a CI runner on a tag, to compile and run `ios/TEST-PROTOCOL.md` | The iOS tree has none of these features yet and has never been compiled. |
+| 7 | Convoy / live drive (optional): short-lived drive session on the backend with live positions and join codes; the static invite link stays the offline fallback | Explicit yes, because it means sharing a live location through a server | "Invite friends" currently shares the route only, never a position. |
+| 8 | Offline shell: service worker caching of app files + fixtures, installable PWA; replace the microphone and Home/Work placeholders with real behaviour or remove them | Nothing | Makes "offline-first" true in the browser and removes the dead controls. |
+| 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Deliberately skipped so far; logged in `replica/skipped.md`. |
+
+Speed is not car-specific by design: the official list has no top speed or acceleration figures,
+so drive time comes from road speed limits and the car supplies fuel type, consumption, tank and
+range. Nothing is invented to fill that gap.
+
+## 6. Known limits and what was not verified
+
+- iOS: never compiled or run here (no macOS/Xcode/simulator). The new features are not in it.
+- No backend: invites carry destination and route preference only; no live positions, no friends
+  list, no reports sent. The invite text says so.
+- Fuel prices are a snapshot (prices updated 13 Dec 2026, fetched 14–15 Dec 2026) and about 24 h
+  behind the pump. They are a guide, not live pump prices.
+- Routing uses fixtures: Melbourne CBD streets plus Victorian motorways and trunk roads and their
+  links. Towns outside that network show "No driving route". Times use speed limits, not traffic.
+- The Swanston Street route (1.7 km) ends at the destination point but loops past it on the
+  one-way carriageways in the fixture; shortest legal path on the supplied OSM geometry.
+- A car's tank size is asked in the garage (5–400 L): the Green Vehicle Guide does not publish it.
+- Web placeholders still present, unchanged from before this pass: voice search button, Report
+  button and Home/Work chips do nothing.
+- Tested only in Chromium in the cloud browser at 390 × 844; not on a physical phone, iOS Safari,
+  Firefox or desktop widths. The dev server runs with `npm run dev -- --port 3000`.
+- Not run here: Playwright locally in the VM (missing system libraries), Swift tests (no Swift in
+  the restored sandbox), `replica-test`/`replica-diff` browser suites.
+
+## 7. Data and licences
+
+- Roads and towns: © OpenStreetMap contributors, ODbL 1.0. `scripts/fetch-victoria-roads.py`
+  (Overpass), `scripts/fetch-fixture-osm.py` (CBD).
+- Fuel prices: © State of Victoria accessed via the Victorian Government Service Victoria Platform,
+  CC BY 4.0. `scripts/fetch-fuel-prices.py` reads the official Fair Fuel Open Data API when
+  `MICHI_FAIR_FUEL_CONSUMER_ID` is set (approved users only) and otherwise the community archive
+  `nwbort/vic-fuel-archive` of the same feed. The 14 Dec 2026 snapshot is committed with the file.
+- Cars: Australian Government — Green Vehicle Guide, CC BY 4.0, public search API.
+  `scripts/fetch-vehicles.py`.

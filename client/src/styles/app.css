@@ -14,8 +14,9 @@ body { overflow: hidden; }
 .map { position: absolute; inset: 0; }
 .maplibregl-canvas { outline: none; }
 
-/* ---------- your position ---------- */
-.me { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+/* ---------- your position (projected from the fixed origin, so it stays
+   correct when the map is fitted to a route) ---------- */
+.me { position: absolute; width: 0; height: 0; pointer-events: none; z-index: 2; }
 .me__halo {
   position: absolute; left: -18px; top: -18px; width: 36px; height: 36px;
   border-radius: 50%; background: rgba(255, 210, 74, 0.16);
@@ -181,3 +182,204 @@ body { overflow: hidden; }
 .results__empty p { margin: 0; max-width: 46ch; }
 
 .btn--sm { min-height: 48px; padding: 0 16px; }
+
+/* ---------- bottom sheets: drive plan, garage, invite ---------- */
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+  max-height: calc(100% - 140px);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: var(--r-sheet);
+  box-shadow: var(--shadow-sheet);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column;
+}
+/* The drive plan keeps the top of the map visible; its body scrolls instead. */
+.sheet--drive { max-height: 58%; }
+.sheet__head {
+  display: flex; align-items: flex-start; gap: var(--s3);
+  padding: var(--s4) var(--s4) var(--s2);
+}
+.sheet__titles { flex: 1; min-width: 0; }
+.sheet__titles h2 { margin: 0; }
+.sheet__head h2 { margin: 0; flex: 1; }
+.sheet__close {
+  width: var(--target-min); height: var(--target-min); margin: -10px -10px 0 0; flex: 0 0 auto;
+  display: grid; place-items: center;
+  background: none; border: 0; border-radius: var(--r-sm); color: var(--text-muted);
+}
+.sheet__close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sheet__body {
+  padding: 0 var(--s4); display: grid; gap: var(--s3); align-content: start;
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.sheet__body > p { margin: 0; }
+.sheet__foot { padding: var(--s3) var(--s4) 0; display: flex; gap: var(--s2); }
+.sheet__foot .btn { flex: 1; }
+.sheet__actions { display: flex; gap: var(--s2); }
+.sheet__actions .btn { flex: 1; }
+.sheet__source {
+  margin: var(--s3) var(--s4) 0; font-size: 13px; line-height: 17px; color: var(--text-faint);
+}
+.sheet .notice { margin: 0; }
+
+.rule { border: 0; border-top: 1px solid var(--border); margin: var(--s1) 0; width: 100%; }
+
+.invite-note {
+  display: flex; align-items: center; gap: var(--s2); margin: 0;
+  padding: 10px 12px; background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  font-size: 14px; line-height: 19px; color: var(--text-muted);
+}
+.invite-note svg { flex: 0 0 auto; }
+
+/* drive summary */
+.drive-summary { display: flex; align-items: baseline; gap: var(--s3); }
+.drive-summary__num {
+  font-family: var(--font-display); font-size: 40px; line-height: 40px; font-weight: 600; color: var(--text);
+}
+.drive-summary__time {
+  font-family: var(--font-display); font-size: 22px; line-height: 26px; font-weight: 500; color: var(--text-muted);
+}
+
+.toggle-row { display: flex; align-items: center; gap: var(--s3); }
+.toggle-row__text { flex: 1; min-width: 0; }
+.toggle-row__label { display: block; font-size: 15px; line-height: 20px; font-weight: 500; color: var(--text); }
+.toggle-row__sub { display: block; font-size: 13px; line-height: 17px; color: var(--text-muted); }
+.toggle { padding: 0; appearance: none; -webkit-appearance: none; }
+.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* fuel block */
+.fuel-block { display: grid; gap: var(--s3); }
+.fuel-block__none { margin: 0; }
+.car-line { display: flex; align-items: center; gap: var(--s2); }
+.car-line__icon { flex: 0 0 auto; color: var(--text-muted); }
+.car-line__main { flex: 1; min-width: 0; }
+.car-line__title { display: block; font-size: 16px; line-height: 21px; font-weight: 500; overflow-wrap: anywhere; }
+.car-line__sub { display: block; font-size: 13px; line-height: 17px; color: var(--text-muted); }
+.fuel-stats { display: flex; gap: var(--s8); margin: 0; }
+.fuel-stats dt { font-size: 13px; line-height: 17px; color: var(--text-muted); }
+.fuel-stats dd { margin: 0; font-family: var(--font-display); font-size: 24px; line-height: 28px; font-weight: 600; }
+.fuel-ok { display: flex; align-items: flex-start; gap: var(--s2); margin: 0; font-size: 15px; line-height: 20px; }
+.fuel-ok__dot { width: 8px; height: 8px; margin-top: 6px; flex: 0 0 auto; border-radius: 50%; background: var(--success); }
+.fuel-warn {
+  display: flex; align-items: flex-start; gap: var(--s2); margin: 0;
+  padding: var(--s3); background: var(--surface-2);
+  border: 1px solid var(--border); border-left: 3px solid var(--warning); border-radius: var(--r-sm);
+  font-size: 14px; line-height: 19px;
+}
+.fuel-warn__icon { flex: 0 0 auto; color: var(--warning); margin-top: 2px; }
+.fuel-warn b { display: block; font-size: 15px; font-weight: 600; }
+.fuel-warn p { margin: 2px 0 0; color: var(--text-muted); }
+.fuel-warn__btn { margin-top: var(--s2); }
+.fuel-note { color: var(--text-faint); line-height: 17px; }
+
+.stops { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.stop {
+  display: flex; align-items: flex-start; gap: var(--s2); padding: var(--s3);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm);
+}
+.stop__num {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent);
+  font-size: 13px; font-weight: 700; line-height: 1;
+}
+.stop__main { flex: 1; min-width: 0; }
+.stop__name { display: block; font-size: 16px; line-height: 21px; font-weight: 500; }
+.stop__sub { display: block; font-size: 13px; line-height: 17px; color: var(--text-muted); overflow-wrap: anywhere; }
+.stop__buy { display: block; margin-top: 4px; font-size: 14px; line-height: 19px; font-weight: 500; }
+
+/* stop badges on the map, projected like the street labels */
+.stop-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+.stop-marker {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent);
+  border: 2px solid var(--bg);
+  font-size: 13px; font-weight: 700; line-height: 1;
+}
+
+/* fuel-needs popup */
+.scrim {
+  position: absolute; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--s5);
+  background: rgba(11, 14, 15, 0.72);
+}
+.dialog {
+  width: 100%; max-width: 400px; max-height: 100%; overflow-y: auto;
+  display: grid; gap: var(--s3); padding: var(--s5);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
+  box-shadow: var(--shadow-sheet);
+}
+.dialog__icon {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--warning);
+}
+.dialog h2 { margin: 0; }
+.dialog p { margin: 0; font-size: 15px; line-height: 21px; color: var(--text); }
+.dialog__actions { display: flex; gap: var(--s2); justify-content: flex-end; margin-top: var(--s1); }
+.dialog__actions .btn { flex: 1; }
+.dialog .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* garage */
+.garage-list { display: grid; gap: var(--s2); margin-top: var(--s2); }
+.garage-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); padding: var(--s3);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r-sm);
+}
+.garage-row--active { border-color: var(--border-input); }
+.garage-row__icon { flex: 0 0 auto; color: var(--text-muted); }
+.garage-row__main { flex: 1 1 150px; min-width: 0; }
+.garage-row__title { display: block; font-size: 15px; line-height: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.garage-row__sub { display: block; font-size: 13px; line-height: 17px; color: var(--text-muted); }
+.garage-row__actions { display: flex; gap: 4px; margin-left: auto; }
+.garage-row__actions .btn--sm { padding: 0 10px; }
+.badge {
+  display: inline-block; margin-left: 6px; padding: 2px 6px; vertical-align: middle;
+  background: var(--surface-3); color: var(--text); border-radius: var(--r-xs);
+  font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.garage-search { display: grid; gap: 6px; margin-top: var(--s2); }
+.garage-wait { display: flex; align-items: center; gap: var(--s2); margin: 0; }
+.field { display: grid; gap: 6px; }
+.field__label { font-size: 14px; line-height: 18px; font-weight: 500; color: var(--text-muted); }
+.field__input {
+  width: 100%; height: var(--target-min); padding: 0 var(--s3);
+  background: var(--surface-2); border: 1px solid var(--border-input); border-radius: var(--r-sm);
+  color: var(--text); font-family: var(--font-sans); font-size: 16px;
+}
+.field__input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field__input::placeholder { color: var(--text-faint); }
+.field__input::-webkit-search-cancel-button { display: none; }
+.field__error { margin: 0; font-size: 14px; line-height: 19px; color: var(--danger); }
+.addcar { display: grid; gap: var(--s3); padding-top: var(--s1); }
+.addcar__title { margin: 0; }
+
+.carlist { list-style: none; margin: 0; padding: 0; }
+.carlist__row {
+  display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 64px; padding: 10px 12px;
+  background: none; border: 0; border-top: 1px solid var(--border); color: var(--text); text-align: left;
+}
+.carlist__row:active { background: var(--surface-2); }
+.carlist__row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.carlist__main { flex: 1; min-width: 0; }
+.carlist__title { display: block; font-size: 15px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+.carlist__sub { display: block; font-size: 13px; line-height: 17px; color: var(--text-muted); }
+.carlist__add { flex: 0 0 auto; padding: 8px 4px; font-size: 13px; font-weight: 600; color: var(--text-muted); }
+
+/* invite */
+.invite-to {
+  display: flex; align-items: center; gap: var(--s2); margin: 0;
+  font-size: 16px; line-height: 22px; font-weight: 500;
+}
+.invite-to svg { flex: 0 0 auto; color: var(--text-muted); }
+.invite-link {
+  width: 100%; padding: 10px var(--s3); resize: none;
+  background: var(--surface-2); border: 1px solid var(--border-input); border-radius: var(--r-sm);
+  color: var(--text); font-family: var(--font-mono); font-size: 13px; line-height: 18px;
+  word-break: break-all;
+}
+.invite-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

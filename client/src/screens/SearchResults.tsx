@@ -1,28 +1,28 @@
-import { formatDistance, type Street } from '../data/streets';
+import { formatDistance } from '../data/geo';
+import { CLASS_LABEL, type Destination } from '../data/streets';
 import { PinIcon } from '../components/icons';
 
 type Props = {
   query: string;
-  results: Street[];
+  results: Destination[];
+  onPick: (destination: Destination) => void;
   onClose: () => void;
 };
 
-const CLASS_LABEL: Record<string, string> = {
-  motorway: 'Freeway',
-  primary: 'Main road',
-  secondary: 'Road',
-  tertiary: 'Road',
-  local: 'Street',
-};
+function subtitle(d: Destination): string {
+  if (d.kind === 'town') return `${d.klass === 'city' ? 'City' : 'Town'} · Victoria`;
+  return `${CLASS_LABEL[d.klass] ?? 'Road'} · Melbourne`;
+}
 
-export function SearchResults({ query, results, onClose }: Props) {
+export function SearchResults({ query, results, onPick, onClose }: Props) {
   const empty = results.length === 0;
+  const tooShort = query.trim().length < 2;
 
   return (
     <section className="results" aria-label="Search results">
       <div className="results__head">
         <span className="t-micro faint">
-          {empty ? 'No match' : `${results.length} ${results.length === 1 ? 'result' : 'results'}`}
+          {tooShort ? 'Type two letters' : empty ? 'No match' : `${results.length} ${results.length === 1 ? 'result' : 'results'}`}
         </span>
         {/* The sheet covers the map's attribution corner, so the credit moves here
             rather than being hidden behind the list. */}
@@ -32,25 +32,26 @@ export function SearchResults({ query, results, onClose }: Props) {
 
       {empty ? (
         <div className="results__empty">
-          <h2 className="t-body">Nothing called “{query}” in this map</h2>
+          <h2 className="t-body">
+            {tooShort ? 'Keep typing' : `Nothing called “${query}” in this map`}
+          </h2>
           <p className="t-caption">
-            The dev map covers the Melbourne CBD and St Kilda Rd only. Pan the map and try again,
-            or search for a name you can see on screen.
+            {tooShort
+              ? 'Search needs at least two letters.'
+              : 'The dev map holds Melbourne CBD street names and Victorian towns. Try a street in the CBD or a town like Bendigo or Mildura.'}
           </p>
         </div>
       ) : (
         <ul className="results__list">
           {results.map((r) => (
             <li key={r.id}>
-              <button className="result" type="button">
+              <button className="result" type="button" onClick={() => onPick(r)}>
                 <span className="result__icon"><PinIcon /></span>
                 <span className="result__main">
                   <span className="result__name">{r.name}</span>
-                  <span className="result__sub">
-                    {CLASS_LABEL[r.klass] ?? 'Road'} · Melbourne
-                  </span>
+                  <span className="result__sub">{subtitle(r)}</span>
                 </span>
-                <span className="result__dist">{formatDistance(r.distance)}</span>
+                <span className="result__dist">{formatDistance(r.distance ?? 0)}</span>
               </button>
             </li>
           ))}

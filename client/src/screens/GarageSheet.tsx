@@ -1,0 +1,234 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
+import { carTitle, fuelLabel, fullTankRangeM, FUEL_NAMES, type Car } from '../data/fuel';
+import { formatDistance } from '../data/geo';
+import type { Garage } from '../data/garage';
+import { CarIcon, CloseIcon } from '../components/icons';
+
+type Props = {
+  garage: Garage;
+  vehicles: VehicleFile | null;
+  vehiclesFailed: boolean;
+  onChange: (garage: Garage) => void;
+  onClose: () => void;
+};
+
+/** "60 L tank · about 810 km on a full tank" — the numbers the drive is planned around. */
+function carSpecLine(car: Car): string {
+  return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
+}
+
+export function GarageSheet({ garage, vehicles, vehiclesFailed, onChange, onClose }: Props) {
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<Vehicle | null>(null);
+  const [tank, setTank] = useState('');
+  const [nickname, setNickname] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const tankRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (picked) tankRef.current?.focus();
+  }, [picked]);
+
+  const results = useMemo(
+    () => (vehicles ? searchVehicles(vehicles.vehicles, query, 30) : []),
+    [vehicles, query],
+  );
+  const searching = query.trim().length >= 2;
+
+  const fuelName = (code: string) => vehicles?.fuelTypes?.[code] ?? FUEL_NAMES[code] ?? code;
+
+  const choose = (vehicle: Vehicle) => {
+    setPicked(vehicle);
+    setTank('');
+    setNickname('');
+    setError(null);
+  };
+
+  const cancelPick = () => {
+    setPicked(null);
+    setError(null);
+  };
+
+  const addCar = () => {
+    if (!picked) return;
+    const litres = Number(tank.replace(',', '.'));
+    if (!Number.isFinite(litres) || litres < 5 || litres > 400) {
+      setError('Enter the tank size in litres, from 5 to 400.');
+      return;
+    }
+    const car: Car = {
+      id: `${picked.id}-${Date.now()}`,
+      year: picked.year,
+      make: picked.make,
+      model: picked.model,
+      variant: picked.variant,
+      fuel: picked.fuel,
+      l100: picked.l100,
+      hybrid: picked.hybrid,
+      tankL: Math.round(litres * 10) / 10,
+      ...(nickname.trim() ? { nickname: nickname.trim().slice(0, 24) } : {}),
+    };
+    onChange({ cars: [...garage.cars, car], activeId: garage.activeId ?? car.id });
+    setPicked(null);
+    setQuery('');
+    setTank('');
+    setNickname('');
+    setError(null);
+  };
+
+  const setActive = (id: string) => onChange({ ...garage, activeId: id });
+  const removeCar = (id: string) => {
+    const cars = garage.cars.filter((c) => c.id !== id);
+    onChange({ cars, activeId: garage.activeId === id ? (cars[0]?.id ?? null) : garage.activeId });
+  };
+
+  return (
+    <section className="sheet" aria-label="Garage">
+      <div className="sheet__head">
+        <h2 className="t-title">Garage</h2>
+        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close garage">
+          <CloseIcon />
+        </button>
+      </div>
+
+      <div className="sheet__body">
+        {picked ? (
+          <div className="addcar" aria-label={`Add ${vehicleTitle(picked)}`}>
+            <p className="t-micro faint">Add to garage</p>
+            <h3 className="t-body addcar__title">{vehicleTitle(picked)}</h3>
+            <p className="t-caption">
+              {fuelName(picked.fuel)} · {picked.l100.toFixed(1)} L/100 km combined (official figure)
+            </p>
+            <label className="field">
+              <span className="field__label">Tank size in litres</span>
+              <input
+                ref={tankRef}
+                className="field__input"
+                type="number"
+                inputMode="decimal"
+                min="5"
+                max="400"
+                step="0.5"
+                placeholder="e.g. 55"
+                value={tank}
+                onChange={(e) => setTank(e.target.value)}
+                aria-describedby="tank-hint"
+              />
+            </label>
+            <p id="tank-hint" className="t-caption">
+              The Green Vehicle Guide does not list tank size. Your owner's manual or the compliance plate has it.
+            </p>
+            <label className="field">
+              <span className="field__label">Name it (optional)</span>
+              <input
+                className="field__input"
+                type="text"
+                maxLength={24}
+                placeholder="e.g. Daily"
+                value={nickname}
+                onChange={(e) => setNickname(e.target.value)}
+              />
+            </label>
+            {error && (
+              <p className="field__error" role="alert">{error}</p>
+            )}
+            <div className="sheet__actions">
+              <button className="btn btn--secondary" type="button" onClick={cancelPick}>Back</button>
+              <button className="btn btn--primary" type="button" onClick={addCar}>Add to garage</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {garage.cars.length > 0 && (
+              <div className="garage-list" aria-label="Cars in your garage">
+                {garage.cars.map((car) => {
+                  const active = car.id === garage.activeId;
+                  return (
+                    <div key={car.id} className={`garage-row ${active ? 'garage-row--active' : ''}`}>
+                      <CarIcon className="garage-row__icon" />
+                      <div className="garage-row__main">
+                        <span className="garage-row__title">
+                          {carTitle(car)}
+                          {active && <span className="badge">Active</span>}
+                        </span>
+                        <span className="garage-row__sub">{carSpecLine(car)}</span>
+                      </div>
+                      <div className="garage-row__actions">
+                        {!active && (
+                          <button className="btn btn--secondary btn--sm" type="button" onClick={() => setActive(car.id)}>
+                            Use
+                          </button>
+                        )}
+                        <button className="btn btn--ghost btn--sm" type="button" onClick={() => removeCar(car.id)}>
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="garage-search">
+              <label className="field">
+                <span className="field__label">Find your car</span>
+                <input
+                  className="field__input"
+                  type="search"
+                  inputMode="search"
+                  placeholder="Make, model or year"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); (e.target as HTMLInputElement).blur(); } }}
+                />
+              </label>
+              <p className="t-caption">
+                The official Australian car list: model years 2004 to 2026, petrol, diesel, hybrid and LPG cars.
+              </p>
+            </div>
+
+            {vehiclesFailed && (
+              <p className="notice notice--warn" role="status">
+                The car list could not load. Check your connection and open the garage again.
+              </p>
+            )}
+            {!vehicles && !vehiclesFailed && (
+              <p className="t-caption garage-wait" role="status"><span className="spinner" aria-hidden="true" /> Loading the car list…</p>
+            )}
+            {vehicles && !searching && (
+              <p className="t-caption">Type at least two letters to search {vehicles.vehicles.length.toLocaleString('en-AU')} cars.</p>
+            )}
+            {vehicles && searching && results.length === 0 && (
+              <p className="t-caption">No car called “{query.trim()}” in the 2004–2026 list.</p>
+            )}
+            {results.length > 0 && (
+              <ul className="carlist" aria-label="Car search results">
+                {results.map((v) => (
+                  <li key={`${v.id}-${v.year}`}>
+                    <button className="carlist__row" type="button" onClick={() => choose(v)}>
+                      <span className="carlist__main">
+                        <span className="carlist__title">{vehicleTitle(v)}</span>
+                        <span className="carlist__sub">
+                          {fuelName(v.fuel)} · {v.l100.toFixed(1)} L/100 km
+                        </span>
+                      </span>
+                      <span className="carlist__add">Add</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {vehicles && searching && results.length >= 30 && (
+              <p className="t-caption">Showing the 30 closest matches. Add a year or trim to narrow it down.</p>
+            )}
+          </>
+        )}
+      </div>
+
+      <p className="sheet__source">
+        Car data: Australian Government Green Vehicle Guide (CC BY 4.0). Your garage is saved in this browser only.
+      </p>
+    </section>
+  );
+}

@@ -4,6 +4,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Final pass on the web client (15 Dec 2026), after the user asked for a plan, a comparison with
+  current map apps, car-enthusiast features from real posts, and a clean-up: garage of real
+  Australian cars (Green Vehicle Guide, 14,246 variants 2004–2026), drive plan built around the
+  active car (fuel type, official L/100 km, driver-entered tank, range, litres, cost), popup when
+  one tank cannot cover the drive, fuel-stop planner with real Victorian prices (cheapest
+  reachable station selling the car's fuel, fills to full or just enough, failure reason when
+  none is reachable), station badges on the map, invite links (`#drive=` in the hash, same drive
+  for whoever opens it), Victorian motorway/trunk network and 187 towns for long drives,
+  "Prefer back roads", drive sheet capped at 58 % with the route fitted above it. 22 Node tests
+  pass; contrast (22 pairs, 0 failing), icon `--check` and workflow check pass.
+  Artifacts: `replica/final-plan.md` (comparison, sources, final steps, limits),
+  `client/src/data/{geo,network,fuel,cars,invite,garage,streets}.ts`,
+  `client/src/screens/{DriveSheet,FuelAlert,GarageSheet,InviteSheet,MapScreen}.tsx`,
+  `client/tests/`, `scripts/fetch-{victoria-roads,fuel-prices,vehicles}.py`,
+  `client/public/fixtures/{victoria-highways.geojson,victoria-towns.geojson,fuel-prices.json,vehicles.json}`,
+  `replica/build/shots/final-*.png`.
 - Stage 1 `replica-recon`: sources table, 18 screens, 8 flows, component list, inferred data
   model, 78-row feature matrix, complaint analysis.
   Artifacts: `replica/recon.md`, `replica/features.csv`, `replica/complaints.md`, `replica/skipped.md`.
@@ -183,11 +199,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Next
 
-- Stage 4 `replica-build`: app shell and the M1 vertical slice (search → route → navigate →
-  speedometer), then M2 report loop. Every screen gets a Playwright screenshot, a critique against
-  `DESIGN.md`, a fix, and a before/after.
-- Then `replica-backend`, `replica-test`, `replica-diff`, `replica-entrepreneur`, `replica-brand`.
-  `replica-launch` and `replica-deploy` are skipped, logged in `replica/skipped.md`.
+- Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
+  Valhalla/Photon/PMTiles behind a switch → live Fair Fuel API with an approved Consumer ID →
+  web reports (incl. a "road defect" type) → scenic/road-quality/trip-log features → iOS parity
+  for garage, fuel stops and invites, then the first real compile on a Mac or tag CI → optional
+  live convoy with explicit consent → offline service worker and real or removed Mic/Home/Work
+  controls → `replica-launch`; `replica-deploy` only when the user asks.
+- Remaining replica stages not yet run: `replica-backend`, `replica-test`, `replica-diff`,
+  `replica-entrepreneur`, `replica-brand`. `replica-launch` and `replica-deploy` are skipped so
+  far, logged in `replica/skipped.md`.
 
 ## Broken
 
@@ -214,13 +234,31 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   dependency of valhalla-mobile rather than a product of it. If the first build reports "no such
   module", add `valhalla-openapi-models-swift` to `project.yml` and depend on its
   `ValhallaConfigModels` product.
+- The 15 Dec 2026 web features have never run on iOS: the SwiftUI tree has no garage, fuel-stop
+  planner or invite sheet, and it still cannot be compiled here.
+- Invites are static links (destination and route preference only). There is no live position,
+  friends list or server; live convoy needs a backend and explicit consent.
+- Fuel prices are a committed snapshot (updated 13 Dec 2026, fetched 14–15 Dec 2026) about 24 h
+  behind the pump. Live fetching needs an approved Service Victoria Fair Fuel Consumer ID
+  (`MICHI_FAIR_FUEL_CONSUMER_ID`).
+- Routing is a dev fixture: Melbourne CBD streets plus Victorian motorways/trunk roads and towns.
+  A town off that network reports "No driving route"; time comes from speed limits, not traffic.
+  The Swanston Street route ends at the destination point but loops on the one-way carriageways.
+- Web placeholders unchanged: the voice-search button, Report button and Home/Work chips do
+  nothing. Tested only in Chromium at 390 × 844; not on a real phone or other browsers.
+- The pre-2004 rows, duplicate variants, plug-in artefacts (1.8–2.5 L/100 km) and one 701 L/100 km
+  row in the raw Green Vehicle Guide feed are filtered out by `scripts/fetch-vehicles.py`;
+  tank size is not published and is asked in the garage.
 
 ## Decisions
 
 - Recon used public help pages, store listings and public reviews only. No app binary, no private
   API, no Waze tiles/traffic/branding, no Waze account.
-- Scope is the everyday-driving loop. Ads, gamification, fuel prices, social graph, carpool and
-  accounts are `skip` by design.
+- Scope was the everyday-driving loop. Ads, gamification, accounts, live traffic, social graph
+  and carpool stay `skip` by design. On 15 Dec 2026 the user asked for fuel prices, a personal
+  garage and drive invites, so those three are now in scope **on-device**: government fuel prices
+  and the official car list as open-data snapshots, a localStorage garage, and static invite
+  links. Nothing added needs an account, a cookie or a third-party runtime service.
 - Feature priorities use must / should / could / skip in `replica/features.csv`; `clone` column
   starts at `no` and is filled in during the build and diff stages.
 - Size judged XL; build order rescoped into milestones M0–M8 in `replica/architecture.md`.
@@ -265,3 +303,17 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   they are written, not when they would be uploaded.
 - Contrast is a token gate: `python3 replica/design/contrast.py replica/design/tokens.json` must
   exit 0. Currently 22 pairs, 0 failing AA.
+- Fuel planner (15 Dec 2026): the car starts full; a stop is only a station ≤ 2 km off the route
+  with a published price for the car's fuel, reachable on the fuel left. It prefers the cheapest
+  reachable station from which a full tank finishes the drive (avoids tiny early top-ups), fills
+  to full when none can finish, buys just enough when that is less, and never picks a station
+  without a price. A failed plan shows the reason and no stop.
+- "Avoid freeways" is a x4 motorway time penalty ("Prefer back roads"), not a hard ban: a hard
+  ban disconnects the CBD from every town on this road network. The sheet still reports freeway
+  kilometres left in the route.
+- Fuel data: Service Victoria Fair Fuel Open Data API (CC BY 4.0, attribution on screen); live
+  fetch needs an approved Consumer ID, otherwise the community archive snapshot is used and
+  committed. Cars: Australian Government Green Vehicle Guide API (CC BY 4.0), 2004–2026, only
+  3–30 L/100 km; tank size entered by the driver (5–400 L).
+- Invite links carry `[1, name, kind, lng, lat, avoidFreeways, klass?]` as base64url JSON in the
+  hash; no secrets, no server, no live position, and the link text says so.

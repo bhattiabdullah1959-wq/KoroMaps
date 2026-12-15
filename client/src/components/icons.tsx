@@ -72,3 +72,49 @@ export const AlertIcon = ({ size = 18, className }: Props) => (
     <path d="M12 16h.01" />
   </svg>
 );
+
+export const CarIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M4 16v-3l2-4.6A2 2 0 0 1 7.8 7h8.4a2 2 0 0 1 1.8 1.4L20 13v3" />
+    <path d="M4 13h16" />
+    <circle cx="7.5" cy="16.5" r="1.6" />
+    <circle cx="16.5" cy="16.5" r="1.6" />
+  </svg>
+);
+
+export const FuelIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15" />
+    <path d="M4 20h11" />
+    <path d="M14 9h2.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 0 3 0V9l-3-3" />
+    <path d="M7 8h5" />
+  </svg>
+);
+
+export const UsersIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3 19c0-3 2.6-5 6-5s6 2 6 5" />
+    <path d="M16 5.2a3.2 3.2 0 0 1 0 5.6" />
+    <path d="M17.5 14.4c2 .7 3.5 2.4 3.5 4.6" />
+  </svg>
+);
+
+export const CopyIcon = ({ size = 18, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+  </svg>
+);
+
+export const CheckIcon = ({ size = 18, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M5 12.5l4.5 4.5L19 7" />
+  </svg>
+);
+
+export const CloseIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);

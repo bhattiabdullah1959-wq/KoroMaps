@@ -1,5 +1,6 @@
 import type { StyleSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection, LineString } from 'geojson';
+import type { RoadFeature } from '../data/network';
 
 /**
  * Map colours are deliberately NOT in tokens.json: they are map terrain, not UI
@@ -21,6 +22,9 @@ export const MAP_COLOURS = {
     tertiary: '#232E32',
     local: '#1D262A',
   },
+  // The route is tokens.css --route (#6FD3FF); stops are --accent (#FFD24A).
+  route: '#6FD3FF',
+  accent: '#FFD24A',
 } as const;
 
 const ROAD_LAYERS = [
@@ -31,10 +35,16 @@ const ROAD_LAYERS = [
   ['local', 2, 0.5],
 ] as const;
 
+const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
+
 /**
  * The fixture is passed in rather than fetched by MapLibre: the app already
  * fetches it once for search, so inlining avoids a second 390 KB download and
  * keeps the map and the index on exactly the same snapshot of the data.
+ *
+ * Route, destination and the town-highway layer start empty and are filled in
+ * through `setData`/`addSource`, so the style is built once and the map is never
+ * torn down when a drive is planned.
  */
 export function buildStyle(features: Feature<LineString, Record<string, unknown>>[]): StyleSpecification {
   const data: FeatureCollection = { type: 'FeatureCollection', features };
@@ -47,6 +57,8 @@ export function buildStyle(features: Feature<LineString, Record<string, unknown>
         data,
         attribution: '© OpenStreetMap contributors',
       },
+      route: { type: 'geojson', data: EMPTY },
+      destination: { type: 'geojson', data: EMPTY },
     },
     layers: [
       { id: 'ground', type: 'background', paint: { 'background-color': MAP_COLOURS.ground } },
@@ -76,6 +88,65 @@ export function buildStyle(features: Feature<LineString, Record<string, unknown>
           },
         },
       ]),
+      {
+        id: 'route-casing',
+        type: 'line',
+        source: 'route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': MAP_COLOURS.casing, 'line-width': 11, 'line-opacity': 0.55 },
+      },
+      {
+        id: 'route-line',
+        type: 'line',
+        source: 'route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': MAP_COLOURS.route, 'line-width': 6 },
+      },
+      {
+        id: 'destination-dot',
+        type: 'circle',
+        source: 'destination',
+        paint: {
+          'circle-radius': 8,
+          'circle-color': MAP_COLOURS.route,
+          'circle-stroke-color': MAP_COLOURS.ground,
+          'circle-stroke-width': 2.5,
+        },
+      },
     ],
   };
 }
+
+/**
+ * Long-distance layer: Victoria's motorways and trunk roads. Added lazily only
+ * when a drive leaves the CBD, because it is 29,000 ways of geometry.
+ */
+export function highwayLayers(): NonNullable<StyleSpecification['layers']> {
+  return [
+    {
+      id: 'highway-primary',
+      type: 'line',
+      source: 'highways',
+      filter: ['==', ['get', 'class'], 'primary'] as never,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': MAP_COLOURS.road.secondary,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 12, 3.2, 15, 5] as never,
+      },
+    },
+    {
+      id: 'highway-motorway',
+      type: 'line',
+      source: 'highways',
+      filter: ['==', ['get', 'class'], 'motorway'] as never,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': MAP_COLOURS.road.primary,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 12, 4.5, 15, 6.5] as never,
+      },
+    },
+  ];
+}
+
+/** The fixtures are plain JSON; this narrows a fetched road FeatureCollection to the typed ways. */
+export type FixtureRoads = RoadFeature[];

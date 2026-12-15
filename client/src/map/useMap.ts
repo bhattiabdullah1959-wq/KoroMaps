@@ -1,10 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Map as MLMap } from 'maplibre-gl';
-import type { Feature, LineString } from 'geojson';
-import { buildStyle } from './style';
+import type { Feature, FeatureCollection, LineString } from 'geojson';
+import { buildStyle, highwayLayers } from './style';
+import type { LngLat } from '../data/geo';
+import type { RoadFeature } from '../data/network';
 
 export type StreetLabel = { id: number; name: string; x: number; y: number; angle: number };
-export type RoadFeature = Feature<LineString, Record<string, unknown>>;
+export type StopLabel = { id: string; x: number; y: number; index: number };
+export type { RoadFeature };
+
+export type MapOverlay = {
+  route: LngLat[] | null;
+  stops: { id: string; lng: number; lat: number }[];
+  destination: LngLat | null;
+  /** Height in px of the sheet that covers the bottom of the map, so the route fits above it. */
+  bottomPad?: number;
+};
+
+export const NO_OVERLAY: MapOverlay = { route: null, stops: [], destination: null, bottomPad: 0 };
 
 const CENTRE: [number, number] = [144.969, -37.8165];
 const ZOOM = 14.4;
@@ -49,18 +62,41 @@ function collectLabels(map: MLMap, features: RoadFeature[]): StreetLabel[] {
   return [...picked.values()];
 }
 
-export function useMap(container: React.RefObject<HTMLDivElement | null>, features: RoadFeature[]) {
+function collectStops(map: MLMap, stops: MapOverlay['stops']): StopLabel[] {
+  return stops.map((stop, index) => {
+    const p = map.project([stop.lng, stop.lat]);
+    return { id: stop.id, x: p.x, y: p.y, index: index + 1 };
+  });
+}
+
+function emptyCollection(): FeatureCollection {
+  return { type: 'FeatureCollection', features: [] };
+}
+
+export function useMap(
+  container: React.RefObject<HTMLDivElement | null>,
+  features: RoadFeature[],
+  overlay: MapOverlay = NO_OVERLAY,
+) {
   const mapRef = useRef<MLMap | null>(null);
   const featuresRef = useRef<RoadFeature[]>(features);
   featuresRef.current = features;
+  const overlayRef = useRef<MapOverlay>(overlay);
+  overlayRef.current = overlay;
 
   const [labels, setLabels] = useState<StreetLabel[]>([]);
+  const [stops, setStops] = useState<StopLabel[]>([]);
+  const [me, setMe] = useState<{ x: number; y: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [panned, setPanned] = useState(false);
 
   const refresh = useCallback(() => {
     const map = mapRef.current;
-    if (map) setLabels(collectLabels(map, featuresRef.current));
+    if (!map) return;
+    setLabels(collectLabels(map, featuresRef.current));
+    setStops(collectStops(map, overlayRef.current.stops));
+    const point = map.project(CENTRE);
+    setMe({ x: point.x, y: point.y });
   }, []);
 
   const ready = features.length > 0;
@@ -90,12 +126,77 @@ export function useMap(container: React.RefObject<HTMLDivElement | null>, featur
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, loaded, refresh]);
+  }, [features, overlay.stops, loaded, refresh]);
+
+  // Route line and destination dot: one setData each time the plan changes.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    const routeSource = map.getSource('route') as { setData?: (data: FeatureCollection) => void } | undefined;
+    const routeData: FeatureCollection = overlay.route
+      ? {
+          type: 'FeatureCollection',
+          features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: overlay.route } }],
+        }
+      : emptyCollection();
+    routeSource?.setData?.(routeData);
+
+    const destinationSource = map.getSource('destination') as { setData?: (data: FeatureCollection) => void } | undefined;
+    const destinationData: FeatureCollection = overlay.destination
+      ? {
+          type: 'FeatureCollection',
+          features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: overlay.destination } }],
+        }
+      : emptyCollection();
+    destinationSource?.setData?.(destinationData);
+
+    if (overlay.route && overlay.route.length > 1) {
+      let minLng = Infinity;
+      let maxLng = -Infinity;
+      let minLat = Infinity;
+      let maxLat = -Infinity;
+      for (const c of overlay.route) {
+        if (c[0] < minLng) minLng = c[0];
+        if (c[0] > maxLng) maxLng = c[0];
+        if (c[1] < minLat) minLat = c[1];
+        if (c[1] > maxLat) maxLat = c[1];
+      }
+      const h = map.getContainer().clientHeight;
+      const bottom = overlay.bottomPad && overlay.bottomPad > 0
+        ? Math.min(overlay.bottomPad + 12, Math.max(120, h - 200))
+        : Math.round(Math.max(h * 0.5, 220));
+      map.fitBounds([[minLng, minLat], [maxLng, maxLat]], {
+        padding: { top: 96, bottom, left: 28, right: 28 },
+        maxZoom: 15.5,
+        duration: 0,
+      });
+    }
+  }, [overlay.route, overlay.destination, overlay.bottomPad, loaded]);
 
   const recentre = useCallback(() => {
     mapRef.current?.jumpTo({ center: CENTRE, zoom: ZOOM });
     setPanned(false);
   }, []);
 
-  return { labels, loaded, panned, recentre };
+  return { labels, stops, me, loaded, panned, recentre, mapRef };
+}
+
+/**
+ * Adds the state-wide motorway/trunk layer to a loaded map, under the route.
+ * Called once when roads outside the CBD are first shown.
+ */
+export function showHighways(map: MLMap, features: RoadFeature[]) {
+  if (map.getSource('highways')) {
+    const source = map.getSource('highways') as unknown as { setData?: (data: FeatureCollection) => void };
+    source.setData?.({ type: 'FeatureCollection', features: features as unknown as Feature<LineString>[] });
+    return;
+  }
+  map.addSource('highways', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: features as unknown as Feature<LineString>[] },
+  });
+  const before = map.getLayer('route-casing') ? 'route-casing' : undefined;
+  for (const layer of highwayLayers()) {
+    map.addLayer(layer, before);
+  }
 }

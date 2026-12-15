@@ -1,0 +1,222 @@
+import { CLASS_LABEL, type Destination } from '../data/streets';
+import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
+import { formatAud, formatCents, formatDistance, formatDuration } from '../data/geo';
+import type { RouteResult } from '../data/network';
+import { AlertIcon, CarIcon, CloseIcon, UsersIcon } from '../components/icons';
+
+type Props = {
+  destination: Destination;
+  route: RouteResult;
+  avoidBack: boolean;
+  onToggleBack: () => void;
+  car: Car | null;
+  fuelPlan: FuelPlan | null;
+  fuelFailed: boolean;
+  priceNote: string | null;
+  invited: boolean;
+  stopsAccepted: boolean;
+  rootRef?: React.RefObject<HTMLElement | null>;
+  onOpenGarage: () => void;
+  onInvite: () => void;
+  onShowStops: () => void;
+  onClose: () => void;
+};
+
+function kindLine(d: Destination): string {
+  if (d.kind === 'town') return `${d.klass === 'city' ? 'City' : 'Town'}, Victoria`;
+  return `${CLASS_LABEL[d.klass] ?? 'Road'}, Melbourne`;
+}
+
+export function DriveSheet({
+  destination, route, avoidBack, onToggleBack, car, fuelPlan, fuelFailed, priceNote,
+  invited, stopsAccepted, rootRef, onOpenGarage, onInvite, onShowStops, onClose,
+}: Props) {
+  const fuelName = car ? fuelLabel(car.fuel) : '';
+  const buyTotal = fuelPlan ? fuelPlan.stops.reduce((sum, s) => sum + s.costAud, 0) : 0;
+  const stopPlanReady = Boolean(fuelPlan && fuelPlan.needsStop && !fuelPlan.failure && fuelPlan.stops.length > 0);
+  const needsPrimaryStop = Boolean(car && stopPlanReady && !stopsAccepted);
+
+  return (
+    <section ref={rootRef} className="sheet sheet--drive" aria-label="Drive plan">
+      <div className="sheet__head">
+        <div className="sheet__titles">
+          <h2 className="t-title">{destination.name}</h2>
+          <p className="t-caption">
+            {kindLine(destination)} · {formatDistance(destination.distance ?? 0)} from you
+          </p>
+        </div>
+        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close drive plan">
+          <CloseIcon />
+        </button>
+      </div>
+
+      <div className="sheet__body">
+        {invited && (
+          <p className="invite-note" role="status">
+            <UsersIcon size={18} />
+            You were invited to this drive.
+          </p>
+        )}
+
+        <div className="drive-summary">
+          <span className="drive-summary__num">{formatDistance(route.distanceM)}</span>
+          <span className="drive-summary__time">{formatDuration(route.durationS)}</span>
+        </div>
+        <p className="t-caption">
+          {route.freewayM > 100
+            ? `Uses ${formatDistance(route.freewayM)} of freeway.`
+            : 'No freeways on this route.'}{' '}
+          Time is worked out from road speed limits. No live traffic.
+        </p>
+
+        <div className="toggle-row">
+          <div className="toggle-row__text">
+            <span className="toggle-row__label" id="back-roads-label">Prefer back roads</span>
+            <span className="toggle-row__sub">Avoids motorways where the map has another way through.</span>
+          </div>
+          <button
+            className="toggle"
+            type="button"
+            role="switch"
+            aria-checked={avoidBack}
+            aria-labelledby="back-roads-label"
+            onClick={onToggleBack}
+          />
+        </div>
+
+        <hr className="rule" />
+
+        <div className="fuel-block">
+          <span className="t-micro faint">Your car</span>
+
+          {!car ? (
+            <>
+              <p className="t-body fuel-block__none">No car in your garage yet.</p>
+              <p className="t-caption">
+                Add one and every drive shows its fuel use, how far a tank goes, and where to stop when one tank is not enough.
+              </p>
+              <button className="btn btn--secondary" type="button" onClick={onOpenGarage}>
+                <CarIcon size={18} /> Add your car
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="car-line">
+                <CarIcon className="car-line__icon" />
+                <div className="car-line__main">
+                  <span className="car-line__title">{carTitle(car)}</span>
+                  <span className="car-line__sub">
+                    {fuelName} · {car.l100.toFixed(1)} L/100 km · {car.tankL} L tank
+                  </span>
+                </div>
+                <button className="btn btn--ghost btn--sm" type="button" onClick={onOpenGarage}>Garage</button>
+              </div>
+
+              {fuelFailed ? (
+                <p className="fuel-warn" role="status">
+                  <AlertIcon className="fuel-warn__icon" />
+                  <span>The fuel price list could not load, so fuel stops cannot be planned.</span>
+                </p>
+              ) : !fuelPlan ? (
+                <p className="t-caption garage-wait" role="status">
+                  <span className="spinner" aria-hidden="true" /> Working out fuel for this drive…
+                </p>
+              ) : (
+                <>
+                  <dl className="fuel-stats">
+                    <div>
+                      <dt>Range on a full tank</dt>
+                      <dd>{formatDistance(fuelPlan.rangeM)}</dd>
+                    </div>
+                    <div>
+                      <dt>Fuel this drive uses</dt>
+                      <dd>{fuelPlan.tripFuelL.toFixed(1)} L</dd>
+                    </div>
+                  </dl>
+
+                  {!fuelPlan.needsStop ? (
+                    <p className="fuel-ok">
+                      <span className="fuel-ok__dot" aria-hidden="true" />
+                      <span>
+                        One full tank covers this drive, arriving with about {(car.tankL - fuelPlan.tripFuelL).toFixed(1)} L.
+                      </span>
+                    </p>
+                  ) : (
+                    <div className="fuel-warn" role="status">
+                      <AlertIcon className="fuel-warn__icon" />
+                      <div>
+                        <b>One tank is not enough</b>
+                        <p>
+                          This drive uses {fuelPlan.tripFuelL.toFixed(1)} L of {fuelPlan.fuelLabel}; the tank holds {car.tankL} L.
+                        </p>
+                        {fuelPlan.failure && <p>{fuelPlan.failure}</p>}
+                        {!fuelPlan.failure && !stopsAccepted && (
+                          <button className="btn btn--secondary btn--sm fuel-warn__btn" type="button" onClick={onShowStops}>
+                            Show the fuel stop plan
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {fuelPlan.cheapest && fuelPlan.tripCostAud != null && (
+                    <p className="t-caption">
+                      Cheapest {fuelPlan.fuelLabel} on this route: {formatCents(fuelPlan.cheapest.price)} at{' '}
+                      {fuelPlan.cheapest.station.name}. The fuel this drive uses would cost about{' '}
+                      {formatAud(fuelPlan.tripCostAud)} at that price.
+                    </p>
+                  )}
+
+                  {stopsAccepted && fuelPlan.stops.length > 0 && (
+                    <>
+                      <ol className="stops" aria-label="Fuel stops">
+                        {fuelPlan.stops.map((stop, i) => (
+                          <li key={`${stop.station.id}-${i}`} className="stop">
+                            <span className="stop__num" aria-hidden="true">{i + 1}</span>
+                            <div className="stop__main">
+                              <span className="stop__name">{stop.station.name}</span>
+                              <span className="stop__sub">{stop.station.address}</span>
+                              <span className="stop__sub">
+                                {fuelPlan.fuelLabel} {formatCents(stop.price)} · {formatDistance(stop.alongM)} along ·{' '}
+                                {Math.round(stop.offRouteM)} m off route
+                              </span>
+                              <span className="stop__buy">
+                                Put in {stop.fillL.toFixed(1)} L for {formatAud(stop.costAud)}
+                              </span>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                      <p className="t-caption">
+                        Fuel bought on the way: {formatAud(buyTotal)}. The car starts on a full tank.
+                      </p>
+                    </>
+                  )}
+
+                  {priceNote && <p className="t-caption fuel-note">{priceNote}</p>}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="sheet__foot">
+        {needsPrimaryStop && (
+          <button className="btn btn--secondary btn--lg" type="button" onClick={onInvite}>
+            <UsersIcon size={18} /> Invite
+          </button>
+        )}
+        {needsPrimaryStop ? (
+          <button className="btn btn--primary btn--lg" type="button" onClick={onShowStops}>
+            Plan the fuel stops
+          </button>
+        ) : (
+          <button className="btn btn--primary btn--lg" type="button" onClick={onInvite}>
+            <UsersIcon size={18} /> Invite friends to this drive
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

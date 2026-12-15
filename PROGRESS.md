@@ -4,6 +4,26 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Open tabs pick up a new build by themselves (15 Dec 2026, eleventh).
+  After the Melton fix the user's preview still showed the old 250 km route. The server and
+  the preview host were already serving the new page (`/`, `/index.html` and `/sw.js` all
+  carried `index-BQ5XVFg2.js` / `michi-shell-b8dbc7aad908` unchanged through `fetch(...,
+  { cache: 'no-store' })`, and loading the plain preview URL in a fresh tab gave 44.6 km /
+  31 min), so the old page was still the loaded document: its in-memory bundle had not been
+  replaced.
+  - `client/src/main.tsx`: when a service worker was already controlling the page and a new
+    worker takes over (`controllerchange`, after the worker's `skipWaiting` + `clients.claim`),
+    the page reloads itself once. First visits do not reload (no earlier controller).
+    Registration uses `updateViaCache: 'none'` and calls `registration.update()` on load so the
+    worker file is rechecked.
+  - Verified in the preview browser: plain preview URL served the new shell; a temporary build
+    (`michi-shell-dd66b38af742`) followed by the final build (`michi-shell-b8dbc7aad908`) with
+    `registration.update()` caused the open page to reload itself into the final build (cache
+    key and script `/assets/index-BQ5XVFg2.js` changed without a manual second reload), and
+    Melton by Car then showed 44.6 km / about 31 min / 41.5 km freeway. 71 Node tests pass,
+    contrast/icon/workflow checks pass.
+  - Limit: a tab opened before this build has no reload handler yet, so it needs one manual
+    reload (or close/reopen) to load this build; every later build reloads open tabs by itself.
 - Melton car route no longer drives past the town and back (15 Dec 2026, tenth).
   - Cause: the car profile snapped start and end to the single nearest graph node. Melton's
     town point [144.58284, -37.68357] is 1 km south of the highway fixture, and its nearest

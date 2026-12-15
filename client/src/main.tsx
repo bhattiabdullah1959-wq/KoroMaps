@@ -9,10 +9,23 @@ import './styles/app.css';
 // Michi still opens and plans drives when the network drops. Dev keeps Vite's
 // live modules instead; the worker only exists in a built copy.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // A new build's worker takes over at once (skipWaiting + clients.claim). A tab that was
+  // open on the old build then reloads itself once, so it runs the new code instead of
+  // keeping the old page in memory until someone reloads by hand.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err) => {
-      console.error('Michi service worker did not register:', err);
-    });
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then((registration) => registration.update())
+      .catch((err) => {
+        console.error('Michi service worker did not register:', err);
+      });
   });
 }
 

@@ -451,6 +451,14 @@ primary action or active state, no emoji, controls â‰¥ 48 px, stationary text â‰
   "Uses 41.5 km of freeway", back-roads option 45.4 km / 33 min. Screenshot
   `replica/build/shots/final-car-melton.png`. Ballarat is still 216.6 km via the north
   (separate gap in the dev highways fixture between Ballan and Ballarat).
+- **Stale open tab (15 Dec 2026).** The preview still showed the old route because the loaded
+  document kept the old bundle; the server and preview host already served
+  `index-BQ5XVFg2.js` / `michi-shell-b8dbc7aad908`. `main.tsx` now reloads the page once on
+  `controllerchange` when a worker was already controlling it (not on first visit) and
+  registers with `updateViaCache: 'none'` plus `registration.update()` on load. Verified by
+  updating from a temporary build `michi-shell-dd66b38af742` to `michi-shell-b8dbc7aad908` in
+  the open preview tab: it reloaded itself into the new bundle, and Melton showed 44.6 km /
+  31 min. Tabs opened before this build need one manual reload or reopen first.
 
 ## 5. Final steps, in order
 

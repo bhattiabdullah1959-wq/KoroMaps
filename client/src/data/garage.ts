@@ -1,0 +1,48 @@
+import type { Car } from './fuel';
+
+const KEY = 'michi.garage.v1';
+
+export type Garage = {
+  cars: Car[];
+  activeId: string | null;
+};
+
+function isCar(value: unknown): value is Car {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as Record<string, unknown>;
+  return (
+    typeof c.id === 'string' &&
+    typeof c.year === 'number' &&
+    typeof c.make === 'string' &&
+    typeof c.model === 'string' &&
+    typeof c.variant === 'string' &&
+    typeof c.fuel === 'string' &&
+    typeof c.l100 === 'number' &&
+    c.l100 > 0 &&
+    typeof c.tankL === 'number' &&
+    c.tankL > 0 &&
+    typeof c.hybrid === 'boolean'
+  );
+}
+
+/** The garage lives in this browser only. Nothing about a car leaves the device. */
+export function loadGarage(): Garage {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return { cars: [], activeId: null };
+    const parsed = JSON.parse(raw) as { cars?: unknown; activeId?: unknown };
+    const cars = Array.isArray(parsed.cars) ? parsed.cars.filter(isCar) : [];
+    const activeId = cars.some((c) => c.id === parsed.activeId) ? (parsed.activeId as string) : (cars[0]?.id ?? null);
+    return { cars, activeId };
+  } catch {
+    return { cars: [], activeId: null };
+  }
+}
+
+export function saveGarage(garage: Garage) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(garage));
+  } catch {
+    // Private browsing or a full quota: the garage still works for this visit.
+  }
+}

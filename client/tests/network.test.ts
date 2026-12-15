@@ -1,0 +1,117 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  buildGraph, nearestNode, projectOntoRoute, route, type RoadFeature, type RoadProps,
+} from '../src/data/network.ts';
+import type { LngLat } from '../src/data/geo.ts';
+
+const fixture = (name: string) =>
+  JSON.parse(readFileSync(new URL(`../public/fixtures/${name}`, import.meta.url), 'utf8'));
+
+function way(osm_id: number, coords: LngLat[], props: Partial<RoadProps> = {}): RoadFeature {
+  return {
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates: coords },
+    properties: { osm_id, highway: 'residential', class: 'local', oneway: false, ...props },
+  };
+}
+
+test('the fastest route takes the motorway; the back-roads option takes the slower way', () => {
+  // Direct road: 3 km at 30 km/h, about 6 minutes. Motorway detour: 1.1 km at 60, 2.6 km
+  // at 100 and 1.1 km at 60, under 4 minutes. The back-roads penalty (x4 on freeway time)
+  // makes the motorway detour slower than the direct road, so the direct road wins.
+  const a: LngLat = [144.96, -37.8];
+  const b: LngLat = [144.99, -37.8];
+  const m1: LngLat = [144.96, -37.79];
+  const m2: LngLat = [144.99, -37.79];
+  const features: RoadFeature[] = [
+    way(1, [a, b], { highway: 'residential', class: 'local', maxspeed: '30' }),
+    way(2, [a, m1], { highway: 'primary', class: 'primary', maxspeed: '60' }),
+    way(3, [m1, m2], { highway: 'motorway', class: 'motorway', oneway: true, maxspeed: '100' }),
+    way(4, [m2, b], { highway: 'primary', class: 'primary', maxspeed: '60' }),
+  ];
+  const graph = buildGraph(features);
+  const fastest = route(graph, a, b);
+  const back = route(graph, a, b, { freewayPenalty: 4 });
+  assert.ok(fastest && back);
+  assert.ok(fastest.freewayM > 0, 'the fastest route should use the motorway');
+  assert.equal(back.freewayM, 0, 'the back-roads option should avoid the motorway');
+  assert.ok(back.durationS > fastest.durationS);
+});
+
+test('a oneway road cannot be driven backwards', () => {
+  const start: LngLat = [144.96, -37.8];
+  const end: LngLat = [144.98, -37.8];
+  const graph = buildGraph([
+    way(10, [start, end], { oneway: true, maxspeed: '50' }),
+    way(11, [start, [144.96, -37.79]], { maxspeed: '50' }),
+    way(12, [[144.96, -37.79], [144.98, -37.79], end], { maxspeed: '50' }),
+  ]);
+  const forward = route(graph, start, end);
+  assert.ok(forward);
+  assert.ok(forward.distanceM < 2200, 'forward is the direct oneway');
+  const backward = route(graph, end, start);
+  assert.ok(backward);
+  assert.ok(backward.distanceM > 2200, 'backward has to go around the oneway');
+});
+
+test('a way is added once even when the fixtures overlap', () => {
+  const start: LngLat = [144.96, -37.8];
+  const end: LngLat = [144.97, -37.8];
+  const single = buildGraph([way(20, [start, end])]);
+  const doubled = buildGraph([way(20, [start, end]), way(20, [start, end])]);
+  assert.deepEqual([...doubled.keys].sort(), [...single.keys].sort());
+  const edges = doubled.adjacency.get(nearestNode(doubled, start) as string) ?? [];
+  assert.equal(edges.length, 1);
+});
+
+test('projectOntoRoute gives the distance off the route and the distance along it', () => {
+  const line: LngLat[] = [[144.96, -37.8], [144.97, -37.8], [144.98, -37.8]];
+  const onLine = projectOntoRoute(line, [144.97, -37.8]);
+  assert.ok(onLine);
+  assert.ok(onLine.offRouteM < 1);
+  // Two 0.01 degree steps of longitude at this latitude: about 879 m each, 1.76 km total.
+  assert.ok(Math.abs(onLine.alongM - 879) < 25, `about 879 m along the line, got ${onLine.alongM}`);
+  const off = projectOntoRoute(line, [144.97, -37.801]);
+  assert.ok(off);
+  assert.ok(Math.abs(off.offRouteM - 111) < 15, 'about 111 m off the route');
+});
+
+test('the real fixtures: the CBD and Victoria route to Mildura and Geelong', () => {
+  const mel = fixture('melbourne.geojson').features as RoadFeature[];
+  const hw = fixture('victoria-highways.geojson').features as RoadFeature[];
+  const towns = fixture('victoria-towns.geojson').features as {
+    geometry: { coordinates: LngLat };
+    properties: { name: string };
+  }[];
+  const graph = buildGraph([...mel, ...hw]);
+  const origin: LngLat = [144.969, -37.8165];
+  const town = (name: string) => {
+    const found = towns.find((t) => t.properties.name === name);
+    assert.ok(found, `${name} is in the towns fixture`);
+    return found.geometry.coordinates;
+  };
+
+  const mildura = route(graph, origin, town('Mildura'));
+  assert.ok(mildura, 'Mildura is reachable');
+  assert.ok(mildura.distanceM > 500_000 && mildura.distanceM < 650_000, `the road distance is ${mildura.distanceM}`);
+  assert.ok(mildura.durationS > 4 * 3600, 'the drive is hours, not minutes');
+  assert.ok(mildura.freewayM > 0);
+  assert.ok(mildura.coordinates.length > 50, 'the route follows the road geometry');
+
+  const geelong = route(graph, origin, town('Geelong'));
+  assert.ok(geelong);
+  assert.ok(geelong.distanceM > 60_000 && geelong.distanceM < 95_000);
+  assert.ok(geelong.distanceM < mildura.distanceM);
+
+  // A CBD street is reachable on the CBD fixture alone.
+  const cbd = buildGraph(mel);
+  const swanston = mel.find((f) => f.properties.name === 'Swanston Street');
+  assert.ok(swanston);
+  const mid = swanston.geometry.coordinates[Math.floor(swanston.geometry.coordinates.length / 2)];
+  assert.ok(mid);
+  const short = route(cbd, origin, mid);
+  assert.ok(short);
+  assert.ok(short.distanceM > 200 && short.distanceM < 5000);
+});

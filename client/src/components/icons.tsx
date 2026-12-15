@@ -138,6 +138,25 @@ export const CloseIcon = ({ size = 20, className }: Props) => (
   </svg>
 );
 
+export const CalendarIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </svg>
+);
+
+export const ChevronIcon = ({ dir = 'left', size = 20, className }: Props & { dir?: 'left' | 'right' }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d={dir === 'left' ? 'M14.5 6l-6 6 6 6' : 'M9.5 6l6 6-6 6'} />
+  </svg>
+);
+
+export const MinusIcon = ({ size = 18, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M5 12h14" />
+  </svg>
+);
+
 /** A scenic view: hills and a sun. */
 export const LookoutIcon = ({ size = 20, className }: Props) => (
   <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>

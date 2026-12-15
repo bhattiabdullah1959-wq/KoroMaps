@@ -401,6 +401,24 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   → "Leaves at 14:05…"; `Now` reset and hid the button. Build cache
   `michi-shell-daa7ee4f7335`; contrast, icon and workflow checks pass. Updated screenshot:
   `replica/build/shots/final-pt-leave.png`.
+- **Calendar popup and time spinner (15 Dec 2026).** The picker has two rows of 48 px controls:
+  date field + calendar button ("Pick a date"), and "−" ("15 minutes earlier") + centred time
+  field + "+" ("15 minutes later") + "Now". The calendar is a fixed 352 px popup (Monday-first,
+  49×48 day buttons, "December 2026" heading, previous/next month) placed under the button or
+  above it when the sheet has no room below; it closes on a day press, outside press, or Escape
+  (focus back to the button). Selected day uses `--primary-soft`, today a `--border-input` ring.
+  Spinner steps 15 minutes, clamps at 00:00/23:59 (disabled at the ends), keeps the chosen date.
+  `transit.ts` adds `stepMinutes`, `formatMonthYear`, `shiftMonth`, `calendarCells`; `icons.tsx`
+  adds `CalendarIcon`, `ChevronIcon`, `MinusIcon`. Typed dd/mm/yyyy and HH:MM entry is unchanged.
+  Verified: 71 Node tests pass (steps/clamps, month names, year-end shifts, calendar grids incl.
+  leap February); build cache `michi-shell-53ac2f46b68d`; contrast, icon and workflow checks
+  pass. Browser: December 2026 popup 352×322 px inside the 500×796 viewport with 49×48 days,
+  today 15 and selected 19; picking 19 Dec closed the popup and planned "Leaves at 10:00 on
+  Sat 19 Dec 2026…", arrive 12:33, bus 52; next/previous month gave January 2027 (31 days) and
+  back; Escape and an outside press closed it; 10:00 + 15 → 10:15, then − → 10:00 → 09:45;
+  typed `20/12/2026` `14:30` and `12/20/2026` hint + blur reset still worked; + gave 14:45 on
+  20 Dec; "Now" reset and hid the button. Screenshots: `final-pt-leave.png`,
+  `final-pt-calendar.png`.
 
 ## 5. Final steps, in order
 
@@ -457,10 +475,11 @@ range. Nothing is invented to fill that gap.
   no number. Walking legs are straight-line × 1.2 at 4.8 km/h, not footpath routes. Planning uses
   the chosen date and time (default: the device's current Melbourne time); dates outside the
   window show a note and still plan on that weekday's representative timetable. The date and
-  time fields are plain text in Australian order (`dd/mm/yyyy`, 24-hour `HH:MM`) with no calendar
-  or clock popup; other orders and AM/PM show a hint and are not used. There is no "arrive by"
-  mode or next-day search. Not tested on a real phone; the timetable fixture and the trail
-  fixture together make the precache about 28 MB.
+  time fields are plain text in Australian order (`dd/mm/yyyy`, 24-hour `HH:MM`) with a small
+  calendar popup (previous/next month only) and 15-minute minus/plus buttons; other orders and
+  AM/PM show a hint and are not used. There is no "arrive by" mode or next-day search. Not
+  tested on a real phone; the timetable fixture and the trail fixture together make the
+  precache about 28 MB.
 - Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
   palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
 - Reports are still a placeholder button: nothing is sent. The invite link for a group drive

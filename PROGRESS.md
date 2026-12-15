@@ -4,6 +4,43 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Calendar popup and time spinner in the departure picker (15 Dec 2026, seventh).
+  The picker now has three parts under the date and time fields, all 48 px tall: a date row
+  with the `dd/mm/yyyy` text field and a calendar button ("Pick a date"), and a time row with
+  a minus button ("15 minutes earlier"), the centred `HH:MM` text field, a plus button ("15
+  minutes later"), and "Now" when a later departure is set. The calendar opens a small fixed
+  popup (352 px wide, Monday-first, 49×48 px day buttons, month heading like "December 2026",
+  previous/next month chevrons). It opens under the calendar button, or above it when the
+  sheet leaves no room below; it re-places on scroll/resize, closes on a day press, on a press
+  outside, and on Escape (focus returns to the calendar button). The selected day uses
+  `--primary-soft`, today has a `--border-input` ring, and each day button has the full date
+  as its label ("Sat 19 Dec 2026"). The minus/plus buttons step the departure by 15 minutes,
+  clamp at 00:00 and 23:59 (disabled at the ends), keep the chosen date, and work with a typed
+  date too. Typed entry is unchanged: dd/mm/yyyy and 24-hour HH:MM still replan on commit, and
+  bad input still shows the hint and resets on blur.
+  - Code: `TravelControls.tsx` adds the popup state, placement (`useLayoutEffect`, fixed
+    position), outside-press/Escape handlers and spinner buttons; `transit.ts` adds
+    `stepMinutes`, `formatMonthYear`, `shiftMonth`, `calendarCells`; `icons.tsx` adds
+    `CalendarIcon`, `ChevronIcon`, `MinusIcon`; `app.css` reworks `.leave-picker` into a
+    two-column grid with the calendar styles.
+  - Verified: 71 Node tests pass (helper test now also covers 15-minute steps and clamps,
+    month names, month shifts over year ends, and December 2026 / February 2026 / leap
+    February 2028 / February 2027 calendar grids). Build cache `michi-shell-53ac2f46b68d`
+    (18 files); contrast 46 pairs 0 failing, icon and workflow checks pass. Cloud browser:
+    Torquay at Public transport showed `15/12/2026` and `21:33`; typed time `10:00` still
+    worked; "Pick a date" opened a 352×322 px "December 2026" popup inside the 500×796
+    viewport with 49×48 px day buttons, selected "Tue 15 Dec 2026" and today marked; pressing
+    "Sat 19 Dec 2026" closed the popup and planned "Leaves at 10:00 on Sat 19 Dec 2026…",
+    arrive 12:33, bus 52; "Next month" showed "January 2027" (31 days), "Previous month"
+    went back; Escape closed it and returned focus to "Pick a date"; a press on the map
+    closed it; "+" moved 10:00 → 10:15, "−" moved 10:00 → 09:45; typing `20/12/2026` and
+    `14:30` planned "Leaves at 14:30 on Sun 20 Dec 2026…", `12/20/2026` showed the hint and
+    reset to `20/12/2026` on blur, "+" then gave 14:45 on that date; "Now" reset to
+    `15/12/2026` `21:35` and hid the button. Screenshots: `final-pt-leave.png` and new
+    `final-pt-calendar.png`.
+  - Limits: the calendar cannot jump straight to a month or year (only previous/next month);
+    time steps are 15 minutes only; the popup was checked at 500×796 and 360 px width was not
+    measured, though the popup width is capped at `100vw - 8px`.
 - Australian date and time format in the departure picker (15 Dec 2026, sixth).
   The browser's native date and time inputs always follow the device language, so they showed
   12/19/2026 and 10:00 AM on a US-English browser. `LeavePicker` now uses plain text inputs:
@@ -547,13 +584,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   station and change there (e.g. Flinders Street → Footscray → Geelong) when the timetable makes
   that quicker than boarding at Southern Cross. Some bus routes have no short name in the feed
   (the sheet shows "Bus towards …" without a number).
-- The departure date and time picker uses plain text inputs in Australian order: day/month/year
-  (`dd/mm/yyyy`) and 24-hour time (`HH:MM`). It has no calendar popup or clock spinner, so the
-  slashes and colon must be typed; other orders (US or ISO) and AM/PM times show a hint and are
-  not used. Any date can be chosen; dates outside 9 Dec 2026 – 14 Mar 2027 show the window note
-  and still plan on that weekday's representative timetable (or the Saturday/Sunday one). There
-  is no "arrive by" mode and no next-day search: a chosen late-night time where the day's last
-  service has gone says "No public transport route at this time" and keeps the picker open.
+- The departure date and time picker has plain text inputs in Australian order: day/month/year
+  (`dd/mm/yyyy`) and 24-hour time (`HH:MM`), plus a small calendar popup (previous/next month
+  only; no month or year jump) and 15-minute minus/plus buttons. Other orders (US or ISO) and
+  AM/PM times show a hint and are not used. Any date can be chosen; dates outside 9 Dec 2026 –
+  14 Mar 2027 show the window note and still plan on that weekday's representative timetable (or
+  the Saturday/Sunday one). There is no "arrive by" mode and no next-day search: a chosen
+  late-night time where the day's last service has gone says "No public transport route at this
+  time" and keeps the picker open.
 - Dark mode has its own AA-checked tokens (45 light + 46 dark pairs) and a night map palette;
   looked at in Chromium screenshots only, not on a real phone or in bright sunlight.
 - Fuel prices are a committed snapshot (updated 13 Dec 2026, fetched 14–15 Dec 2026) about 24 h

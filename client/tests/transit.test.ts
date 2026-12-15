@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  formatClock, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes, melbourneTime, melbourneTimeOn,
-  planToRoute, planTransit, toTransitNetwork, ymdToInputDate, type TransitFile, type TransitPlan,
-  type TransitRideLeg, type TransitWalkLeg,
+  calendarCells, formatClock, formatMonthYear, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
+  melbourneTime, melbourneTimeOn, planToRoute, planTransit, shiftMonth, stepMinutes, toTransitNetwork,
+  ymdToInputDate, type TransitFile, type TransitPlan, type TransitRideLeg, type TransitWalkLeg,
 } from '../src/data/transit.ts';
 
 type Pt = [number, number];
@@ -96,6 +96,34 @@ test('departure date and time helpers accept real calendar values only', () => {
   assert.equal(inputTimeToMinutes('09:60'), null);
   assert.equal(inputTimeToMinutes('10:00 AM'), null, 'AM/PM is not accepted');
   assert.equal(inputTimeToMinutes('09:30:00'), null);
+
+  // Time spinner steps in 15-minute moves and stops at the day's ends.
+  assert.equal(stepMinutes(600, 15), 615);
+  assert.equal(stepMinutes(600, -15), 585);
+  assert.equal(stepMinutes(1430, 15), 1439, 'clamped at 23:59');
+  assert.equal(stepMinutes(5, -15), 0, 'clamped at 00:00');
+
+  // Calendar popup helpers: Monday-first grid, month shifts over year ends.
+  assert.equal(formatMonthYear(2026, 12), 'December 2026');
+  assert.equal(formatMonthYear(2027, 1), 'January 2027');
+  assert.deepEqual(shiftMonth(2026, 12, 1), { year: 2027, month: 1 });
+  assert.deepEqual(shiftMonth(2027, 1, -1), { year: 2026, month: 12 });
+  assert.deepEqual(shiftMonth(2026, 6, -6), { year: 2025, month: 12 });
+  const dec = calendarCells(2026, 12);
+  assert.equal(formatYmdWeekday('20261201'), 'Tue 1 Dec 2026');
+  assert.equal(dec.length, 35, '5 weeks, Monday first');
+  assert.equal(dec[0], null, 'Tuesday 1 Dec starts after one blank Monday');
+  assert.equal(dec[1], '20261201');
+  assert.equal(dec[31], '20261231');
+  assert.equal(dec.filter(Boolean).length, 31);
+  const feb26 = calendarCells(2026, 2);
+  assert.equal(feb26.length, 35);
+  assert.deepEqual(feb26.slice(0, 7), [null, null, null, null, null, null, '20260201'], '1 Feb 2026 is a Sunday');
+  assert.equal(calendarCells(2028, 2).filter(Boolean).length, 29, 'leap February');
+  assert.equal(calendarCells(2026, 2).filter(Boolean).length, 28);
+  const feb27 = calendarCells(2027, 2);
+  assert.equal(feb27[0], '20270201', '1 Feb 2027 is a Monday: no leading blanks');
+  assert.equal(feb27.length, 28);
 });
 
 test('a direct ride: walk, wait for the next departure, ride, walk', () => {

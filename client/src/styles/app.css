@@ -683,7 +683,7 @@ body { overflow: hidden; }
 .activity-note { margin: 0; font-size: 13px; line-height: 17px; color: var(--text-muted); }
 
 /* ---------- departure date and time for public transport ---------- */
-.leave-picker { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: start; }
+.leave-picker { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: start; }
 .leave-picker__label { padding-top: 16px; }
 .leave-picker__fields { display: grid; gap: 8px; min-width: 0; }
 .leave-picker__row { display: flex; align-items: center; gap: 8px; min-width: 0; }

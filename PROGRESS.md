@@ -4,6 +4,32 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Pickers review and cut pass (15 Dec 2026, eighth).
+  - `CalendarPopup` is now its own component inside `TravelControls.tsx`; it owns the viewed
+    month, placement and close listeners, so `LeavePicker` only holds the open flag and the two
+    text drafts.
+  - Placement is measured once when the popup opens. A scroll or resize now closes the popup
+    instead of re-measuring it on every scroll/resize event.
+  - `calendarCells` no longer pads blank cells after the last day; the CSS grid ends on the
+    last day and only blanks before the 1st are kept. Trimming the trailing blanks removed the
+    `while` padding loop and the need to check grid lengths.
+  - Removed `stepMinutes` from `transit.ts`; the 15-minute step with 00:00/23:59 limits is one
+    inline expression in `LeavePicker.stepTime`. Removed the extra `setTimeText` call there
+    (the sync effect already updates the field when the committed time changes).
+  - `ChevronIcon` now requires `dir` (no default), and `.leave-picker` no longer sets
+    `position: relative` (nothing is absolutely positioned inside it).
+  - Tests trimmed with the cuts: `stepMinutes` cases removed, calendar grid checks now expect
+    32 cells for December 2026 (1 blank + 31 days), 34 for February 2026 and 28 for February
+    2027, keeping the leap-February and year-end month-shift checks.
+  - Verified: 71 Node tests pass; build cache `michi-shell-f71fed7d33ed`; contrast 46 pairs 0
+    failing, icon and workflow checks pass. Browser (`?v=19`): no page errors; Torquay →
+    Public transport, typed `10:00`, calendar opened 352×322 px with 31 days and 1 blank inside
+    the 500×796 viewport; Next month "January 2027" (31 days), Previous back; picking
+    "Sat 19 Dec 2026" closed the popup and planned "Leaves at 10:00 on Sat 19 Dec 2026…",
+    arrive 12:33, bus 52; `+` → 10:15, `−` → 09:45; at `00:00` earlier is disabled, at `23:59`
+    later is disabled; typed `20/12/2026` `14:30` planned, `12/20/2026` showed the hint and
+    reset on blur; Escape closed and focused "Pick a date"; a press on the map closed it;
+    scrolling the sheet body closed it; "Now" reset to the live clock and hid the button.
 - Calendar popup and time spinner in the departure picker (15 Dec 2026, seventh).
   The picker now has three parts under the date and time fields, all 48 px tall: a date row
   with the `dd/mm/yyyy` text field and a calendar button ("Pick a date"), and a time row with
@@ -40,7 +66,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     `final-pt-calendar.png`.
   - Limits: the calendar cannot jump straight to a month or year (only previous/next month);
     time steps are 15 minutes only; the popup was checked at 500×796 and 360 px width was not
-    measured, though the popup width is capped at `100vw - 8px`.
+    measured, though the popup width is capped at `100vw - 8px`. It closes when the sheet
+    scrolls or the window resizes.
 - Australian date and time format in the departure picker (15 Dec 2026, sixth).
   The browser's native date and time inputs always follow the device language, so they showed
   12/19/2026 and 10:00 AM on a US-English browser. `LeavePicker` now uses plain text inputs:

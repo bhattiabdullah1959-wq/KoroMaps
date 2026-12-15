@@ -145,7 +145,7 @@ export const CalendarIcon = ({ size = 20, className }: Props) => (
   </svg>
 );
 
-export const ChevronIcon = ({ dir = 'left', size = 20, className }: Props & { dir?: 'left' | 'right' }) => (
+export const ChevronIcon = ({ dir, size = 20, className }: Props & { dir: 'left' | 'right' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
     <path d={dir === 'left' ? 'M14.5 6l-6 6 6 6' : 'M9.5 6l6 6-6 6'} />
   </svg>

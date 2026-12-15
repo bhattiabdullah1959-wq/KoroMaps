@@ -419,6 +419,16 @@ primary action or active state, no emoji, controls â‰¥ 48 px, stationary text â‰
   typed `20/12/2026` `14:30` and `12/20/2026` hint + blur reset still worked; + gave 14:45 on
   20 Dec; "Now" reset and hid the button. Screenshots: `final-pt-leave.png`,
   `final-pt-calendar.png`.
+- **Review pass (15 Dec 2026).** `CalendarPopup` is split out of `LeavePicker` and owns its
+  month view, one-time placement and close listeners (outside press, Escape, scroll, resize);
+  scroll/resize close it instead of re-placing it. `calendarCells` returns only leading blanks
+  plus the days (no trailing pad loop); `stepMinutes` is gone, with the clamped 15-minute step
+  inline in `stepTime`; `ChevronIcon` requires `dir`; `.leave-picker` drops its unused
+  `position: relative`; test cases trimmed to match. Verified: 71 Node tests pass, build cache
+  `michi-shell-f71fed7d33ed`, contrast/icon/workflow checks pass, and the browser run (`?v=19`,
+  no page errors) repeated calendar open/pick, month nav, spinner steps and 00:00/23:59
+  disabled ends, typed entry, hint/blur reset, Escape focus, outside press, scroll close and
+  "Now" reset. Typed entry, calendar popup and spinner look the same as the pass above.
 
 ## 5. Final steps, in order
 
@@ -476,10 +486,10 @@ range. Nothing is invented to fill that gap.
   the chosen date and time (default: the device's current Melbourne time); dates outside the
   window show a note and still plan on that weekday's representative timetable. The date and
   time fields are plain text in Australian order (`dd/mm/yyyy`, 24-hour `HH:MM`) with a small
-  calendar popup (previous/next month only) and 15-minute minus/plus buttons; other orders and
-  AM/PM show a hint and are not used. There is no "arrive by" mode or next-day search. Not
-  tested on a real phone; the timetable fixture and the trail fixture together make the
-  precache about 28 MB.
+  calendar popup (previous/next month only; closes when the sheet scrolls or the window
+  resizes) and 15-minute minus/plus buttons; other orders and AM/PM show a hint and are not
+  used. There is no "arrive by" mode or next-day search. Not tested on a real phone; the
+  timetable fixture and the trail fixture together make the precache about 28 MB.
 - Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
   palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
 - Reports are still a placeholder button: nothing is sent. The invite link for a group drive

@@ -228,11 +228,6 @@ export function inputTimeToMinutes(value: string): number | null {
   return h * 60 + min;
 }
 
-/** Minutes after midnight moved by delta, kept inside one day (00:00 to 23:59). */
-export function stepMinutes(minutes: number, delta: number): number {
-  return Math.max(0, Math.min(1439, minutes + delta));
-}
-
 const MONTHS_LONG = [
   'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
 ];
@@ -248,14 +243,13 @@ export function shiftMonth(year: number, month: number, delta: number): { year: 
   return { year: Math.floor(total / 12), month: (total % 12) + 1 };
 }
 
-/** Calendar cells for one month, Monday first: YYYYMMDD for each day, null for padding before the 1st and after the last day. */
+/** Calendar cells for one month, Monday first: blanks before the 1st, then YYYYMMDD for each day. */
 export function calendarCells(year: number, month: number): (string | null)[] {
   const first = new Date(Date.UTC(year, month - 1, 1));
   const lead = (first.getUTCDay() + 6) % 7; // 0 Monday … 6 Sunday
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const cells: (string | null)[] = Array.from({ length: lead }, () => null);
   for (let d = 1; d <= days; d++) cells.push(`${year}${String(month).padStart(2, '0')}${String(d).padStart(2, '0')}`);
-  while (cells.length % 7 !== 0) cells.push(null);
   return cells;
 }
 

@@ -201,26 +201,26 @@ export function formatYmdWeekday(ymd: string): string {
   return `${DAYS[weekday]} ${formatYmd(ymd)}`;
 }
 
-/** An <input type="date"> value (YYYY-MM-DD) as YYYYMMDD; null when malformed or impossible. */
+/** A typed date in day/month/year order (19/12/2026; a one-digit day or month is fine) as YYYYMMDD; null when malformed or impossible. */
 export function inputDateToYmd(value: string): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
   if (!m) return null;
-  const y = Number(m[1]);
+  const d = Number(m[1]);
   const mo = Number(m[2]);
-  const d = Number(m[3]);
+  const y = Number(m[3]);
   const date = new Date(Date.UTC(y, mo - 1, d));
   if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
-  return `${m[1]}${m[2]}${m[3]}`;
+  return `${m[3]}${String(mo).padStart(2, '0')}${String(d).padStart(2, '0')}`;
 }
 
-/** "20261215" as an <input type="date"> value. */
+/** "20261219" as "19/12/2026" (Australian day/month/year order). */
 export function ymdToInputDate(ymd: string): string {
-  return `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
+  return `${ymd.slice(6, 8)}/${ymd.slice(4, 6)}/${ymd.slice(0, 4)}`;
 }
 
-/** An <input type="time"> value (HH:MM) as minutes after midnight; null when malformed. */
+/** A typed 24-hour time (HH:MM, or H:MM; 09:30 to 23:59, 0:00 to 9:59) as minutes after midnight; null when malformed. */
 export function inputTimeToMinutes(value: string): number | null {
-  const m = /^(\d{2}):(\d{2})$/.exec(value);
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
   if (!m) return null;
   const h = Number(m[1]);
   const min = Number(m[2]);

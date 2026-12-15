@@ -75,17 +75,27 @@ test('departure date and time helpers accept real calendar values only', () => {
   assert.equal(thu.weekday, 3);
   assert.equal(formatYmdWeekday('20261215'), 'Tue 15 Dec 2026');
   assert.equal(formatYmdWeekday('20261220'), 'Sun 20 Dec 2026');
-  assert.equal(ymdToInputDate('20261215'), '2026-12-15');
-  assert.equal(inputDateToYmd('2026-12-15'), '20261215');
-  assert.equal(inputDateToYmd('2026-02-30'), null, 'no 30 February');
-  assert.equal(inputDateToYmd('15/12/2026'), null);
+  assert.equal(ymdToInputDate('20261215'), '15/12/2026', 'day/month/year, not US order');
+  assert.equal(ymdToInputDate('20261219'), '19/12/2026');
+  assert.equal(inputDateToYmd('15/12/2026'), '20261215');
+  assert.equal(inputDateToYmd('19/12/2026'), '20261219');
+  assert.equal(inputDateToYmd('5/3/2026'), '20260305', 'one-digit day and month');
+  assert.equal(inputDateToYmd(' 19/12/2026 '), '20261219');
+  assert.equal(inputDateToYmd('2026-12-15'), null, 'US or ISO order is not accepted');
+  assert.equal(inputDateToYmd('12/19/2026'), null, 'month 19 does not exist');
+  assert.equal(inputDateToYmd('29/02/2026'), null, 'no 29 February 2026');
+  assert.equal(inputDateToYmd('29/02/2028'), '20280229', 'leap day');
+  assert.equal(inputDateToYmd('30/02/2026'), null, 'no 30 February');
   assert.equal(inputDateToYmd(''), null);
   assert.equal(inputTimeToMinutes('09:30'), 570);
+  assert.equal(inputTimeToMinutes('9:30'), 570, 'one-digit hour');
   assert.equal(inputTimeToMinutes('00:00'), 0);
+  assert.equal(inputTimeToMinutes('14:30'), 870, '24-hour afternoon time');
   assert.equal(inputTimeToMinutes('23:59'), 1439);
   assert.equal(inputTimeToMinutes('24:00'), null);
   assert.equal(inputTimeToMinutes('09:60'), null);
-  assert.equal(inputTimeToMinutes('9:30'), null);
+  assert.equal(inputTimeToMinutes('10:00 AM'), null, 'AM/PM is not accepted');
+  assert.equal(inputTimeToMinutes('09:30:00'), null);
 });
 
 test('a direct ride: walk, wait for the next departure, ride, walk', () => {

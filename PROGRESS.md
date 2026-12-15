@@ -4,6 +4,31 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Australian date and time format in the departure picker (15 Dec 2026, sixth).
+  The browser's native date and time inputs always follow the device language, so they showed
+  12/19/2026 and 10:00 AM on a US-English browser. `LeavePicker` now uses plain text inputs:
+  date in day/month/year order (`19/12/2026`, placeholder `dd/mm/yyyy`) and 24-hour time
+  (`HH:MM`, placeholder `HH:MM`, `font-variant-numeric: tabular-nums`). Inputs keep local draft
+  text so typing is not overwritten; a valid date or time commits and replans at once, then the
+  text is normalised (one-digit day/month/hour accepted, e.g. `5/3/2026` → `05/03/2026`,
+  `9:30` → `09:30`). US or ISO dates and AM/PM times are rejected: the field gets
+  `aria-invalid`, a hint says "Use day/month/year and 24-hour time, like 19/12/2026 and 14:30.",
+  the old plan stays, and leaving the field restores the last good value. `Now` and new
+  destinations still reset the fields. `transit.ts` helpers changed with it: `inputDateToYmd`
+  reads dd/mm/yyyy (calendar checked, 29/02/2026 rejected, 29/02/2028 accepted),
+  `ymdToInputDate` writes dd/mm/yyyy, `inputTimeToMinutes` reads 24-hour H:MM or HH:MM (00:00 to
+  23:59). CSS adds wider date field, placeholder colour `--text-faint`, invalid border and hint
+  in `--danger`.
+  Verified: 71 Node tests pass (helper test extended to 26 checks); build cache
+  `michi-shell-daa7ee4f7335`; contrast 46 pairs 0 failing, icon and workflow checks pass. In the
+  cloud browser (US-English): Torquay at Public transport showed `15/12/2026` and `20:21`;
+  typing `19/12/2026` and `10:00` gave "Leaves at 10:00 on Sat 19 Dec 2026…", arrive 12:33, and
+  no "AM", "PM" or `12/19/2026` anywhere in the sheet; `12/19/2026` showed the hint, kept the
+  plan and reset to `19/12/2026` on blur; `9:30` normalised to `09:30`, `14:05` planned
+  "Leaves at 14:05 on Sat 19 Dec 2026…"; `Now` reset to `15/12/2026` `20:22` and hid the
+  button. Screenshot `replica/build/shots/final-pt-leave.png` updated.
+  Limits: there is no calendar or clock popup; dates must be typed with slashes and times with a
+  colon.
 - Departure date and time, and a cut pass on the bus change (15 Dec 2026, fifth).
   - **Cut pass.** `ActivityRow` moved out of `DriveSheet` into
     `client/src/components/TravelControls.tsx` and is used by both the plan sheet and the
@@ -522,12 +547,13 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   station and change there (e.g. Flinders Street → Footscray → Geelong) when the timetable makes
   that quicker than boarding at Southern Cross. Some bus routes have no short name in the feed
   (the sheet shows "Bus towards …" without a number).
-- The departure date and time picker uses the device's native date and time inputs, so their
-  display format and picker style follow the device language (24-hour or AM/PM, day/month order).
-  Any date can be chosen; dates outside 9 Dec 2026 – 14 Mar 2027 show the window note and still
-  plan on that weekday's representative timetable (or the Saturday/Sunday one). There is no
-  "arrive by" mode and no next-day search: a chosen late-night time where the day's last service
-  has gone says "No public transport route at this time" and keeps the picker open.
+- The departure date and time picker uses plain text inputs in Australian order: day/month/year
+  (`dd/mm/yyyy`) and 24-hour time (`HH:MM`). It has no calendar popup or clock spinner, so the
+  slashes and colon must be typed; other orders (US or ISO) and AM/PM times show a hint and are
+  not used. Any date can be chosen; dates outside 9 Dec 2026 – 14 Mar 2027 show the window note
+  and still plan on that weekday's representative timetable (or the Saturday/Sunday one). There
+  is no "arrive by" mode and no next-day search: a chosen late-night time where the day's last
+  service has gone says "No public transport route at this time" and keeps the picker open.
 - Dark mode has its own AA-checked tokens (45 light + 46 dark pairs) and a night map palette;
   looked at in Chromium screenshots only, not on a real phone or in bright sunlight.
 - Fuel prices are a committed snapshot (updated 13 Dec 2026, fetched 14–15 Dec 2026) about 24 h

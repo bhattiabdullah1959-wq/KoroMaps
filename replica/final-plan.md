@@ -388,6 +388,19 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   10:30→11:44 Marshall Station, bus 52 12:02→12:29 Letham Lane/Beach Rd, walk 320 m to Torquay,
   with "Now"; 23:30 → error sheet kept the picker; back to 10:00 → plan returned; "Now" reset to
   the live clock and hid the button. Screenshot: `replica/build/shots/final-pt-leave.png`.
+- **Australian format (15 Dec 2026).** Native date/time inputs follow the device language (US
+  browser showed 12/19/2026 and 10:00 AM), so `LeavePicker` uses plain text inputs: date
+  `dd/mm/yyyy` (`19/12/2026`) and 24-hour time `HH:MM` (`14:05`). Draft text is local state; a
+  valid entry commits and replans at once and normalises (`5/3/2026` → `05/03/2026`, `9:30` →
+  `09:30`). US/ISO dates and AM/PM are rejected with `aria-invalid`, a hint ("Use day/month/year
+  and 24-hour time, like 19/12/2026 and 14:30."), and the old plan kept; on blur the last good
+  value returns. `inputDateToYmd`/`ymdToInputDate`/`inputTimeToMinutes` now use the Australian
+  forms (calendar checked). Verified in the US-English browser: `15/12/2026` `20:21` shown live;
+  `19/12/2026` + `10:00` → "Leaves at 10:00 on Sat 19 Dec 2026…", arrive 12:33, no AM/PM or US
+  date in the sheet; `12/19/2026` → hint, plan kept, reset on blur; `9:30` → `09:30`; `14:05`
+  → "Leaves at 14:05…"; `Now` reset and hid the button. Build cache
+  `michi-shell-daa7ee4f7335`; contrast, icon and workflow checks pass. Updated screenshot:
+  `replica/build/shots/final-pt-leave.png`.
 
 ## 5. Final steps, in order
 
@@ -444,9 +457,10 @@ range. Nothing is invented to fill that gap.
   no number. Walking legs are straight-line × 1.2 at 4.8 km/h, not footpath routes. Planning uses
   the chosen date and time (default: the device's current Melbourne time); dates outside the
   window show a note and still plan on that weekday's representative timetable. The date and
-  time inputs are the device's native controls, so their display format follows the device
-  language. There is no "arrive by" mode or next-day search. Not tested on a real phone; the
-  timetable fixture and the trail fixture together make the precache about 28 MB.
+  time fields are plain text in Australian order (`dd/mm/yyyy`, 24-hour `HH:MM`) with no calendar
+  or clock popup; other orders and AM/PM show a hint and are not used. There is no "arrive by"
+  mode or next-day search. Not tested on a real phone; the timetable fixture and the trail
+  fixture together make the precache about 28 MB.
 - Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
   palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
 - Reports are still a placeholder button: nothing is sent. The invite link for a group drive

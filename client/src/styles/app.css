@@ -689,9 +689,14 @@ body { overflow: hidden; }
 .leave-picker__input {
   flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 12px;
   background: var(--surface-2); border: 1px solid var(--border-input); border-radius: var(--r-sm);
-  color: var(--text); font-family: var(--font-sans); font-size: 16px;
+  color: var(--text); font-family: var(--font-sans); font-size: 16px; font-variant-numeric: tabular-nums;
 }
+.leave-picker__input--date { flex-grow: 1.5; }
+.leave-picker__input--time { flex-grow: 0.8; }
+.leave-picker__input::placeholder { color: var(--text-faint); opacity: 1; }
 .leave-picker__input:focus-visible { outline: 2px solid var(--primary); outline-offset: 0; border-color: var(--primary); }
+.leave-picker__input[aria-invalid="true"] { border-color: var(--danger); }
+.leave-picker__hint { flex: 0 0 100%; margin: 0; color: var(--danger); }
 
 /* ---------- public transport itinerary in the drive sheet ---------- */
 .transit-block { gap: 12px; }

@@ -4,6 +4,35 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Melton car route no longer drives past the town and back (15 Dec 2026, tenth).
+  - Cause: the car profile snapped start and end to the single nearest graph node. Melton's
+    town point [144.58284, -37.68357] is 1 km south of the highway fixture, and its nearest
+    node (144.57765, -37.69157, 1000 m) sits on the eastbound M8 carriageway. Driving west
+    from the city, the router had to pass Melton, continue almost to Ballarat, turn at an
+    interchange and come back east: 250.4 km and 2 h 24 min (239 km freeway) for a town 37 km
+    away.
+  - Fix in `client/src/data/network.ts`: `carNodes` takes the nearest nodes within
+    `CAR_CANDIDATE_MARGIN_M` (250 m) of the closest one, so both carriageways of a divided
+    road and the town's junction ramps are weighed. Cars use these candidates at start and
+    end together with the straight approach leg time (the same weighted-candidate search bikes
+    and walks already use, with no distance cap for cars so remote towns still route, and no
+    far off-road shortcut because candidates stay within 250 m of the closest node). Bikes and
+    walks keep their 1 km / 2.5 km caps. The single-nearest car branch and its doc comment are
+    replaced.
+  - Results (city origin, 15 Dec 2026): Melton 44.6 km / 31 min / 41.5 km freeway (was 250.4
+    km / 144 min / 239 km); Melton → city 44.3 km; Sunbury 153.3 → 46.7 km; Kyneton none →
+    92.8 km; Kilmore 85.5 → 84.0 km; Gisborne 60.6 → 59.8 km; Geelong 75.5 → 74.4 km;
+    Bacchus Marsh 59.0 → 58.6 km; Mildura 561.2 → 561.1 km; Torquay 99.2 km; Ocean Grove
+    97.7 km; Melbourne 0.9 km.
+  - Test: the real-fixtures test in `client/tests/network.test.ts` now checks Melton 35–60 km,
+    under 50 min, over 20 km of freeway, and the return trip under 60 km.
+  - Verified: 71 Node tests pass; build cache `michi-shell-a75f1c895e70`; contrast 46 pairs 0
+    failing, icon and workflow checks pass. Browser: Melton by Car shows "44.6 km · about
+    31 min", "Uses 41.5 km of freeway", speed limits 40–110 km/h and a direct M8 line to
+    Melton; "Prefer back roads" gives 45.4 km / about 33 min. Screenshot
+    `replica/build/shots/final-car-melton.png`.
+  - Limit: Ballarat still plans 216.6 km via the north (217.0 km before this change). That is
+    a separate gap in the dev highways fixture between Ballan and Ballarat, not fixed here.
 - Picker at 360 px phone width, light and dark (15 Dec 2026, ninth).
   Checked Torquay → Public transport at 360×740 in both themes. The picker itself fits: no
   horizontal overflow in the sheet body, picker or page; controls are 48 px tall; the date row

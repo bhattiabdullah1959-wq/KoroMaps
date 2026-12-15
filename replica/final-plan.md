@@ -439,6 +439,18 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   now re-places on `view` change, giving top 113 / bottom 483, 6 px above the 489 date row in
   light and dark. Build cache `michi-shell-eefebd0ffe99`; verification screenshots
   `final-pt-360-{light,cal,dark,dark-cal,dark-cal-nov,dark-hint}.png`.
+- **Melton car route (15 Dec 2026).** The car profile used one nearest node at each end. The
+  nearest node to Melton is on the eastbound M8, so the route sailed past the town, went on to
+  Ballarat and came back (250 km, 2 h 24 min). `network.ts` now has `carNodes`: nearest nodes
+  within `CAR_CANDIDATE_MARGIN_M = 250 m` of the closest one, used for car starts and ends with
+  the straight approach leg in the cost. Bikes and walks keep their 1 km / 2.5 km caps. Result:
+  Melton 44.6 km / 31 min (41.5 km freeway), return 44.3 km; Sunbury 153.3 → 46.7 km, Kyneton
+  none → 92.8 km, Kilmore 85.5 → 84.0 km, Geelong 75.5 → 74.4 km, Mildura 561.2 → 561.1 km.
+  Regression assertions added for Melton in `network.test.ts`. Verified: 71 Node tests pass,
+  build cache `michi-shell-a75f1c895e70`, gates pass, browser shows "44.6 km · about 31 min",
+  "Uses 41.5 km of freeway", back-roads option 45.4 km / 33 min. Screenshot
+  `replica/build/shots/final-car-melton.png`. Ballarat is still 216.6 km via the north
+  (separate gap in the dev highways fixture between Ballan and Ballarat).
 
 ## 5. Final steps, in order
 

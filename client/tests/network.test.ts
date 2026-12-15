@@ -130,6 +130,17 @@ test('the real fixtures: the CBD and Victoria route to Mildura and Geelong', () 
   assert.ok(geelong.distanceM > 60_000 && geelong.distanceM < 95_000);
   assert.ok(geelong.distanceM < mildura.distanceM);
 
+  // Melton sits beside the M8. The nearest node to the town is on the opposite carriageway,
+  // so the car route must weigh the nearest nodes on both sides instead of passing the exits,
+  // driving on to Ballarat and coming back (that was 250 km).
+  const melton = route(graph, origin, town('Melton'));
+  assert.ok(melton, 'Melton is reachable by car');
+  assert.ok(melton.distanceM > 35_000 && melton.distanceM < 60_000, `the road distance is ${melton.distanceM}`);
+  assert.ok(melton.durationS < 50 * 60, `the drive takes ${Math.round(melton.durationS / 60)} min`);
+  assert.ok(melton.freewayM > 20_000, 'the drive uses the M8');
+  const meltonBack = route(graph, town('Melton'), origin);
+  assert.ok(meltonBack && meltonBack.distanceM < 60_000, 'the trip back to the city is just as direct');
+
   // A CBD street is reachable on the CBD fixture alone.
   const cbd = buildGraph(mel);
   const swanston = mel.find((f) => f.properties.name === 'Swanston Street');

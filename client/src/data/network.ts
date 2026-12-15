@@ -282,6 +282,12 @@ const NEAREST_GOAL_CANDIDATES = 32;
 /** A ride or walk starts at a node within this distance of the start point, and ends within this distance of the destination. */
 const START_CANDIDATE_MAX_M = 1000;
 const GOAL_CANDIDATE_MAX_M = 2500;
+/**
+ * How much farther than the closest node a car start or end may be. That covers the
+ * opposite carriageway of a divided road or the next corner (about 1 km away at Melton)
+ * without letting a car finish with a straight off-road hop to a far-away road.
+ */
+const CAR_CANDIDATE_MARGIN_M = 250;
 
 /**
  * The closest graph nodes to a point, nearest first, with their true distance
@@ -326,15 +332,27 @@ export function nearestNodes(
 }
 
 /**
+ * The closest nodes to a point for a car start or end: those within CAR_CANDIDATE_MARGIN_M
+ * of the nearest one, so a divided road or town junction offers both directions.
+ */
+function carNodes(graph: Graph, point: LngLat, limit: number): { key: string; metres: number }[] {
+  const near = nearestNodes(graph, point, limit, Infinity);
+  if (near.length === 0) return near;
+  const maxMetres = near[0].metres + CAR_CANDIDATE_MARGIN_M;
+  return near.filter((n) => n.metres <= maxMetres);
+}
+
+/**
  * Route over the graph. With no profile (or profile "car") this is the driving
  * route: fastest by road speed limits, motorways allowed unless `noMotorways`
- * or `freewayPenalty` says otherwise, and the single nearest start and end
- * nodes. The ride and walk profiles leave motorways out and honour the trail
- * flags on each edge; they also weigh every nearby start and end node together
- * with the straight approach leg, so a route can begin on the connected road
- * or trail even when an isolated stub is closer. The last few metres from the
- * graph to the exact point are a straight approach leg, counted in distance
- * and time.
+ * or `freewayPenalty` says otherwise. The ride and walk profiles leave
+ * motorways out and honour the trail flags on each edge. Every profile weighs
+ * all nearby start and end nodes together with the straight approach leg, so a
+ * route can begin on the connected road or trail even when an isolated stub is
+ * closer, and a car heading to a town beside a one-way freeway can take the
+ * carriageway that leads there instead of passing the exits and coming back.
+ * The last few metres from the graph to the exact point are a straight
+ * approach leg, counted in distance and time.
  */
 export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOptions = {}): RouteResult | null {
   const profile: TravelProfile = options.profile ?? 'car';
@@ -357,36 +375,33 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     return true;
   };
 
-  const chooseMany = profile !== 'car' || options.noMotorways === true;
   const best = new Map<string, number>();
   const previous = new Map<string, string>();
   const viaEdge = new Map<string, Edge>();
   const heap = new MinHeap();
   const goalMetres = new Map<string, number>();
-  let singleGoal: string | null = null;
 
-  if (chooseMany) {
-    const starts = nearestNodes(graph, from, NEAREST_START_CANDIDATES, START_CANDIDATE_MAX_M);
-    if (starts.length === 0) return null;
-    for (const s of starts) {
-      const cost = approachCost(s.metres);
-      if (cost < (best.get(s.key) ?? Infinity)) {
-        best.set(s.key, cost);
-        heap.push(cost, s.key);
-      }
+  // Bikes and walks only look within the fixed distance caps. Cars also weigh the nearest
+  // nodes within CAR_CANDIDATE_MARGIN_M of the closest one, even far from the start point:
+  // a town beside a one-way freeway then gets the carriageway that actually leads there
+  // instead of passing every exit and coming back. The straight approach leg is counted.
+  const nearOnly = profile !== 'car';
+  const starts = nearOnly
+    ? nearestNodes(graph, from, NEAREST_START_CANDIDATES, START_CANDIDATE_MAX_M)
+    : carNodes(graph, from, NEAREST_START_CANDIDATES);
+  if (starts.length === 0) return null;
+  for (const s of starts) {
+    const cost = approachCost(s.metres);
+    if (cost < (best.get(s.key) ?? Infinity)) {
+      best.set(s.key, cost);
+      heap.push(cost, s.key);
     }
-    for (const g of nearestNodes(graph, to, NEAREST_GOAL_CANDIDATES, GOAL_CANDIDATE_MAX_M)) goalMetres.set(g.key, g.metres);
-    if (goalMetres.size === 0) return null;
-  } else {
-    const start = nearestNode(graph, from);
-    const goal = nearestNode(graph, to);
-    if (!start || !goal) return null;
-    singleGoal = goal;
-    const sc = graph.coordinates.get(start);
-    const cost = sc ? approachCost(metresBetween(from, sc)) : 0;
-    best.set(start, cost);
-    heap.push(cost, start);
   }
+  const goals = nearOnly
+    ? nearestNodes(graph, to, NEAREST_GOAL_CANDIDATES, GOAL_CANDIDATE_MAX_M)
+    : carNodes(graph, to, NEAREST_GOAL_CANDIDATES);
+  for (const g of goals) goalMetres.set(g.key, g.metres);
+  if (goalMetres.size === 0) return null;
 
   let bestTotal = Infinity;
   let bestGoal: string | null = null;
@@ -396,20 +411,12 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     const [cost, key] = popped;
     if (cost > (best.get(key) ?? Infinity)) continue;
     if (cost >= bestTotal) break;
-    if (singleGoal) {
-      if (key === singleGoal) {
+    const gm = goalMetres.get(key);
+    if (gm !== undefined) {
+      const total = cost + approachCost(gm);
+      if (total < bestTotal) {
+        bestTotal = total;
         bestGoal = key;
-        bestTotal = cost;
-        break;
-      }
-    } else {
-      const gm = goalMetres.get(key);
-      if (gm !== undefined) {
-        const total = cost + approachCost(gm);
-        if (total < bestTotal) {
-          bestTotal = total;
-          bestGoal = key;
-        }
       }
     }
     for (const edge of graph.adjacency.get(key) ?? []) {

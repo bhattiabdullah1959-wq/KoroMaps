@@ -1,6 +1,6 @@
 import { CLASS_LABEL, type Destination } from '../data/streets';
 import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
-import { formatAud, formatCents, formatDistance, formatDuration } from '../data/geo';
+import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
 import { AlertIcon, CarIcon, CloseIcon, UsersIcon } from '../components/icons';
 
@@ -14,6 +14,7 @@ type Props = {
   fuelFailed: boolean;
   priceNote: string | null;
   invited: boolean;
+  offline: boolean;
   stopsAccepted: boolean;
   rootRef?: React.RefObject<HTMLElement | null>;
   onOpenGarage: () => void;
@@ -29,7 +30,7 @@ function kindLine(d: Destination): string {
 
 export function DriveSheet({
   destination, route, avoidBack, onToggleBack, car, fuelPlan, fuelFailed, priceNote,
-  invited, stopsAccepted, rootRef, onOpenGarage, onInvite, onShowStops, onClose,
+  invited, offline, stopsAccepted, rootRef, onOpenGarage, onInvite, onShowStops, onClose,
 }: Props) {
   const fuelName = car ? fuelLabel(car.fuel) : '';
   const buyTotal = fuelPlan ? fuelPlan.stops.reduce((sum, s) => sum + s.costAud, 0) : 0;
@@ -67,6 +68,11 @@ export function DriveSheet({
             ? `Uses ${formatDistance(route.freewayM)} of freeway.`
             : 'No freeways on this route.'}{' '}
           Time is worked out from road speed limits. No live traffic.
+        </p>
+
+        <p className="speed-limits">
+          <span className="t-micro faint">Speed limits on this drive</span>
+          <span className="speed-limits__value">{formatSpeedLimits(route.speedLimits)}</span>
         </p>
 
         <div className="toggle-row">
@@ -201,9 +207,16 @@ export function DriveSheet({
         </div>
       </div>
 
+      {offline && (
+        <p className="sheet__offline t-caption" role="status">
+          Offline drive. It uses the map, fuel prices and speed limits saved on this device.
+          Group drives need the internet.
+        </p>
+      )}
+
       <div className="sheet__foot">
         {needsPrimaryStop && (
-          <button className="btn btn--secondary btn--lg" type="button" onClick={onInvite}>
+          <button className="btn btn--secondary btn--lg" type="button" disabled={offline} onClick={onInvite}>
             <UsersIcon size={18} /> Invite
           </button>
         )}
@@ -212,7 +225,7 @@ export function DriveSheet({
             Plan the fuel stops
           </button>
         ) : (
-          <button className="btn btn--primary btn--lg" type="button" onClick={onInvite}>
+          <button className="btn btn--primary btn--lg" type="button" disabled={offline} onClick={onInvite}>
             <UsersIcon size={18} /> Invite friends to this drive
           </button>
         )}

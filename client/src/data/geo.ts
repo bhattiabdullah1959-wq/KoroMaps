@@ -40,3 +40,9 @@ export function formatCents(cents: number): string {
 export function formatAud(dollars: number): string {
   return `$${dollars.toFixed(2)}`;
 }
+
+/** The speed limits a drive passes through: "50, 60, 80, 100 km/h". */
+export function formatSpeedLimits(limits: { kph: number }[]): string {
+  if (limits.length === 0) return 'Not known';
+  return `${limits.map((l) => l.kph).join(', ')} km/h`;
+}

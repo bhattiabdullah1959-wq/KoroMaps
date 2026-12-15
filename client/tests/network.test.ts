@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   buildGraph, nearestNode, projectOntoRoute, route, type RoadFeature, type RoadProps,
 } from '../src/data/network.ts';
-import type { LngLat } from '../src/data/geo.ts';
+import { formatSpeedLimits, type LngLat } from '../src/data/geo.ts';
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`../public/fixtures/${name}`, import.meta.url), 'utf8'));
@@ -38,6 +38,25 @@ test('the fastest route takes the motorway; the back-roads option takes the slow
   assert.ok(fastest.freewayM > 0, 'the fastest route should use the motorway');
   assert.equal(back.freewayM, 0, 'the back-roads option should avoid the motorway');
   assert.ok(back.durationS > fastest.durationS);
+  assert.deepEqual(fastest.speedLimits.map((l) => l.kph), [60, 100], 'the motorway route runs at 60 and 100');
+  assert.deepEqual(back.speedLimits.map((l) => l.kph), [30], 'the back road runs at 30');
+});
+
+test('a route reports the speed limits it uses, lowest first, with the metres under each', () => {
+  const a: LngLat = [144.96, -37.8];
+  const b: LngLat = [144.96, -37.79];
+  const c: LngLat = [144.99, -37.79];
+  const graph = buildGraph([
+    way(30, [a, b], { maxspeed: '50' }),
+    way(31, [b, c], { highway: 'primary', class: 'primary', maxspeed: '80' }),
+  ]);
+  const r = route(graph, a, c);
+  assert.ok(r);
+  assert.deepEqual(r.speedLimits.map((l) => l.kph), [50, 80]);
+  const total = r.speedLimits.reduce((sum, l) => sum + l.metres, 0);
+  assert.ok(Math.abs(total - r.distanceM) < 30, `every road metre is counted under one limit, got ${total} vs ${r.distanceM}`);
+  assert.equal(formatSpeedLimits(r.speedLimits), '50, 80 km/h');
+  assert.equal(formatSpeedLimits([]), 'Not known');
 });
 
 test('a oneway road cannot be driven backwards', () => {
@@ -99,6 +118,12 @@ test('the real fixtures: the CBD and Victoria route to Mildura and Geelong', () 
   assert.ok(mildura.durationS > 4 * 3600, 'the drive is hours, not minutes');
   assert.ok(mildura.freewayM > 0);
   assert.ok(mildura.coordinates.length > 50, 'the route follows the road geometry');
+  assert.ok(mildura.speedLimits.length >= 5, `Mildura uses ${mildura.speedLimits.length} speed limits`);
+  assert.ok(mildura.speedLimits.some((l) => l.kph >= 100), 'the motorway brings a 100 km/h or higher limit');
+  for (let i = 1; i < mildura.speedLimits.length; i++) {
+    assert.ok(mildura.speedLimits[i].kph > mildura.speedLimits[i - 1].kph, 'lowest first');
+  }
+  assert.ok(mildura.speedLimits.every((l) => l.metres >= 50 && l.kph > 0 && l.kph <= 130));
 
   const geelong = route(graph, origin, town('Geelong'));
   assert.ok(geelong);

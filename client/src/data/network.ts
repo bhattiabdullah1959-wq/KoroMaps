@@ -24,6 +24,8 @@ export type Edge = {
   seconds: number;
   /** motorway or motorway_link — what "Avoid freeways" leaves out. */
   freeway: boolean;
+  /** Posted or class-default speed limit in km/h. */
+  speedKph: number;
 };
 
 export type Graph = {
@@ -42,11 +44,20 @@ export type RouteOptions = {
   freewayPenalty?: number;
 };
 
+export type SpeedLimitUse = {
+  /** Speed limit in km/h. */
+  kph: number;
+  /** Metres of the drive under this limit. */
+  metres: number;
+};
+
 export type RouteResult = {
   coordinates: LngLat[];
   distanceM: number;
   durationS: number;
   freewayM: number;
+  /** Speed limits used by the chosen roads, lowest first. */
+  speedLimits: SpeedLimitUse[];
 };
 
 /** Speeds in km/h when OSM has no usable maxspeed for a road class. */
@@ -68,6 +79,8 @@ const CLASS_SPEEDS: Record<string, number> = {
 };
 
 const APPROACH_SPEED_MPS = 50 / 3.6;
+/** Limits used for less than this (junction links, a few metres) are left out of the drive summary. */
+const MIN_SPEED_LIMIT_M = 50;
 
 function speedMps(props: RoadProps): number {
   const raw = props.maxspeed;
@@ -118,6 +131,7 @@ export function buildGraph(features: RoadFeature[]): Graph {
     if (!coords || coords.length < 2) continue;
     if (props.reversed) coords = [...coords].reverse();
     const speed = speedMps(props);
+    const speedKph = Math.round(speed * 3.6);
     const freeway = String(props.highway ?? props.class ?? '').startsWith('motorway');
     const oneway = props.oneway === true;
 
@@ -131,8 +145,8 @@ export function buildGraph(features: RoadFeature[]): Graph {
       if (!coordinates.has(kb)) coordinates.set(kb, b);
       const metres = metresBetween(a, b);
       const seconds = metres / speed;
-      add(ka, { to: kb, metres, seconds, freeway });
-      if (!oneway) add(kb, { to: ka, metres, seconds, freeway });
+      add(ka, { to: kb, metres, seconds, freeway, speedKph });
+      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph });
     }
   }
 
@@ -261,6 +275,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   let distanceM = 0;
   let durationS = 0;
   let freewayM = 0;
+  const speedMetres = new Map<number, number>();
 
   const first = graph.coordinates.get(start);
   if (first) {
@@ -281,6 +296,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
       distanceM += edge.metres;
       durationS += edge.seconds;
       if (edge.freeway) freewayM += edge.metres;
+      speedMetres.set(edge.speedKph, (speedMetres.get(edge.speedKph) ?? 0) + edge.metres);
     }
   }
   const last = coordinates[coordinates.length - 1];
@@ -292,7 +308,11 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
       durationS += approach / APPROACH_SPEED_MPS;
     }
   }
-  return { coordinates, distanceM, durationS, freewayM };
+  const speedLimits: SpeedLimitUse[] = [...speedMetres.entries()]
+    .filter(([, metres]) => metres >= MIN_SPEED_LIMIT_M)
+    .map(([kph, metres]) => ({ kph, metres }))
+    .sort((a, b) => a.kph - b.kph);
+  return { coordinates, distanceM, durationS, freewayM, speedLimits };
 }
 
 export type RouteProjection = {

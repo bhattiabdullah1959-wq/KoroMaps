@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Map as MLMap } from 'maplibre-gl';
+import { Map as MLMap, setWorkerUrl } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { Feature, FeatureCollection, LineString } from 'geojson';
 import { buildStyle, highwayLayers } from './style';
 import type { LngLat } from '../data/geo';
 import type { RoadFeature } from '../data/network';
+
+if (import.meta.env.PROD) {
+  // MapLibre resolves its parser worker next to its own module. In a built app
+  // that is the bundle's folder, so hand it the worker file Vite copied instead.
+  setWorkerUrl(maplibreWorkerUrl);
+}
 
 export type StreetLabel = { id: number; name: string; x: number; y: number; angle: number };
 export type StopLabel = { id: string; x: number; y: number; index: number };

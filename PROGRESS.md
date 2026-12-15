@@ -4,6 +4,27 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Offline mode for the web client (15 Dec 2026 follow-up): the production build writes a service
+  worker (`client/scripts/build-sw.mjs` + `sw-template.js`, run by `npm run build`) that saves the
+  page, JS, CSS, fonts and all five fixtures (15 files) under a content-hash cache name. Pages are
+  network-first with the saved page as fallback (also on proxy error answers); assets and data are
+  cache-first with `ignoreVary` so `Vary: Origin` from a proxy cannot hide the saved copy.
+  `App.tsx` tracks real network state (online/offline events + a HEAD probe every 20 s and on tab
+  visible, so dead internet behind live Wi-Fi is detected). Offline the app shows a notice, hides
+  Report, disables the Invite buttons with a note above the footer and closes an open invite
+  sheet; search, drive planning, garage, fuel popup and fuel stops keep working from the saved
+  copy. The drive sheet now shows the speed limits the route uses (`speedLimits` on the route
+  result, "Speed limits on this drive: 40, 50, … km/h"). Verified in the built app with the
+  preview server killed: reload boots from cache, the map renders, Mildura plans with its popup
+  and fuel stop, garage search works; after the server returns, an online event restores online
+  state and invites. Fixed on the way: the production build had no MapLibre worker (blank map;
+  now `?url` import + `setWorkerUrl` and the worker is precached). 24 Node tests pass; build,
+  contrast (22 pairs, 0 failing), icon `--check` and workflow check pass.
+  Artifacts: `client/scripts/build-sw.mjs`, `client/scripts/sw-template.js`,
+  `client/src/App.tsx`, `client/src/main.tsx`, `client/src/map/useMap.ts`,
+  `client/src/data/network.ts`, `client/src/data/geo.ts`, `client/src/screens/{DriveSheet,MapScreen}.tsx`,
+  `client/tests/service-worker.test.ts`, `replica/build/shots/final-offline-*.png`,
+  `replica/final-plan.md` §4 "Offline mode".
 - Final pass on the web client (15 Dec 2026), after the user asked for a plan, a comparison with
   current map apps, car-enthusiast features from real posts, and a clean-up: garage of real
   Australian cars (Green Vehicle Guide, 14,246 variants 2004–2026), drive plan built around the
@@ -203,8 +224,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   Valhalla/Photon/PMTiles behind a switch → live Fair Fuel API with an approved Consumer ID →
   web reports (incl. a "road defect" type) → scenic/road-quality/trip-log features → iOS parity
   for garage, fuel stops and invites, then the first real compile on a Mac or tag CI → optional
-  live convoy with explicit consent → offline service worker and real or removed Mic/Home/Work
-  controls → `replica-launch`; `replica-deploy` only when the user asks.
+  live convoy with explicit consent → finish the offline shell (install prompt, saved-copy screen)
+  and real or removed Mic/Home/Work controls → `replica-launch`; `replica-deploy` only when the
+  user asks.
 - Remaining replica stages not yet run: `replica-backend`, `replica-test`, `replica-diff`,
   `replica-entrepreneur`, `replica-brand`. `replica-launch` and `replica-deploy` are skipped so
   far, logged in `replica/skipped.md`.
@@ -246,6 +268,11 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   The Swanston Street route ends at the destination point but loops on the one-way carriageways.
 - Web placeholders unchanged: the voice-search button, Report button and Home/Work chips do
   nothing. Tested only in Chromium at 390 × 844; not on a real phone or other browsers.
+- Web offline only works in a production build (`npm run build`, then `vite preview` or a static
+  host); `npm run dev` does not register the service worker. The first visit needs the internet
+  once to save the files. Offline was tested by stopping the preview server in the cloud browser,
+  not with the OS network disconnected and not on a phone. Group drives and reports do not work
+  offline by design.
 - The pre-2004 rows, duplicate variants, plug-in artefacts (1.8–2.5 L/100 km) and one 701 L/100 km
   row in the raw Green Vehicle Guide feed are filtered out by `scripts/fetch-vehicles.py`;
   tank size is not published and is asked in the garage.
@@ -317,3 +344,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   3–30 L/100 km; tank size entered by the driver (5–400 L).
 - Invite links carry `[1, name, kind, lng, lat, avoidFreeways, klass?]` as base64url JSON in the
   hash; no secrets, no server, no live position, and the link text says so.
+- Offline (15 Dec 2026): the built web app is a saved copy. A service worker precaches the shell,
+  assets, fonts and fixtures; pages are network-first with the cached shell as fallback, assets
+  cache-first. Offline means saved information only: drives, search, garage, fuel stops and the
+  speed-limit summary work; group drives and reports are switched off. Network state comes from
+  browser online/offline events plus a HEAD probe that bypasses the cache.
+- MapLibre's parser worker is loaded through Vite `?url` + `setWorkerUrl` in production builds;
+  without that the built app shows a blank map because the worker is not next to the bundle.

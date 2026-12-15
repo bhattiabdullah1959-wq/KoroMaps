@@ -21,7 +21,7 @@ function straightRoute(km: number) {
   const perDegree = 111_320 * Math.cos((start[1] * Math.PI) / 180);
   const end: LngLat = [start[0] + metres / perDegree, start[1]];
   const coordinates: LngLat[] = [start, end];
-  return { coordinates, distanceM: metresBetween(start, end), durationS: 0, freewayM: 0 };
+  return { coordinates, distanceM: metresBetween(start, end), durationS: 0, freewayM: 0, speedLimits: [] };
 }
 
 function stationOn(routeKm: number, alongKm: number, price: number, fuel: Record<string, number> = { P95: price }): Station {

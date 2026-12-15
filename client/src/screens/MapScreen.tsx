@@ -53,6 +53,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [fuelFailed, setFuelFailed] = useState(false);
   const [highways, setHighways] = useState<RoadFeature[] | null>(null);
 
+  // Offline means: the saved copy only. Drives, garage and fuel stops work; group
+  // drives and reports need the internet.
+  const offline = state === 'offline';
+
   const cbdGraphRef = useRef<Graph | null>(null);
   const fullGraphRef = useRef<Graph | null>(null);
   const highwayFeaturesRef = useRef<RoadFeature[] | null>(null);
@@ -200,6 +204,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => window.removeEventListener('hashchange', applyInvite);
   }, [plan]);
 
+  // An invite sheet cannot be used without the internet; fall back to the drive.
+  useEffect(() => {
+    if (offline && panel === 'invite') setPanel('drive');
+  }, [offline, panel]);
+
   // ---- fuel prices and car catalogue, loaded on first use ---------------
 
   const ensureFuel = useCallback(async (): Promise<FuelFile> => {
@@ -336,7 +345,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     : '';
 
   const priceNote = fuelFile
-    ? `Fuel prices: ${fuelFile.attribution}. Updated ${fuelFile.prices_updated}; about 24 hours behind the pump.`
+    ? `Fuel prices: ${fuelFile.attribution}. Updated ${fuelFile.prices_updated}; about 24 hours behind the pump.${offline ? ' From the copy saved on this device.' : ''}`
     : null;
 
   const sheetOpen = panel !== 'none';
@@ -426,12 +435,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
           </div>
         )}
 
-        {state === 'offline' && (
+        {offline && (
           <div className="notice notice--warn" role="status">
             <HazardIcon className="notice__icon" />
             <div>
               <b>Offline</b>
-              <p>Showing the last downloaded map. Live traffic and reports are unavailable.</p>
+              <p>Using the map saved on this device. Drives and speed limits work. Group drives and reports need the internet.</p>
             </div>
           </div>
         )}
@@ -464,10 +473,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
           fuelFailed={fuelFailed}
           priceNote={priceNote}
           invited={invited}
+          offline={offline}
           stopsAccepted={stopsAccepted}
           rootRef={driveSheetRef}
           onOpenGarage={openGarage}
-          onInvite={() => setPanel('invite')}
+          onInvite={() => { if (!offline) setPanel('invite'); }}
           onShowStops={() => { setAlertOpen(false); setStopsAccepted(true); }}
           onClose={closePlan}
         />
@@ -512,7 +522,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         />
       )}
 
-      {panel === 'invite' && destination && routeResult && (
+      {panel === 'invite' && !offline && destination && routeResult && (
         <InviteSheet
           link={inviteLink}
           destinationName={destination.name}
@@ -543,10 +553,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
           <button className="fab fab--small" type="button" onClick={openGarage} aria-label="Garage">
             <CarIcon />
           </button>
-          <button className="fab" type="button">
-            <HazardIcon />
-            Report
-          </button>
+          {!offline && (
+            <button className="fab" type="button">
+              <HazardIcon />
+              Report
+            </button>
+          )}
         </div>
       </div>
     </main>

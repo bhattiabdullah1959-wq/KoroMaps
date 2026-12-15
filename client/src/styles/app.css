@@ -383,3 +383,13 @@ body { overflow: hidden; }
   word-break: break-all;
 }
 .invite-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* drive speed limits (from the chosen roads' posted or class-default limits) */
+.speed-limits { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px var(--s3); margin: 0; }
+.speed-limits__value {
+  font-family: var(--font-display); font-size: 20px; line-height: 24px; font-weight: 500;
+  color: var(--text); font-variant-numeric: tabular-nums;
+}
+
+/* offline note above the drive sheet footer: always visible, also when the body scrolls */
+.sheet__offline { margin: 0; padding: var(--s2) var(--s4) 0; color: var(--text-muted); }

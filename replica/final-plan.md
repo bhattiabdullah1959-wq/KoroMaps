@@ -8,7 +8,7 @@ new features, what was fixed, and the ordered steps left to ship.
 
 | Part | State |
 | --- | --- |
-| Web client (`client/`) | Map, search over Melbourne streets and 187 Victorian towns, drive plan with distance and time, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links. 22 Node tests pass; `npm run build` passes. |
+| Web client (`client/`) | Map, search over Melbourne streets and 187 Victorian towns, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links. Works fully offline from a saved copy after one online visit (service worker); group drives and reports switch off offline. 24 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
 | Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
 | iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops or invites yet. |
 | Backend | Not started (M0). Nothing leaves the device; there is no server, account, cookie or third-party runtime request. |
@@ -125,6 +125,50 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 16 px, every warning carries an icon and text, every data source named on screen. Contrast gate:
 22 pairs, 0 failing AA. Icon `--check` and workflow check pass.
 
+### Offline mode (follow-up, 15 Dec 2026)
+
+- `npm run build` now runs `scripts/build-sw.mjs`, which reads the built files, hashes them (plus the
+  worker template) into a cache name and writes `dist/sw.js` from `scripts/sw-template.js`. The
+  worker saves the page, JS, CSS, fonts and every fixture (15 files, about 12 MB) on the device.
+  Pages come fresh from the network when it answers with an HTML page; any other answer (dead
+  network, proxy 502 JSON) falls back to the saved page. Assets and data are read from the saved
+  copy first. `ignoreVary` is set because proxies add `Vary: Origin`, which otherwise hid the saved
+  copy from module-script requests. Old caches are deleted on activate.
+- `main.tsx` registers `/sw.js` in production builds only. `App.tsx` now has a real network state:
+  `online` / `offline` browser events plus a HEAD probe to `/favicon.svg` (left to the network by
+  the worker) at start, every 20 s while visible and when the tab becomes visible. That detects a
+  dead internet behind working Wi-Fi, where `navigator.onLine` stays true. `?state=offline` stays
+  as the dev-only screenshot switch.
+- Offline UI and behaviour: top notice "Using the map saved on this device. Drives and speed
+  limits work. Group drives and reports need the internet."; Report button hidden; Invite buttons
+  disabled with an always-visible note above the footer ("Offline drive. It uses the map, fuel
+  prices and speed limits saved on this device. Group drives need the internet."); an open invite
+  sheet falls back to the drive when the network drops; the fuel note says it is the saved copy.
+  Search, route planning, garage, fuel popup, fuel stops and stop markers all keep working from
+  the saved copy. An invite link that is already in the address bar still opens its drive (it is
+  only text in the link).
+- Speed limits: `route()` now carries `speedLimits` (km/h and metres under each limit, lowest
+  first, short links under 50 m left out) and the drive sheet shows "Speed limits on this drive: 40,
+  50, 60, 80, 90, 100, 110 km/h". This is the guidance offline mode keeps; it comes from the same
+  saved map.
+- Verified with the preview server process killed: reload boots from the cache, map draws with
+  street labels and the position dot, no console errors except the probe's failed request; the
+  Mildura drive opened, the fuel popup appeared, APCO Kangaroo Flat showed as stop 1 on the map
+  and in the list, the speed limits row read "40, 50, 60, 80, 90, 100, 110 km/h", Invite was
+  disabled and Report was gone; garage search for "hilux 2024" returned cars from the cache.
+  After restarting the server, an `online` event brought back online state, Report and a working
+  Invite sheet. Screenshots: `replica/build/shots/final-offline-*.png`.
+- Found and fixed while testing offline: (1) a production build had no MapLibre worker, because
+  MapLibre looks for it next to its own module and after bundling that path does not exist, so
+  the built app showed a blank map (dev was fine). `useMap.ts` now imports the worker with Vite's
+  `?url` and calls `setWorkerUrl` in production; the worker is precached with the other assets.
+  (2) The cache miss caused by `Vary: Origin` (see above). (3) Navigation fell back to the saved
+  page only on a network error, not on a proxy error response.
+- Not offline: creating or opening group-drive invites (the sheet is blocked and the buttons are
+  disabled), reports, and anything live. A first-ever visit needs the internet once to save the
+  files. The dev server (`npm run dev`) does not register the worker; try offline with
+  `npm run build && npx vite preview --port 3000` in the built app.
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -136,7 +180,7 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 | 5 | Car-guy features round 2: scenic alternatives (Valhalla costing), road-quality weighting, trip log (opt-in, export GPX/CSV), speed-camera warnings where the data licence allows, EV charging for electric cars | Decisions on which regions and data sources | The deferred items from §3 that need real routing data. |
 | 6 | iOS parity for this pass: Garage, car line and fuel block in the plan sheet, fuel-alert sheet, stop badges on the map, invite link via share sheet | A Mac with Xcode, or a CI runner on a tag, to compile and run `ios/TEST-PROTOCOL.md` | The iOS tree has none of these features yet and has never been compiled. |
 | 7 | Convoy / live drive (optional): short-lived drive session on the backend with live positions and join codes; the static invite link stays the offline fallback | Explicit yes, because it means sharing a live location through a server | "Invite friends" currently shares the route only, never a position. |
-| 8 | Offline shell: service worker caching of app files + fixtures, installable PWA; replace the microphone and Home/Work placeholders with real behaviour or remove them | Nothing | Makes "offline-first" true in the browser and removes the dead controls. |
+| 8 | Finish the offline shell: web app manifest and install prompt, a screen to see and clear the saved copy, saved-area packs once real routing lands; replace the microphone and Home/Work placeholders with real behaviour or remove them | Nothing | The app, map data and fixtures are already saved by the service worker; this makes the saved copy visible to the driver and the app installable. |
 | 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Deliberately skipped so far; logged in `replica/skipped.md`. |
 
 Speed is not car-specific by design: the official list has no top speed or acceleration figures,
@@ -155,6 +199,11 @@ range. Nothing is invented to fill that gap.
 - The Swanston Street route (1.7 km) ends at the destination point but loops past it on the
   one-way carriageways in the fixture; shortest legal path on the supplied OSM geometry.
 - A car's tank size is asked in the garage (5–400 L): the Green Vehicle Guide does not publish it.
+- Web offline works only in a production build (`npm run build`, then `vite preview` or a static
+  host): the service worker is not registered in `npm run dev`, and a first visit needs the
+  internet once. Group drives, reports and anything live are off by design when offline. Tested
+  offline by stopping the preview server in the cloud browser; not tested on a real phone or with
+  the OS network fully disconnected.
 - Web placeholders still present, unchanged from before this pass: voice search button, Report
   button and Home/Work chips do nothing.
 - Tested only in Chromium in the cloud browser at 390 × 844; not on a physical phone, iOS Safari,

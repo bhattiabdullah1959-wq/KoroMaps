@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Map as MLMap, setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { Feature, FeatureCollection, LineString } from 'geojson';
-import { applyMapTheme, buildStyle, highwayLayers, type MapTheme } from './style';
+import { applyMapTheme, buildStyle, highwayLayers, trailLayers, type MapTheme } from './style';
 import type { LngLat } from '../data/geo';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
@@ -233,6 +233,28 @@ export function useMap(
 
   return { labels, stops, friends, groupStops, draftPin, me, destPin, loaded, panned, recentre, mapRef };
 }
+
+/**
+ * Adds the cycleway, path and track layer to a loaded map, under the route.
+ * Called once when the trail fixture has been fetched for a ride or walk.
+ */
+export function showTrails(map: MLMap, lines: TrailLineLike[], theme: MapTheme = 'light') {
+  if (map.getSource('trails')) {
+    const source = map.getSource('trails') as unknown as { setData?: (data: FeatureCollection) => void };
+    source.setData?.({ type: 'FeatureCollection', features: lines as unknown as Feature<LineString>[] });
+    return;
+  }
+  map.addSource('trails', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: lines as unknown as Feature<LineString>[] },
+  });
+  const before = map.getLayer('route-casing') ? 'route-casing' : undefined;
+  for (const layer of trailLayers(theme)) {
+    map.addLayer(layer, before);
+  }
+}
+
+export type TrailLineLike = Feature<LineString, { trail: string; rough: boolean; name?: string }>;
 
 /**
  * Adds the state-wide motorway/trunk layer to a loaded map, under the route.

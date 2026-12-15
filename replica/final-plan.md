@@ -8,9 +8,9 @@ new features, what was fixed, and the ordered steps left to ship.
 
 | Part | State |
 | --- | --- |
-| Web client (`client/`) | Map, search over Melbourne streets and 187 Victorian towns, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and four travel activities (Car, Mountain bike, Road bike, Walk). Works fully offline from a saved copy after one online visit (service worker); groups, accounts and reports switch off offline. 49 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
-| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
-| iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode or activities yet. |
+| Web client (`client/`) | Map, search over Melbourne streets, 187 Victorian towns and 7,066 named trails, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker); groups, accounts and reports switch off offline. 68 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
+| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 315 routes, 5,910 stops, 1,843 patterns, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
+| iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. |
 | Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |
 
 Verified in the cloud browser at 390 × 844 (Chromium):
@@ -47,6 +47,15 @@ Verified in the cloud browser at 390 × 844 (Chromium):
   disabled with a note, because this preview relay has no keys for them.
 - Offline reload with the relay stopped still opens the saved map, shows the Offline notice, keeps
   the chosen theme, and the Account sheet explains that sign-in needs the internet.
+- Trails and public transport (15 Dec 2026, third pass): Mountain bike to Warburton Rail Trail
+  40.0 km, about 2 h 30 min, 12.8 km off-road; Walk to Main Yarra Trail 2.2 km, 27 min, 1.4 km
+  off-road; search shows "Warburton Rail Trail · Cycleway · Victoria" and "Warburton · Town ·
+  Victoria" among the results; trail network lines (green paths, brown rough tracks) are drawn
+  on the map. Public transport to Geelong: about 1 h 46 min, arrive 21:38 — walk 250 m to Town
+  Hall Station 19:52–19:55, Sunbury train 20:03→20:26 Sunshine, "Change at Sunshine Station",
+  Geelong train 20:35→21:27 Geelong Station, walk 850 m; numbered stop pins 1–4 on the map.
+  Offline with the relay stopped: the same mountain bike route and Geelong plan come from the
+  saved trail and timetable files.
 
 Screenshots: `replica/build/shots/final-*.png`.
 
@@ -284,12 +293,55 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   refusal, unconfigured providers and Facebook. Screenshots:
   `replica/build/shots/final-{account,dark,activity,group}-*.png`.
 
+### Outdoor trails and public transport (15 Dec 2026)
+
+- **Trail fixture.** `scripts/fetch-victoria-trails.py` (pyosmium on a Victoria OSM PBF; Overpass
+  is blocked from this VM) writes `victoria-trails.json` (286,719 ways, 7,066 named trails, 10.1
+  MB) and `victoria-trail-heads.json` (1.2 MB): cycleways, paths, footways open to bikes or named,
+  steps, bridleways, pedestrian streets, usable tracks, and primary–tertiary / unclassified /
+  link connector roads. Each way is an encoded polyline (5 decimals) with a kind, flag bits
+  (rough, no bikes, no walkers, one-way, reversed) and a name slot. `client/src/data/trails.ts`
+  decodes it into road features and off-road map lines; named trails ≥ 2 km appear in search as
+  `kind: 'trail'` with a kind label ("Cycleway, Victoria").
+- **Compact graph.** `client/src/data/fastgraph.ts` builds a chain graph in the browser: 403,536
+  junction/end nodes, 484,286 edges with their shapes, CSR typed-array adjacency, grid lookup
+  (1.4 s build, 60–280 ms statewide routes, ~600 MB RSS in Node — versus 3.4 s build, 1–2.8 s
+  routes and ~960 MB for the per-point graph). Same rules as `network.route` for non-car modes:
+  no motorways; mountain bikes skip no-bike footways and riding against one-way streets; road
+  bikes also skip rough tracks and steps; walkers skip barred paths and may go against one-way
+  streets. Off-road edges are weighted 0.7 / 0.85 / 0.8 (mountain bike / road bike / walk) so
+  trails are chosen over a main road up to ~40% longer; reported metres and time are true
+  length, and `offroadM` drives the sheet's "Off-road" stat. Multi-candidate start (12 nodes,
+  1 km) and goal (32 nodes, 2.5 km) keep rides and walks connected to the network.
+- **Public transport.** `scripts/build-pt-fixture.py` builds `victoria-transit.json` (776 KB;
+  315 routes, 5,910 stops, 1,843 patterns) from PTV's official GTFS Schedule (regional train,
+  metro train, tram, regional coach, regional bus), one representative weekday/Saturday/Sunday
+  (15, 19, 20 Dec 2026). `client/src/data/transit.ts` plans at the current Melbourne time:
+  direct ride or one change (same stop or ≤ 200 m walk, 2-minute buffer), walking legs
+  straight-line × 1.2 at 4.8 km/h, walk-only for trips within 2.5 km when no ride is quicker,
+  every stop within 2.5 km up to 400 stops a side. `DriveSheet` shows "about 1 h 46 min · arrive
+  21:38", each leg with times and stops, "Change at …" at the same station, walking / on-board
+  distance and the timetable attribution; `MapScreen` draws the line with numbered stop pins.
+  The fifth activity chip is "Public transport"; invite v3 carries activity `pt` and trail
+  kind `r`.
+- **Bug fixed during verification.** The GTFS builder keyed patterns by stop shape and a coarse
+  timing signature, so groups with the same key overwrote each other and evening trains vanished
+  (the 22:45 Geelong train was missing, and a browser check at 19:49 said no route to Geelong).
+  Patterns are now appended one per group with a 5-minute end-to-end running-time bucket, and
+  trips leaving after midnight are skipped. 1,544 → 1,843 patterns, 601 KB → 776 KB.
+- **Checks.** 68 Node tests pass (19 new: 8 trails/fastgraph, 10 transit, 1 invite trail + pt);
+  `npm run build` succeeds (18 cached files, `michi-shell-e881ce5f79de`); contrast 46 pairs 0
+  failing AA; iOS icon `--check` and workflow check pass. Verified in the cloud browser at
+  390 × 844: MTB/Walk/PT sheets above, trail lines on the map, offline reload with the relay
+  stopped planning both a ride and a train trip. Screenshots:
+  `replica/build/shots/final-{mtb-trail,walk-trail,pt-geelong,offline-pt}.png`.
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
 | --- | --- | --- | --- |
 | 1 | M0 backend: Postgres/PostGIS + FastAPI + Valhalla 3.9.3 + Photon + PMTiles with Docker on a host | A host with Docker (or permission to choose one) | Real search and routing for all of Australia instead of fixtures; the schema and routes already exist in `replica/architecture.md` / `schema.sql`. |
-| 2 | Move the web client onto those services behind a runtime switch; keep the fixtures for tests and the no-backend mode | Nothing | Today only Melbourne streets and Victorian motorways/trunk roads are routable; a town off that network returns "No driving route". |
+| 2 | Move the web client onto those services behind a runtime switch; keep the fixtures for tests and the no-backend mode | Nothing | Driving uses Melbourne CBD streets plus Victorian motorways/trunk roads and towns (a town off that network returns "No driving route"); rides and walks use the statewide OSM trail fixture and public transport uses the saved timetable. |
 | 3 | Official live fuel prices: approved Consumer ID on the server, refresh job, same CC BY 4.0 attribution | Free application for a Service Victoria Fair Fuel Consumer ID, stored as a server secret (`MICHI_FAIR_FUEL_CONSUMER_ID`) | Replaces the once-fetched community copy; removes the 24 h delay beyond the state's own ~24 h. |
 | 4 | Reports on web: reuse the iOS report type list and outbox rules, add "road defect" as a type | Nothing | Closes the dead Report button and answers the r/waze and r/GoogleMaps requests. Needs step 1 to send anything. |
 | 5 | Car-guy features round 2: scenic alternatives (Valhalla costing), road-quality weighting, trip log (opt-in, export GPX/CSV), speed-camera warnings where the data licence allows, EV charging for electric cars | Decisions on which regions and data sources | The deferred items from §3 that need real routing data. |
@@ -297,7 +349,7 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 | 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. |
 | 8 | Finish the offline shell: web app manifest and install prompt, a screen to see and clear the saved copy, saved-area packs once real routing lands; replace the microphone and Home/Work placeholders with real behaviour or remove them | Nothing | The app, map data and fixtures are already saved by the service worker; this makes the saved copy visible to the driver and the app installable. |
 | 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Deliberately skipped so far; logged in `replica/skipped.md`. |
-| 10 | Accounts, trails and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, import real OSM cycleways/trails and footpaths for Mountain bike and Walk, iOS parity for accounts, dark mode and activities | A host, and a decision on which trail regions to import | Accounts store only a name and email today, and rides/walks use roads only because the saved map has no trails. |
+| 10 | Accounts and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, iOS parity for accounts, dark mode, activities, trails and transit; public transport round 2: city/town buses (GTFS folder 4), next-day services, date/time picker, walking legs along real footpaths; refresh trail and timetable fixtures as OSM and the feed change | A host, and a decision on how often to refresh fixtures | Rides and walks now use the statewide OSM trail fixture (no residential streets; 1 km / 2.5 km straight-line approaches), and transit covers trains, trams, regional coaches and regional buses only, for the current service day, with timetable valid to 14 Mar 2027. |
 
 Speed is not car-specific by design: the official list has no top speed or acceleration figures,
 so drive time comes from road speed limits and the car supplies fuel type, consumption, tank and
@@ -320,11 +372,23 @@ range. Nothing is invented to fill that gap.
   provider (no real keys are set on this preview), so the live Google/Facebook consent screens were
   not exercised here. The Account sheet needs the internet; offline it says so and keeps the theme
   control working.
-- Travel activities reuse the saved street/highway map, which has no trails, cycleways or footpaths:
-  Mountain bike, Road bike and Walk follow public roads and leave out motorways. That works on the
-  Melbourne street map (76 of 80 named streets); most towns are reachable only by motorway in the
-  fixture and show a no-route message instead of a fake trail route. Times are stated averages (16 /
-  22 / 5 km/h), not slope- or surface-aware.
+- Trails are a fixture from a 15 Dec 2026 Victoria OSM extract (~290,000 ways, 7,066 named trails,
+  10.1 MB): cycleways, paths, usable footways, steps, bridleways, pedestrian streets, tracks and
+  main connector roads, with no residential streets. Rides and walks start with a straight-line
+  approach of up to 1 km and finish within 2.5 km of a trail node; trail heads are a first or
+  middle point of the named way, not a surveyed car park or gate; unnamed trails are drawn but not
+  searchable; OSM access tags (bicycle/foot/mtb:scale/surface/oneway) decide who may use each
+  way. The compact graph is built on first use in the browser (~1.4 s and ~600 MB in Node; slower
+  and heavier on a phone) and kept in memory. Times are stated averages (16 / 22 / 5 km/h), not
+  slope- or surface-aware.
+- Public transport is an offline timetable snapshot (PTV GTFS Schedule, CC BY 4.0) valid 9 Dec
+  2026 – 14 Mar 2027 with one representative weekday, Saturday and Sunday (15, 19, 20 Dec 2026):
+  trains, trams and regional coaches/buses only — no metropolitan or town buses (GTFS folder 4).
+  No live delays or disruptions, no next-day services (the current service day only; a missed
+  one-a-day coach can mean a long wait or "No public transport route at this time"), at most one
+  change, and trips departing after midnight are left out. Walking legs are straight-line × 1.2 at
+  4.8 km/h, not footpath routes. Planning uses the device's current Melbourne time; dates outside
+  the window show a note. Not tested on a real phone.
 - Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
   palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
 - Reports are still a placeholder button: nothing is sent. The invite link for a group drive
@@ -354,6 +418,13 @@ range. Nothing is invented to fill that gap.
 
 - Roads and towns: © OpenStreetMap contributors, ODbL 1.0. `scripts/fetch-victoria-roads.py`
   (Overpass), `scripts/fetch-fixture-osm.py` (CBD).
+- Trails, cycleways, tracks and footpaths: © OpenStreetMap contributors, ODbL 1.0.
+  `scripts/fetch-victoria-trails.py` reads the Victoria PBF from
+  `download.openstreetmap.fr/extracts/oceania/australia/victoria-latest.osm.pbf` (15 Dec 2026);
+  attribution is shown in the sheet beside the ride/walk note and in the footer.
+- Public transport: Public Transport Victoria / Department of Transport and Planning, GTFS
+  Schedule, CC BY 4.0 (`scripts/build-pt-fixture.py`); attribution, export id, validity window
+  and "No live delays" are shown in the plan sheet.
 - Fuel prices: © State of Victoria accessed via the Victorian Government Service Victoria Platform,
   CC BY 4.0. `scripts/fetch-fuel-prices.py` reads the official Fair Fuel Open Data API when
   `MICHI_FAIR_FUEL_CONSUMER_ID` is set (approved users only) and otherwise the community archive

@@ -24,16 +24,20 @@ const mixed = buildGraph([
 ]);
 const motorwayOnly = buildGraph([way(1, 'motorway', 'motorway', [A, M, D], '100')]);
 
-test('the activity list covers driving, mountain biking, road biking and walking', () => {
-  assert.deepEqual(ACTIVITIES.map((a) => a.id), ['car', 'mtb', 'roadbike', 'walk']);
+test('the activity list covers driving, mountain biking, road biking, walking and public transport', () => {
+  assert.deepEqual(ACTIVITIES.map((a) => a.id), ['car', 'mtb', 'roadbike', 'walk', 'pt']);
   assert.equal(activityProfile('car').avgKph, null);
   assert.equal(activityProfile('car').allowMotorways, true);
   assert.equal(activityProfile('mtb').avgKph, 16);
   assert.equal(activityProfile('mtb').allowMotorways, false);
   assert.equal(activityProfile('roadbike').avgKph, 22);
   assert.equal(activityProfile('walk').avgKph, 5);
+  assert.equal(activityProfile('pt').label, 'Public transport');
+  assert.equal(activityProfile('pt').avgKph, null);
+  assert.equal(activityProfile('pt').usesFuel, false);
   assert.ok(ACTIVITIES.filter((a) => a.id !== 'car').every((a) => !a.allowMotorways && !a.usesFuel));
   assert.equal(isActivity('mtb'), true);
+  assert.equal(isActivity('pt'), true);
   assert.equal(isActivity('scooter'), false);
   assert.equal(activityProfile('nope' as never).id, 'car', 'unknown ids fall back to driving');
 });

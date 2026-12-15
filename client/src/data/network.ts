@@ -10,6 +10,14 @@ export type RoadProps = {
   maxspeed?: string | number | null;
   name?: string;
   ref?: string;
+  /** Rough surface, steps, mountain-bike or alpine scale: road bikes leave these out. */
+  rough?: boolean;
+  /** Bikes are not allowed (footway, steps, bicycle=no, private). */
+  noBike?: boolean;
+  /** Walkers are not allowed (foot=no, private). */
+  noWalk?: boolean;
+  /** Off-road trail, shared path or track: counted in the route's off-road metres. */
+  offroad?: boolean;
 };
 
 export type RoadFeature = {
@@ -26,6 +34,16 @@ export type Edge = {
   freeway: boolean;
   /** Posted or class-default speed limit in km/h. */
   speedKph: number;
+  /** This edge goes against a one-way street (only built with { twoWay: true }). */
+  against?: boolean;
+  /** Rough surface: road bikes skip it. */
+  rough?: boolean;
+  /** No bikes allowed. */
+  noBike?: boolean;
+  /** No walkers allowed. */
+  noWalk?: boolean;
+  /** Off-road trail, shared path or track. */
+  offroad?: boolean;
 };
 
 export type Graph = {
@@ -33,6 +51,8 @@ export type Graph = {
   coordinates: Map<string, LngLat>;
   keys: string[];
 };
+
+export type TravelProfile = 'car' | 'mtb' | 'roadbike' | 'walk';
 
 export type RouteOptions = {
   /**
@@ -50,6 +70,14 @@ export type RouteOptions = {
    * shortest distance, sets the time from that pace and reports no speed limits.
    */
   fixedSpeedKph?: number;
+  /**
+   * Who is travelling. Cars keep motorways and one-way streets. Mountain bikes
+   * skip motorways, footways and one-way streets against the flow. Road bikes
+   * also skip rough tracks and rough trails. Walkers skip motorways and barred
+   * paths, and may walk either way along a one-way street. Rides and walks also
+   * consider every nearby start and end node instead of only the nearest.
+   */
+  profile?: TravelProfile;
 };
 
 export type SpeedLimitUse = {
@@ -64,6 +92,8 @@ export type RouteResult = {
   distanceM: number;
   durationS: number;
   freewayM: number;
+  /** Metres ridden or walked on off-road trails, shared paths and tracks. */
+  offroadM: number;
   /** Speed limits used by the chosen roads, lowest first. */
   speedLimits: SpeedLimitUse[];
 };
@@ -111,11 +141,16 @@ export function nodeKey(lng: number, lat: number): string {
 }
 
 /**
- * Builds one driving graph from road ways. Ways with the same `osm_id` are added
+ * Builds one routing graph from road ways. Ways with the same `osm_id` are added
  * once, so a merged list of the CBD fixture and the state highways fixture does
  * not double the shared motorways.
+ *
+ * With `twoWay: true`, a one-way way also gets an edge in the other direction
+ * marked `against: true`. The route function then decides who may use it: walkers
+ * may, cars and bikes may not. Without the option (the default) a one-way way is
+ * one edge, as before.
  */
-export function buildGraph(features: RoadFeature[]): Graph {
+export function buildGraph(features: RoadFeature[], options: { twoWay?: boolean } = {}): Graph {
   const adjacency = new Map<string, Edge[]>();
   const coordinates = new Map<string, LngLat>();
   const seen = new Set<string>();
@@ -142,6 +177,12 @@ export function buildGraph(features: RoadFeature[]): Graph {
     const speedKph = Math.round(speed * 3.6);
     const freeway = String(props.highway ?? props.class ?? '').startsWith('motorway');
     const oneway = props.oneway === true;
+    const flags = {
+      ...(props.rough === true ? { rough: true } : {}),
+      ...(props.noBike === true ? { noBike: true } : {}),
+      ...(props.noWalk === true ? { noWalk: true } : {}),
+      ...(props.offroad === true ? { offroad: true } : {}),
+    };
 
     for (let i = 0; i < coords.length - 1; i++) {
       const a = coords[i];
@@ -153,8 +194,9 @@ export function buildGraph(features: RoadFeature[]): Graph {
       if (!coordinates.has(kb)) coordinates.set(kb, b);
       const metres = metresBetween(a, b);
       const seconds = metres / speed;
-      add(ka, { to: kb, metres, seconds, freeway, speedKph });
-      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph });
+      add(ka, { to: kb, metres, seconds, freeway, speedKph, ...flags });
+      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, ...flags });
+      else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, against: true, ...flags });
     }
   }
 
@@ -234,33 +276,144 @@ class MinHeap {
   }
 }
 
+/** Up to this many nearby start and end nodes are tried for a ride or walk. */
+const NEAREST_START_CANDIDATES = 12;
+const NEAREST_GOAL_CANDIDATES = 32;
+/** A ride or walk starts at a node within this distance of the start point, and ends within this distance of the destination. */
+const START_CANDIDATE_MAX_M = 1000;
+const GOAL_CANDIDATE_MAX_M = 2500;
+
 /**
- * Driving route over the graph. The dev network is the CBD streets plus
- * Victoria's motorways and trunk roads, so the last few metres to a town centre
- * are a straight approach leg, counted in the distance and the time.
+ * The closest graph nodes to a point, nearest first, with their true distance
+ * in metres. Linear over all nodes once; used by rides and walks, which try
+ * several start and end nodes so a short isolated path stub near the start or
+ * destination cannot block the route.
+ */
+export function nearestNodes(
+  graph: Graph,
+  point: LngLat,
+  limit: number,
+  maxMetres = Infinity,
+): { key: string; metres: number }[] {
+  const cos = Math.cos((point[1] * Math.PI) / 180);
+  // Cheap degree window first, so far-away nodes never enter the list.
+  const maxDeg = Number.isFinite(maxMetres) ? maxMetres / 110_000 : Infinity;
+  const best: { key: string; d: number }[] = [];
+  for (const key of graph.keys) {
+    const c = graph.coordinates.get(key);
+    if (!c) continue;
+    const dx = (c[0] - point[0]) * cos;
+    const dy = c[1] - point[1];
+    if (dx > maxDeg || -dx > maxDeg || dy > maxDeg || -dy > maxDeg) continue;
+    const d = dx * dx + dy * dy;
+    if (best.length === limit && d >= best[best.length - 1].d) continue;
+    best.push({ key, d });
+    let i = best.length - 1;
+    while (i > 0 && best[i].d < best[i - 1].d) {
+      const t = best[i];
+      best[i] = best[i - 1];
+      best[i - 1] = t;
+      i--;
+    }
+    if (best.length > limit) best.pop();
+  }
+  const out: { key: string; metres: number }[] = [];
+  for (const b of best) {
+    const metres = metresBetween(point, graph.coordinates.get(b.key) as LngLat);
+    if (metres <= maxMetres) out.push({ key: b.key, metres });
+  }
+  return out;
+}
+
+/**
+ * Route over the graph. With no profile (or profile "car") this is the driving
+ * route: fastest by road speed limits, motorways allowed unless `noMotorways`
+ * or `freewayPenalty` says otherwise, and the single nearest start and end
+ * nodes. The ride and walk profiles leave motorways out and honour the trail
+ * flags on each edge; they also weigh every nearby start and end node together
+ * with the straight approach leg, so a route can begin on the connected road
+ * or trail even when an isolated stub is closer. The last few metres from the
+ * graph to the exact point are a straight approach leg, counted in distance
+ * and time.
  */
 export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOptions = {}): RouteResult | null {
-  const start = nearestNode(graph, from);
-  const goal = nearestNode(graph, to);
-  if (!start || !goal) return null;
+  const profile: TravelProfile = options.profile ?? 'car';
   const fixedMps = options.fixedSpeedKph && options.fixedSpeedKph > 0 ? options.fixedSpeedKph / 3.6 : null;
-  const noMotorways = options.noMotorways === true;
+  const noMotorways = options.noMotorways === true || profile !== 'car';
+  const penalty = options.freewayPenalty ?? 1;
+  const approachSpeed = fixedMps ?? APPROACH_SPEED_MPS;
+  const approachCost = (metres: number) => (fixedMps ? metres : metres / APPROACH_SPEED_MPS);
 
-  const best = new Map<string, number>([[start, 0]]);
+  const edgeAllowed = (edge: Edge): boolean => {
+    if (noMotorways && edge.freeway) return false;
+    if (profile === 'mtb' || profile === 'roadbike') {
+      if (edge.noBike || edge.against) return false;
+      if (profile === 'roadbike' && edge.rough) return false;
+    } else if (profile === 'walk') {
+      if (edge.noWalk) return false;
+    } else if (edge.against) {
+      return false;
+    }
+    return true;
+  };
+
+  const chooseMany = profile !== 'car' || options.noMotorways === true;
+  const best = new Map<string, number>();
   const previous = new Map<string, string>();
   const viaEdge = new Map<string, Edge>();
   const heap = new MinHeap();
-  heap.push(0, start);
+  const goalMetres = new Map<string, number>();
+  let singleGoal: string | null = null;
 
+  if (chooseMany) {
+    const starts = nearestNodes(graph, from, NEAREST_START_CANDIDATES, START_CANDIDATE_MAX_M);
+    if (starts.length === 0) return null;
+    for (const s of starts) {
+      const cost = approachCost(s.metres);
+      if (cost < (best.get(s.key) ?? Infinity)) {
+        best.set(s.key, cost);
+        heap.push(cost, s.key);
+      }
+    }
+    for (const g of nearestNodes(graph, to, NEAREST_GOAL_CANDIDATES, GOAL_CANDIDATE_MAX_M)) goalMetres.set(g.key, g.metres);
+    if (goalMetres.size === 0) return null;
+  } else {
+    const start = nearestNode(graph, from);
+    const goal = nearestNode(graph, to);
+    if (!start || !goal) return null;
+    singleGoal = goal;
+    const sc = graph.coordinates.get(start);
+    const cost = sc ? approachCost(metresBetween(from, sc)) : 0;
+    best.set(start, cost);
+    heap.push(cost, start);
+  }
+
+  let bestTotal = Infinity;
+  let bestGoal: string | null = null;
   while (heap.size > 0) {
     const popped = heap.pop();
     if (!popped) break;
     const [cost, key] = popped;
     if (cost > (best.get(key) ?? Infinity)) continue;
-    if (key === goal) break;
-    const penalty = options.freewayPenalty ?? 1;
+    if (cost >= bestTotal) break;
+    if (singleGoal) {
+      if (key === singleGoal) {
+        bestGoal = key;
+        bestTotal = cost;
+        break;
+      }
+    } else {
+      const gm = goalMetres.get(key);
+      if (gm !== undefined) {
+        const total = cost + approachCost(gm);
+        if (total < bestTotal) {
+          bestTotal = total;
+          bestGoal = key;
+        }
+      }
+    }
     for (const edge of graph.adjacency.get(key) ?? []) {
-      if (noMotorways && edge.freeway) continue;
+      if (!edgeAllowed(edge)) continue;
       // A fixed-pace trip minimises distance, because time is distance over that pace.
       const weight = fixedMps ? edge.metres : edge.freeway ? edge.seconds * penalty : edge.seconds;
       const next = cost + weight;
@@ -273,13 +426,10 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     }
   }
 
-  if (goal !== start && !previous.has(goal)) return null;
-
-  const keys: string[] = [goal];
-  while (keys[keys.length - 1] !== start) {
-    const prev = previous.get(keys[keys.length - 1]);
-    if (!prev) return null;
-    keys.push(prev);
+  if (!bestGoal) return null;
+  const keys: string[] = [bestGoal];
+  while (previous.has(keys[keys.length - 1])) {
+    keys.push(previous.get(keys[keys.length - 1]) as string);
   }
   keys.reverse();
 
@@ -287,10 +437,10 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   let distanceM = 0;
   let durationS = 0;
   let freewayM = 0;
+  let offroadM = 0;
   const speedMetres = new Map<number, number>();
-  const approachSpeed = fixedMps ?? APPROACH_SPEED_MPS;
 
-  const first = graph.coordinates.get(start);
+  const first = graph.coordinates.get(keys[0]);
   if (first) {
     coordinates.push(first);
     const approach = metresBetween(from, first);
@@ -309,6 +459,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
       distanceM += edge.metres;
       if (!fixedMps) durationS += edge.seconds;
       if (edge.freeway) freewayM += edge.metres;
+      if (edge.offroad) offroadM += edge.metres;
       if (!fixedMps) speedMetres.set(edge.speedKph, (speedMetres.get(edge.speedKph) ?? 0) + edge.metres);
     }
   }
@@ -329,7 +480,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
         .filter(([, metres]) => metres >= MIN_SPEED_LIMIT_M)
         .map(([kph, metres]) => ({ kph, metres }))
         .sort((a, b) => a.kph - b.kph);
-  return { coordinates, distanceM, durationS, freewayM, speedLimits };
+  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits };
 }
 
 export type RouteProjection = {

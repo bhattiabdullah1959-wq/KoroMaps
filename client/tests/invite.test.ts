@@ -88,3 +88,13 @@ test('a link carries the travel activity, and older links still open', () => {
   assert.equal(decodeInvite(b64([3, 'X', 't', 144, -37, 0, '', ''])), null, 'wrong length');
   assert.equal(decodeInvite(b64([4, 'X', 't', 144, -37, 0, '', '', ''])), null, 'unknown version');
 });
+
+test('a trail destination and public transport survive the round trip', () => {
+  const trail: DriveInvite = {
+    name: 'Main Yarra Trail', kind: 'trail', lng: 145.02, lat: -37.82, avoidFreeways: false, klass: 'cycleway', activity: 'pt',
+  };
+  const back = decodeInvite(encodeInvite(trail));
+  assert.deepEqual(back, trail);
+  // 'r' is the trail kind letter; an unknown letter is still refused.
+  assert.equal(decodeInvite(encodeInvite({ ...trail, kind: 'street' }))?.kind, 'street');
+});

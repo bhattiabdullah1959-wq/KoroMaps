@@ -1,17 +1,20 @@
-import { CLASS_LABEL, type Destination } from '../data/streets';
+import { CLASS_LABEL, TRAIL_KIND_LABEL, type Destination } from '../data/streets';
 import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
 import type { StopType } from '../data/group';
 import { ACTIVITIES, activityProfile, type Activity } from '../data/activity';
-import { ActivityGlyph, AlertIcon, CarIcon, CloseIcon, DestPinIcon, StopGlyph, UsersIcon } from '../components/icons';
+import { formatClock, TRANSIT_MODE_LABEL, type TransitPlan, type TransitRideLeg } from '../data/transit';
+import { ActivityGlyph, AlertIcon, CarIcon, CloseIcon, DestPinIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
 
 type Props = {
   destination: Destination;
   route: RouteResult;
-  /** How you travel: car, mountain bike, road bike or walk. */
+  /** How you travel: car, mountain bike, road bike, walk or public transport. */
   activity: Activity;
   onChangeActivity: (activity: Activity) => void;
+  /** Itinerary for public transport (legs, times, saved-timetable notes). */
+  transit?: TransitPlan | null;
   avoidBack: boolean;
   onToggleBack: () => void;
   car: Car | null;
@@ -33,16 +36,27 @@ type Props = {
 };
 
 function kindLine(d: Destination): string {
+  if (d.kind === 'trail') return `${TRAIL_KIND_LABEL[d.klass] ?? 'Trail'}, Victoria`;
   if (d.kind === 'town') return `${d.klass === 'city' ? 'City' : 'Town'}, Victoria`;
   return `${CLASS_LABEL[d.klass] ?? 'Road'}, Melbourne`;
 }
 
+/** "Train Geelong towards Waurn Ponds" or "Tram 96 towards St Kilda Beach". */
+function rideTitle(leg: TransitRideLeg): string {
+  const mode = TRANSIT_MODE_LABEL[leg.mode];
+  const line = leg.route.short && leg.route.short.toLowerCase() !== leg.mode ? leg.route.short : '';
+  const towards = leg.towards && leg.towards !== leg.alight.name ? leg.towards : '';
+  return `${mode} ${line}${towards ? ` towards ${towards}` : ''}`.replace(/\s+/g, ' ').trim();
+}
+
 export function DriveSheet({
-  destination, route, activity, onChangeActivity, avoidBack, onToggleBack, car, fuelPlan, fuelFailed, priceNote,
+  destination, route, activity, onChangeActivity, transit, avoidBack, onToggleBack, car, fuelPlan, fuelFailed, priceNote,
   invited, offline, stopsAccepted, rootRef, groupStops, groupCount, onOpenGroup, onOpenGarage, onInvite, onShowStops, onClose,
 }: Props) {
   const profile = activityProfile(activity);
   const isCar = profile.id === 'car';
+  const isPt = profile.id === 'pt';
+  const plan = isPt ? transit ?? null : null;
   const fuelName = car ? fuelLabel(car.fuel) : '';
   const buyTotal = fuelPlan ? fuelPlan.stops.reduce((sum, s) => sum + s.costAud, 0) : 0;
   const stopPlanReady = Boolean(fuelPlan && fuelPlan.needsStop && !fuelPlan.failure && fuelPlan.stops.length > 0);
@@ -100,8 +114,17 @@ export function DriveSheet({
         </div>
 
         <div className="drive-summary">
-          <span className="drive-summary__num">{formatDistance(route.distanceM)}</span>
-          <span className="drive-summary__time">{formatDuration(route.durationS)}</span>
+          {plan ? (
+            <>
+              <span className="drive-summary__num">{formatDuration(route.durationS)}</span>
+              <span className="drive-summary__time">arrive {formatClock(plan.arriveMin)}</span>
+            </>
+          ) : (
+            <>
+              <span className="drive-summary__num">{formatDistance(route.distanceM)}</span>
+              <span className="drive-summary__time">{formatDuration(route.durationS)}</span>
+            </>
+          )}
         </div>
         {isCar ? (
           <p className="t-caption">
@@ -109,6 +132,14 @@ export function DriveSheet({
               ? `Uses ${formatDistance(route.freewayM)} of freeway.`
               : 'No freeways on this route.'}{' '}
             Time is worked out from road speed limits. No live traffic.
+          </p>
+        ) : plan ? (
+          <p className="t-caption">
+            {plan.walkOnly
+              ? 'Walking is quicker than waiting for a train, tram or coach for this short trip. About ' +
+                `${Math.max(1, Math.round(route.durationS / 60))} min at 4.8 km/h; a straight-line estimate, not a footpath route.`
+              : `Leaves now at ${formatClock(plan.startMin)}. Times are from the saved ${plan.dayLabel} timetable. ` +
+                'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes. No live delays.'}
           </p>
         ) : (
           <p className="t-caption">{profile.note}</p>
@@ -138,7 +169,7 @@ export function DriveSheet({
           </div>
         )}
 
-        {!isCar && (
+        {!isCar && !plan && (
           <div className="fuel-block">
             <span className="t-micro faint">{profile.label}</span>
             <dl className="fuel-stats">
@@ -147,17 +178,71 @@ export function DriveSheet({
                 <dd>{profile.avgKph} km/h</dd>
               </div>
               <div>
-                <dt>Motorways</dt>
-                <dd>Left out</dd>
+                <dt>Off-road</dt>
+                <dd>{formatDistance(route.offroadM)}</dd>
               </div>
             </dl>
             <p className="t-caption">
-              {profile.id === 'mtb'
-                ? 'No dirt trails in the saved map yet: this ride follows public roads.'
-                : profile.id === 'walk'
-                  ? 'The saved map has no footpaths yet: this walk follows public roads.'
-                  : 'This ride follows public roads.'}
+              Motorways are left out.
+              {profile.id === 'roadbike'
+                ? ' Rough tracks, steps and rough trails are left out too.'
+                : ' Cycleways, paths, shared footpaths and tracks come from OpenStreetMap.'}
             </p>
+          </div>
+        )}
+
+        {plan && (
+          <div className="fuel-block transit-block">
+            <span className="t-micro faint">Public transport plan</span>
+            <ol className="itinerary">
+              {plan.legs.map((leg, i) =>
+                leg.kind === 'walk' ? (
+                  <li key={`walk-${i}`} className="itinerary__leg">
+                    <span className="itinerary__icon"><WalkIcon size={18} /></span>
+                    <div className="itinerary__main">
+                      <span className="itinerary__title">
+                        {leg.fromName === leg.toName ? `Change at ${leg.toName}` : `Walk ${formatDistance(leg.metres)} to ${leg.toName}`}
+                      </span>
+                      <span className="itinerary__sub">
+                        {leg.fromName === leg.toName
+                          ? `At ${formatClock(leg.startMin)} · about ${Math.max(1, Math.round(leg.minutes))} min`
+                          : `${formatClock(leg.startMin)}–${formatClock(leg.endMin)} · about ${Math.max(1, Math.round(leg.minutes))} min`}
+                      </span>
+                    </div>
+                  </li>
+                ) : (
+                  <li key={`ride-${i}`} className="itinerary__leg">
+                    <span className="itinerary__icon itinerary__icon--ride"><TransitIcon size={18} /></span>
+                    <div className="itinerary__main">
+                      <span className="itinerary__title">{rideTitle(leg)}</span>
+                      <span className="itinerary__sub">
+                        Board {formatClock(leg.departMin)} at {leg.board.name} · get off {formatClock(leg.arriveMin)} at {leg.alight.name}
+                      </span>
+                      <span className="itinerary__sub">
+                        {leg.stops} {leg.stops === 1 ? 'stop' : 'stops'} · {Math.max(1, Math.round(leg.arriveMin - leg.departMin))} min · {formatDistance(leg.metres)}
+                      </span>
+                    </div>
+                  </li>
+                ),
+              )}
+            </ol>
+            <dl className="fuel-stats">
+              <div>
+                <dt>Walking</dt>
+                <dd>{formatDistance(plan.walkM)}</dd>
+              </div>
+              <div>
+                <dt>On board</dt>
+                <dd>{formatDistance(plan.rideM)}</dd>
+              </div>
+            </dl>
+            {plan.dateNote && !plan.walkOnly && <p className="t-caption">{plan.dateNote}</p>}
+            {!plan.walkOnly && (
+              <p className="t-caption">
+                Timetable: Public Transport Victoria / Department of Transport and Planning, GTFS Schedule (CC BY 4.0).
+                No live delays.
+              </p>
+            )}
           </div>
         )}
 
@@ -301,7 +386,7 @@ export function DriveSheet({
 
       {offline && (
         <p className="sheet__offline t-caption" role="status">
-          Offline drive. It uses the map, fuel prices and speed limits saved on this device.
+          Offline. It uses the map, trails, saved timetable, fuel prices and speed limits on this device.
           Group drives need the internet.
         </p>
       )}

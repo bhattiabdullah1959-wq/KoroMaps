@@ -24,6 +24,9 @@ export type MapPalette = {
   route: string;
   routeCasing: string;
   accent: string;
+  /** Off-road cycleways, paths and footpaths; tracks (unpaved) get their own duller tone. */
+  trail: string;
+  track: string;
 };
 
 export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
@@ -49,6 +52,8 @@ export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
     route: '#1565D8',
     routeCasing: '#0E4FB5',
     accent: '#FFC22E',
+    trail: '#2E8B57',
+    track: '#8A6A3B',
   },
   dark: {
     ground: '#0E141B',
@@ -71,8 +76,12 @@ export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
     route: '#5AA2FF',
     routeCasing: '#194A94',
     accent: '#FFC22E',
+    trail: '#4FAE7B',
+    track: '#A88B5E',
   },
 };
+
+const TRAIL_OFFROAD = ['cycleway', 'path', 'footway', 'steps', 'bridleway', 'pedestrian'];
 
 /** The daylight palette, kept for callers that only need the default colours. */
 export const MAP_COLOURS = MAP_PALETTES.light;
@@ -175,6 +184,8 @@ const LAYER_PAINTS: { id: string; prop: 'background-color' | 'line-color'; colou
   { id: 'highway-primary', prop: 'line-color', colour: (p) => p.road.primary },
   { id: 'highway-motorway-casing', prop: 'line-color', colour: (p) => p.casing.motorway },
   { id: 'highway-motorway', prop: 'line-color', colour: (p) => p.road.motorway },
+  { id: 'trail-track', prop: 'line-color', colour: (p) => p.track },
+  { id: 'trail-offroad', prop: 'line-color', colour: (p) => p.trail },
 ];
 
 /** Repaints every map layer in place for the chosen theme (light or dark). */
@@ -243,6 +254,41 @@ export function highwayLayers(theme: MapTheme = 'light'): NonNullable<StyleSpeci
       paint: {
         'line-color': colours.road.motorway,
         'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.2, 12, 4.6, 15, 6.8] as never,
+      },
+    },
+  ];
+}
+
+/**
+ * Trail and path layer: cycleways, paths, shared footways, steps, bridleways and
+ * tracks from the OpenStreetMap active-travel fixture. Shown from zoom 9 inward,
+ * because from further out they are a green haze rather than useful lines.
+ */
+export function trailLayers(theme: MapTheme = 'light'): NonNullable<StyleSpecification['layers']> {
+  const colours = MAP_PALETTES[theme];
+  return [
+    {
+      id: 'trail-track',
+      type: 'line',
+      source: 'trails',
+      filter: ['==', ['get', 'trail'], 'track'] as never,
+      minzoom: 9,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': colours.track,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.7, 13, 1.5, 16, 2.6] as never,
+      },
+    },
+    {
+      id: 'trail-offroad',
+      type: 'line',
+      source: 'trails',
+      filter: ['match', ['get', 'trail'], TRAIL_OFFROAD, true, false] as never,
+      minzoom: 9,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': colours.trail,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.9, 13, 2, 16, 3.4] as never,
       },
     },
   ];

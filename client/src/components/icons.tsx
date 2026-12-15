@@ -217,9 +217,22 @@ export const WalkIcon = ({ size = 20, className }: Props) => (
   </svg>
 );
 
+/** Public transport: the front of a train. */
+export const TransitIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <rect x="5" y="3.5" width="14" height="14" rx="3" />
+    <path d="M5 10.5h14" />
+    <circle cx="8.8" cy="14" r="1.1" />
+    <circle cx="15.2" cy="14" r="1.1" />
+    <path d="M8.5 21l2-3.5" />
+    <path d="M15.5 21l-2-3.5" />
+  </svg>
+);
+
 /** The travel-mode icon for the activity chooser. */
-export const ActivityGlyph = ({ id, size = 18, className }: Props & { id: 'car' | 'mtb' | 'roadbike' | 'walk' }) =>
+export const ActivityGlyph = ({ id, size = 18, className }: Props & { id: 'car' | 'mtb' | 'roadbike' | 'walk' | 'pt' }) =>
   id === 'car' ? <CarIcon size={size} className={className} />
     : id === 'mtb' ? <BikeIcon size={size} className={className} />
       : id === 'roadbike' ? <RoadBikeIcon size={size} className={className} />
-        : <WalkIcon size={size} className={className} />;
+        : id === 'pt' ? <TransitIcon size={size} className={className} />
+          : <WalkIcon size={size} className={className} />;

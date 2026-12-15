@@ -23,12 +23,21 @@ export type Town = {
 export type Destination = {
   id: string;
   name: string;
-  kind: 'street' | 'town';
+  kind: 'street' | 'town' | 'trail';
   lng: number;
   lat: number;
-  /** Road class for a street; "city" or "town" for a town. */
+  /** Road class for a street; "city" or "town" for a town; the OSM highway kind for a trail. */
   klass: string;
   distance?: number;
+};
+
+/** A named off-road trail from `victoria-trail-heads.json`. */
+export type TrailHead = {
+  name: string;
+  kind: string;
+  lengthM: number;
+  lng: number;
+  lat: number;
 };
 
 type RoadFixture = {
@@ -45,6 +54,24 @@ type TownFixture = {
   features: Feature<Point, { name?: string; place?: string; population?: string }>[];
 };
 
+type TrailHeadFixture = {
+  type: 'FeatureCollection';
+  licence: string;
+  attribution: string;
+  features: Feature<Point, { name?: string; kind?: string; lengthM?: number }>[];
+};
+
+/** Plain-English names for the OSM highway kinds used by trails. */
+export const TRAIL_KIND_LABEL: Record<string, string> = {
+  cycleway: 'Cycleway',
+  path: 'Trail',
+  footway: 'Footpath',
+  steps: 'Steps',
+  bridleway: 'Bridleway',
+  track: 'Track',
+  pedestrian: 'Pedestrian street',
+};
+
 export const CLASS_LABEL: Record<string, string> = {
   motorway: 'Freeway',
   primary: 'Main road',
@@ -55,6 +82,7 @@ export const CLASS_LABEL: Record<string, string> = {
 
 let roadCache: Promise<RoadFixture> | null = null;
 let townCache: Promise<TownFixture> | null = null;
+let trailHeadCache: Promise<TrailHead[]> | null = null;
 
 /**
  * Search runs against the real OSM fixtures (ODbL) instead of Photon until the
@@ -74,6 +102,30 @@ export function loadTowns(): Promise<Town[]> {
     return r.json();
   });
   return townCache.then(toTowns);
+}
+
+/** Named off-road trails for search, loaded from the small heads fixture. */
+export function loadTrailHeads(): Promise<TrailHead[]> {
+  trailHeadCache ??= fetch('/fixtures/victoria-trail-heads.json').then((r) => {
+    if (!r.ok) throw new Error(`trail heads ${r.status}`);
+    return r.json() as Promise<TrailHeadFixture>;
+  });
+  return trailHeadCache.then((fixture) => {
+    const out: TrailHead[] = [];
+    for (const f of fixture.features) {
+      const name = f.properties?.name;
+      const coords = f.geometry?.coordinates;
+      if (!name || !coords) continue;
+      out.push({
+        name,
+        kind: String(f.properties?.kind ?? 'path'),
+        lengthM: Number(f.properties?.lengthM ?? 0),
+        lng: coords[0],
+        lat: coords[1],
+      });
+    }
+    return out;
+  });
 }
 
 export function toStreets(fixture: RoadFixture): Street[] {
@@ -122,9 +174,10 @@ export function fold(text: string): string {
 }
 
 /**
- * One ranked list of streets in the dev map and Victorian towns. Matches on the
- * folded name, earliest match first, then nearest, then alphabetical — the order
- * the iOS PlaceIndex uses. A query shorter than two letters returns nothing.
+ * One ranked list of streets in the dev map, Victorian towns and named trails.
+ * Matches on the folded name, earliest match first, then nearest, then
+ * alphabetical — the order the iOS PlaceIndex uses. A query shorter than two
+ * letters returns nothing.
  */
 export function rankDestinations(
   streets: Street[],
@@ -132,6 +185,7 @@ export function rankDestinations(
   query: string,
   origin: [number, number],
   limit = 7,
+  trailHeads: TrailHead[] = [],
 ): Destination[] {
   const needle = fold(query);
   if (needle.length < 2) return [];
@@ -163,6 +217,18 @@ export function rankDestinations(
       lng: t.lng,
       lat: t.lat,
       klass: t.place,
+      distance: metresBetween(origin, [t.lng, t.lat]),
+    }));
+  }
+  for (let i = 0; i < trailHeads.length; i++) {
+    const t = trailHeads[i];
+    consider(t.name, () => ({
+      id: `trail-${i}`,
+      name: t.name,
+      kind: 'trail',
+      lng: t.lng,
+      lat: t.lat,
+      klass: t.kind,
       distance: metresBetween(origin, [t.lng, t.lat]),
     }));
   }

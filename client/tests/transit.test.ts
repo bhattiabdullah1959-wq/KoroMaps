@@ -1,0 +1,269 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  formatClock, formatYmd, melbourneTime, planToRoute, planTransit, toTransitNetwork, type TransitFile, type TransitPlan,
+  type TransitRideLeg, type TransitWalkLeg,
+} from '../src/data/transit.ts';
+
+type Pt = [number, number];
+
+/** Builds a small network in the fixture's own shape. Stops are [name, lat, lng]. */
+function network(opts: {
+  stops: [number, number][];
+  routes: [string, string, string][];
+  patterns: { route: number; dir?: number; stops: [number, number][]; wd?: number[]; sat?: number[]; sun?: number[] }[];
+  validFrom?: string;
+  validTo?: string;
+}) {
+  const names = ['', ...opts.stops.map((_, i) => `Stop ${i}`)];
+  const file: TransitFile = {
+    format: 'michi-transit-1',
+    source: 'test',
+    licence: 'CC-BY-4.0',
+    attribution: 'test feed',
+    sourceUrl: '',
+    exported: '20261211',
+    validFrom: opts.validFrom ?? '20261209',
+    validTo: opts.validTo ?? '20270314',
+    days: { wd: '20261215', sat: '20261219', sun: '20261220' },
+    names,
+    routes: opts.routes.map((r) => [r[0], r[1], r[2], ''] as [string, string, string, string]),
+    stops: opts.stops.map((s, i) => [i + 1, s[1], s[0]]),
+    patterns: opts.patterns.map((p) => [p.route, p.dir ?? 0, p.stops, p.wd ?? [], p.sat ?? [], p.sun ?? []]),
+  };
+  return toTransitNetwork(file);
+}
+
+const W = (minutes: number, dayIndex: 0 | 1 | 2 = 0) => ({
+  minutes,
+  dayIndex,
+  ymd: dayIndex === 0 ? '20261215' : dayIndex === 1 ? '20261219' : '20261220',
+  weekday: dayIndex === 0 ? 1 : dayIndex === 1 ? 5 : 6,
+});
+const rides = (plan: TransitPlan) => plan.legs.filter((l): l is TransitRideLeg => l.kind === 'ride');
+const walks = (plan: TransitPlan) => plan.legs.filter((l): l is TransitWalkLeg => l.kind === 'walk');
+
+test('clock and date helpers use Melbourne time', () => {
+  // 15 Dec 2026 09:30 UTC is 20:30 in Melbourne (daylight saving, UTC+11), a Tuesday.
+  const t = melbourneTime(new Date('2026-12-15T09:30:00Z'));
+  assert.equal(t.minutes, 20 * 60 + 30);
+  assert.equal(t.dayIndex, 0);
+  assert.equal(t.ymd, '20261215');
+  assert.equal(t.weekday, 1);
+  // Saturday 23:05 UTC is Sunday 10:05 in Melbourne.
+  const sunday = melbourneTime(new Date('2026-12-19T23:05:00Z'));
+  assert.equal(sunday.dayIndex, 2);
+  assert.equal(sunday.minutes, 10 * 60 + 5);
+  assert.equal(sunday.ymd, '20261220');
+  assert.equal(formatClock(9 * 60 + 5), '09:05');
+  assert.equal(formatClock(24 * 60 + 10), '00:10');
+  assert.equal(formatClock(23 * 60 + 59.6), '00:00');
+  assert.equal(formatYmd('20261215'), '15 Dec 2026');
+  assert.equal(formatYmd('20270314'), '14 Mar 2027');
+});
+
+test('a direct ride: walk, wait for the next departure, ride, walk', () => {
+  const A: Pt = [144.96, -37.81];
+  const B: Pt = [144.98, -37.81];
+  const C: Pt = [145.02, -37.81];
+  const D: Pt = [145.04, -37.81];
+  // Stops: 0 = A, 1 = B (board), 2 = C (alight), 3 = D.
+  const net = network({
+    stops: [A, B, C, D],
+    routes: [['5', 'Test line', 'tram']],
+    patterns: [{ route: 0, stops: [[1, 0], [2, 12]], wd: [600, 615, 660] }],
+  });
+  const from: Pt = [144.961, -37.81];
+  const to: Pt = [145.039, -37.81];
+  const res = planTransit(net, from, to, W(9 * 60), 'The end');
+  assert.ok(res.ok, res.ok ? '' : res.error);
+  const plan = res.plan;
+  assert.equal(plan.walkOnly, false);
+  assert.equal(plan.rides, 1);
+  assert.equal(plan.startMin, 540);
+  const rs = rides(plan);
+  assert.equal(rs.length, 1);
+  assert.equal(rs[0].mode, 'tram');
+  assert.equal(rs[0].route.short, '5');
+  assert.equal(rs[0].board.name, 'Stop 1');
+  assert.equal(rs[0].alight.name, 'Stop 2');
+  assert.equal(rs[0].stops, 1);
+  assert.equal(rs[0].departMin, 600, 'takes the 10:00 departure when 09:00 walk + wait lands before it');
+  assert.equal(rs[0].arriveMin, 612);
+  const ws = walks(plan);
+  assert.equal(ws.length, 2);
+  assert.equal(ws[0].toName, 'Stop 1');
+  assert.equal(ws[0].startMin, 540);
+  // 0.1 degree of longitude at -37.81 is about 8.8 km straight? No: 0.02 deg ≈ 1.76 km; detour +20%.
+  assert.ok(ws[0].metres > 1700 && ws[0].metres < 2100, `walk to stop about 1.9 km, got ${ws[0].metres}`);
+  assert.ok(ws[0].minutes > 20 && ws[0].minutes < 27);
+  assert.ok(rs[0].departMin >= ws[0].endMin, 'boarding never happens before arriving at the stop');
+  assert.equal(plan.arriveMin, 612 + ws[1].minutes);
+  assert.equal(plan.totalS, Math.round((plan.arriveMin - 540) * 60));
+  // 0.04 degrees of longitude at -37.81 is about 3.5 km.
+  assert.ok(Math.abs(plan.rideM - 3515) < 100, `ride metres follow the stop coordinates, got ${Math.round(plan.rideM)}`);
+  const route = planToRoute(plan);
+  assert.equal(route.distanceM, plan.walkM + plan.rideM);
+  assert.equal(route.durationS, plan.totalS);
+  assert.deepEqual(route.speedLimits, []);
+  assert.ok(plan.dayLabel.startsWith('Weekday, 15 Dec 2026'));
+  assert.equal(plan.dateNote, null);
+});
+
+test('a later start misses the 10:00 departure and waits for the next one; a late night finds nothing', () => {
+  const A: Pt = [144.96, -37.81];
+  const C: Pt = [145.02, -37.81];
+  const net = network({
+    stops: [A, [144.97, -37.81], C, [145.03, -37.81]],
+    routes: [['5', 'Test line', 'tram']],
+    patterns: [{ route: 0, stops: [[1, 0], [2, 12]], wd: [600, 660] }],
+  });
+  const r1 = planTransit(net, [144.961, -37.81], [145.029, -37.81], W(10 * 60));
+  assert.ok(r1.ok);
+  assert.equal(rides(r1.plan)[0].departMin, 660, 'the 10:00 trip is missed after walking to the stop');
+  const late = planTransit(net, [144.961, -37.81], [145.029, -37.81], W(23 * 60));
+  assert.equal(late.ok, false);
+  if (!late.ok) assert.match(late.error, /No public transport route/);
+  const sunday = planTransit(net, [144.961, -37.81], [145.029, -37.81], W(9 * 60, 2));
+  assert.equal(sunday.ok, false, 'no Sunday departures in the fixture');
+});
+
+test('one change: a second ride from the same stop or a short walk away', () => {
+  // Line 1 runs Stop 0 -> Stop 1. Stop 2 is about 60 m from Stop 1 (too far to walk
+  // from the start, which keeps the change necessary), and Line 2 runs Stop 2 -> Stop 3.
+  const S0: Pt = [144.96, -37.80];
+  const S1: Pt = [145.00, -37.80];
+  const S2: Pt = [145.0007, -37.80];
+  const S3: Pt = [145.05, -37.80];
+  const net = network({
+    stops: [S0, S1, S2, S3],
+    routes: [['1', 'First', 'train'], ['2', 'Second', 'tram']],
+    patterns: [
+      { route: 0, stops: [[0, 0], [1, 10]], wd: [600] },
+      { route: 1, stops: [[2, 0], [3, 15]], wd: [620] },
+    ],
+  });
+  const res = planTransit(net, [144.9605, -37.80], [145.0505, -37.80], W(9 * 60));
+  assert.ok(res.ok, res.ok ? '' : res.error);
+  const rs = rides(res.plan);
+  assert.equal(rs.length, 2);
+  assert.equal(rs[0].route.short, '1');
+  assert.equal(rs[1].route.short, '2');
+  assert.equal(rs[0].alight.name, 'Stop 1');
+  assert.equal(rs[1].board.name, 'Stop 2');
+  const between = walks(res.plan).find((w) => w.fromName === 'Stop 1' && w.toName === 'Stop 2');
+  assert.ok(between, 'a short walk leg links the two stops');
+  assert.ok(between.minutes < 3);
+  // The second ride leaves at 10:20 (620) only if boarding is possible after the 2 minute buffer.
+  assert.equal(rs[1].departMin, 620);
+});
+
+test('short trips walk when no ride is quicker; long trips with no stop in reach say why', () => {
+  const net = network({
+    stops: [[144.96, -37.81], [144.97, -37.81], [145.05, -37.81], [145.06, -37.81]],
+    routes: [['9', 'Slow loop', 'bus']],
+    // A ride that leaves the stop, loops far east and comes back is never quicker than walking 700 m.
+    patterns: [
+      { route: 0, stops: [[0, 0], [2, 40], [3, 45], [1, 90]], wd: [600] },
+    ],
+  });
+  const short = planTransit(net, [144.9605, -37.81], [144.968, -37.81], W(9 * 60), 'Nearby Street');
+  assert.ok(short.ok);
+  assert.equal(short.plan.walkOnly, true);
+  assert.equal(short.plan.legs.length, 1);
+  assert.equal(short.plan.legs[0].kind, 'walk');
+  assert.equal(short.plan.rides, 0);
+  assert.ok(short.plan.walkM > 600 && short.plan.walkM < 900);
+  // A far-away place with no stop within 2.5 km.
+  const far = planTransit(net, [144.9605, -37.81], [146.5, -36.5], W(9 * 60), 'Nowhere');
+  assert.equal(far.ok, false);
+  if (!far.ok) assert.match(far.error, /within 2.5 km of Nowhere/);
+});
+
+test('a date outside the saved timetable window still plans, with a note', () => {
+  const net = network({
+    stops: [[144.96, -37.81], [144.97, -37.81], [145.05, -37.81], [145.06, -37.81]],
+    routes: [['1', 'Line', 'train']],
+    patterns: [{ route: 0, stops: [[0, 0], [2, 30]], wd: [600] }],
+  });
+  const res = planTransit(net, [144.9605, -37.81], [145.055, -37.81], { minutes: 560, dayIndex: 0, ymd: '20270401', weekday: 3 });
+  assert.ok(res.ok);
+  assert.match(res.plan.dateNote ?? '', /covers 9 Dec 2026 to 14 Mar 2027/);
+  assert.match(res.plan.dateNote ?? '', /Today is outside that window/);
+});
+
+// ---- the real fixture ------------------------------------------------------
+
+const fixtures = '../public/fixtures/';
+const real = () => {
+  const file = JSON.parse(readFileSync(new URL(`${fixtures}victoria-transit.json`, import.meta.url), 'utf8')) as TransitFile;
+  return toTransitNetwork(file);
+};
+const ORIGIN: Pt = [144.969, -37.8165];
+const towns = JSON.parse(readFileSync(new URL(`${fixtures}victoria-towns.geojson`, import.meta.url), 'utf8')).features as {
+  properties: { name: string };
+  geometry: { coordinates: Pt };
+}[];
+const town = (name: string): Pt => {
+  const t = towns.find((x) => x.properties.name === name);
+  assert.ok(t, `${name} is in the town list`);
+  return t.geometry.coordinates;
+};
+const CBD = JSON.parse(readFileSync(new URL(`${fixtures}melbourne.geojson`, import.meta.url), 'utf8')).features as {
+  properties: { name: string };
+  geometry: { coordinates: Pt[] };
+}[];
+const street = (name: string): Pt => {
+  const f = CBD.find((x) => x.properties.name === name);
+  assert.ok(f, `${name} is in the CBD fixture`);
+  const c = f.geometry.coordinates;
+  return c[Math.floor(c.length / 2)];
+};
+const wd = W(9 * 60);
+
+test('real timetable: a train from Southern Cross to Geelong, and the name of the line', () => {
+  const net = real();
+  assert.ok(net.routes.length > 250 && net.stops.length > 4000, 'trains, trams, coaches and buses are in the fixture');
+  const res = planTransit(net, ORIGIN, town('Geelong'), wd, 'Geelong');
+  assert.ok(res.ok, res.ok ? '' : res.error);
+  const rs = rides(res.plan);
+  assert.ok(rs.length >= 1 && rs.length <= 2);
+  const toGeelong = rs[rs.length - 1];
+  assert.equal(toGeelong.mode, 'train');
+  assert.match(toGeelong.alight.name, /Geelong Station/);
+  assert.ok(toGeelong.board.name.startsWith('Southern Cross'), `boards at Southern Cross, got ${toGeelong.board.name}`);
+  assert.ok(res.plan.arriveMin > 9 * 60 + 60 && res.plan.arriveMin < 9 * 60 + 180, 'arrives in Geelong between 10:00 and 12:00');
+  assert.ok(planToRoute(res.plan).coordinates.length > 5, 'the map line follows the stops');
+});
+
+test('real timetable: regional coaches extend it to towns without a train', () => {
+  const net = real();
+  for (const name of ['Bright', 'Mildura', 'Mansfield']) {
+    const res = planTransit(net, ORIGIN, town(name), wd, name);
+    assert.ok(res.ok, `${name}: ${res.ok ? '' : res.error}`);
+    const rs = rides(res.plan);
+    assert.ok(rs.some((r) => r.mode === 'coach'), `${name} needs a coach leg`);
+    assert.ok(res.plan.walkM < 6000, `${name}: walking legs stay short`);
+  }
+  // Bright: train to Wangaratta, then the coach up the valley.
+  const bright = planTransit(net, ORIGIN, town('Bright'), wd, 'Bright');
+  assert.ok(bright.ok);
+  const rs = rides(bright.plan);
+  assert.match(rs[rs.length - 1].alight.name, /Alpine Hotel|Anderson St/);
+});
+
+test('real timetable: a short city street is quicker on foot than waiting for a ride', () => {
+  const net = real();
+  const res = planTransit(net, ORIGIN, street('Exhibition Street'), wd, 'Exhibition Street');
+  assert.ok(res.ok);
+  assert.equal(res.plan.walkOnly, true, 'Exhibition Street is about 400 m away');
+  assert.equal(res.plan.legs.length, 1);
+});
+
+test('real timetable: a trip with no service left tonight explains itself', () => {
+  const net = real();
+  const res = planTransit(net, ORIGIN, town('Geelong'), W(23 * 60 + 20), 'Geelong');
+  assert.equal(res.ok, false, 'the last weekday train has gone by the time the walk to Southern Cross ends');
+  if (!res.ok) assert.match(res.error, /No public transport route to Geelong at this time/);
+});

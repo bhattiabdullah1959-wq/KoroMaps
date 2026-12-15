@@ -4,6 +4,67 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Outdoor trails and public transport (15 Dec 2026, third): real bike trails, cycleways, tracks and
+  footpaths from OpenStreetMap, plus an offline public transport planner.
+  - **Trail data.** `scripts/fetch-victoria-trails.py` reads a Victoria OpenStreetMap PBF
+    (pyosmium; Overpass is blocked from this VM) and writes `victoria-trails.json` (286,719 ways,
+    7,066 named trails, 10.1 MB: encoded polylines, kind index, flag bits for rough / no bikes /
+    no walkers / one-way / reversed, names table) and `victoria-trail-heads.json` (1.2 MB search
+    index of named trails ≥ 2 km). It keeps cycleways, paths, footways (when named or open to
+    bikes), steps, bridleways, pedestrian streets, usable tracks, and primary–tertiary and
+    unclassified connector roads; no motorways, no residential streets. Both files are precached
+    by the service worker. `client/src/data/trails.ts` decodes them into road features (for
+    routing) and off-road lines (for the map layer), and named trails become search results with
+    kind `trail` ("Warburton Rail Trail · Cycleway, Victoria").
+  - **Riding and walking.** `client/src/data/fastgraph.ts` builds a compact numeric graph
+    (403,536 nodes, 484,286 chain edges; ~1.4 s and ~600 MB RSS in Node) with only junctions and
+    way ends as nodes and typed-array adjacency, so statewide routes take 60–280 ms instead of
+    seconds. Rules: no motorways for any active mode; mountain bikes skip footways that are not
+    shared and one-way streets against the flow; road bikes also skip rough tracks and steps;
+    walkers skip barred paths and may walk against one-way streets; off-road edges are weighted
+    0.7 / 0.85 / 0.8 so rides and walks prefer trails up to ~40% longer than a main-road line
+    (metres and time reported are true length). `RouteResult.offroadM` feeds the sheet's
+    "Off-road" stat. Automatic 16 / 22 / 5 km/h paces unchanged; activity notes now say trails are
+    preferred to main roads. `MapScreen` uses the compact graph for non-car routes outside the
+    CBD, the existing CBD graph for street destinations, and draws trail lines once loaded.
+  - **Public transport.** `scripts/build-pt-fixture.py` builds `victoria-transit.json` (776 KB;
+    315 routes, 5,910 stops, 1,843 patterns) from the official PTV GTFS Schedule feed (folders 1
+    regional train, 2 metro train, 3 tram, 5 regional coach, 6 regional bus; CC BY 4.0) with one
+    representative weekday, Saturday and Sunday (Tue 15, Sat 19, Sun 20 Dec 2026; feed valid
+    9 Dec 2026 – 14 Mar 2027). `client/src/data/transit.ts` plans at the current Melbourne time:
+    direct ride or one change (same stop or ≤ 200 m walk, 2-minute buffer), walking legs
+    straight-line × 1.2 at 4.8 km/h, walk-only plans when the destination is within 2.5 km and no
+    ride is quicker, all stops within 2.5 km (up to 400 each side, so Southern Cross Coach
+    Terminal is not crowded out by closer tram stops). New "Public transport" activity chip;
+    `DriveSheet` shows arrive time, each leg (mode, line, towards, board/alight times and stops,
+    "Change at …" when a change is at the same station), walking and on-board distance, timetable
+    date label, and attribution; `MapScreen` draws the line and numbered stop pins.
+  - **Verified** in the Node tests and in the cloud browser (built app on the relay): Mountain
+    bike to Warburton Rail Trail 40.0 km / 2 h 30 min / 12.8 km off-road (was 37.6 km with 0.6 km
+    off-road before trail preference); Walk to Main Yarra Trail 2.2 km / 27 min / 1.4 km off-road;
+    to towns: mountain bike Geelong 82.2 km (38.1 km off-road), Ballarat 118.8 km (28.9), Bendigo
+    169.3 km (71.2), Warburton 73.7 km (46.9), Bright 292.6 km (124.5); road bike Geelong 81.5 km
+    (24.7 km sealed path); walk Geelong 82.0 km (37.9 km paths). Public transport from the CBD:
+    Geelong about 1 h 46 min (walk 250 m, Sunbury train to Sunshine, change, Geelong train to
+    Geelong Station, walk 850 m); Bright via Seymour train to Wangaratta then coach; Mildura via
+    Bendigo train then coach; Mansfield and Torquay by coach; Exhibition Street walk-only 4 min.
+    Offline reload with the relay stopped showed the Offline notice and planned both a mountain
+    bike ride to Warburton Rail Trail (12.8 km off-road) and the Geelong train plan from the
+    saved trail and timetable files. Fixed a builder bug found in the browser check: pattern
+    groups with the same stop shape overwrote each other and dropped evening trains (e.g. the
+    22:45 Geelong train); each group is now kept, and trips leaving after midnight are skipped.
+  - **Tests and checks.** 68 Node tests pass (19 new: 8 trails/fastgraph in `tests/trails.test.ts`,
+    10 transit in `tests/transit.test.ts`, 1 invite round-trip for trail kind `r` and activity
+    `pt`); contrast 46 pairs 0 failing AA, iOS icon `--check` and workflow check pass; `npm run
+    build` writes `sw.js` with 18 cached files (new cache `michi-shell-e881ce5f79de`). Invite
+    links now carry trail destinations (kind `r`) and the `pt` activity.
+  - Artifacts: `scripts/fetch-victoria-trails.py`, `scripts/build-pt-fixture.py`,
+    `client/public/fixtures/victoria-{trails,trail-heads,transit}.json`,
+    `client/src/data/{trails,fastgraph,transit}.ts`, `client/src/data/{network,activity,streets,
+    invite}.ts`, `client/src/map/{style,useMap}.ts`, `client/src/screens/{MapScreen,DriveSheet,
+    SearchResults}.tsx`, `client/src/components/icons.tsx`, `client/src/styles/app.css`,
+    `client/tests/{trails,transit,activity,invite}.test.ts`,
+    `replica/build/shots/final-{mtb-trail,walk-trail,pt-geelong,offline-pt}.png`.
 - Follow-up pass (15 Dec 2026, second): remembered names, optional accounts, dark mode and travel
   activities.
   - **Name memory.** `rememberedName()` in `client/src/data/group.ts` saves the fallback name the
@@ -317,10 +378,11 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   for garage, fuel stops, invites, live group drives, accounts, dark mode and activities, then
   the first real compile on a Mac or tag CI → harden the live group relay (rooms in the real
   backend, code expiry, rate limits, notifications) → accounts round 2 (email verification,
-  password reset, rate limits, real backend) and real OSM trails/cycleways/footpaths for
-  Mountain bike and Walk → finish the offline shell (install prompt, saved-copy screen) and real
-  or removed Home/Work/Report controls → `replica-launch`; `replica-deploy` only when the user
-  asks.
+  password reset, rate limits, real backend) → public transport round 2 (city and town buses from
+  GTFS folder 4, next-day services, a date/time picker, walking legs along real footpaths) and
+  iOS parity for trails, activities and transit → finish the offline shell (install prompt,
+  saved-copy screen) and real or removed Home/Work/Report controls → `replica-launch`;
+  `replica-deploy` only when the user asks.
 - Remaining replica stages not yet run: `replica-backend`, `replica-test`, `replica-diff`,
   `replica-entrepreneur`, `replica-brand`. `replica-launch` and `replica-deploy` are skipped so
   far, logged in `replica/skipped.md`.
@@ -364,11 +426,29 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   a stubbed provider (real keys are not set on this preview), so the live Google/Facebook
   consent screens were not exercised. Accounts need the internet; offline the Account sheet says
   so and the theme control still works.
-- Travel activities reuse the saved road map, which has no trails, cycleways or footpaths.
-  Mountain bike, Road bike and Walk follow public roads and leave out motorways: that covers 76
-  of 80 named Melbourne streets, but most towns are reached only by motorway in the fixture and
-  show a no-route message instead of a fake trail route. Times use stated averages (16 / 22 / 5
-  km/h), not slope or surface.
+- Outdoor trails are a fixture from a Victoria OSM extract (`victoria-trails.json`, 10.1 MB,
+  ~290,000 ways, 7,066 named trails): cycleways, paths, usable footways, steps, bridleways,
+  pedestrian streets, tracks, plus primary–tertiary, unclassified and link connector roads. No
+  residential streets or service roads, so a ride or walk starts and ends with a straight-line
+  approach of up to 1 km (start) / 2.5 km (destination) to the nearest trail or connector node.
+  Unnamed trails are on the map as lines but are not search destinations; trail heads are the
+  named way's first point or a mid-trail point, not a surveyed car park or gate. The graph is
+  built in the browser on first use (~1.5 s in Node, more on a phone) and kept in memory;
+  times use stated averages (16 / 22 / 5 km/h), not slope or surface. Trail kinds and flags come
+  from OSM tagging (foot=yes/no, bicycle=yes/no, mtb:scale, surface, oneway); closed or
+  seasonally gated tracks are not modelled.
+- Public transport is an offline timetable snapshot from the official PTV GTFS Schedule feed
+  (CC BY 4.0), valid 9 Dec 2026 – 14 Mar 2027, with one representative weekday, Saturday and
+  Sunday (15, 19, 20 Dec 2026): trains, trams, regional coaches and regional buses (315 routes,
+  5,910 stops). No city or town buses, no school or event specials, no live delays or
+  disruptions, no next-day service (the planner looks only at the current service day, so a
+  country coach missed in the morning can mean a long wait or "No public transport route at this
+  time"), at most one change, walking legs are straight-line × 1.2 at 4.8 km/h (not footpath
+  routes), and trips departing after midnight are left out of the fixture. Planning uses the
+  device's current Melbourne time; dates outside the window show a note. The Geelong plan walked
+  to Town Hall Station and changed at Sunshine, which is valid by the timetable but may not be
+  the simplest platform choice; the planner picks earliest arrival, then fewer rides, then less
+  walking.
 - Dark mode has its own AA-checked tokens (45 light + 46 dark pairs) and a night map palette;
   looked at in Chromium screenshots only, not on a real phone or in bright sunlight.
 - Fuel prices are a committed snapshot (updated 13 Dec 2026, fetched 14–15 Dec 2026) about 24 h
@@ -481,7 +561,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   committed. Cars: Australian Government Green Vehicle Guide API (CC BY 4.0), 2004–2026, only
   3–30 L/100 km; tank size entered by the driver (5–400 L).
 - Invite links carry `[1, name, kind, lng, lat, avoidFreeways, klass?]` as base64url JSON in the
-  hash; no secrets, no server, no live position, and the link text says so.
+  hash (later versions add klass, room and activity; kind `s` street, `t` town, `r` trail); no
+  secrets, no server, no live position, and the link text says so.
+- Trails and rides (15 Dec 2026): the trail graph is built from the OSM fixture in the browser
+  with a compact chain graph (junctions and way ends as nodes, typed-array adjacency) rather
+  than one node per shape point; car routing keeps `buildGraph`/`route`. Off-road edges are
+  weighted 0.7 (mountain bike), 0.85 (road bike) and 0.8 (walk) when choosing a path so trails
+  win over a main road up to ~40% longer, while reported metres and time stay true length.
+  Mountain bike and walk may start within 1 km of a node and finish within 2.5 km; bikes must
+  not ride against one-way streets, walkers may. Public transport uses earliest arrival, then
+  fewer rides, then less walking; a 2-minute buffer at changes; a walk-only plan is returned
+  when the destination is within 2.5 km and walking is no slower than the best ride. The GTFS
+  builder keeps one pattern per (route, direction, stop list, 5-minute running-time bucket) in a
+  list rather than a dict so evening departures are not overwritten.
 - Offline (15 Dec 2026): the built web app is a saved copy. A service worker precaches the shell,
   assets, fonts and fixtures; pages are network-first with the cached shell as fallback, assets
   cache-first. Offline means saved information only: drives, search, garage, fuel stops and the

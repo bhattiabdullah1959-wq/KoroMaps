@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NO_OVERLAY, showHighways, useMap, type MapOverlay, type RoadFeature } from '../map/useMap';
+import { NO_OVERLAY, showHighways, showTrails, useMap, type MapOverlay, type RoadFeature } from '../map/useMap';
 import {
-  loadFixture, loadTowns, rankDestinations, toStreets,
-  type Destination, type Street, type Town,
+  loadFixture, loadTrailHeads, loadTowns, rankDestinations, toStreets,
+  type Destination, type Street, type Town, type TrailHead,
 } from '../data/streets';
 import { buildGraph, route as findRoute, type Graph, type RouteResult } from '../data/network';
+import { loadTrails, type Trails, type TrailLine } from '../data/trails';
+import { buildFastGraph, releaseFeatures, routeFast, type FastGraph } from '../data/fastgraph';
+import {
+  loadTransit, melbourneTime, planToRoute, planTransit, type TransitNetwork, type TransitPlan,
+} from '../data/transit';
 import { planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
 import { loadGarage, saveGarage, type Garage } from '../data/garage';
@@ -68,6 +73,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [fuelFile, setFuelFile] = useState<FuelFile | null>(null);
   const [fuelFailed, setFuelFailed] = useState(false);
   const [highways, setHighways] = useState<RoadFeature[] | null>(null);
+  const [trailHeads, setTrailHeads] = useState<TrailHead[]>([]);
+  const [trailLines, setTrailLines] = useState<TrailLine[] | null>(null);
+  const [transitPlan, setTransitPlan] = useState<TransitPlan | null>(null);
 
   // ---- activity, theme, account ------------------------------------------
   const [activity, setActivity] = useState<Activity>('car');
@@ -109,6 +117,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const cbdGraphRef = useRef<Graph | null>(null);
   const fullGraphRef = useRef<Graph | null>(null);
+  const activeGraphRef = useRef<FastGraph | null>(null);
+  const trailsRef = useRef<Trails | null>(null);
+  const trailsPromiseRef = useRef<Promise<Trails> | null>(null);
+  const transitRef = useRef<TransitNetwork | null>(null);
+  const transitPromiseRef = useRef<Promise<TransitNetwork> | null>(null);
   const highwayFeaturesRef = useRef<RoadFeature[] | null>(null);
   const highwayPromiseRef = useRef<Promise<RoadFeature[]> | null>(null);
   const fuelPromiseRef = useRef<Promise<FuelFile> | null>(null);
@@ -122,6 +135,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       .then((f) => { setFeatures(f.features); setStreets(toStreets(f)); })
       .catch(() => setStreets([]));
     loadTowns().then(setTowns).catch(() => setTowns([]));
+    loadTrailHeads().then(setTrailHeads).catch(() => setTrailHeads([]));
   }, []);
 
   // ---- graph + routing -------------------------------------------------
@@ -129,7 +143,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const ensureCbdGraph = useCallback(async (): Promise<Graph> => {
     if (cbdGraphRef.current) return cbdGraphRef.current;
     const f = await loadFixture();
-    const graph = buildGraph(f.features);
+    const graph = buildGraph(f.features, { twoWay: true });
     cbdGraphRef.current = graph;
     return graph;
   }, []);
@@ -153,42 +167,108 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const ensureFullGraph = useCallback(async (): Promise<Graph> => {
     if (fullGraphRef.current) return fullGraphRef.current;
     const [f, hw] = await Promise.all([loadFixture(), ensureHighways()]);
-    const graph = buildGraph([...f.features, ...hw]);
+    const graph = buildGraph([...f.features, ...hw], { twoWay: true });
     fullGraphRef.current = graph;
     setHighways(hw);
     return graph;
   }, [ensureHighways]);
+
+  /** The trail and connector-road fixture: about 10 MB, fetched on the first ride or walk outside the CBD. */
+  const ensureTrails = useCallback(async (): Promise<Trails> => {
+    if (trailsRef.current) return trailsRef.current;
+    if (!trailsPromiseRef.current) {
+      trailsPromiseRef.current = loadTrails()
+        .then((trails) => {
+          trailsRef.current = trails;
+          setTrailLines(trails.lines);
+          return trails;
+        })
+        .catch((err) => { trailsPromiseRef.current = null; throw err; });
+    }
+    return trailsPromiseRef.current;
+  }, []);
+
+  /** Compact graph for bikes and walkers outside the CBD: CBD streets, trunk roads, trails and their connector roads. */
+  const ensureActiveGraph = useCallback(async (): Promise<FastGraph> => {
+    if (activeGraphRef.current) return activeGraphRef.current;
+    const [f, hw, trails] = await Promise.all([loadFixture(), ensureHighways(), ensureTrails()]);
+    const graph = buildFastGraph([...f.features, ...hw, ...trails.features], { twoWay: true });
+    // The compact graph keeps its own node list and chain shapes, so the per-way list can go.
+    releaseFeatures(trails.features);
+    activeGraphRef.current = graph;
+    setHighways(hw);
+    return graph;
+  }, [ensureHighways, ensureTrails]);
+
+  const ensureTransit = useCallback(async (): Promise<TransitNetwork> => {
+    if (transitRef.current) return transitRef.current;
+    if (!transitPromiseRef.current) {
+      transitPromiseRef.current = loadTransit()
+        .then((net) => { transitRef.current = net; return net; })
+        .catch((err) => { transitPromiseRef.current = null; throw err; });
+    }
+    return transitPromiseRef.current;
+  }, []);
 
   const plan = useCallback(async (dest: Destination, avoid: boolean, act: Activity) => {
     setPlanning(true);
     setRouteError(null);
     const profile = activityProfile(act);
     try {
-      const graph = dest.kind === 'town' ? await ensureFullGraph() : await ensureCbdGraph();
-      const result = findRoute(graph, ORIGIN, [dest.lng, dest.lat], {
-        freewayPenalty: profile.id === 'car' && avoid ? FREEWAY_PENALTY : 1,
-        noMotorways: !profile.allowMotorways,
-        ...(profile.avgKph != null ? { fixedSpeedKph: profile.avgKph } : {}),
-      });
+      if (profile.id === 'pt') {
+        const net = await ensureTransit();
+        const res = planTransit(net, ORIGIN, [dest.lng, dest.lat], melbourneTime(), dest.name);
+        if (!res.ok) {
+          setTransitPlan(null);
+          setRouteResult(null);
+          setRouteError(res.error);
+        } else {
+          setTransitPlan(res.plan);
+          setRouteResult(planToRoute(res.plan));
+        }
+        return;
+      }
+      setTransitPlan(null);
+      let result: RouteResult | null = null;
+      if (profile.id === 'car') {
+        const graph = dest.kind === 'street' ? await ensureCbdGraph() : await ensureFullGraph();
+        result = findRoute(graph, ORIGIN, [dest.lng, dest.lat], {
+          profile: 'car',
+          ...(avoid ? { freewayPenalty: FREEWAY_PENALTY } : {}),
+        });
+      } else if (dest.kind === 'street') {
+        // Short city trips stay on the CBD street graph, which is already loaded.
+        const graph = await ensureCbdGraph();
+        result = findRoute(graph, ORIGIN, [dest.lng, dest.lat], { profile: profile.id, fixedSpeedKph: profile.avgKph ?? 5 });
+      } else {
+        const fast = await ensureActiveGraph();
+        result = routeFast(fast, ORIGIN, [dest.lng, dest.lat], {
+          profile: profile.id === 'roadbike' ? 'roadbike' : profile.id === 'walk' ? 'walk' : 'mtb',
+          fixedSpeedKph: profile.avgKph ?? 5,
+        });
+      }
       if (!result) {
         setRouteResult(null);
         setRouteError(
           profile.id === 'car'
-            ? (dest.kind === 'town'
+            ? (dest.kind !== 'street'
               ? `No driving route to ${dest.name} on this map. The dev road network has Melbourne's city streets and Victoria's motorways and major highways only.`
               : `No driving route to ${dest.name} on this map.`)
-            : `No ${profile.label.toLowerCase()} route to ${dest.name} on this map. The saved roads that reach it include motorways, and this mode leaves motorways out. There are no separate paths or trails in the saved map yet.`,
+            : profile.id === 'roadbike'
+              ? `No road bike route to ${dest.name} on the saved map. Road bikes stay on roads and sealed paths, and rough tracks, steps and motorway-only links are left out.`
+              : `No ${profile.label.toLowerCase()} route to ${dest.name} on the saved map. The saved trails and roads do not reach it without a motorway.`,
         );
       } else {
         setRouteResult(result);
       }
     } catch {
       setRouteResult(null);
-      setRouteError('The road data could not load. Check your connection and try again.');
+      setTransitPlan(null);
+      setRouteError('The map data could not load. Check your connection and try again.');
     } finally {
       setPlanning(false);
     }
-  }, [ensureCbdGraph, ensureFullGraph]);
+  }, [ensureActiveGraph, ensureCbdGraph, ensureFullGraph, ensureTransit]);
 
   const leaveGroup = useCallback(() => {
     setGroupRoom(null);
@@ -244,6 +324,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setDestination(null);
     setRouteResult(null);
     setRouteError(null);
+    setTransitPlan(null);
     setPlanning(false);
     setStopsAccepted(false);
     setAlertOpen(false);
@@ -266,7 +347,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         kind: invite.kind,
         lng: invite.lng,
         lat: invite.lat,
-        klass: invite.klass ?? (invite.kind === 'town' ? 'town' : 'local'),
+        klass: invite.klass ?? (invite.kind === 'town' ? 'town' : invite.kind === 'trail' ? 'trail' : 'local'),
         distance: metresBetween(ORIGIN, [invite.lng, invite.lat]),
       };
       const invitedActivity = invite.activity ?? 'car';
@@ -276,6 +357,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       setDestination(dest);
       setStopsAccepted(false);
       setAlertOpen(false);
+      setTransitPlan(null);
       alertedKeyRef.current = null;
       seenResultsRef.current = new Set();
       seededRoomRef.current = null;
@@ -489,20 +571,34 @@ export function MapScreen({ state }: { state: ScreenState }) {
     [picking, pickPoint, routeResult],
   );
 
+  /** Boarding and alighting stops of the planned public transport rides, drawn as numbered pins. */
+  const transitStops = useMemo(() => {
+    if (activity !== 'pt' || !transitPlan) return [];
+    const out: { id: string; lng: number; lat: number }[] = [];
+    for (const leg of transitPlan.legs) {
+      if (leg.kind !== 'ride') continue;
+      out.push({ id: `board-${leg.board.id}-${leg.departMin}`, lng: leg.board.lng, lat: leg.board.lat });
+      out.push({ id: `alight-${leg.alight.id}-${leg.arriveMin}`, lng: leg.alight.lng, lat: leg.alight.lat });
+    }
+    return out;
+  }, [activity, transitPlan]);
+
   const overlay = useMemo<MapOverlay>(() => {
     if (!routeResult && !destination) return NO_OVERLAY;
     return {
       route: routeResult ? routeResult.coordinates : null,
       destination: destination ? [destination.lng, destination.lat] : null,
-      stops: showStopsOnMap && fuelPlan
-        ? fuelPlan.stops.map((s, i) => ({ id: `stop-${i}-${s.station.id}`, lng: s.station.lng, lat: s.station.lat }))
-        : [],
+      stops: activity === 'pt'
+        ? transitStops
+        : showStopsOnMap && fuelPlan
+          ? fuelPlan.stops.map((s, i) => ({ id: `stop-${i}-${s.station.id}`, lng: s.station.lng, lat: s.station.lat }))
+          : [],
       bottomPad: picking ? 150 : sheetH,
       friends: friendPins,
       groupStops: groupStops.map((s) => ({ id: s.id, type: s.type, lng: s.lng, lat: s.lat })),
       draft: pickSnap ? pickSnap.point : null,
     };
-  }, [routeResult, destination, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap]);
+  }, [routeResult, destination, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops]);
 
   const onMapClick = useCallback((lngLat: LngLat) => {
     if (picking) setPickPoint(lngLat);
@@ -530,9 +626,18 @@ export function MapScreen({ state }: { state: ScreenState }) {
     showHighways(mapRef.current, highways, mapTheme);
   }, [highways, loaded, mapRef, mapTheme]);
 
+  // Trails appear once the trail fixture has been fetched for a ride or walk.
+  useEffect(() => {
+    if (!trailLines || !loaded || !mapRef.current) return;
+    showTrails(mapRef.current, trailLines, mapTheme);
+  }, [trailLines, loaded, mapRef, mapTheme]);
+
   // ---- search ------------------------------------------------------------
 
-  const results = useMemo(() => rankDestinations(streets, towns, query, ORIGIN), [streets, towns, query]);
+  const results = useMemo(
+    () => rankDestinations(streets, towns, query, ORIGIN, 7, trailHeads),
+    [streets, towns, query, trailHeads],
+  );
   const searching = focused && query.trim().length >= 2;
 
   const openGarage = useCallback(() => {
@@ -769,7 +874,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 <HazardIcon className="notice__icon" />
                 <div>
                   <b>Offline</b>
-                  <p>Using the map saved on this device. Drives and speed limits work. Group drives and reports need the internet.</p>
+                  <p>Using the map saved on this device. Drives, rides, walks, the saved timetable and speed limits work. Group drives and reports need the internet.</p>
                 </div>
               </div>
             )}
@@ -799,6 +904,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           route={routeResult}
           activity={activity}
           onChangeActivity={changeActivity}
+          transit={activity === 'pt' ? transitPlan : null}
           avoidBack={avoidBack}
           onToggleBack={toggleBackRoads}
           car={activeCar}
@@ -835,7 +941,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
               <div className="fuel-warn" role="status">
                 <AlertIcon className="fuel-warn__icon" />
                 <div>
-                  <b>No route on this map</b>
+                  <b>{activity === 'pt' ? 'No public transport route' : 'No route on this map'}</b>
                   <p>{routeError}</p>
                 </div>
               </div>

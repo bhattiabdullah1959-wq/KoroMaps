@@ -1,0 +1,618 @@
+/**
+ * Public transport planning over the saved Victorian timetable
+ * (scripts/build-pt-fixture.py, from the official PTV GTFS Schedule feed).
+ *
+ * The planner is offline and timetable-based: trains, trams, regional coaches
+ * and regional buses leave at their scheduled times, one ride or two rides
+ * with one change. Walking to and from stops is an estimate (straight-line
+ * distance plus 20% at 4.8 km/h), not a footpath route. There are no live
+ * delays and no metropolitan or town buses yet.
+ */
+import { metresBetween, type LngLat } from './geo.ts';
+import type { RouteResult } from './network.ts';
+
+export type TransitMode = 'train' | 'tram' | 'coach' | 'bus';
+
+export type TransitRoute = { id: number; short: string; long: string; mode: TransitMode; colour: string };
+export type TransitStop = { id: number; name: string; lng: number; lat: number };
+export type TransitPattern = {
+  id: number;
+  route: number;
+  dir: number;
+  stops: { stop: number; offset: number }[];
+  deps: [number[], number[], number[]];
+};
+export type TransitMeta = {
+  source: string;
+  licence: string;
+  attribution: string;
+  sourceUrl: string;
+  exported: string;
+  validFrom: string;
+  validTo: string;
+  days: { wd: string; sat: string; sun: string };
+};
+export type TransitOccurrence = { pattern: number; index: number };
+export type TransitNetwork = {
+  meta: TransitMeta;
+  routes: TransitRoute[];
+  stops: TransitStop[];
+  patterns: TransitPattern[];
+  occurrences: Map<number, TransitOccurrence[]>;
+  grid: Map<string, number[]>;
+};
+
+export type TransitFile = {
+  format: string;
+  source: string;
+  licence: string;
+  attribution: string;
+  sourceUrl: string;
+  exported: string;
+  validFrom: string;
+  validTo: string;
+  days: { wd: string; sat: string; sun: string };
+  names: string[];
+  routes: [string, string, string, string][];
+  stops: [number, number, number][];
+  patterns: [number, number, [number, number][], number[], number[], number[]][];
+};
+
+const GRID = 0.02;
+/** 4.8 km/h in metres per minute. */
+const WALK_M_PER_MIN = 80;
+/** Street detour applied to straight-line walking distances. */
+const WALK_DETOUR = 1.2;
+/** How far a stop may be from the start or destination, straight line. */
+export const MAX_STOP_WALK_M = 2500;
+/** How far apart two stops may be for a walking change. */
+const TRANSFER_MAX_M = 200;
+/** Minutes kept between arriving and boarding the next service at the same stop. */
+const TRANSFER_BUFFER_MIN = 2;
+
+function cellKey(lng: number, lat: number): string {
+  return `${Math.floor(lng / GRID)}:${Math.floor(lat / GRID)}`;
+}
+
+export function toTransitNetwork(file: TransitFile): TransitNetwork {
+  const routes: TransitRoute[] = file.routes.map((r, i) => ({
+    id: i,
+    short: r[0],
+    long: r[1],
+    mode: (['train', 'tram', 'coach', 'bus'].includes(r[2]) ? r[2] : 'bus') as TransitMode,
+    colour: r[3] ?? '',
+  }));
+  const stops: TransitStop[] = file.stops.map((s, i) => ({
+    id: i,
+    name: file.names[s[0]] ?? '',
+    lat: s[1],
+    lng: s[2],
+  }));
+  const occurrences = new Map<number, TransitOccurrence[]>();
+  const grid = new Map<string, number[]>();
+  for (const s of stops) {
+    const key = cellKey(s.lng, s.lat);
+    const list = grid.get(key);
+    if (list) list.push(s.id);
+    else grid.set(key, [s.id]);
+  }
+  const patterns: TransitPattern[] = file.patterns.map((p, i) => {
+    const pattern: TransitPattern = {
+      id: i,
+      route: p[0],
+      dir: p[1],
+      stops: p[2].map(([stop, offset]) => ({ stop, offset })),
+      deps: [p[3], p[4], p[5]],
+    };
+    for (let j = 0; j < pattern.stops.length; j++) {
+      const stop = pattern.stops[j].stop;
+      const list = occurrences.get(stop);
+      if (list) list.push({ pattern: i, index: j });
+      else occurrences.set(stop, [{ pattern: i, index: j }]);
+    }
+    return pattern;
+  });
+  const meta: TransitMeta = {
+    source: file.source,
+    licence: file.licence,
+    attribution: file.attribution,
+    sourceUrl: file.sourceUrl,
+    exported: file.exported,
+    validFrom: file.validFrom,
+    validTo: file.validTo,
+    days: file.days,
+  };
+  return { meta, routes, stops, patterns, occurrences, grid };
+}
+
+// ---- Melbourne clock -------------------------------------------------------
+
+export type MelbourneTime = {
+  /** Minutes after midnight in Melbourne. */
+  minutes: number;
+  /** 0 weekday, 1 Saturday, 2 Sunday — the order the fixture's departure lists use. */
+  dayIndex: 0 | 1 | 2;
+  /** Local date as YYYYMMDD. */
+  ymd: string;
+  /** 0 Monday … 6 Sunday. */
+  weekday: number;
+};
+
+const WEEKDAY_INDEX: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+
+export function melbourneTime(now: Date = new Date()): MelbourneTime {
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Australia/Melbourne',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  const parts: Record<string, string> = {};
+  for (const p of fmt.formatToParts(now)) parts[p.type] = p.value;
+  const weekday = WEEKDAY_INDEX[parts.weekday] ?? 1;
+  const dayIndex = (weekday === 5 ? 1 : weekday === 6 ? 2 : 0) as 0 | 1 | 2;
+  return {
+    minutes: Number(parts.hour) * 60 + Number(parts.minute),
+    dayIndex,
+    ymd: `${parts.year}${parts.month}${parts.day}`,
+    weekday,
+  };
+}
+
+// ---- formatting ------------------------------------------------------------
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "09:42" from minutes after midnight, wrapping past midnight. */
+export function formatClock(minutes: number): string {
+  const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** "20261215" to "15 Dec 2026". */
+export function formatYmd(ymd: string): string {
+  const y = Number(ymd.slice(0, 4));
+  const m = Number(ymd.slice(4, 6));
+  const d = Number(ymd.slice(6, 8));
+  if (!y || !m || !d) return ymd;
+  return `${d} ${MONTHS[m - 1] ?? ''} ${y}`;
+}
+
+export const TRANSIT_MODE_LABEL: Record<TransitMode, string> = {
+  train: 'Train',
+  tram: 'Tram',
+  coach: 'Coach',
+  bus: 'Bus',
+};
+
+// ---- plan types ------------------------------------------------------------
+
+export type TransitWalkLeg = {
+  kind: 'walk';
+  /** Estimated street metres (straight-line distance plus 20%). */
+  metres: number;
+  minutes: number;
+  fromName: string;
+  toName: string;
+  startMin: number;
+  endMin: number;
+};
+
+export type TransitRideLeg = {
+  kind: 'ride';
+  mode: TransitMode;
+  route: TransitRoute;
+  board: TransitStop;
+  alight: TransitStop;
+  departMin: number;
+  arriveMin: number;
+  /** Stops passed, not counting the boarding stop. */
+  stops: number;
+  metres: number;
+  /** Name of the last stop on the pattern, shown as "towards …". */
+  towards: string;
+};
+
+export type TransitLeg = TransitWalkLeg | TransitRideLeg;
+
+export type TransitPlan = {
+  legs: TransitLeg[];
+  /** Clock minute the trip starts (now). */
+  startMin: number;
+  /** Clock minute of arrival at the destination; may be past midnight. */
+  arriveMin: number;
+  totalS: number;
+  walkM: number;
+  rideM: number;
+  rides: number;
+  dayIndex: 0 | 1 | 2;
+  dayLabel: string;
+  /** Set when today is outside the saved feed window. */
+  dateNote: string | null;
+  /** Ride plus walking geometry for the map, start to destination. */
+  coordinates: LngLat[];
+  /** True when walking straight there is quicker than any ride (short trips). */
+  walkOnly: boolean;
+};
+
+export type TransitResult = { ok: true; plan: TransitPlan } | { ok: false; error: string };
+
+// ---- planner ---------------------------------------------------------------
+
+function nearby(net: TransitNetwork, point: LngLat, maxM: number): { stop: TransitStop; metres: number }[] {
+  const span = Math.max(1, Math.ceil(maxM / (GRID * 111320 * 0.8)));
+  const cx = Math.floor(point[0] / GRID);
+  const cy = Math.floor(point[1] / GRID);
+  const out: { stop: TransitStop; metres: number }[] = [];
+  for (let ix = cx - span; ix <= cx + span; ix++) {
+    for (let iy = cy - span; iy <= cy + span; iy++) {
+      const list = net.grid.get(`${ix}:${iy}`);
+      if (!list) continue;
+      for (const id of list) {
+        const stop = net.stops[id];
+        const metres = metresBetween(point, [stop.lng, stop.lat]);
+        if (metres <= maxM) out.push({ stop, metres });
+      }
+    }
+  }
+  out.sort((a, b) => a.metres - b.metres);
+  return out;
+}
+
+function inside(target: number[], value: number): number {
+  let lo = 0;
+  let hi = target.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (target[mid] < value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+type Ride = { pattern: number; boardIdx: number; alightIdx: number; dep: number; arr: number; transferM: number };
+type Label = { at: number; rides: Ride[]; firstStop: number; accessM: number; accessMin: number; transferM: number };
+type Candidate = Label & { lastAlight: number; totalWalkM: number };
+
+/**
+ * Plans a trip from `from` to `to` starting at `when` (Melbourne time). Direct
+ * rides win on earliest arrival; if none reaches the destination, one change is
+ * tried. Returns an error message when no stop is in reach or nothing runs.
+ */
+export function planTransit(
+  net: TransitNetwork,
+  from: LngLat,
+  to: LngLat,
+  when: MelbourneTime,
+  destName = 'this place',
+  originName = 'your start point',
+): TransitResult {
+  const day = when.dayIndex;
+  const startMin = when.minutes;
+  const dayKey = (['wd', 'sat', 'sun'] as const)[day];
+  const dayLabel = `${['Weekday', 'Saturday', 'Sunday'][day]}, ${formatYmd(net.meta.days[dayKey])}`;
+  const outside = when.ymd < net.meta.validFrom || when.ymd > net.meta.validTo;
+  const dateNote = outside && net.meta.validFrom && net.meta.validTo
+    ? `The saved timetable covers ${formatYmd(net.meta.validFrom)} to ${formatYmd(net.meta.validTo)}. Today is outside that window, so check times before you travel.`
+    : null;
+  const fromLabel = originName === 'your start point' ? 'Your start' : originName;
+
+  // Short trips: walking straight there is offered when no ride gets in sooner.
+  const directM = metresBetween(from, to);
+  const walkOnlyM = Math.round(directM * WALK_DETOUR);
+  const walkOnlyMin = (directM * WALK_DETOUR) / WALK_M_PER_MIN;
+  const walkOnlyAllowed = directM <= MAX_STOP_WALK_M;
+  const walkOnly = (): TransitResult => ({
+    ok: true,
+    plan: {
+      legs: [
+        {
+          kind: 'walk',
+          metres: walkOnlyM,
+          minutes: walkOnlyMin,
+          fromName: fromLabel,
+          toName: destName,
+          startMin,
+          endMin: startMin + walkOnlyMin,
+        },
+      ],
+      startMin,
+      arriveMin: startMin + walkOnlyMin,
+      totalS: Math.max(60, Math.round(walkOnlyMin * 60)),
+      walkM: walkOnlyM,
+      rideM: 0,
+      rides: 0,
+      dayIndex: day,
+      dayLabel,
+      dateNote,
+      coordinates: [from, to],
+      walkOnly: true,
+    },
+  });
+
+  // All stops within reach each side (up to 400), so a coach terminal or station is not crowded out
+  // by closer tram stops in the city.
+  const accessList = nearby(net, from, MAX_STOP_WALK_M).slice(0, 400);
+  if (accessList.length === 0) {
+    if (walkOnlyAllowed) return walkOnly();
+    return {
+      ok: false,
+      error: `No train, tram, coach or bus stop within ${MAX_STOP_WALK_M / 1000} km of ${originName} on the saved timetable.`,
+    };
+  }
+  const egressList = nearby(net, to, MAX_STOP_WALK_M).slice(0, 400);
+  if (egressList.length === 0) {
+    if (walkOnlyAllowed) return walkOnly();
+    return {
+      ok: false,
+      error: `No train, tram, coach or bus stop within ${MAX_STOP_WALK_M / 1000} km of ${destName} on the saved timetable.`,
+    };
+  }
+  const access = accessList.map((a) => ({
+    stop: a.stop,
+    walkM: Math.round(a.metres * WALK_DETOUR),
+    walkMin: (a.metres * WALK_DETOUR) / WALK_M_PER_MIN,
+  }));
+  const egress = new Map<number, { metres: number; minutes: number }>();
+  let minEgress = Infinity;
+  for (const e of egressList) {
+    const metres = Math.round(e.metres * WALK_DETOUR);
+    const minutes = (e.metres * WALK_DETOUR) / WALK_M_PER_MIN;
+    egress.set(e.stop.id, { metres, minutes });
+    if (minutes < minEgress) minEgress = minutes;
+  }
+
+  let best: Candidate | null = null;
+  const consider = (cand: Candidate) => {
+    if (!best) {
+      best = cand;
+      return;
+    }
+    if (cand.at < best.at - 1e-9) best = cand;
+    else if (Math.abs(cand.at - best.at) <= 1e-9) {
+      if (cand.rides.length < best.rides.length) best = cand;
+      else if (cand.rides.length === best.rides.length && cand.totalWalkM < best.totalWalkM) best = cand;
+    }
+  };
+
+  const label1 = new Map<number, Label>();
+  for (const a of access) {
+    const readyAt = startMin + a.walkMin;
+    for (const occ of net.occurrences.get(a.stop.id) ?? []) {
+      const p = net.patterns[occ.pattern];
+      const deps = p.deps[day];
+      if (!deps || deps.length === 0) continue;
+      const k = inside(deps, readyAt);
+      if (k >= deps.length) continue;
+      const dep = deps[k];
+      const boardOff = p.stops[occ.index].offset;
+      const lastOff = p.stops[p.stops.length - 1].offset;
+      if (best && dep + (lastOff - boardOff) + minEgress >= best.at - 1e-9) continue;
+      for (let j = occ.index + 1; j < p.stops.length; j++) {
+        const stop = p.stops[j].stop;
+        const arr = dep + (p.stops[j].offset - boardOff);
+        if (best && arr + minEgress >= best.at - 1e-9) break;
+        const ride: Ride = { pattern: p.id, boardIdx: occ.index, alightIdx: j, dep, arr, transferM: 0 };
+        const prev = label1.get(stop);
+        if (!prev || arr < prev.at) {
+          label1.set(stop, {
+            at: arr,
+            rides: [ride],
+            firstStop: a.stop.id,
+            accessM: a.walkM,
+            accessMin: a.walkMin,
+            transferM: 0,
+          });
+        }
+        const eg = egress.get(stop);
+        if (eg && stop !== a.stop.id) {
+          consider({
+            at: arr + eg.minutes,
+            rides: [ride],
+            firstStop: a.stop.id,
+            accessM: a.walkM,
+            accessMin: a.walkMin,
+            transferM: 0,
+            lastAlight: stop,
+            totalWalkM: a.walkM + eg.metres,
+          });
+        }
+      }
+    }
+  }
+
+  // One change: from every stop reached by a first ride, try a second ride that
+  // leaves from the same stop or one within a short walk.
+  const reached = [...label1.entries()].sort((a, b) => a[1].at - b[1].at);
+  for (const [stopIdx, lab] of reached) {
+    if (best && lab.at + minEgress + TRANSFER_BUFFER_MIN >= best.at - 1e-9) break;
+    const lastPattern = lab.rides[lab.rides.length - 1].pattern;
+    const here = net.stops[stopIdx];
+    const boards: { stop: number; extraMin: number; extraM: number }[] = [
+      { stop: stopIdx, extraMin: TRANSFER_BUFFER_MIN, extraM: 0 },
+    ];
+    for (const n of nearby(net, [here.lng, here.lat], TRANSFER_MAX_M)) {
+      if (n.stop.id === stopIdx) continue;
+      const metres = Math.round(n.metres * WALK_DETOUR);
+      boards.push({ stop: n.stop.id, extraMin: TRANSFER_BUFFER_MIN + metres / WALK_M_PER_MIN, extraM: metres });
+    }
+    for (const b of boards) {
+      const readyAt = lab.at + b.extraMin;
+      if (best && readyAt + minEgress >= best.at - 1e-9) continue;
+      for (const occ of net.occurrences.get(b.stop) ?? []) {
+        if (occ.pattern === lastPattern) continue;
+        const p = net.patterns[occ.pattern];
+        const deps = p.deps[day];
+        if (!deps || deps.length === 0) continue;
+        const k = inside(deps, readyAt);
+        if (k >= deps.length) continue;
+        const dep = deps[k];
+        const boardOff = p.stops[occ.index].offset;
+        const lastOff = p.stops[p.stops.length - 1].offset;
+        if (best && dep + (lastOff - boardOff) + minEgress >= best.at - 1e-9) continue;
+        for (let j = occ.index + 1; j < p.stops.length; j++) {
+          const stop = p.stops[j].stop;
+          const arr = dep + (p.stops[j].offset - boardOff);
+          if (best && arr + minEgress >= best.at - 1e-9) break;
+          const eg = egress.get(stop);
+          if (!eg || stop === lab.firstStop) continue;
+          const total = arr + eg.minutes;
+          if (best && total > best.at + 1e-9) continue;
+          const ride: Ride = { pattern: p.id, boardIdx: occ.index, alightIdx: j, dep, arr, transferM: b.extraM };
+          consider({
+            at: total,
+            rides: [...lab.rides, ride],
+            firstStop: lab.firstStop,
+            accessM: lab.accessM,
+            accessMin: lab.accessMin,
+            transferM: lab.transferM + b.extraM,
+            lastAlight: stop,
+            totalWalkM: lab.accessM + lab.transferM + b.extraM + eg.metres,
+          });
+        }
+      }
+    }
+  }
+
+  if (walkOnlyAllowed && (!best || startMin + walkOnlyMin <= best.at + 0.5)) return walkOnly();
+
+  if (!best) {
+    return {
+      ok: false,
+      error:
+        `No public transport route to ${destName} at this time on the saved timetable. ` +
+        'It covers trains, trams, regional coaches and regional buses; there are no city or town buses in it yet.',
+    };
+  }
+
+  const chosen: Candidate = best;
+  const legs: TransitLeg[] = [];
+  const coordinates: LngLat[] = [from];
+  const firstRide = chosen.rides[0];
+  const firstPattern = net.patterns[firstRide.pattern];
+  const firstBoard = net.stops[firstPattern.stops[firstRide.boardIdx].stop];
+  legs.push({
+    kind: 'walk',
+    metres: chosen.accessM,
+    minutes: chosen.accessMin,
+    fromName: fromLabel,
+    toName: firstBoard.name,
+    startMin,
+    endMin: startMin + chosen.accessMin,
+  });
+  coordinates.push([firstBoard.lng, firstBoard.lat]);
+
+  let rideM = 0;
+  let totalWalkM = chosen.accessM;
+  for (let r = 0; r < chosen.rides.length; r++) {
+    const ride = chosen.rides[r];
+    const p = net.patterns[ride.pattern];
+    const route = net.routes[p.route];
+    const board = net.stops[p.stops[ride.boardIdx].stop];
+    const alight = net.stops[p.stops[ride.alightIdx].stop];
+    let metres = 0;
+    let prev: LngLat = [board.lng, board.lat];
+    for (let j = ride.boardIdx + 1; j <= ride.alightIdx; j++) {
+      const s = net.stops[p.stops[j].stop];
+      const c: LngLat = [s.lng, s.lat];
+      metres += metresBetween(prev, c);
+      coordinates.push(c);
+      prev = c;
+    }
+    rideM += metres;
+    legs.push({
+      kind: 'ride',
+      mode: route.mode,
+      route,
+      board,
+      alight,
+      departMin: ride.dep,
+      arriveMin: ride.arr,
+      stops: ride.alightIdx - ride.boardIdx,
+      metres: Math.round(metres),
+      towards: net.stops[p.stops[p.stops.length - 1].stop].name,
+    });
+    if (r < chosen.rides.length - 1) {
+      const nextRide = chosen.rides[r + 1];
+      const np = net.patterns[nextRide.pattern];
+      const nextBoard = net.stops[np.stops[nextRide.boardIdx].stop];
+      if (nextRide.transferM > 0) {
+        const minutes = nextRide.transferM / WALK_M_PER_MIN;
+        totalWalkM += nextRide.transferM;
+        legs.push({
+          kind: 'walk',
+          metres: nextRide.transferM,
+          minutes,
+          fromName: alight.name,
+          toName: nextBoard.name,
+          startMin: ride.arr,
+          endMin: ride.arr + minutes,
+        });
+        coordinates.push([nextBoard.lng, nextBoard.lat]);
+      }
+    }
+  }
+
+  const lastRide = chosen.rides[chosen.rides.length - 1];
+  const lastPattern = net.patterns[lastRide.pattern];
+  const lastAlight = net.stops[lastPattern.stops[lastRide.alightIdx].stop];
+  const eg = egress.get(lastAlight.id);
+  if (!eg) return { ok: false, error: 'The public transport plan could not be completed.' };
+  totalWalkM += eg.metres;
+  coordinates.push(to);
+  legs.push({
+    kind: 'walk',
+    metres: eg.metres,
+    minutes: eg.minutes,
+    fromName: lastAlight.name,
+    toName: destName,
+    startMin: chosen.at - eg.minutes,
+    endMin: chosen.at,
+  });
+
+  const plan: TransitPlan = {
+    legs,
+    startMin,
+    arriveMin: chosen.at,
+    totalS: Math.max(60, Math.round((chosen.at - startMin) * 60)),
+    walkM: totalWalkM,
+    rideM: Math.round(rideM),
+    rides: chosen.rides.length,
+    dayIndex: day,
+    dayLabel,
+    dateNote,
+    coordinates,
+    walkOnly: false,
+  };
+  return { ok: true, plan };
+}
+
+/** Wraps a plan in the route shape the sheet, map and invite link already use. */
+export function planToRoute(plan: TransitPlan): RouteResult {
+  return {
+    coordinates: plan.coordinates,
+    distanceM: plan.walkM + plan.rideM,
+    durationS: plan.totalS,
+    freewayM: 0,
+    speedLimits: [],
+    offroadM: 0,
+  };
+}
+
+let transitCache: Promise<TransitNetwork> | null = null;
+
+/** Loads and indexes the saved timetable once per page. */
+export function loadTransit(): Promise<TransitNetwork> {
+  transitCache ??= fetch('/fixtures/victoria-transit.json')
+    .then((r) => {
+      if (!r.ok) throw new Error(`transit ${r.status}`);
+      return r.json() as Promise<TransitFile>;
+    })
+    .then(toTransitNetwork);
+  transitCache.catch(() => { transitCache = null; });
+  return transitCache;
+}

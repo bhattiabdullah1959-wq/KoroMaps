@@ -127,6 +127,9 @@ export function toTransitNetwork(file: TransitFile): TransitNetwork {
 
 // ---- Melbourne clock -------------------------------------------------------
 
+/** A chosen departure: local date as YYYYMMDD and minutes after midnight. */
+export type LeaveAt = { ymd: string; minutes: number };
+
 export type MelbourneTime = {
   /** Minutes after midnight in Melbourne. */
   minutes: number;
@@ -180,6 +183,49 @@ export function formatYmd(ymd: string): string {
   const d = Number(ymd.slice(6, 8));
   if (!y || !m || !d) return ymd;
   return `${d} ${MONTHS[m - 1] ?? ''} ${y}`;
+}
+
+/** MelbourneTime for a calendar date (YYYYMMDD) at a minute of the day. */
+export function melbourneTimeOn(ymd: string, minutes: number): MelbourneTime {
+  const d = new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8))));
+  const weekday = (d.getUTCDay() + 6) % 7; // 0 Monday … 6 Sunday
+  const dayIndex = (weekday === 5 ? 1 : weekday === 6 ? 2 : 0) as 0 | 1 | 2;
+  return { minutes, dayIndex, ymd, weekday };
+}
+
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** "20261215" to "Tue 15 Dec 2026". */
+export function formatYmdWeekday(ymd: string): string {
+  const { weekday } = melbourneTimeOn(ymd, 0);
+  return `${DAYS[weekday]} ${formatYmd(ymd)}`;
+}
+
+/** An <input type="date"> value (YYYY-MM-DD) as YYYYMMDD; null when malformed or impossible. */
+export function inputDateToYmd(value: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
+  return `${m[1]}${m[2]}${m[3]}`;
+}
+
+/** "20261215" as an <input type="date"> value. */
+export function ymdToInputDate(ymd: string): string {
+  return `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
+}
+
+/** An <input type="time"> value (HH:MM) as minutes after midnight; null when malformed. */
+export function inputTimeToMinutes(value: string): number | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
 }
 
 export const TRANSIT_MODE_LABEL: Record<TransitMode, string> = {
@@ -485,7 +531,8 @@ export function planTransit(
       ok: false,
       error:
         `No public transport route to ${destName} at this time on the saved timetable. ` +
-        'It covers trains, trams, city and town buses, and regional coaches.',
+        'It covers trains, trams, city and town buses, and regional coaches.' +
+        (dateNote ? ` ${dateNote}` : ''),
     };
   }
 

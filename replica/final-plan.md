@@ -8,7 +8,7 @@ new features, what was fixed, and the ordered steps left to ship.
 
 | Part | State |
 | --- | --- |
-| Web client (`client/`) | Map, search over Melbourne streets, 187 Victorian towns and 7,066 named trails, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker); groups, accounts and reports switch off offline. 69 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
+| Web client (`client/`) | Map, search over Melbourne streets, 187 Victorian towns and 7,066 named trails, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker); groups, accounts and reports switch off offline. 71 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
 | Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian motorways/trunk roads + towns (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
 | iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. |
 | Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |
@@ -363,6 +363,32 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   checks > 900 routes, > 20,000 stops, > 700 bus routes, route 200). Screenshot:
   `replica/build/shots/final-pt-bus.png`.
 
+### Departure date and time (15 Dec 2026, follow-up)
+
+- **Cut pass on the bus change.** `ActivityRow` is shared from
+  `client/src/components/TravelControls.tsx` by the plan sheet and the no-route sheet (one copy
+  of the chips instead of two); the no-route heading is back to two cases; the Torquay bus test
+  checks route 52 and Beach Rd; the short-trip caption mentions buses; a stale "up to 400" line
+  in the earlier notes is fixed. The no-route error now includes the saved-window note for dates
+  outside 9 Dec 2026 – 14 Mar 2027.
+- **Picker.** `transit.ts` adds `LeaveAt` and helpers (`melbourneTimeOn`, `formatYmdWeekday`,
+  `inputDateToYmd`, `ymdToInputDate`, `inputTimeToMinutes`). `TravelControls.tsx` adds
+  `LeavePicker` (native date and time inputs, "Leave" label, "Now" button when a later departure
+  is set). `MapScreen` keeps `leaveAt` (null = now) and replans on change; a new destination, an
+  invite or closing the plan resets it. The picker is in the Public transport plan sheet (under
+  the caption) and on the no-route sheet while Public transport is selected. A chosen time
+  changes the caption to "Leaves at 10:00 on Sat 19 Dec 2026. Times are from the saved Saturday,
+  19 Dec 2026 timetable…"; "Now" returns to "Leaves now at …".
+- **Verified.** 71 Node tests pass (helper parsing incl. invalid dates and 24:00; Saturday 10:00
+  Torquay train + bus 52 and weekday 20:00 Geelong train; window note on a no-service error;
+  tightened Torquay assertions). Build cache `michi-shell-86b3b242cc9d` (18 files). Cloud
+  browser: Torquay at 20:16 with Public transport showed "No public transport route" plus the
+  Leave picker (2026-12-15, 20:16); set to 2026-12-19 and 10:00 → "about 2 h 33 min · arrive
+  12:33", "Leaves at 10:00 on Sat 19 Dec 2026…", walk 1.8 km to Southern Cross, Geelong train
+  10:30→11:44 Marshall Station, bus 52 12:02→12:29 Letham Lane/Beach Rd, walk 320 m to Torquay,
+  with "Now"; 23:30 → error sheet kept the picker; back to 10:00 → plan returned; "Now" reset to
+  the live clock and hid the button. Screenshot: `replica/build/shots/final-pt-leave.png`.
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -376,7 +402,7 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 | 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. |
 | 8 | Finish the offline shell: web app manifest and install prompt, a screen to see and clear the saved copy, saved-area packs once real routing lands; replace the microphone and Home/Work placeholders with real behaviour or remove them | Nothing | The app, map data and fixtures are already saved by the service worker; this makes the saved copy visible to the driver and the app installable. |
 | 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Deliberately skipped so far; logged in `replica/skipped.md`. |
-| 10 | Accounts and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, iOS parity for accounts, dark mode, activities, trails and transit; public transport round 2: next-day services, date/time picker, walking legs along real footpaths; refresh trail and timetable fixtures as OSM and the feed change | A host, and a decision on how often to refresh fixtures | Rides and walks use the statewide OSM trail fixture (no residential streets; 1 km / 2.5 km straight-line approaches), and transit covers trains, trams, city and town buses and regional coaches for the current service day, with timetable valid to 14 Mar 2027. |
+| 10 | Accounts and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, iOS parity for accounts, dark mode, activities, trails and transit; public transport round 2: next-day services, "arrive by" search, walking legs along real footpaths; refresh trail and timetable fixtures as OSM and the feed change | A host, and a decision on how often to refresh fixtures | Rides and walks use the statewide OSM trail fixture (no residential streets; 1 km / 2.5 km straight-line approaches), and transit covers trains, trams, city and town buses and regional coaches for one chosen day from 9 Dec 2026 to 14 Mar 2027. |
 
 Speed is not car-specific by design: the official list has no top speed or acceleration figures,
 so drive time comes from road speed limits and the car supplies fuel type, consumption, tank and
@@ -416,8 +442,11 @@ range. Nothing is invented to fill that gap.
   transport route at this time"), at most one change, and trips departing after midnight are left
   out. Some bus routes have no short name in the feed, so the sheet shows "Bus towards …" with
   no number. Walking legs are straight-line × 1.2 at 4.8 km/h, not footpath routes. Planning uses
-  the device's current Melbourne time; dates outside the window show a note. Not tested on a real
-  phone; the timetable fixture and the trail fixture together make the precache about 28 MB.
+  the chosen date and time (default: the device's current Melbourne time); dates outside the
+  window show a note and still plan on that weekday's representative timetable. The date and
+  time inputs are the device's native controls, so their display format follows the device
+  language. There is no "arrive by" mode or next-day search. Not tested on a real phone; the
+  timetable fixture and the trail fixture together make the precache about 28 MB.
 - Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
   palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
 - Reports are still a placeholder button: nothing is sent. The invite link for a group drive

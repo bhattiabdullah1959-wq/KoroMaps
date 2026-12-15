@@ -4,6 +4,42 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Departure date and time, and a cut pass on the bus change (15 Dec 2026, fifth).
+  - **Cut pass.** `ActivityRow` moved out of `DriveSheet` into
+    `client/src/components/TravelControls.tsx` and is used by both the plan sheet and the
+    no-route sheet, removing the duplicated chip markup added with the bus change. The no-route
+    heading is back to two cases ("No route on this map" for every mode except public transport).
+    The Torquay bus test now checks route 52 and the Beach Rd stop instead of a loose regex. The
+    short-trip caption says "train, tram, bus or coach". A stale "(up to 400 each side)" line in
+    the earlier pass notes is corrected. Everything else in the bus change is used and stays
+    (folder→mode table, (folder, route id) key, no stop cap, error text). The no-route error now
+    also carries the saved-timetable window note when the chosen date is outside it.
+  - **Picker.** `client/src/data/transit.ts` adds `LeaveAt` ({ ymd, minutes }) and small helpers:
+    `melbourneTimeOn` (date + minutes → day type and weekday), `formatYmdWeekday`,
+    `inputDateToYmd`/`ymdToInputDate`, `inputTimeToMinutes`. `TravelControls.tsx` adds
+    `LeavePicker`: native date and time inputs with a "Leave" label and a "Now" button shown only
+    when a later departure is chosen. `MapScreen` keeps `leaveAt` (null = leave now) and a ref so
+    `plan()` uses `melbourneTimeOn(ymd, minutes)` when set; changing it replans in place, and a
+    new destination, an invite or closing the plan resets it to now. The picker sits under the
+    caption in the Public transport plan sheet and also on the no-route sheet when Public
+    transport is selected, so a time with no service can be changed without closing. With a
+    chosen time the caption reads "Leaves at 10:00 on Sat 19 Dec 2026. Times are from the saved
+    Saturday, 19 Dec 2026 timetable…", and "Now" returns to "Leaves now at …".
+  - **Verified.** 71 Node tests pass (2 new groups: date/time helper parsing including 30 February
+    and 24:00; planning for a chosen date and time — Saturday 10:00 Torquay train + bus 52 and
+    weekday 20:00 Geelong train — plus the window note on a no-service error; Torquay bus
+    assertions tightened). `npm run build` writes cache `michi-shell-86b3b242cc9d` (18 files). In
+    the cloud browser: Torquay with Public transport at 20:16 showed "No public transport route"
+    with the Leave picker (date 2026-12-15, time 20:16); set date to 2026-12-19 and time to
+    10:00 → "about 2 h 33 min · arrive 12:33", caption "Leaves at 10:00 on Sat 19 Dec 2026.
+    Times are from the saved Saturday, 19 Dec 2026 timetable.", walk 1.8 km to Southern Cross
+    Station, Geelong train 10:30→11:44 Marshall Station, bus 52 12:02→12:29 Letham Lane/Beach Rd,
+    walk 320 m to Torquay, with the Now button; time 23:30 → error sheet kept the picker; back
+    to 10:00 → plan returned; "Now" reset to the live clock and hid the button.
+  - Artifacts: `client/src/components/TravelControls.tsx`,
+    `client/src/data/transit.ts`, `client/src/screens/{DriveSheet,MapScreen}.tsx`,
+    `client/src/styles/app.css`, `client/tests/transit.test.ts`,
+    `replica/build/shots/final-pt-leave.png`.
 - City and town buses (15 Dec 2026, fourth): GTFS folder 4 (metropolitan and regional town buses)
   is now in the timetable fixture and the planner.
   - `scripts/build-pt-fixture.py` reads folders 1, 2, 3, 4, 5 and 6; routes are keyed by
@@ -70,8 +106,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     9 Dec 2026 – 14 Mar 2027). `client/src/data/transit.ts` plans at the current Melbourne time:
     direct ride or one change (same stop or ≤ 200 m walk, 2-minute buffer), walking legs
     straight-line × 1.2 at 4.8 km/h, walk-only plans when the destination is within 2.5 km and no
-    ride is quicker, all stops within 2.5 km (up to 400 each side, so Southern Cross Coach
-    Terminal is not crowded out by closer tram stops). New "Public transport" activity chip;
+    ride is quicker, all stops within 2.5 km (the 400-stop cap was removed when buses were
+    added; see the fourth-pass notes above). New "Public transport" activity chip;
     `DriveSheet` shows arrive time, each leg (mode, line, towards, board/alight times and stops,
     "Change at …" when a change is at the same station), walking and on-board distance, timetable
     date label, and attribution; `MapScreen` draws the line and numbered stop pins.
@@ -414,8 +450,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   for garage, fuel stops, invites, live group drives, accounts, dark mode and activities, then
   the first real compile on a Mac or tag CI → harden the live group relay (rooms in the real
   backend, code expiry, rate limits, notifications) → accounts round 2 (email verification,
-  password reset, rate limits, real backend) → public transport round 2 (next-day services, a
-  date/time picker, walking legs along real footpaths, school/event services if wanted) and
+  password reset, rate limits, real backend) → public transport round 2 (next-day services,
+  an "arrive by" search, walking legs along real footpaths, school/event services if wanted) and
   iOS parity for trails, activities and transit → finish the offline shell (install prompt,
   saved-copy screen) and real or removed Home/Work/Report controls → `replica-launch`;
   `replica-deploy` only when the user asks.
@@ -486,6 +522,12 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   station and change there (e.g. Flinders Street → Footscray → Geelong) when the timetable makes
   that quicker than boarding at Southern Cross. Some bus routes have no short name in the feed
   (the sheet shows "Bus towards …" without a number).
+- The departure date and time picker uses the device's native date and time inputs, so their
+  display format and picker style follow the device language (24-hour or AM/PM, day/month order).
+  Any date can be chosen; dates outside 9 Dec 2026 – 14 Mar 2027 show the window note and still
+  plan on that weekday's representative timetable (or the Saturday/Sunday one). There is no
+  "arrive by" mode and no next-day search: a chosen late-night time where the day's last service
+  has gone says "No public transport route at this time" and keeps the picker open.
 - Dark mode has its own AA-checked tokens (45 light + 46 dark pairs) and a night map palette;
   looked at in Chromium screenshots only, not on a real phone or in bright sunlight.
 - Fuel prices are a committed snapshot (updated 13 Dec 2026, fetched 14–15 Dec 2026) about 24 h

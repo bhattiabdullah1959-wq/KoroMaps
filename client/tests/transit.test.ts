@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  formatClock, formatYmd, melbourneTime, planToRoute, planTransit, toTransitNetwork, type TransitFile, type TransitPlan,
+  formatClock, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes, melbourneTime, melbourneTimeOn,
+  planToRoute, planTransit, toTransitNetwork, ymdToInputDate, type TransitFile, type TransitPlan,
   type TransitRideLeg, type TransitWalkLeg,
 } from '../src/data/transit.ts';
 
@@ -61,6 +62,30 @@ test('clock and date helpers use Melbourne time', () => {
   assert.equal(formatClock(23 * 60 + 59.6), '00:00');
   assert.equal(formatYmd('20261215'), '15 Dec 2026');
   assert.equal(formatYmd('20270314'), '14 Mar 2027');
+});
+
+test('departure date and time helpers accept real calendar values only', () => {
+  const sat = melbourneTimeOn('20261219', 10 * 60);
+  assert.equal(sat.dayIndex, 1);
+  assert.equal(sat.weekday, 5);
+  assert.equal(sat.minutes, 600);
+  assert.equal(melbourneTimeOn('20261220', 0).dayIndex, 2, 'Sunday');
+  const thu = melbourneTimeOn('20261217', 0);
+  assert.equal(thu.dayIndex, 0);
+  assert.equal(thu.weekday, 3);
+  assert.equal(formatYmdWeekday('20261215'), 'Tue 15 Dec 2026');
+  assert.equal(formatYmdWeekday('20261220'), 'Sun 20 Dec 2026');
+  assert.equal(ymdToInputDate('20261215'), '2026-12-15');
+  assert.equal(inputDateToYmd('2026-12-15'), '20261215');
+  assert.equal(inputDateToYmd('2026-02-30'), null, 'no 30 February');
+  assert.equal(inputDateToYmd('15/12/2026'), null);
+  assert.equal(inputDateToYmd(''), null);
+  assert.equal(inputTimeToMinutes('09:30'), 570);
+  assert.equal(inputTimeToMinutes('00:00'), 0);
+  assert.equal(inputTimeToMinutes('23:59'), 1439);
+  assert.equal(inputTimeToMinutes('24:00'), null);
+  assert.equal(inputTimeToMinutes('09:60'), null);
+  assert.equal(inputTimeToMinutes('9:30'), null);
 });
 
 test('a direct ride: walk, wait for the next departure, ride, walk', () => {
@@ -191,6 +216,10 @@ test('a date outside the saved timetable window still plans, with a note', () =>
   assert.ok(res.ok);
   assert.match(res.plan.dateNote ?? '', /covers 9 Dec 2026 to 14 Mar 2027/);
   assert.match(res.plan.dateNote ?? '', /Today is outside that window/);
+  // With no service left at the chosen time, the error says the same thing.
+  const late = planTransit(net, [144.9605, -37.81], [145.055, -37.81], { minutes: 23 * 60, dayIndex: 0, ymd: '20270401', weekday: 3 });
+  assert.equal(late.ok, false);
+  if (!late.ok) assert.match(late.error, /covers 9 Dec 2026 to 14 Mar 2027/);
 });
 
 // ---- the real fixture ------------------------------------------------------
@@ -264,8 +293,9 @@ test('real timetable: city and town buses reach places beyond the rail lines', (
   assert.equal(tRides[0].mode, 'train');
   const tBus = tRides[tRides.length - 1];
   assert.equal(tBus.mode, 'bus', 'the last leg to Torquay is a town bus');
+  assert.equal(tBus.route.short, '52');
   assert.match(tBus.board.name, /Geelong Station|Marshall Station/);
-  assert.match(tBus.alight.name, /Beach Rd|Coast|Torquay/i);
+  assert.match(tBus.alight.name, /Beach Rd/);
   assert.ok(torquay.plan.arriveMin < 9 * 60 + 180, 'reaches Torquay before noon');
 
   // Warburton and Healesville: train to Lilydale, then a town bus up the valley.
@@ -291,6 +321,26 @@ test('real timetable: city and town buses reach places beyond the rail lines', (
   assert.equal(mRides[mRides.length - 1].mode, 'bus');
   assert.equal(mRides[mRides.length - 1].route.short, '456');
   assert.match(mRides[mRides.length - 1].board.name, /Sunshine Station/);
+});
+
+test('real timetable: a chosen date and time plans on that day and from that hour', () => {
+  const net = real();
+  // Saturday 19 December 2026 at 10:00: Geelong train then town bus 52 to Torquay.
+  const sat = planTransit(net, ORIGIN, town('Torquay'), melbourneTimeOn('20261219', 10 * 60), 'Torquay');
+  assert.ok(sat.ok, sat.ok ? '' : sat.error);
+  assert.ok(sat.plan.dayLabel.startsWith('Saturday, 19 Dec 2026'));
+  assert.equal(sat.plan.startMin, 600);
+  assert.ok(sat.plan.arriveMin > 600 + 60, 'arrives well after the chosen departure');
+  assert.equal(rides(sat.plan)[rides(sat.plan).length - 1].mode, 'bus');
+  assert.equal(sat.plan.dateNote, null);
+
+  // A weekday evening chosen in advance: the 20:00 start still reaches Geelong by train.
+  const evening = planTransit(net, ORIGIN, town('Geelong'), melbourneTimeOn('20261215', 20 * 60), 'Geelong');
+  assert.ok(evening.ok, evening.ok ? '' : evening.error);
+  assert.equal(evening.plan.startMin, 1200);
+  assert.ok(rides(evening.plan).some((r) => r.mode === 'train'));
+  assert.ok(rides(evening.plan)[0].departMin >= 1200, 'no ride leaves before the walk to the stop');
+  assert.ok(evening.plan.arriveMin > 1200 + 30);
 });
 
 test('real timetable: a short city street is quicker on foot than waiting for a ride', () => {

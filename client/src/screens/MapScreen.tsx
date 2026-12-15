@@ -8,7 +8,8 @@ import { buildGraph, route as findRoute, type Graph, type RouteResult } from '..
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
 import { buildFastGraph, releaseFeatures, routeFast, type FastGraph } from '../data/fastgraph';
 import {
-  loadTransit, melbourneTime, planToRoute, planTransit, type TransitNetwork, type TransitPlan,
+  loadTransit, melbourneTime, melbourneTimeOn, planToRoute, planTransit,
+  type LeaveAt, type TransitNetwork, type TransitPlan,
 } from '../data/transit';
 import { planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
@@ -19,7 +20,7 @@ import {
   STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
   rememberedName, saveName, stopLabel, type Role, type StopRequest, type StopType,
 } from '../data/group';
-import { ACTIVITIES, activityProfile, type Activity } from '../data/activity';
+import { activityProfile, type Activity } from '../data/activity';
 import {
   applyTheme, loadThemePref, resolveTheme, saveThemePref, systemPrefersDark, type ThemePref,
 } from '../data/theme';
@@ -28,9 +29,10 @@ import {
 } from '../data/account';
 import { useGroup } from '../useGroup';
 import {
-  ActivityGlyph, AlertIcon, BrandMark, CarIcon, CloseIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon, MoonIcon,
+  AlertIcon, BrandMark, CarIcon, CloseIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon, MoonIcon,
   PersonIcon, PlusIcon, StopGlyph, SunIcon, WorkIcon,
 } from '../components/icons';
+import { ActivityRow, LeavePicker } from '../components/TravelControls';
 import { SearchResults } from './SearchResults';
 import { DriveSheet } from './DriveSheet';
 import { FuelAlert } from './FuelAlert';
@@ -76,6 +78,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [trailHeads, setTrailHeads] = useState<TrailHead[]>([]);
   const [trailLines, setTrailLines] = useState<TrailLine[] | null>(null);
   const [transitPlan, setTransitPlan] = useState<TransitPlan | null>(null);
+  /** Departure chosen in the public transport sheet; null means leave now. */
+  const [leaveAt, setLeaveAt] = useState<LeaveAt | null>(null);
+  const leaveAtRef = useRef<LeaveAt | null>(null);
 
   // ---- activity, theme, account ------------------------------------------
   const [activity, setActivity] = useState<Activity>('car');
@@ -217,7 +222,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     try {
       if (profile.id === 'pt') {
         const net = await ensureTransit();
-        const res = planTransit(net, ORIGIN, [dest.lng, dest.lat], melbourneTime(), dest.name);
+        const chosen = leaveAtRef.current;
+        const when = chosen ? melbourneTimeOn(chosen.ymd, chosen.minutes) : melbourneTime();
+        const res = planTransit(net, ORIGIN, [dest.lng, dest.lat], when, dest.name);
         if (!res.ok) {
           setTransitPlan(null);
           setRouteResult(null);
@@ -291,6 +298,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setAlertOpen(false);
     alertedKeyRef.current = null;
     setRouteResult(null);
+    leaveAtRef.current = null;
+    setLeaveAt(null);
     setPanel('drive');
     void plan(dest, avoid, act);
   }, [plan, avoidBack, activity]);
@@ -315,6 +324,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (destination) void plan(destination, avoidBack, next);
   }, [activity, avoidBack, destination, plan]);
 
+  /** Replans when the public transport departure date or time is changed. */
+  const changeLeaveAt = useCallback((next: LeaveAt | null) => {
+    leaveAtRef.current = next;
+    setLeaveAt(next);
+    if (destination) void plan(destination, avoidBack, activity);
+  }, [destination, avoidBack, activity, plan]);
+
   const closePlan = useCallback(() => {
     // Drop the invite payload from the address bar so a reload starts fresh.
     if (window.location.hash.startsWith('#drive=')) {
@@ -325,6 +341,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setRouteResult(null);
     setRouteError(null);
     setTransitPlan(null);
+    leaveAtRef.current = null;
+    setLeaveAt(null);
     setPlanning(false);
     setStopsAccepted(false);
     setAlertOpen(false);
@@ -358,6 +376,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
       setStopsAccepted(false);
       setAlertOpen(false);
       setTransitPlan(null);
+      leaveAtRef.current = null;
+      setLeaveAt(null);
       alertedKeyRef.current = null;
       seenResultsRef.current = new Set();
       seededRoomRef.current = null;
@@ -905,6 +925,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
           activity={activity}
           onChangeActivity={changeActivity}
           transit={activity === 'pt' ? transitPlan : null}
+          leaveAt={leaveAt}
+          onChangeLeaveAt={changeLeaveAt}
           avoidBack={avoidBack}
           onToggleBack={toggleBackRoads}
           car={activeCar}
@@ -938,29 +960,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
           </div>
           <div className="sheet__body">
             {/* A missing route for one mode is often fine in another (no driving road, but a trail or a bus). */}
-            <div className="activity-row" role="group" aria-label="Travel by">
-              {ACTIVITIES.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  className={`activity-chip ${activity === a.id ? 'activity-chip--on' : ''}`}
-                  aria-pressed={activity === a.id}
-                  onClick={() => changeActivity(a.id)}
-                >
-                  <ActivityGlyph id={a.id} size={18} />
-                  <span>{a.label}</span>
-                </button>
-              ))}
-            </div>
+            <ActivityRow activity={activity} onChange={changeActivity} />
+            {activity === 'pt' && <LeavePicker leaveAt={leaveAt} onChange={changeLeaveAt} />}
             {routeError ? (
               <div className="fuel-warn" role="status">
                 <AlertIcon className="fuel-warn__icon" />
                 <div>
-                  <b>
-                    {activity === 'pt' ? 'No public transport route'
-                      : activity === 'car' ? 'No route on this map'
-                      : 'No route for this mode'}
-                  </b>
+                  <b>{activity === 'pt' ? 'No public transport route' : 'No route on this map'}</b>
                   <p>{routeError}</p>
                 </div>
               </div>

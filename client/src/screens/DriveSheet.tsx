@@ -3,9 +3,10 @@ import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
 import type { StopType } from '../data/group';
-import { ACTIVITIES, activityProfile, type Activity } from '../data/activity';
-import { formatClock, TRANSIT_MODE_LABEL, type TransitPlan, type TransitRideLeg } from '../data/transit';
-import { ActivityGlyph, AlertIcon, CarIcon, CloseIcon, DestPinIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
+import { activityProfile, type Activity } from '../data/activity';
+import { formatClock, formatYmdWeekday, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
+import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
+import { ActivityRow, LeavePicker } from '../components/TravelControls';
 
 type Props = {
   destination: Destination;
@@ -15,6 +16,9 @@ type Props = {
   onChangeActivity: (activity: Activity) => void;
   /** Itinerary for public transport (legs, times, saved-timetable notes). */
   transit?: TransitPlan | null;
+  /** Chosen departure date and time for public transport; null means leave now. */
+  leaveAt: LeaveAt | null;
+  onChangeLeaveAt: (next: LeaveAt | null) => void;
   avoidBack: boolean;
   onToggleBack: () => void;
   car: Car | null;
@@ -50,8 +54,9 @@ function rideTitle(leg: TransitRideLeg): string {
 }
 
 export function DriveSheet({
-  destination, route, activity, onChangeActivity, transit, avoidBack, onToggleBack, car, fuelPlan, fuelFailed, priceNote,
-  invited, offline, stopsAccepted, rootRef, groupStops, groupCount, onOpenGroup, onOpenGarage, onInvite, onShowStops, onClose,
+  destination, route, activity, onChangeActivity, transit, leaveAt, onChangeLeaveAt, avoidBack, onToggleBack, car, fuelPlan,
+  fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, onOpenGroup, onOpenGarage, onInvite,
+  onShowStops, onClose,
 }: Props) {
   const profile = activityProfile(activity);
   const isCar = profile.id === 'car';
@@ -98,20 +103,7 @@ export function DriveSheet({
           </p>
         )}
 
-        <div className="activity-row" role="group" aria-label="Travel by">
-          {ACTIVITIES.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              className={`activity-chip ${activity === a.id ? 'activity-chip--on' : ''}`}
-              aria-pressed={activity === a.id}
-              onClick={() => onChangeActivity(a.id)}
-            >
-              <ActivityGlyph id={a.id} size={18} />
-              <span>{a.label}</span>
-            </button>
-          ))}
-        </div>
+        <ActivityRow activity={activity} onChange={onChangeActivity} />
 
         <div className="drive-summary">
           {plan ? (
@@ -136,14 +128,17 @@ export function DriveSheet({
         ) : plan ? (
           <p className="t-caption">
             {plan.walkOnly
-              ? 'Walking is quicker than waiting for a train, tram or coach for this short trip. About ' +
+              ? 'Walking is quicker than waiting for a train, tram, bus or coach for this short trip. About ' +
                 `${Math.max(1, Math.round(route.durationS / 60))} min at 4.8 km/h; a straight-line estimate, not a footpath route.`
-              : `Leaves now at ${formatClock(plan.startMin)}. Times are from the saved ${plan.dayLabel} timetable. ` +
+              : `${leaveAt ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}` : `Leaves now at ${formatClock(plan.startMin)}`}. ` +
+                `Times are from the saved ${plan.dayLabel} timetable. ` +
                 'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes. No live delays.'}
           </p>
         ) : (
           <p className="t-caption">{profile.note}</p>
         )}
+
+        {isPt && <LeavePicker leaveAt={leaveAt} onChange={onChangeLeaveAt} />}
 
         {isCar && (
           <p className="speed-limits">

@@ -682,6 +682,17 @@ body { overflow: hidden; }
 .activity-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .activity-note { margin: 0; font-size: 13px; line-height: 17px; color: var(--text-muted); }
 
+/* ---------- departure date and time for public transport ---------- */
+.leave-picker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.leave-picker__label { flex: 0 0 auto; }
+.leave-picker__row { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.leave-picker__input {
+  flex: 1 1 0; min-width: 0; min-height: 48px; padding: 0 12px;
+  background: var(--surface-2); border: 1px solid var(--border-input); border-radius: var(--r-sm);
+  color: var(--text); font-family: var(--font-sans); font-size: 16px;
+}
+.leave-picker__input:focus-visible { outline: 2px solid var(--primary); outline-offset: 0; border-color: var(--primary); }
+
 /* ---------- public transport itinerary in the drive sheet ---------- */
 .transit-block { gap: 12px; }
 .itinerary { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }

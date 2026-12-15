@@ -8,6 +8,23 @@ const base = {
   strokeLinejoin: 'round' as const,
 };
 
+/** Michi's mark: a winding road inside a cobalt tile, ending at an amber destination. */
+export const BrandMark = ({ size = 30, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" className={className} aria-hidden="true">
+    <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />
+    <path d="M9.5 24.5c4.2-3.2 1.2-7.4 5.2-9.6 3.4-1.9 5.2-4 6.6-7.1" fill="none" stroke="var(--surface)" strokeWidth="2.8" strokeLinecap="round" />
+    <circle cx="22.4" cy="7.6" r="2.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.2" />
+  </svg>
+);
+
+/** The destination pin drawn on the map (tip at the bottom centre of the 36x46 box). */
+export const DestPinIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={(size * 46) / 36} viewBox="0 0 36 46" className={className} aria-hidden="true">
+    <path d="M18 45C18 45 4 28.6 4 16.8 4 9.2 10.3 3 18 3s14 6.2 14 13.8C32 28.6 18 45 18 45Z" fill="currentColor" />
+    <circle cx="18" cy="17" r="5.4" fill="var(--surface)" />
+  </svg>
+);
+
 export const SearchIcon = ({ size = 20, className }: Props) => (
   <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
     <circle cx="11" cy="11" r="7" />

@@ -160,7 +160,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, onChange, onClos
                             Use
                           </button>
                         )}
-                        <button className="btn btn--ghost btn--sm" type="button" onClick={() => removeCar(car.id)}>
+                        <button className="btn btn--ghost btn--sm garage-row__remove" type="button" onClick={() => removeCar(car.id)}>
                           Remove
                         </button>
                       </div>

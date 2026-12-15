@@ -4,6 +4,25 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- New visual direction "Michi Daylight" (15 Dec 2026, after the user asked for a distinct
+  look, not a dark dashboard): the web app is now a sunlit paper map. Warm off-white map with
+  white streets, pale-yellow through-roads and orange motorways; cobalt route with a red
+  destination pin; cobalt "you" dot; white floating search pill (with a new winding-road brand
+  mark), white chips, round white map buttons and an amber Report pill; white bottom sheets
+  with a drag handle, 24px top corners, condensed 26px titles, tinted fact cards (speed limits,
+  switch row, fuel card with two number tiles, stop cards with amber numbered signs), amber
+  warning cards, green "tank covers it" card, blue pill primary buttons and tonal-blue secondary
+  buttons. Redesigned garage (active car card, blue Add links) and invite sheet. Tokens, contrast
+  pairs (36 pairs, 0 failing AA), DESIGN.md, the design specimen and the page `theme-color` are
+  updated. The offline notice now hides while a sheet is open, because the sheet carries its own
+  offline note; this stops it covering the destination pin and the route. Verified in the built
+  app at 390×844: home, search results, fuel popup, drive sheet (top and scrolled), invite,
+  garage and car search; then with the preview server killed: boot, map, notice, Mildura drive
+  with fuel stop, speed limits and disabled Invite, and garage search from cache. 24 tests pass.
+  Files: `client/src/styles/tokens.css`, `client/src/styles/app.css`, `client/src/map/style.ts`,
+  `client/src/map/useMap.ts`, `client/src/components/icons.tsx`, `client/src/screens/*`,
+  `replica/design/tokens.json`, `DESIGN.md`, `client/public/design/index.html`,
+  `client/index.html`, screenshots `replica/build/shots/final-look-*.png`.
 - Offline mode for the web client (15 Dec 2026 follow-up): the production build writes a service
   worker (`client/scripts/build-sw.mjs` + `sw-template.js`, run by `npm run build`) that saves the
   page, JS, CSS, fonts and all five fixtures (15 files) under a content-hash cache name. Pages are
@@ -351,3 +370,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   browser online/offline events plus a HEAD probe that bypasses the cache.
 - MapLibre's parser worker is loaded through Vite `?url` + `setWorkerUrl` in production builds;
   without that the built app shows a blank map because the worker is not next to the bundle.
+- Look (15 Dec 2026): "Michi Daylight" — a light, map-led theme in the family of Google Maps and
+  Waze, replacing the dark v1. `primary` cobalt marks route, position, drive time and the one
+  filled button; `accent` amber marks stops, Report and warnings; `danger` red is the destination
+  pin and speed ring; `success` green confirms fuel coverage. Map terrain colours stay in
+  `client/src/map/style.ts`; UI roles live in `replica/design/tokens.json`. The destination pin is
+  a projected DOM element, like the position dot and stop badges.

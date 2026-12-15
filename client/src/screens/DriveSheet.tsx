@@ -2,7 +2,7 @@ import { CLASS_LABEL, type Destination } from '../data/streets';
 import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
-import { AlertIcon, CarIcon, CloseIcon, UsersIcon } from '../components/icons';
+import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, UsersIcon } from '../components/icons';
 
 type Props = {
   destination: Destination;
@@ -41,7 +41,10 @@ export function DriveSheet({
     <section ref={rootRef} className="sheet sheet--drive" aria-label="Drive plan">
       <div className="sheet__head">
         <div className="sheet__titles">
-          <h2 className="t-title">{destination.name}</h2>
+          <h2 className="t-title sheet__title">
+            <DestPinIcon size={20} className="sheet__title-pin" />
+            <span>{destination.name}</span>
+          </h2>
           <p className="t-caption">
             {kindLine(destination)} · {formatDistance(destination.distance ?? 0)} from you
           </p>

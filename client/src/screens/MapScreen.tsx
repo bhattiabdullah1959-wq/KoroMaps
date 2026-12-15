@@ -11,7 +11,7 @@ import { loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
 import { metresBetween } from '../data/geo';
 import {
-  AlertIcon, CarIcon, CloseIcon, HazardIcon, HomeIcon, LocateIcon, MicIcon, PlusIcon, SearchIcon, WorkIcon,
+  AlertIcon, BrandMark, CarIcon, CloseIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon, MicIcon, PlusIcon, WorkIcon,
 } from '../components/icons';
 import { SearchResults } from './SearchResults';
 import { DriveSheet } from './DriveSheet';
@@ -311,7 +311,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => ro.disconnect();
   }, [panel, routeResult, destination]);
 
-  const { labels, stops: stopLabels, me, loaded, panned, recentre, mapRef } = useMap(mapEl, features, overlay);
+  const { labels, stops: stopLabels, me, destPin, loaded, panned, recentre, mapRef } = useMap(mapEl, features, overlay);
 
   // Long-distance roads appear on the map the first time a drive leaves the CBD.
   useEffect(() => {
@@ -375,9 +375,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
         ))}
       </div>
 
+      {destPin && (
+        <div className="dest-pin" style={{ left: destPin.x, top: destPin.y }} aria-hidden="true">
+          <DestPinIcon size={38} />
+        </div>
+      )}
+
       <header className="top">
         <div className={`searchbar ${searching ? 'searchbar--active' : ''}`}>
-          <SearchIcon className="searchbar__icon" />
+          <BrandMark size={30} className="searchbar__brand" />
           <input
             className="searchbar__input"
             type="search"
@@ -435,7 +441,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
           </div>
         )}
 
-        {offline && (
+        {/* While a sheet is open the sheet itself carries the offline note, so the
+            notice does not sit over the destination pin and the chosen route. */}
+        {offline && !sheetOpen && (
           <div className="notice notice--warn" role="status">
             <HazardIcon className="notice__icon" />
             <div>
@@ -546,7 +554,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         <span className="attrib">© OpenStreetMap contributors</span>
         <div className="bottom__actions">
           {panned && (
-            <button className="fab fab--small" type="button" onClick={recentre} aria-label="Recentre the map">
+            <button className="fab fab--small fab--locate" type="button" onClick={recentre} aria-label="Recentre the map">
               <LocateIcon />
             </button>
           )}
@@ -554,7 +562,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
             <CarIcon />
           </button>
           {!offline && (
-            <button className="fab" type="button">
+            <button className="fab fab--report" type="button">
               <HazardIcon />
               Report
             </button>

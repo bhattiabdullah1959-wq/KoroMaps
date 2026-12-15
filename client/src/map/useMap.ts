@@ -94,6 +94,7 @@ export function useMap(
   const [labels, setLabels] = useState<StreetLabel[]>([]);
   const [stops, setStops] = useState<StopLabel[]>([]);
   const [me, setMe] = useState<{ x: number; y: number } | null>(null);
+  const [destPin, setDestPin] = useState<{ x: number; y: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [panned, setPanned] = useState(false);
 
@@ -104,6 +105,8 @@ export function useMap(
     setStops(collectStops(map, overlayRef.current.stops));
     const point = map.project(CENTRE);
     setMe({ x: point.x, y: point.y });
+    const dest = overlayRef.current.destination;
+    setDestPin(dest ? map.project(dest) : null);
   }, []);
 
   const ready = features.length > 0;
@@ -133,9 +136,10 @@ export function useMap(
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, overlay.stops, loaded, refresh]);
+  }, [features, overlay.stops, overlay.destination, loaded, refresh]);
 
-  // Route line and destination dot: one setData each time the plan changes.
+  // Route line: one setData each time the plan changes. The destination pin is a
+  // DOM element projected here, like the position dot and the stop badges.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
@@ -147,15 +151,6 @@ export function useMap(
         }
       : emptyCollection();
     routeSource?.setData?.(routeData);
-
-    const destinationSource = map.getSource('destination') as { setData?: (data: FeatureCollection) => void } | undefined;
-    const destinationData: FeatureCollection = overlay.destination
-      ? {
-          type: 'FeatureCollection',
-          features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: overlay.destination } }],
-        }
-      : emptyCollection();
-    destinationSource?.setData?.(destinationData);
 
     if (overlay.route && overlay.route.length > 1) {
       let minLng = Infinity;
@@ -178,14 +173,14 @@ export function useMap(
         duration: 0,
       });
     }
-  }, [overlay.route, overlay.destination, overlay.bottomPad, loaded]);
+  }, [overlay.route, overlay.bottomPad, loaded]);
 
   const recentre = useCallback(() => {
     mapRef.current?.jumpTo({ center: CENTRE, zoom: ZOOM });
     setPanned(false);
   }, []);
 
-  return { labels, stops, me, loaded, panned, recentre, mapRef };
+  return { labels, stops, me, destPin, loaded, panned, recentre, mapRef };
 }
 
 /**

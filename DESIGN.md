@@ -3,17 +3,25 @@
 The visual direction every screen is measured against. Screens are wrong if they contradict this file.
 Tokens live in `replica/design/tokens.json` and ship as `client/src/styles/tokens.css`.
 
-## Direction
+## Direction — "Michi Daylight"
 
-Michi should look like the road at night, not like a software product. Surfaces are near-black
-asphalt in three close steps, separated by 1px hairline rules rather than shadows or cards. One
-high-visibility colour — lane-paint yellow — is reserved for the single next action on screen, so
-the eye always knows where to go without reading. Type is signage, not interface: a semi-condensed
-grotesque for anything read at speed, a neutral text face for settings and detail. There are no
-gradients, no glass, no glow, no drop shadows on panels, and no decorative motion. The map is the
-largest object on every driving screen and the chrome is thin enough to be ignored until it changes.
-Depth comes from value, not from effects: a sheet is lighter than the map, an input is lighter than
-its panel, a pressed row is lighter again.
+Michi looks like a sunlit road map, not a dark dashboard. The ground is warm paper; streets are
+white with warm grey casings, through-roads pale yellow and motorways orange. The chrome floats
+over the map in white cards and pills with one soft grey shadow; sheets are white with a drag
+handle, large rounded top corners and a big condensed title. One brand colour, cobalt blue
+(`primary`), marks the route, the "you" dot, the drive time and the primary action. Signal amber
+(`accent`) marks the things you act on in the car: numbered fuel stops, the Report button and
+warning icons. The destination is a red pin on the map and beside its name; sign red stays on the
+speed disc; green confirms "one tank is enough".
+
+The reading order on the map screen is always: the map, then the search pill, then the sheet or
+the thumb-corner controls. Familiar map-app conventions are kept on purpose: top search pill with
+chips under it, round white floating buttons bottom right, a bottom sheet that slides over the
+map, blue pill buttons. Michi's own voice comes from the warm paper map, the signage type
+(Barlow Semi Condensed for titles, drive numbers and stop numbers; IBM Plex Sans for sentences),
+the winding-road brand mark and the amber roadside signs.
+
+There are no gradients, no glass, no glow, no coloured shadows and no decorative motion.
 
 ## Colour
 
@@ -21,34 +29,49 @@ Roles, not moods. Exact values, no tints derived at runtime.
 
 | role | value | use | why |
 | --- | --- | --- | --- |
-| `bg` | `#0B0E0F` | page, map surround, letterbox | near-black without being pure black, so OLED smearing and banding stay invisible |
-| `surface` | `#121719` | panels, sheets, the ETA bar | one visible step above the map |
-| `surface-2` | `#1A2124` | inputs, list rows, report tiles | the thing you can touch |
-| `surface-3` | `#232C30` | pressed, selected, active tab | feedback without colour |
-| `border` | `#2A3438` | hairlines, dividers, panel edges | 1px only, never a shadow |
-| `border-input` | `#5E7076` | form control outlines, focus ring base | ≥3:1 against surface, per WCAG 2.2 |
-| `text` | `#EDF3F2` | turn instructions, values, labels | slightly cool white, 16.8:1 on bg |
-| `text-muted` | `#A3B2B0` | secondary values, timestamps, units | still AA at any size |
-| `text-faint` | `#7A8B89` | non-essential metadata only, never a driving instruction | AA on bg, but the first thing to drop |
-| `accent` | `#FFD24A` | the primary action, the active turn, the "you" position dot | lane paint; the only saturated warm colour in the UI |
-| `on-accent` | `#0B0E0F` | text and icons on accent fills | 13.1:1 |
-| `route` | `#6FD3FF` | route line, selected alternative, map selection | survives protanopia against red alerts |
-| `danger` | `#FF6152` | active alert, over-speed, destructive action | not used for decoration |
-| `danger-ink` | `#1A0705` | text on a danger fill | 6.4:1 |
-| `warning` | `#FFB020` | school zone, camera ahead, degraded state | distinct from accent by hue and by shape |
-| `success` | `#5FD08A` | "there" vote, arrival, connected | 9.3:1 |
-| `success-ink` | `#052016` | text on a success fill | — |
-| `sign-red` | `#D42A1E` | the speed-limit disc ring | the real-world sign convention; not a brand colour |
-| `sign-white` | `#FFFFFF` | the speed-limit disc face | — |
+| `bg` | `#F2EFE7` | map ground, page background | warm map paper, not sterile white |
+| `surface` | `#FFFFFF` | floating controls, sheets, dialogs, raised cards | the chrome lifts off the paper |
+| `surface-2` | `#F1F4F8` | inputs, tinted cards, icon wells, secondary buttons pressed | one cool step below white |
+| `surface-3` | `#E4EAF1` | pressed rows, switch track, quiet fills | feedback without colour |
+| `border` | `#E1E5EA` | hairlines inside white sheets and cards | 1px, never a shadow |
+| `border-input` | `#768696` | form control outlines | ≥3:1 against bg, surface and surface-2, per WCAG 2.2 |
+| `text` | `#14212E` | titles, values, labels | deep ink navy; 14.2:1 on bg |
+| `text-muted` | `#4B5B6B` | secondary values, captions, street labels | AA at any size on every surface |
+| `text-faint` | `#5C6C7C` | non-essential metadata only, never a driving instruction | AA on bg, but the first thing to drop |
+| `primary` | `#1565D8` | route, "you" dot, drive time, primary button, links, focus ring, active switch | cobalt lane paint; once as a filled button per screen |
+| `primary-pressed` | `#0F52B8` | pressed primary button | |
+| `on-primary` | `#FFFFFF` | text and icons on cobalt fills | 5.4:1 |
+| `primary-soft` | `#E8F0FE` | secondary buttons, selected garage car, result icon wells | tonal blue, like a map app's second button |
+| `primary-ink` | `#0F4FAE` | text on `primary-soft` when blue needs to be text | 6.7:1 |
+| `accent` | `#FFC22E` | numbered fuel stops on the map and in lists, the Report button, warning icon discs | road-sign amber; the only saturated warm fill |
+| `accent-pressed` | `#F0B31F` | pressed amber fill | |
+| `on-accent` | `#14212E` | text and icons on amber fills | 10.1:1 |
+| `route` | `#1565D8` | route line, selected alternative, map selection | survives protanopia against red alerts |
+| `danger` | `#C5221F` | destination pin, active alert, over-speed, destructive action | not used for decoration |
+| `danger-ink` | `#FFFFFF` | text on a danger fill | 5.8:1 |
+| `warning` | `#965A00` | warning icons and text on `warning-bg` | AA on white and on its tint |
+| `warning-bg` | `#FFF3D6` | fuel warning card, warning icon discs, popup icon | amber tint that carries dark text |
+| `success` | `#146C3A` | "one tank is enough", arrival, connected | 6.5:1 on white |
+| `success-bg` | `#E4F3E8` | the "tank covers it" card | |
+| `success-ink` | `#FFFFFF` | text on a success fill | 6.5:1 |
+| `sign-red` `#D42A1E`, `sign-white` `#FFFFFF` | | the speed-limit disc | the real-world sign convention; not a brand colour |
+
+Map colours live in `client/src/map/style.ts` (`MAP_COLOURS`) because they are terrain, not
+chrome: ground `#F2EFE7`, local and secondary streets `#FFFFFF` with casing `#D2CAB9`, primary
+roads `#FFE08A` with casing `#DDBB62`, motorways `#FFC65C` with casing `#DFA23C`, route
+`#1565D8` with casing `#0E4FB5`. Water and park fills are defined for the day the map has
+polygons.
 
 Rules:
 
-- Accent appears **once** per screen region. Two yellow objects is a bug.
+- `primary` appears as one filled button per screen region. Other blue actions are text or
+  `primary-soft`.
+- `accent` is for roadside objects and the Report action, never for a second primary button.
 - Never encode meaning in colour alone: every alert also changes icon shape and text.
-- The speed-limit disc is a literal sign: white face, red ring, dark numerals. Over the limit it
-  inverts to a red face with white numerals. This is the only place red fills a large area.
-- Dark is the default and the only theme shipped in v1. A light theme is a later token swap, not a
-  second stylesheet.
+- The speed-limit disc is a literal sign: white face, red ring, ink numerals. Over the limit it
+  inverts to a red face with white numerals.
+- Light is the only theme shipped in v1. A dark theme is a later token swap, not a second
+  stylesheet.
 
 Contrast: every pair in `tokens.json` is checked by `replica/design/contrast.py`, AA floor. Fix the
 token, never the component.
@@ -58,49 +81,63 @@ token, never the component.
 Two families, both OFL 1.1, both bundled locally as woff2 in `client/public/fonts/` with their
 licence files. No CDN, no network font request at runtime.
 
-- **Barlow Semi Condensed** (500, 600) — turn instructions, the speed numeral, the speed limit,
-  distances, the ETA. Designed from road-signage proportions; narrow enough that most instructions
-  fit one line at 390px, and any instruction is capped at two lines with ellipsis.
-- **IBM Plex Sans** (400, 500, 600) — settings, forms, empty states, the About screen. Tabular
-  figures on by default for anything numeric.
+- **Barlow Semi Condensed** (500, 600) — sheet titles, the speed numeral, the speed limit,
+  distances, the ETA, stop numbers. Designed from road-signage proportions; narrow enough that
+  most titles and numbers fit one line at 390px.
+- **IBM Plex Sans** (400, 500, 600) — sentences, forms, buttons, empty states, the About screen.
+  Tabular figures on by default for anything numeric.
 
 | token | size / line | weight | family | used for |
 | --- | --- | --- | --- | --- |
 | `display` | 56 / 56 | 600 | Barlow Semi Condensed | speed numeral |
 | `turn` | 30 / 32 | 600 | Barlow Semi Condensed | next manoeuvre |
-| `title` | 22 / 26 | 600 | IBM Plex Sans | screen titles, sheet titles |
+| `title` | 26 / 30 | 600 | Barlow Semi Condensed | sheet titles, dialog title |
 | `body` | 16 / 22 | 400 | IBM Plex Sans | everything readable |
 | `label` | 14 / 18 | 500 | IBM Plex Sans | list labels, buttons |
 | `caption` | 13 / 16 | 400 | IBM Plex Sans | stationary screens only |
 | `micro` | 11 / 14 | 600 | IBM Plex Sans, `.06em` tracking, uppercase | badges, never an instruction |
 
+On the drive sheet the distance is `44/46` and the drive time `24/28` in Barlow Semi Condensed.
+
 Minimums: **16px** for anything a driver reads while moving. 13px is allowed only on screens that
-require the vehicle to be stopped (Settings, Saved places, About). Nothing below 13px, ever.
-Numerals use `font-variant-numeric: tabular-nums` so the speedometer does not jitter.
+require the vehicle to be stopped (Settings, Saved places, About) and for captions. Nothing below
+13px, ever (the only exception is the 11px micro badge label). Numerals use
+`font-variant-numeric: tabular-nums` so the speedometer does not jitter.
 
 ## Spacing
 
 4px base: `4 8 12 16 20 24 32 40 56 72`.
-Screen gutter 16. Panel padding 16. Gap between stacked controls 12. Gap between sections 24.
+Screen gutter 16. Sheet padding 16. Gap between stacked controls 12. Gap between sections 24.
 Driving screens use the larger end (16/24) because targets are thumbs, not cursors.
 
-## Radius
+## Radius and depth
 
-Three radii by role, deliberately not one universal value:
+Four radii by role:
 
-- `2px` — inline tags and the hairline speed-limit chip.
-- `6px` — buttons, inputs, tiles.
-- `10px` — panels, banners, sheets (top corners only on sheets: `16px 16px 0 0`).
-- `999px` — report-type pills and the speed disc, which is a circle because signs are circles.
+- `4px` — inline tags, attribution chip, field errors.
+- `12px` — inputs, tinted cards inside a sheet (speed limits, switch row, stop cards), result icons.
+- `18px` — floating notices, garage cards, the fuel card, the dialog on tablet.
+- `24px` — the top corners of bottom sheets and the fuel popup (all four corners).
+- `999px` — buttons, chips, the search pill, floating round buttons, badges, the speed disc.
+
+Depth:
+
+- `--shadow-float` lifts floating controls off the map (search pill, chips, notices, bottom buttons,
+  stop badges).
+- `--shadow-sheet` lifts a bottom sheet; `--shadow-dialog` lifts the fuel popup; the destination
+  pin has a small drop shadow.
+- Shadows are plain grey-blue transparency. Nothing inside a white sheet gets a shadow: it uses a
+  hairline `border` instead. Coloured shadows are banned.
 
 ## Icons
 
-24px grid, 1.75px stroke, round caps and joins, no filled icons except the 12% fill on an active
-report pin. Base set from Lucide (ISC). Eight report glyphs are drawn for Michi and must be
-distinguishable **by silhouette at 20px**, not by colour: crash (two chevrons meeting), hazard
-(triangle), police (shield), closure (barrier bars), traffic (three stacked bars), camera
-(aperture), school (two figures), pothole (ring with a dot). No emoji anywhere in the product, not
-even in Settings.
+24px grid, 1.75px stroke, round caps and joins. Base set from Lucide (ISC). Michi's mark is a
+winding white road in a cobalt rounded tile that ends at an amber dot (the destination). The
+destination pin is a red teardrop with a paper-coloured hole. Eight report glyphs are drawn for
+Michi and must be distinguishable **by silhouette at 20px**, not by colour: crash (two chevrons
+meeting), hazard (triangle), police (shield), closure (barrier bars), traffic (three stacked bars),
+camera (aperture), school (two figures), pothole (ring with a dot). No emoji anywhere in the
+product, not even in Settings.
 
 ## Motion
 
@@ -112,16 +149,19 @@ Motion exists to explain a state change, and it stops while the vehicle is movin
 - Over-speed: the disc inverts instantly and pulses opacity 1 → 0.85 → 1 over 1.2s, twice, then
   holds steady. No flashing, no red screen tint.
 - No animated route dashes during navigation: it costs battery and pulls the eye.
-- `prefers-reduced-motion: reduce` removes every transition and the pulse, keeping only the
-  instant state change.
+- `prefers-reduced-motion: reduce` removes every transition, the spinner and the pulse, keeping
+  only the instant state change.
 - Sheets: 140ms translate, and only when the vehicle is stopped or the user opened them.
 
 ## Layout rules
 
-- One primary action per screen, bottom-anchored within thumb reach (bottom 25% of the viewport).
-- Touch targets ≥ 48×48; report tiles ≥ 88×88; the space between two destructive neighbours ≥ 16.
-- The turn banner is top, full-bleed, and never scrolls. The ETA bar is bottom, fixed. The map gets
-  everything between them.
+- One filled primary action per screen, bottom-anchored within thumb reach (bottom 25% of the
+  viewport) in the sheet footer.
+- Touch targets ≥ 48×48 (floating round buttons are 52×52); report tiles ≥ 88×88; the space
+  between two destructive neighbours ≥ 16.
+- On the map: search pill and chips top; attribution chip bottom left; round map buttons and the
+  amber Report pill bottom right; a bottom sheet covers the lower part of the map and the route
+  is fitted into the part that stays visible. Every sheet starts with a 36×4 drag handle.
 - Text entry is blocked above 8 km/h: the search field collapses to a disabled row with the message
   "Search is paused while moving". Voice is the only input.
 - No horizontal carousels, no auto-advancing anything, no modal on top of a modal.
@@ -131,16 +171,17 @@ Motion exists to explain a state change, and it stops while the vehicle is movin
 These are the specific failures this design exists to prevent. If a screenshot shows one, the
 screen is not done.
 
-1. A gradient button, or any gradient at all. If it needs emphasis, it gets the flat accent.
-2. Purple or blue-violet anywhere, and any glow, halo or coloured drop shadow.
-3. Six identical rounded cards in a grid with an icon, a number and a label. That is a stat tile
-   row pretending to be a dashboard; Michi has no such row.
-4. Emoji as icons, or an icon set mixed with emoji.
-5. Filler copy: "Welcome to Michi!", "Let's get you started on your journey", "Something went
+1. A gradient button, or any gradient at all. Emphasis comes from the flat cobalt pill.
+2. Glass, blur, glow, coloured drop shadows, neon on black.
+3. The default dark dashboard look: near-black panels with hairline grey borders and one yellow
+   accent. That is what "Michi Daylight" replaced.
+4. A grid of identical rounded cards with an icon, a number and a label. Two fuel numbers inside
+   one car card is data, not a fake dashboard.
+5. Emoji as icons, or an icon set mixed with emoji.
+6. Filler copy: "Welcome to Michi!", "Let's get you started on your journey", "Something went
    wrong". Say what happened: "Can't reach your server. Routes need a connection."
-6. Symmetry for its own sake. The turn banner is asymmetric on purpose: manoeuvre left, distance
-   right, because the distance is what you check twice.
-7. Uniform 12px radius on everything, so a tile, a sheet and a chip all read as the same object.
+7. Uniform radius on everything, so a chip, a card and a sheet read as the same object.
 8. A centred hero, a big logo, or an onboarding carousel before the map.
 9. Motion that repeats: breathing buttons, pulsing rings, parallax, animated numbers counting up.
 10. Colour-only meaning: a red dot with no icon change and no word.
+11. Decoration on the map that is not data: no invented roads, parks or water.

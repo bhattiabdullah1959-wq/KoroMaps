@@ -157,6 +157,14 @@ export const MinusIcon = ({ size = 18, className }: Props) => (
   </svg>
 );
 
+/** Compass needle: the north half is filled, the south half outlined. */
+export const CompassIcon = ({ size = 22, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <path d="M12 3.5l4 8.5-4-1.5-4 1.5z" fill="currentColor" />
+    <path d="M12 20.5l-4-8.5 4 1.5 4-1.5z" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+  </svg>
+);
+
 /** A scenic view: hills and a sun. */
 export const LookoutIcon = ({ size = 20, className }: Props) => (
   <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>

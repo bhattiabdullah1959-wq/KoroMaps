@@ -15,7 +15,9 @@ import { planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
 import { loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
-import { formatDistance, metresBetween, type LngLat } from '../data/geo';
+import { compassAngle, formatDistance, metresBetween, type LngLat } from '../data/geo';
+import { loadAddressIndex, type AddressIndex } from '../data/addresses';
+import { loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
   STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
   rememberedName, saveName, stopLabel, type Role, type StopRequest, type StopType,
@@ -29,8 +31,8 @@ import {
 } from '../data/account';
 import { useGroup } from '../useGroup';
 import {
-  AlertIcon, BrandMark, CarIcon, CloseIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon, MoonIcon,
-  PersonIcon, PlusIcon, StopGlyph, SunIcon, WorkIcon,
+  AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon,
+  MinusIcon, MoonIcon, PersonIcon, PlusIcon, StopGlyph, SunIcon, WorkIcon,
 } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 import { SearchResults } from './SearchResults';
@@ -76,6 +78,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [fuelFailed, setFuelFailed] = useState(false);
   const [highways, setHighways] = useState<RoadFeature[] | null>(null);
   const [trailHeads, setTrailHeads] = useState<TrailHead[]>([]);
+  const [addresses, setAddresses] = useState<AddressIndex | null>(null);
+  const [savedPlaces, setSavedPlaces] = useState<SavedPlaces>(() => loadPlaces());
+  /** Which Home/Work chip asked for a place; the next picked result is saved there. */
+  const [savingChip, setSavingChip] = useState<'home' | 'work' | null>(null);
   const [trailLines, setTrailLines] = useState<TrailLine[] | null>(null);
   const [transitPlan, setTransitPlan] = useState<TransitPlan | null>(null);
   /** Departure chosen in the public transport sheet; null means leave now. */
@@ -142,6 +148,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
     loadTowns().then(setTowns).catch(() => setTowns([]));
     loadTrailHeads().then(setTrailHeads).catch(() => setTrailHeads([]));
   }, []);
+
+  // Addresses are 11 MB compressed: load them on the first query with a house number.
+  useEffect(() => {
+    if (addresses || !/\d/.test(query)) return;
+    let alive = true;
+    loadAddressIndex()
+      .then((idx) => { if (alive) setAddresses(idx); })
+      .catch(() => { /* no addresses: street and place search still work */ });
+    return () => { alive = false; };
+  }, [query, addresses]);
 
   // ---- graph + routing -------------------------------------------------
 
@@ -289,6 +305,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, []);
 
   const chooseDestination = useCallback((dest: Destination, byInvite = false, avoid = avoidBack, act = activity) => {
+    if (savingChip) {
+      const next = { ...savedPlaces, [savingChip]: dest };
+      setSavedPlaces(next);
+      savePlaces(next);
+      setSavingChip(null);
+    }
     setFocused(false);
     setQuery('');
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -302,7 +324,19 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setLeaveAt(null);
     setPanel('drive');
     void plan(dest, avoid, act);
-  }, [plan, avoidBack, activity]);
+  }, [plan, avoidBack, activity, savingChip, savedPlaces]);
+
+  const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
+    const saved = savedPlaces[slot];
+    if (saved) {
+      setSavingChip(null);
+      chooseDestination(saved);
+      return;
+    }
+    setSavingChip(slot);
+    setQuery('');
+    setFocused(true);
+  }, [savedPlaces, chooseDestination]);
 
   const toggleBackRoads = useCallback(() => {
     if (!destination || activity !== 'car') return;
@@ -365,7 +399,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         kind: invite.kind,
         lng: invite.lng,
         lat: invite.lat,
-        klass: invite.klass ?? (invite.kind === 'town' ? 'town' : invite.kind === 'trail' ? 'trail' : 'local'),
+        klass: invite.klass ?? (invite.kind === 'town' ? 'town' : invite.kind === 'trail' ? 'trail' : invite.kind === 'address' ? 'Victoria' : 'local'),
         distance: metresBetween(ORIGIN, [invite.lng, invite.lat]),
       };
       const invitedActivity = invite.activity ?? 'car';
@@ -637,7 +671,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const {
     labels, stops: stopLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, destPin,
-    loaded, panned, recentre, mapRef,
+    loaded, panned, bearing, scale, recentre, resetNorth, zoomIn, zoomOut, mapRef,
   } = useMap(mapEl, features, overlay, onMapClick, mapTheme);
 
   // Long-distance roads appear on the map the first time a drive leaves the CBD.
@@ -655,8 +689,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // ---- search ------------------------------------------------------------
 
   const results = useMemo(
-    () => rankDestinations(streets, towns, query, ORIGIN, 7, trailHeads),
-    [streets, towns, query, trailHeads],
+    () => rankDestinations(streets, towns, query, ORIGIN, 7, trailHeads, addresses),
+    [streets, towns, query, trailHeads, addresses],
   );
   const searching = focused && query.trim().length >= 2;
 
@@ -829,7 +863,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 className="searchbar__input"
                 type="search"
                 inputMode="search"
-                placeholder="Where to?"
+                placeholder={savingChip === 'home' ? 'Search for your home' : savingChip === 'work' ? 'Search for your work' : 'Where to?'}
                 aria-label="Search for a destination"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -849,28 +883,26 @@ export function MapScreen({ state }: { state: ScreenState }) {
             {!searching && !sheetOpen && (
               <div className="chips-wrap">
                 <div className="chips" role="list">
-                  {state === 'empty' ? (
-                    <>
-                      <button className="chip chip--ghost" role="listitem" type="button">
-                        <PlusIcon /> Add Home
-                      </button>
-                      <button className="chip chip--ghost" role="listitem" type="button">
-                        <PlusIcon /> Add Work
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      {/* No ETA here until routing lands: an invented travel time on a saved-place
-                          chip is the kind of filler the design rules ban. */}
-                      <button className="chip" role="listitem" type="button"><HomeIcon /> Home</button>
-                      <button className="chip" role="listitem" type="button"><WorkIcon /> Work</button>
-                      <button className="chip chip--icon" role="listitem" type="button" aria-label="Save a place"><PlusIcon /></button>
-                    </>
-                  )}
+                  <button
+                    className={`chip${savedPlaces.home ? '' : ' chip--ghost'}`}
+                    role="listitem"
+                    type="button"
+                    onClick={() => pickSavedPlace('home')}
+                  >
+                    {savedPlaces.home ? <HomeIcon /> : <PlusIcon />} {savedPlaces.home ? 'Home' : 'Add Home'}
+                  </button>
+                  <button
+                    className={`chip${savedPlaces.work ? '' : ' chip--ghost'}`}
+                    role="listitem"
+                    type="button"
+                    onClick={() => pickSavedPlace('work')}
+                  >
+                    {savedPlaces.work ? <WorkIcon /> : <PlusIcon />} {savedPlaces.work ? 'Work' : 'Add Work'}
+                  </button>
                 </div>
-                {state === 'empty' && (
+                {!savedPlaces.home && !savedPlaces.work && (
                   <p className="chips-hint">
-                    No saved places yet. Save Home and Work once and they appear here, on every route.
+                    No saved places yet. Add Home and Work once and they appear here, on every route.
                   </p>
                 )}
               </div>
@@ -909,12 +941,35 @@ export function MapScreen({ state }: { state: ScreenState }) {
         )}
       </header>
 
+      {!searching && !picking && (
+        <div className="map-tools" role="group" aria-label="Map controls">
+          <button
+            className={`fab fab--small map-compass${Math.abs(bearing) > 0.5 ? ' map-compass--turned' : ''}`}
+            type="button"
+            onClick={resetNorth}
+            aria-label={Math.abs(bearing) > 0.5 ? 'Reset map to north' : 'Compass: north is up'}
+          >
+            <span className="map-compass__needle" style={{ transform: `rotate(${compassAngle(bearing)}deg)` }}>
+              <CompassIcon />
+            </span>
+          </button>
+          <div className="zoom-pill">
+            <button className="zoom-btn" type="button" onClick={zoomIn} aria-label="Zoom in">
+              <PlusIcon />
+            </button>
+            <button className="zoom-btn" type="button" onClick={zoomOut} aria-label="Zoom out">
+              <MinusIcon />
+            </button>
+          </div>
+        </div>
+      )}
+
       {searching && !picking && (
         <SearchResults
           query={query}
           results={results}
           onPick={(d) => chooseDestination(d)}
-          onClose={() => { setFocused(false); setQuery(''); }}
+          onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); }}
         />
       )}
 
@@ -1072,7 +1127,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
       )}
 
       <div className={`bottom ${searching || sheetOpen || picking || groupAlert ? 'bottom--hidden' : ''}`}>
-        <span className="attrib">© OpenStreetMap contributors</span>
+        <div className="bottom__left">
+          {scale && (
+            <span className="scale" role="img" aria-label={`Map scale: ${scale.label}`}>
+              <span className="scale__bar" style={{ width: scale.width }} />
+              <span className="scale__label">{scale.label}</span>
+            </span>
+          )}
+          <span className="attrib">© OpenStreetMap contributors</span>
+        </div>
         <div className="bottom__actions">
           {panned && (
             <button className="fab fab--small fab--locate" type="button" onClick={recentre} aria-label="Recentre the map">
@@ -1090,12 +1153,6 @@ export function MapScreen({ state }: { state: ScreenState }) {
           >
             {mapTheme === 'dark' ? <SunIcon /> : <MoonIcon />}
           </button>
-          {!offline && (
-            <button className="fab fab--report" type="button">
-              <HazardIcon />
-              Report
-            </button>
-          )}
         </div>
       </div>
 

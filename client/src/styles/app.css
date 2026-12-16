@@ -84,7 +84,7 @@ body { overflow: hidden; }
 .chips-wrap { display: grid; gap: 8px; }
 .chips { display: flex; gap: 8px; overflow: hidden; }
 .chips-hint {
-  margin: 0; max-width: 42ch;
+  margin: 0; max-width: min(42ch, calc(100vw - 92px));
   padding: 10px 14px;
   background: var(--surface);
   border-radius: var(--r-sm);
@@ -149,6 +149,43 @@ body { overflow: hidden; }
 }
 .attrib--inline { background: none; padding: 0; }
 .bottom__actions { display: flex; align-items: center; gap: 10px; }
+.bottom__left { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.scale {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 3px 8px;
+  background: var(--surface); border-radius: var(--r-xs); box-shadow: var(--shadow-float);
+  font-size: 13px; line-height: 16px; color: var(--text-muted); font-variant-numeric: tabular-nums;
+}
+.scale__bar {
+  display: block; height: 6px; box-sizing: border-box;
+  border-left: 2px solid var(--text-muted); border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+}
+
+/* ---------- map controls: compass and zoom, top right under the search pill ---------- */
+.map-tools {
+  position: absolute; right: 16px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 66px);
+  z-index: 5;
+  display: grid; gap: 10px; justify-items: center;
+}
+.map-compass { display: grid; place-items: center; }
+.map-compass__needle { display: grid; place-items: center; }
+.map-compass--turned { background: var(--primary-soft); }
+.map-compass--turned svg { color: var(--primary-ink); }
+.zoom-pill {
+  display: grid; overflow: hidden;
+  background: var(--surface); border-radius: var(--r-pill); box-shadow: var(--shadow-float);
+}
+.zoom-btn {
+  width: 52px; height: 52px; padding: 0;
+  display: grid; place-items: center;
+  background: none; border: 0; color: var(--text); cursor: pointer;
+}
+.zoom-btn + .zoom-btn { border-top: 1px solid var(--border); }
+.zoom-btn:active { background: var(--surface-2); }
+.zoom-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.zoom-btn svg { color: var(--text); }
 .fab {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   height: 52px; padding: 0 20px;

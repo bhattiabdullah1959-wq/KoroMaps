@@ -89,6 +89,16 @@ test('a link carries the travel activity, and older links still open', () => {
   assert.equal(decodeInvite(b64([4, 'X', 't', 144, -37, 0, '', '', ''])), null, 'unknown version');
 });
 
+test('an address destination survives the round trip and keeps its locality', () => {
+  const address: DriveInvite = {
+    name: '265 Union Street', kind: 'address', lng: 144.9391, lat: -37.7717, avoidFreeways: false,
+    klass: 'Brunswick West 3055',
+  };
+  const back = decodeInvite(encodeInvite(address));
+  assert.deepEqual(back, address);
+  assert.equal(back?.kind, 'address');
+});
+
 test('a trail destination and public transport survive the round trip', () => {
   const trail: DriveInvite = {
     name: 'Main Yarra Trail', kind: 'trail', lng: 145.02, lat: -37.82, avoidFreeways: false, klass: 'cycleway', activity: 'pt',

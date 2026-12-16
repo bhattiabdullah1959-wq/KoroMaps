@@ -331,6 +331,20 @@ export function nearestNodes(
   return out;
 }
 
+/** Whether a travel profile may use an edge. Cars keep motorways and one-way streets, never against the flow. */
+function edgeAllowed(edge: Edge, profile: TravelProfile, noMotorways: boolean): boolean {
+  if (noMotorways && edge.freeway) return false;
+  if (profile === 'mtb' || profile === 'roadbike') {
+    if (edge.noBike || edge.against) return false;
+    if (profile === 'roadbike' && edge.rough) return false;
+  } else if (profile === 'walk') {
+    if (edge.noWalk) return false;
+  } else if (edge.against) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * The closest nodes to a point for a car start or end: those within CAR_CANDIDATE_MARGIN_M
  * of the nearest one, so a divided road or town junction offers both directions.
@@ -361,19 +375,6 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   const penalty = options.freewayPenalty ?? 1;
   const approachSpeed = fixedMps ?? APPROACH_SPEED_MPS;
   const approachCost = (metres: number) => (fixedMps ? metres : metres / APPROACH_SPEED_MPS);
-
-  const edgeAllowed = (edge: Edge): boolean => {
-    if (noMotorways && edge.freeway) return false;
-    if (profile === 'mtb' || profile === 'roadbike') {
-      if (edge.noBike || edge.against) return false;
-      if (profile === 'roadbike' && edge.rough) return false;
-    } else if (profile === 'walk') {
-      if (edge.noWalk) return false;
-    } else if (edge.against) {
-      return false;
-    }
-    return true;
-  };
 
   const best = new Map<string, number>();
   const previous = new Map<string, string>();
@@ -420,7 +421,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
       }
     }
     for (const edge of graph.adjacency.get(key) ?? []) {
-      if (!edgeAllowed(edge)) continue;
+      if (!edgeAllowed(edge, profile, noMotorways)) continue;
       // A fixed-pace trip minimises distance, because time is distance over that pace.
       const weight = fixedMps ? edge.metres : edge.freeway ? edge.seconds * penalty : edge.seconds;
       const next = cost + weight;
@@ -488,6 +489,56 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
         .map(([kph, metres]) => ({ kph, metres }))
         .sort((a, b) => a.kph - b.kph);
   return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits };
+}
+
+export type CarReachability = {
+  /** Graph node keys a car can reach from the start point in one Dijkstra pass. */
+  reachable: Set<string>;
+  /** Whether a car can finish at this point: one of its car end nodes is reachable. */
+  canReach(to: LngLat): boolean;
+};
+
+/**
+ * One-pass car reachability from a start point, using the same start nodes and
+ * allowed edges as `route()` with the car profile. It answers "can a car get
+ * there at all?" for many destinations without running a search for each one;
+ * `route()` returns null for a destination exactly when `canReach` is false.
+ */
+export function carReachability(graph: Graph, from: LngLat): CarReachability {
+  const best = new Map<string, number>();
+  const heap = new MinHeap();
+  for (const s of carNodes(graph, from, NEAREST_START_CANDIDATES)) {
+    const cost = s.metres / APPROACH_SPEED_MPS;
+    if (cost < (best.get(s.key) ?? Infinity)) {
+      best.set(s.key, cost);
+      heap.push(cost, s.key);
+    }
+  }
+  const reachable = new Set<string>();
+  while (heap.size > 0) {
+    const popped = heap.pop();
+    if (!popped) break;
+    const [cost, key] = popped;
+    if (cost > (best.get(key) ?? Infinity)) continue;
+    reachable.add(key);
+    for (const edge of graph.adjacency.get(key) ?? []) {
+      if (!edgeAllowed(edge, 'car', false)) continue;
+      const next = cost + edge.seconds;
+      if (next < (best.get(edge.to) ?? Infinity)) {
+        best.set(edge.to, next);
+        heap.push(next, edge.to);
+      }
+    }
+  }
+  return {
+    reachable,
+    canReach(to: LngLat) {
+      for (const g of carNodes(graph, to, NEAREST_GOAL_CANDIDATES)) {
+        if (reachable.has(g.key)) return true;
+      }
+      return false;
+    },
+  };
 }
 
 export type RouteProjection = {

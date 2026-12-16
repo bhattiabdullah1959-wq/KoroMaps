@@ -1,0 +1,98 @@
+# Michi
+
+Michi is a self-hosted, MIT-licensed, open-data map and route planner for Victoria, Australia.
+It is an offline-first web app (PWA): after one online visit a service worker keeps the app,
+map data, addresses, fuel prices and timetable on the device, so search and route planning
+keep working without a network. Group drives and accounts use a small self-hosted relay.
+
+## What it does
+
+- Search Melbourne CBD streets, 2.4 million Victorian street addresses (with a house number),
+  1,188 cities, towns, suburbs and villages, and 7,066 named trails.
+- Plan car routes with speed limits, "Prefer back roads", and a garage of real Australian cars
+  with a fuel-stop planner using published fuel prices.
+- Ride (mountain bike, road bike), walk, or take public transport (trains, trams, buses,
+  coaches) from the saved PTV timetable, with a departure date and time picker.
+- Map controls: compass (tap to put north back at the top), zoom buttons, scale bar, locate,
+  garage, light/dark theme, and saved Home and Work places.
+- Open an invite link to share a drive or run a live group drive with stop requests and votes.
+- Optional email/password accounts on the same relay.
+
+## Run it
+
+Needs Node.js 22 or newer.
+
+```sh
+# Web app: install, test, build
+cd client
+npm ci
+npm test
+npm run build
+
+# Serve the built app and the relay together (one process, port 3000)
+cd ..
+PORT=3000 STATIC_DIR=client/dist node relay/server.mjs
+```
+
+Open `http://localhost:3000`. For development, run the relay on 8787 (`cd client && npm run relay`)
+and Vite on 5173 (`npm run dev`); `/api` is passed through to the relay. The service worker
+only runs in a built copy, not in dev.
+
+Optional relay environment variables: `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`,
+`FACEBOOK_CLIENT_ID` + `FACEBOOK_CLIENT_SECRET` (sign-in providers), `PUBLIC_URL` (OAuth redirect
+base), `ACCOUNTS_FILE` (where accounts are stored, default `relay/.data/accounts.json`).
+
+## Checks
+
+```sh
+cd client && npm test                       # Node tests (network, addresses, search, fuel, transit, relay...)
+cd client && npm run build                  # Vite build + dist/sw.js precache manifest
+python3 replica/design/contrast.py replica/design/tokens.json   # colour contrast gate
+python3 scripts/make-web-icons.py --check   # PWA icon sizes and files (needs Pillow)
+```
+
+The iOS app in `ios/` is a separate SwiftUI tree with its own workflows and notes; it has not
+been compiled in this environment.
+
+## Data and licences
+
+All map data is open data, bundled as fixtures in `client/public/fixtures/` so the app works offline:
+
+| Data | Source | Licence |
+| --- | --- | --- |
+| Melbourne CBD streets | OpenStreetMap | ODbL 1.0 |
+| Victorian main roads, places, trails and addresses | OpenStreetMap, extracted with `scripts/fetch-victoria-*.py` | ODbL 1.0 |
+| Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py` | CC BY 4.0 |
+| Fuel prices | Service Victoria Fair Fuel Open Data (snapshot), `scripts/fetch-fuel-prices.py` | CC BY 4.0 |
+| Car list | Australian Government Green Vehicle Guide, `scripts/fetch-vehicles.py` | CC BY 4.0 |
+
+Attribution is shown on screen. The address fixture is built from OSM address nodes in Victoria
+(`scripts/fetch-victoria-addresses.py`, 2026-12-16): house number, street, locality, postcode
+when tagged, and a point rounded to about 11 m.
+
+## Status and limits
+
+The web app is feature-complete for a Victoria-only release built on fixtures, but it is not a
+full Waze or Google Maps replacement. Limits that matter:
+
+- Victoria only. Car routing uses CBD streets plus motorways, trunk, primary, secondary and
+  numbered connector roads, so a destination can have a short straight approach from the nearest
+  main road. Times use speed limits, not live traffic. There is no live traffic.
+- Addresses are OSM address points; buildings whose address is only on a way (not a node) are
+  not in the list, and OSM coverage varies by area.
+- Public transport is a saved timetable (one weekday, Saturday and Sunday, valid
+  9 Dec 2026 – 14 Mar 2027), with at most one change. No live delays.
+- Fuel prices are a snapshot, about 24 hours behind the pump.
+- Group drives need your own relay running, and live positions stop when the relay restarts.
+- Reports are not built on the web client; the placeholder button was removed. Accounts have no
+  email verification or password reset yet.
+- The iOS app is behind the web client and has not been compiled here.
+
+See [replica/final-plan.md](replica/final-plan.md) for the full comparison, release checklist and
+next steps, and [PROGRESS.md](PROGRESS.md) for the change log. Design rules are in
+[DESIGN.md](DESIGN.md).
+
+## Licence
+
+MIT — see [LICENSE](LICENSE). Bundled fonts are OFL 1.1; map and government data keep their own
+licences listed above.

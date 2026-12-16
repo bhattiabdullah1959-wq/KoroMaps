@@ -1,4 +1,4 @@
-# Michi — comparison, final plan and the 15 Dec 2026 pass
+# Michi — comparison, final plan and the 16 Dec 2026 pass
 
 Michi is a self-hosted, MIT, open-data, offline-first map. This file records what the web client
 can do today, how that compares with current map apps, which car-enthusiast requests drove the
@@ -8,8 +8,8 @@ new features, what was fixed, and the ordered steps left to ship.
 
 | Part | State |
 | --- | --- |
-| Web client (`client/`) | Map, search over Melbourne streets, 187 Victorian towns and 7,066 named trails, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker); groups, accounts and reports switch off offline. 71 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
-| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian main roads (motorway/trunk/primary/secondary + links + numbered connectors, 80,363 ways) and 1,188 cities, towns, suburbs and villages (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
+| Web client (`client/`) | Map with compass, zoom buttons and scale bar; search over Melbourne CBD streets, 2,416,234 Victorian street addresses, 1,188 cities/towns/suburbs/villages and 7,066 named trails (an exact name ranks first), saved Home and Work places, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker, including the address list); groups and accounts switch off offline. Installable PWA (manifest, 192/512/maskable icons, Apple touch icon). 82 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
+| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian main roads (motorway/trunk/primary/secondary + links + numbered connectors, 80,363 ways), 2,416,234 street addresses (OSM address nodes, 16 Dec 2026) and 1,188 cities, towns, suburbs and villages (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
 | iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. |
 | Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |
 
@@ -479,6 +479,60 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   `final-places-search.png` and `final-places-ballarat.png`; build cache
   `michi-shell-4147f3a50679`.
 
+### Addresses, search ranking, map controls and release prep (16 Dec 2026, thirteenth pass)
+
+- **Exact names first.** `rankDestinations` now sorts an exact folded name before longer names
+  that start with the query, then earliest match, nearest, alphabetical. `Ballarat` is first
+  (was `Ballarat East`), `Werribee` first (was `Werribee River Trail`), `Bendigo` first (was
+  trail names); tests cover those, Ballarat East, and every one of the 1,188 places by exact
+  name.
+- **Every place has a car route.** `carReachability(graph, from)` in `network.ts` runs one
+  Dijkstra pass with the same start nodes, end nodes and allowed edges as `route()`, and `canReach`
+  checks the car end nodes for a destination. `network.test.ts` asserts 0 unreachable places of
+  1,188 from the city origin, plus concrete routes to Ballarat, Melton, Mildura and Queenscliff.
+- **Addresses.** `scripts/fetch-victoria-addresses.py` builds `victoria-addresses.bin.gz` from
+  the Victoria OSM PBF: every node with `addr:housenumber` + `addr:street` (2,416,234 after
+  dropping 13 malformed multi-street values and deduplicating; 77,283 streets, 2,101 localities,
+  11.2 MB gzipped). Locality comes from `addr:suburb`/`addr:city`/`addr:town` or the nearest of
+  the 1,188 listed places; postcode only when tagged; point rounded to 4 decimals (about 11 m).
+  Rows are grouped by street and delta-coded, with a JSON header and byte offsets, so only the
+  streets a query matches are decoded. `client/src/data/addresses.ts` loads the file on the
+  first query that contains a house number (gunzip about 0.1 s, parse about 0.1 s in Node),
+  matches the house number exactly first (ranges such as `27-31` stay one token; `12` also offers
+  `12A` but not `120`), expands street abbreviations (`st`, `rd`, `ave`...), and checks any
+  remaining words against the locality or postcode. Results show `Address · Suburb Postcode` in
+  search and `Address, Suburb Postcode` in the drive sheet and route like places; invite links
+  carry kind `a` and older links still open. Examples verified: `265 union street brunswick
+  west` → 265 Union Street, Brunswick West 3055 (6.3 km / about 6 min); `12 collins st melbourne
+  3000` → 12 Collins Street, Melbourne 3000; `123 swanston street` → Melbourne or South Geelong.
+- **Map controls.** Rotation is enabled (`dragRotate: true`, pitch still off). A compass button
+  and a zoom pill (+/-) sit top right under the search pill; the needle rotates with the map
+  bearing, the button turns `primary-soft` and reads "Reset map to north" when turned, and a tap
+  jumps the bearing back to 0. A scale bar sits bottom left above the attribution, computed from
+  the map centre at the current zoom with round 1-2-5 steps (`scaleBar()` in `geo.ts`), updating on
+  move, zoom and resize. Home and Work chips are real: tapping an unset chip opens search with
+  the placeholder "Search for your home/work" and saves the picked result in localStorage
+  (`michi.places.v1`); tapping a set chip plans the trip at once. The dead "+" chip and the Report
+  placeholder button were removed.
+- **Release prep.** Added root `LICENSE` (MIT, 2026 Michi contributors) and `README.md` (run,
+  checks, data and licences, limits). Added `client/public/manifest.webmanifest` (standalone,
+  ivory theme, 192/512 any and 512 maskable icons), generated PNGs from
+  `scripts/make-web-icons.py` (same cobalt/white/amber brand mark; full-bleed; maskable keeps the
+  mark inside the safe zone), an Apple touch icon, meta description and app tags in `index.html`,
+  and a matching `favicon.svg`; the relay serves `.webmanifest` as `application/manifest+json`
+  and `.gz` as `application/gzip`. The service worker install now saves each precache file in
+  turn, buffering the whole response before `cache.put` and retrying once: through the preview
+  proxy the old parallel `cache.addAll` failed on large streamed fixtures and left no worker.
+  Verified install saves all 24 files including the address list, trails and roads.
+- **Checks.** 82 Node tests pass (11 new: address fixture and search, exact ranking, every-place
+  car route, scale bar, compass angle, saved places, address invite round trip, release manifest
+  and licence); contrast 46 pairs 0 failing AA; iOS icon, workflow and web icon checks pass;
+  build `michi-shell-0d827d809e4b` (56 MB dist). Preview browser at 390×844: exact search for
+  Ballarat/Werribee/Bendigo, address search and drive sheet, compass rotate/reset, zoom changes
+  the scale (200 m ↔ 100 m), Home save/reload/plan, dark mode, and offline with the relay
+  stopped (cache reload, Offline notice, `123 swanston street` routed 530 m, Werribee first).
+  Screenshots `replica/build/shots/final-release-*.png`.
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -490,8 +544,8 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 | 5 | Car-guy features round 2: scenic alternatives (Valhalla costing), road-quality weighting, trip log (opt-in, export GPX/CSV), speed-camera warnings where the data licence allows, EV charging for electric cars | Decisions on which regions and data sources | The deferred items from §3 that need real routing data. |
 | 6 | iOS parity for this pass: Garage, car line and fuel block in the plan sheet, fuel-alert sheet, stop badges on the map, invite link via share sheet | A Mac with Xcode, or a CI runner on a tag, to compile and run `ios/TEST-PROTOCOL.md` | The iOS tree has none of these features yet and has never been compiled. |
 | 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. |
-| 8 | Finish the offline shell: web app manifest and install prompt, a screen to see and clear the saved copy, saved-area packs once real routing lands; replace the microphone and Home/Work placeholders with real behaviour or remove them | Nothing | The app, map data and fixtures are already saved by the service worker; this makes the saved copy visible to the driver and the app installable. |
-| 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Deliberately skipped so far; logged in `replica/skipped.md`. |
+| 8 | Finish the offline shell: install prompt and a screen to see and clear the saved copy, saved-area packs once real routing lands | Nothing | Started 16 Dec 2026: web app manifest, icons, touch icon and meta tags make the app installable; Home/Work are real and the dead Report button is gone. Still open: a visible saved-copy screen and install prompt. |
+| 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Preparation started 16 Dec 2026: MIT LICENSE, README, PWA manifest and icons, release tests, dead placeholders removed. Public deploy and store listings still need the user's decision. |
 | 10 | Accounts and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, iOS parity for accounts, dark mode, activities, trails and transit; public transport round 2: next-day services, "arrive by" search, walking legs along real footpaths; refresh trail and timetable fixtures as OSM and the feed change | A host, and a decision on how often to refresh fixtures | Rides and walks use the statewide OSM trail fixture (no residential streets; 1 km / 2.5 km straight-line approaches), and transit covers trains, trams, city and town buses and regional coaches for one chosen day from 9 Dec 2026 to 14 Mar 2027. |
 
 Speed is not car-specific by design: the official list has no top speed or acceleration figures,
@@ -546,6 +600,12 @@ range. Nothing is invented to fill that gap.
   needs the relay to be running; without it the group sheet says "Can't reach the group relay".
 - Fuel prices are a snapshot (prices updated 13 Dec 2026, fetched 14–15 Dec 2026) and about 24 h
   behind the pump. They are a guide, not live pump prices.
+- Addresses are OSM address nodes only: a building whose address is tagged only on a way (not a
+  node) is not in the list, and OSM coverage varies by area. The list has 2,416,234 addresses in
+  11.2 MB gzipped and loads on the first query with a house number. Locality falls back to the
+  nearest listed place when OSM has no suburb tag, and postcode is shown only when tagged. A
+  house-number query without a match (for example `1 spring street melbourne 3000` when that row
+  has no postcode) shows no result rather than ignoring the postcode.
 - Routing uses fixtures: Melbourne CBD streets plus Victorian motorways, trunk, primary and
   secondary roads and their links, and numbered connector roads (80,363 ways, 20.6 MB). Local
   streets and driveways are not in the network, so a destination can have a short straight
@@ -560,8 +620,12 @@ range. Nothing is invented to fill that gap.
   internet once. Group drives, reports and anything live are off by design when offline. Tested
   offline by stopping the preview server in the cloud browser; not tested on a real phone or with
   the OS network fully disconnected.
-- Web placeholders still present: the Report button and the Home/Work chips do nothing. The old
-  voice-search button in the search bar is now the Account button.
+- The Report button was removed on 16 Dec 2026 until reports have a backend; the old
+  voice-search button in the search bar is the Account button. Home and Work are saved in
+  localStorage and can only be changed by clearing site data for now (no edit or remove control).
+- Map rotation is mouse right-drag or two-finger twist only (no device heading, no automatic
+  rotate); the compass resets north. The scale bar is straight-line ground length at the map
+  centre. The offline precache is about 56 MB after the address fixture.
 - Tested only in Chromium in the cloud browser at 390 × 844; not on a physical phone, iOS Safari,
   Firefox or desktop widths. The dev server runs with `npm run dev -- --port 3000` (with the
   relay on 8787); the cloud preview was served by `PORT=3000 STATIC_DIR=client/dist node
@@ -571,8 +635,10 @@ range. Nothing is invented to fill that gap.
 
 ## 7. Data and licences
 
-- Roads and towns: © OpenStreetMap contributors, ODbL 1.0. `scripts/fetch-victoria-roads.py`
-  (Overpass), `scripts/fetch-fixture-osm.py` (CBD).
+- Roads, places, trails and addresses: © OpenStreetMap contributors, ODbL 1.0.
+  `scripts/fetch-victoria-roads.py` and `scripts/fetch-victoria-addresses.py` read the Victoria PBF
+  from `download.openstreetmap.fr/extracts/oceania/australia/victoria-latest.osm.pbf`
+  (16 Dec 2026); `scripts/fetch-fixture-osm.py` cuts the CBD.
 - Trails, cycleways, tracks and footpaths: © OpenStreetMap contributors, ODbL 1.0.
   `scripts/fetch-victoria-trails.py` reads the Victoria PBF from
   `download.openstreetmap.fr/extracts/oceania/australia/victoria-latest.osm.pbf` (15 Dec 2026);

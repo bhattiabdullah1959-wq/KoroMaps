@@ -11,11 +11,11 @@ import { isActivity, type Activity } from './activity.ts';
 
 export type DriveInvite = {
   name: string;
-  kind: 'street' | 'town' | 'trail';
+  kind: 'street' | 'town' | 'trail' | 'address';
   lng: number;
   lat: number;
   avoidFreeways: boolean;
-  /** Road class for a street, "city" / "town" for a town, or the trail kind; keeps the sheet's heading right. */
+  /** Road class for a street, "city" / "town" for a town, the trail kind, or "suburb postcode" for an address; keeps the sheet's heading right. */
   klass?: string;
   /** Group-drive room code; joins the friend to the live group drive when present. */
   room?: string;
@@ -50,12 +50,12 @@ function fromBase64Url(text: string): Uint8Array | null {
  * Version 1: [1, name, kind, lng, lat, avoidFreeways, klass?]
  * Version 2: [2, name, kind, lng, lat, avoidFreeways, klass ('' if none), room]
  * Version 3: [3, name, kind, lng, lat, avoidFreeways, klass ('' if none), room ('' if none), activity ('' if car)]
- * kind is 's' street, 't' town or 'r' trail.
+ * kind is 's' street, 't' town, 'r' trail or 'a' address.
  */
 export function encodeInvite(invite: DriveInvite): string {
   const base: (string | number)[] = [
     invite.name,
-    invite.kind === 'town' ? 't' : invite.kind === 'trail' ? 'r' : 's',
+    invite.kind === 'town' ? 't' : invite.kind === 'trail' ? 'r' : invite.kind === 'address' ? 'a' : 's',
     Number(invite.lng.toFixed(5)),
     Number(invite.lat.toFixed(5)),
     invite.avoidFreeways ? 1 : 0,
@@ -89,7 +89,7 @@ export function decodeInvite(payload: string): DriveInvite | null {
     number, unknown, unknown, unknown, unknown, unknown, unknown?, unknown?, unknown?,
   ];
   if (typeof name !== 'string' || name.length === 0 || name.length > 80) return null;
-  if (kind !== 't' && kind !== 's' && kind !== 'r') return null;
+  if (kind !== 't' && kind !== 's' && kind !== 'r' && kind !== 'a') return null;
   if (typeof lng !== 'number' || !Number.isFinite(lng) || Math.abs(lng) > 180) return null;
   if (typeof lat !== 'number' || !Number.isFinite(lat) || Math.abs(lat) > 90) return null;
   let cleanKlass: string | undefined;
@@ -117,7 +117,7 @@ export function decodeInvite(payload: string): DriveInvite | null {
   }
   return {
     name,
-    kind: kind === 't' ? 'town' : kind === 'r' ? 'trail' : 'street',
+    kind: kind === 't' ? 'town' : kind === 'r' ? 'trail' : kind === 'a' ? 'address' : 'street',
     lng,
     lat,
     avoidFreeways: avoid === 1 || avoid === true,

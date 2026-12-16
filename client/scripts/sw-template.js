@@ -7,12 +7,37 @@ const SHELL = '/index.html';
 const savedShell = () => caches.open(CACHE).then((cache) => cache.match(SHELL, { ignoreVary: true }));
 
 self.addEventListener('install', (event) => {
-  // Save every file the built app needs before the worker takes control.
-  event.waitUntil(
-    caches.open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' }))))
-      .then(() => self.skipWaiting()),
-  );
+  // Save every file the built app needs before the worker takes control. Files are saved
+  // one at a time (large fixtures included) so a slow or flaky connection is not hit by
+  // two dozen parallel downloads, and a failed file is tried once more before install fails.
+  const saveFile = async (cache, url) => {
+    // Read the whole file before storing it: a long streaming response through a proxy
+    // can break while being written to the cache, while the buffered copy stores cleanly.
+    const response = await fetch(new Request(url, { cache: 'reload' }));
+    if (!response.ok) throw new Error(`precache ${url}: ${response.status}`);
+    const body = await response.arrayBuffer();
+    const headers = new Headers();
+    const type = response.headers.get('content-type');
+    if (type) headers.set('Content-Type', type);
+    await cache.put(url, new Response(body, { status: 200, headers }));
+  };
+  const saveAll = async () => {
+    const cache = await caches.open(CACHE);
+    for (const url of PRECACHE) {
+      let lastError = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          await saveFile(cache, url);
+          lastError = null;
+          break;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      if (lastError) throw lastError;
+    }
+  };
+  event.waitUntil(saveAll().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

@@ -1,0 +1,57 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { compassAngle, scaleBar } from '../src/data/geo.ts';
+import { SAVED_PLACES_KEY, loadPlaces, parsePlaces, savePlaces, type SavedPlaces } from '../src/data/savedPlaces.ts';
+import type { Destination } from '../src/data/streets.ts';
+
+test('the scale bar picks a round 1-2-5 length that fits its width', () => {
+  // At the city zoom one pixel is about 2.86 m: 200 m fits in 70 px, 500 m would need 175 px.
+  const city = scaleBar(2.86, 96);
+  assert.equal(city.metres, 200);
+  assert.equal(city.label, '200 m');
+  assert.equal(city.width, 70);
+
+  const wide = scaleBar(120, 96);
+  assert.equal(wide.metres, 10_000);
+  assert.equal(wide.label, '10 km');
+  assert.equal(wide.width, 83);
+
+  const close = scaleBar(0.5, 96);
+  assert.equal(close.metres, 20);
+  assert.equal(close.label, '20 m');
+  assert.equal(close.width, 40);
+
+  assert.deepEqual(scaleBar(0), { metres: 0, width: 0, label: '' });
+  assert.deepEqual(scaleBar(Number.NaN), { metres: 0, width: 0, label: '' });
+});
+
+test('the compass needle points north against the map bearing', () => {
+  assert.equal(compassAngle(0), 0);
+  assert.equal(compassAngle(90), 270, 'turned 90° clockwise, north is 90° left');
+  assert.equal(compassAngle(270), 90);
+  assert.equal(compassAngle(360), 0);
+  assert.equal(compassAngle(-45), 45);
+});
+
+test('Home and Work are saved on the device and malformed copies are dropped', () => {
+  const home: Destination = {
+    id: 'address-144.96000,-37.81000,12', name: '12 Collins Street', kind: 'address',
+    lng: 144.96, lat: -37.81, klass: 'Melbourne 3000', distance: 1234,
+  };
+  const places: SavedPlaces = { home, work: null };
+  assert.deepEqual(parsePlaces(JSON.stringify(places)), places);
+  assert.deepEqual(parsePlaces(null), { home: null, work: null });
+  assert.deepEqual(parsePlaces('not json'), { home: null, work: null });
+  assert.deepEqual(parsePlaces('{"home":{"name":"x"},"work":42}'), { home: null, work: null });
+
+  const data = new Map<string, string>();
+  const store = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  };
+  assert.deepEqual(loadPlaces(store), { home: null, work: null });
+  savePlaces(places, store);
+  assert.ok(data.get(SAVED_PLACES_KEY)?.includes('12 Collins Street'));
+  assert.deepEqual(loadPlaces(store), places);
+  assert.deepEqual(loadPlaces(null), { home: null, work: null });
+});

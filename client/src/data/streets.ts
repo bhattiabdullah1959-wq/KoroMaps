@@ -1,5 +1,6 @@
 import type { Feature, Point } from 'geojson';
 import { metresBetween } from './geo.ts';
+import { searchAddresses, type AddressIndex } from './addresses.ts';
 import type { RoadFeature } from './network.ts';
 
 export type Street = {
@@ -23,10 +24,10 @@ export type Town = {
 export type Destination = {
   id: string;
   name: string;
-  kind: 'street' | 'town' | 'trail';
+  kind: 'street' | 'town' | 'trail' | 'address';
   lng: number;
   lat: number;
-  /** Road class for a street; "city" or "town" for a town; the OSM highway kind for a trail. */
+  /** Road class for a street; the OSM place kind for a town; the trail kind for a trail; "suburb postcode" for an address. */
   klass: string;
   distance?: number;
 };
@@ -183,10 +184,13 @@ export function fold(text: string): string {
 
 /**
  * One ranked list of streets in the dev map, Victorian places (cities, towns,
- * suburbs and villages) and named trails.
- * Matches on the folded name, earliest match first, then nearest, then
- * alphabetical — the order the iOS PlaceIndex uses. A query shorter than two
- * letters returns nothing.
+ * suburbs and villages), named trails and (when the query has a house number)
+ * addresses.
+ *
+ * An exact name comes first (so "Ballarat" beats "Ballarat East" and
+ * "Werribee" beats "Werribee River Trail"); after that the earliest match in
+ * the folded name, then the nearest, then alphabetical. A query shorter than
+ * two letters returns nothing.
  */
 export function rankDestinations(
   streets: Street[],
@@ -195,16 +199,17 @@ export function rankDestinations(
   origin: [number, number],
   limit = 7,
   trailHeads: TrailHead[] = [],
+  addresses: AddressIndex | null = null,
 ): Destination[] {
   const needle = fold(query);
   if (needle.length < 2) return [];
 
-  const ranked: { destination: Destination; offset: number; order: number }[] = [];
+  const ranked: { destination: Destination; offset: number; exact: boolean; order: number }[] = [];
   const consider = (name: string, make: (distance: number) => Destination) => {
     const folded = fold(name);
     const at = folded.indexOf(needle);
     if (at < 0) return;
-    ranked.push({ destination: make(0), offset: at, order: ranked.length });
+    ranked.push({ destination: make(0), offset: at, exact: folded === needle, order: ranked.length });
   };
 
   for (const s of streets) {
@@ -242,8 +247,30 @@ export function rankDestinations(
     }));
   }
 
+  if (addresses && /\d/.test(query)) {
+    for (const hit of searchAddresses(addresses, query, origin, limit)) {
+      const name = `${hit.house} ${hit.street}`;
+      const klass = hit.postcode ? `${hit.locality} ${hit.postcode}` : hit.locality;
+      ranked.push({
+        destination: {
+          id: `address-${hit.lng.toFixed(5)},${hit.lat.toFixed(5)},${hit.house}`,
+          name,
+          kind: 'address',
+          lng: hit.lng,
+          lat: hit.lat,
+          klass,
+          distance: hit.distance,
+        },
+        offset: hit.exactWords ? 0 : 1,
+        exact: fold(name) === needle,
+        order: ranked.length,
+      });
+    }
+  }
+
   ranked.sort(
     (a, b) =>
+      Number(b.exact) - Number(a.exact) ||
       a.offset - b.offset ||
       (a.destination.distance ?? 0) - (b.destination.distance ?? 0) ||
       a.destination.name.localeCompare(b.destination.name),

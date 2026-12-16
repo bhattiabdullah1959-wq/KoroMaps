@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fold, searchVehicles, vehicleTitle, type VehicleFile } from '../src/data/cars.ts';
-import { placeKindLabel, rankDestinations, toStreets, type Town } from '../src/data/streets.ts';
+import { placeKindLabel, rankDestinations, toStreets, type Town, type TrailHead } from '../src/data/streets.ts';
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`../public/fixtures/${name}`, import.meta.url), 'utf8'));
@@ -67,4 +67,55 @@ test('destination search folds case, accents and punctuation and mixes streets w
   assert.equal(swan[0].kind, 'street');
 
   assert.equal(rankDestinations(streets, towns, 'b', origin).length, 0, 'one letter returns nothing');
+});
+
+test('an exact place name ranks above longer names that start with it', () => {
+  const roads = fixture('melbourne.geojson');
+  const streets = toStreets(roads);
+  const towns = fixture('victoria-towns.geojson').features.map(
+    (f: { id: number; geometry: { coordinates: [number, number] }; properties: { name: string; place: string } }): Town => ({
+      id: Number(f.id), name: f.properties.name, place: f.properties.place,
+      lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
+    }),
+  );
+  const trailHeads = fixture('victoria-trail-heads.json').features.map(
+    (f: { geometry: { coordinates: [number, number] }; properties: { name: string; kind: string; lengthM: number } }): TrailHead => ({
+      name: f.properties.name, kind: f.properties.kind, lengthM: f.properties.lengthM,
+      lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
+    }),
+  );
+  const origin: [number, number] = [144.969, -37.8165];
+
+  // Ballarat East is closer to Melbourne than Ballarat, and trails called "Werribee River Trail"
+  // and "Bendigo Creek Trail" are closer than the towns; the exact place still comes first.
+  const ballarat = rankDestinations(streets, towns, 'Ballarat', origin, 7, trailHeads);
+  assert.equal(ballarat[0].name, 'Ballarat');
+  assert.equal(ballarat[0].kind, 'town');
+  assert.equal(ballarat[0].klass, 'city');
+  assert.ok(ballarat.some((d) => d.name === 'Ballarat East'), 'the longer name still shows below it');
+
+  const werribee = rankDestinations(streets, towns, 'werribee', origin, 7, trailHeads);
+  assert.equal(werribee[0].name, 'Werribee');
+  assert.equal(werribee[0].kind, 'town');
+  assert.equal(werribee[0].klass, 'suburb');
+  assert.ok(werribee.some((d) => d.name === 'Werribee River Trail'));
+
+  const bendigo = rankDestinations(streets, towns, 'bendigo', origin, 7, trailHeads);
+  assert.equal(bendigo[0].name, 'Bendigo');
+  assert.equal(bendigo[0].klass, 'city');
+
+  const melton = rankDestinations(streets, towns, 'melton', origin, 7, trailHeads);
+  assert.equal(melton[0].name, 'Melton');
+  assert.equal(melton[0].kind, 'town');
+
+  const ballaratEast = rankDestinations(streets, towns, 'ballarat east', origin, 7, trailHeads);
+  assert.equal(ballaratEast[0].name, 'Ballarat East');
+
+  // Every place in the local list is itself the first result when its full name is searched.
+  const missed: string[] = [];
+  for (const t of towns) {
+    const best = rankDestinations(streets, towns, t.name, origin, 7, trailHeads, null);
+    if (best[0]?.name !== t.name || best[0]?.kind !== 'town') missed.push(t.name);
+  }
+  assert.deepEqual(missed, [], 'no place loses first place to another result with the same prefix');
 });

@@ -3,7 +3,7 @@ import { Map as MLMap, setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { Feature, FeatureCollection, LineString } from 'geojson';
 import { applyMapTheme, buildStyle, highwayLayers, trailLayers, type MapTheme } from './style';
-import type { LngLat } from '../data/geo';
+import { metresBetween, scaleBar, type LngLat } from '../data/geo';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
 
@@ -134,6 +134,8 @@ export function useMap(
   const [destPin, setDestPin] = useState<{ x: number; y: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [panned, setPanned] = useState(false);
+  const [bearing, setBearing] = useState(0);
+  const [scale, setScale] = useState<{ width: number; label: string } | null>(null);
 
   const refresh = useCallback(() => {
     const map = mapRef.current;
@@ -149,6 +151,13 @@ export function useMap(
     setMe({ x: point.x, y: point.y });
     const dest = current.destination;
     setDestPin(dest ? map.project(dest) : null);
+    const centre = map.getCenter();
+    const a = map.project(centre);
+    const b = map.unproject([a.x + 100, a.y]);
+    const metresPerPx = metresBetween([centre.lng, centre.lat], [b.lng, b.lat]) / 100;
+    const bar = scaleBar(metresPerPx, 96);
+    setScale(bar.width > 0 ? { width: bar.width, label: bar.label } : null);
+    setBearing(map.getBearing());
   }, []);
 
   const ready = features.length > 0;
@@ -162,7 +171,8 @@ export function useMap(
       zoom: ZOOM,
       attributionControl: false,
       fadeDuration: 0,
-      dragRotate: false,
+      dragRotate: true,
+      touchPitch: false,
       pitchWithRotate: false,
     });
     mapRef.current = map;
@@ -171,7 +181,9 @@ export function useMap(
     map.on('error', (e) => console.error('[maplibre]', e.error?.message ?? e));
     map.on('load', () => { setLoaded(true); refresh(); });
     map.on('moveend', refresh);
+    map.on('rotate', () => setBearing(map.getBearing()));
     map.on('dragstart', () => setPanned(true));
+    map.on('resize', refresh);
     map.on('click', (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
 
     return () => { map.remove(); mapRef.current = null; };
@@ -227,11 +239,31 @@ export function useMap(
   }, [overlay.route, overlay.bottomPad, loaded]);
 
   const recentre = useCallback(() => {
-    mapRef.current?.jumpTo({ center: CENTRE, zoom: ZOOM });
+    mapRef.current?.jumpTo({ center: CENTRE, zoom: ZOOM, bearing: 0 });
+    setBearing(0);
     setPanned(false);
   }, []);
 
-  return { labels, stops, friends, groupStops, draftPin, me, destPin, loaded, panned, recentre, mapRef };
+  /** Puts north back at the top of the map. */
+  const resetNorth = useCallback(() => {
+    mapRef.current?.jumpTo({ bearing: 0, pitch: 0 });
+    setBearing(0);
+  }, []);
+
+  const zoomIn = useCallback(() => {
+    const map = mapRef.current;
+    if (map) map.jumpTo({ zoom: map.getZoom() + 1 });
+  }, []);
+
+  const zoomOut = useCallback(() => {
+    const map = mapRef.current;
+    if (map) map.jumpTo({ zoom: map.getZoom() - 1 });
+  }, []);
+
+  return {
+    labels, stops, friends, groupStops, draftPin, me, destPin, loaded, panned, bearing, scale,
+    recentre, resetNorth, zoomIn, zoomOut, mapRef,
+  };
 }
 
 /**

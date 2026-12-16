@@ -4,6 +4,52 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Search exact names first, addresses, map controls and release prep (16 Dec 2026, thirteenth).
+  - Search ranking: an exact folded name now comes before longer names that start with the
+    query (`streets.ts`). `Ballarat` is first (was `Ballarat East`), `Werribee` first (was
+    `Werribee River Trail`) and `Bendigo` first (was trails); a test checks Ballarat, Werribee,
+    Bendigo, Melton and every one of the 1,188 places searched by its exact name.
+  - Every-place car route test: `carReachability()` in `network.ts` gives one-pass reachability
+    with the same start/end nodes and allowed edges as `route()`; `network.test.ts` asserts every
+    place in the fixture can be reached by car from the city origin (0 unreachable).
+  - Addresses: new fixture `victoria-addresses.bin.gz` (2,416,234 OSM address nodes in Victoria,
+    77,283 streets, 2,101 localities, 11.2 MB gzipped) built by `scripts/fetch-victoria-addresses.py`
+    from the Victoria OSM PBF: house number, street, locality (tagged or nearest listed place),
+    postcode when tagged, point rounded to 4 decimals (about 11 m). `addresses.ts` decodes the
+    columnar rows, loads the file on the first query with a house number, and matches house
+    number and street words with abbreviations (st/rd/ave...), hyphenated ranges (27-31) and
+    postcode. Results show as `Address · Suburb Postcode` and route like any destination; invite
+    links carry kind `a`. Fixture gunzip + parse about 0.2 s and a query 50-150 ms in Node.
+  - Map chrome: compass and zoom pill top right (rotation enabled with right-drag or two-finger
+    twist, tap resets north, label changes when turned), scale bar bottom left above attribution
+    (`scaleBar()` in `geo.ts`, updates on move/zoom/resize), and saved Home/Work chips: an unset
+    chip opens search with "Search for your home/work" and saves the picked destination to
+    localStorage (`savedPlaces.ts`); a set chip plans the trip at once. The dead `+` chip and the
+    Report placeholder button are removed.
+  - Release prep: root `LICENSE` (MIT) and `README.md`; web app manifest with 192/512/maskable
+    icons and a 180 px Apple touch icon from `scripts/make-web-icons.py` (Pillow), wired into
+    `index.html` with description and app meta tags; favicon matches the brand mark; relay
+    serves `.webmanifest` and `.gz`; the service worker now saves precache files one at a time,
+    buffering each response before `cache.put`, because large proxy-streamed files failed in
+    `cache.addAll`; the offline cache now holds all 24 files including the addresses.
+  - Tests: 82 Node tests pass (11 new: addresses, exact ranking, every-place car routes, scale,
+    compass, saved places, address invite, release manifest and licence). Gates pass: contrast
+    46 pairs 0 failing AA, iOS icon check, workflow check, web icon `--check`; `npm run build`
+    cache `michi-shell-0d827d809e4b`, dist 56 MB.
+  - Browser (preview, 390×844): search `Ballarat` gives `Ballarat` first (Ballarat East second),
+    `Werribee` first, `Bendigo` first; `12 collins st melbourne 3000` gives `12 Collins Street`,
+    Melbourne 3000; `265 union street brunswick west` gives a 6.3 km / about 6 min drive.
+    Compass turns on right-drag (rotate 248°, label "Reset map to north") and resets on tap; zoom
+    +/- changes the scale 200 m <-> 100 m; Home is saved, survives a reload and plans Ballarat on
+    tap; dark mode shows the controls; with the relay stopped the page reloads from the cache,
+    shows the Offline notice, finds `123 swanston street` and plans 530 m, and `Werribee` stays
+    first. Screenshots `final-release-*.png`.
+  - Limits: OSM addresses are node addresses only (an address tagged only on a building way is
+    not in the list) and coverage varies by area; address search needs a house number; the
+    address fixture adds 11.2 MB to the 56 MB offline copy; rotation is mouse right-drag or
+    two-finger twist, not device heading; the scale bar is straight-line ground length at the
+    map centre; this is release-ready for self-hosting as a PWA, not a store listing.
+
 - Car routes checked for every place and the search list widened to suburbs and villages
   (15 Dec 2026, twelfth).
   - Cause of the long routes: the old road fixture held only motorways, trunk roads and their

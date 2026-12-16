@@ -46,3 +46,26 @@ export function formatSpeedLimits(limits: { kph: number }[]): string {
   if (limits.length === 0) return 'Not known';
   return `${limits.map((l) => l.kph).join(', ')} km/h`;
 }
+
+/**
+ * A round scale-bar length for a map drawn at `metresPerPx`: the largest 1-2-5
+ * step that fits in `maxPx`, with its width in pixels.
+ */
+export function scaleBar(metresPerPx: number, maxPx = 96): { metres: number; width: number; label: string } {
+  if (!Number.isFinite(metresPerPx) || metresPerPx <= 0) return { metres: 0, width: 0, label: '' };
+  const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000];
+  let metres = steps[0];
+  for (const step of steps) {
+    if (step / metresPerPx <= maxPx) metres = step;
+    else break;
+  }
+  const width = Math.max(1, Math.round(metres / metresPerPx));
+  const label = metres >= 1000 ? `${metres / 1000} km` : `${metres} m`;
+  return { metres, width, label };
+}
+
+/** CSS rotation for a compass needle when the map is turned by `bearing` degrees. */
+export function compassAngle(bearing: number): number {
+  const a = (360 - (bearing % 360)) % 360;
+  return a === 0 ? 0 : a;
+}

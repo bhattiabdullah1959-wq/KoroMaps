@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildGraph, nearestNode, projectOntoRoute, route, type RoadFeature, type RoadProps,
+  buildGraph, carReachability, nearestNode, projectOntoRoute, route, type RoadFeature, type RoadProps,
 } from '../src/data/network.ts';
 import { formatSpeedLimits, type LngLat } from '../src/data/geo.ts';
 
@@ -165,6 +165,20 @@ test('the real fixtures: the CBD and Victoria route to Mildura and Geelong', () 
     const r = route(graph, origin, town(name));
     assert.ok(r, `${name} is reachable by car`);
     assert.ok(r.distanceM > low && r.distanceM < high, `${name} is ${Math.round(r.distanceM / 1000)} km, expected ${low / 1000}-${high / 1000} km`);
+  }
+
+  // Every place in the local list has a car route from the city origin. One-pass reachability
+  // uses the same start nodes, end nodes and allowed edges as route(), so it proves the same
+  // thing as calling route() for all 1,188 places, without a minute of repeated searches.
+  const reach = carReachability(graph, origin);
+  const unreachable = towns
+    .filter((t) => !reach.canReach(t.geometry.coordinates))
+    .map((t) => t.properties.name);
+  assert.ok(towns.length > 1_000, `the place list has ${towns.length} places`);
+  assert.deepEqual(unreachable, [], 'every place in the local list has a car route');
+  for (const name of ['Ballarat', 'Melton', 'Mildura', 'Queenscliff']) {
+    assert.ok(route(graph, origin, town(name)), `${name} routes by car`);
+    assert.ok(reach.canReach(town(name)), `${name} is in the one-pass reachable set`);
   }
 
   // A CBD street is reachable on the CBD fixture alone.

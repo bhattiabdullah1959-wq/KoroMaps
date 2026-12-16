@@ -2,8 +2,9 @@
  * Victorian street addresses from OpenStreetMap, read from one compact gzipped
  * fixture (`victoria-addresses.bin.gz`, built by `scripts/fetch-victoria-addresses.py`).
  *
- * The file holds every OSM address node in Victoria (2.7 million rows) in a
- * columnar form: a JSON header with street names, localities and row offsets,
+ * The file holds every unique OSM address node in Victoria (about 2.4 million
+ * rows after removing duplicates) in a columnar form: a JSON header with street
+ * names, localities and row offsets,
  * then rows grouped by street with delta-coded coordinates. Rows are decoded
  * only for the streets a query matches, so a search touches a few hundred rows
  * and the loaded copy stays small enough for a phone.
@@ -93,15 +94,16 @@ function unzigzag(value: number): number {
   return value & 1 ? -((value + 1) >> 1) : value >> 1;
 }
 
+const UTF8 = new TextDecoder();
+
 function decodeHouse(body: Uint8Array, at: number, length: number): string {
-  let ascii = true;
+  let ascii = '';
   for (let i = 0; i < length; i++) {
-    if (body[at + i] >= 128) { ascii = false; break; }
+    const byte = body[at + i];
+    if (byte >= 128) return UTF8.decode(body.subarray(at, at + length));
+    ascii += String.fromCharCode(byte);
   }
-  if (!ascii) return new TextDecoder().decode(body.subarray(at, at + length));
-  let out = '';
-  for (let i = 0; i < length; i++) out += String.fromCharCode(body[at + i]);
-  return out;
+  return ascii;
 }
 
 /** Parses the decompressed bytes of `victoria-addresses.bin.gz`. */
@@ -110,7 +112,7 @@ export function parseAddressIndex(raw: Uint8Array): AddressIndex {
   const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const metaLen = view.getUint32(0, true);
   if (4 + metaLen > raw.byteLength) throw new Error('address fixture header is cut off');
-  const meta = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + metaLen))) as {
+  const meta = JSON.parse(UTF8.decode(raw.subarray(4, 4 + metaLen))) as {
     v?: number;
     count?: number;
     licence?: string;
@@ -177,7 +179,7 @@ export function searchAddresses(
   const rest = foldWords(raw.filter((_, i) => i !== houseAt).join(' '));
   if (rest.length === 0) return [];
 
-  const hits: { hit: AddressHit; houseExact: boolean; exactWords: boolean }[] = [];
+  const hits: AddressHit[] = [];
   const { streets, streetWords, places, starts, body } = index;
 
   for (let s = 0; s < streets.length; s++) {
@@ -224,32 +226,28 @@ export function searchAddresses(
       }
       const lngLat: LngLat = [lng / 10000, lat / 10000];
       hits.push({
-        houseExact: h === houseQuery,
+        house,
+        street: streets[s],
+        locality: place.name,
+        postcode: place.postcode,
+        lng: lngLat[0],
+        lat: lngLat[1],
+        distance: metresBetween(origin, lngLat),
+        exactHouse: h === houseQuery,
         exactWords: remaining.length === 0,
-        hit: {
-          house,
-          street: streets[s],
-          locality: place.name,
-          postcode: place.postcode,
-          lng: lngLat[0],
-          lat: lngLat[1],
-          distance: metresBetween(origin, lngLat),
-          exactHouse: h === houseQuery,
-          exactWords: remaining.length === 0,
-        },
       });
     }
   }
 
   hits.sort(
     (x, y) =>
-      Number(y.houseExact) - Number(x.houseExact) ||
+      Number(y.exactHouse) - Number(x.exactHouse) ||
       Number(y.exactWords) - Number(x.exactWords) ||
-      x.hit.distance - y.hit.distance ||
-      x.hit.street.localeCompare(y.hit.street) ||
-      x.hit.house.localeCompare(y.hit.house),
+      x.distance - y.distance ||
+      x.street.localeCompare(y.street) ||
+      x.house.localeCompare(y.house),
   );
-  return hits.slice(0, limit).map((h) => h.hit);
+  return hits.slice(0, limit);
 }
 
 let indexCache: Promise<AddressIndex> | null = null;
@@ -273,5 +271,3 @@ export function loadAddressIndex(): Promise<AddressIndex> {
     });
   return indexCache;
 }
-
-export type { LngLat };

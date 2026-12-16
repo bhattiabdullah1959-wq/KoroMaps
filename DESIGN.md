@@ -10,7 +10,7 @@ white with warm grey casings, through-roads pale yellow and motorways orange. Th
 over the map in white cards and pills with one soft grey shadow; sheets are white with a drag
 handle, large rounded top corners and a big condensed title. One brand colour, cobalt blue
 (`primary`), marks the route, the "you" dot, the drive time and the primary action. Signal amber
-(`accent`) marks the things you act on in the car: numbered fuel stops, the Report button and
+(`accent`) marks the things you act on in the car: numbered fuel stops, fuel-stop badges and
 warning icons. The destination is a red pin on the map and beside its name; sign red stays on the
 speed disc; green confirms "one tank is enough".
 
@@ -43,7 +43,7 @@ Roles, not moods. Exact values, no tints derived at runtime.
 | `on-primary` | `#FFFFFF` | text and icons on cobalt fills | 5.4:1 |
 | `primary-soft` | `#E8F0FE` | secondary buttons, selected garage car, result icon wells | tonal blue, like a map app's second button |
 | `primary-ink` | `#0F4FAE` | text on `primary-soft` when blue needs to be text | 6.7:1 |
-| `accent` | `#FFC22E` | numbered fuel stops on the map and in lists, the Report button, warning icon discs | road-sign amber; the only saturated warm fill |
+| `accent` | `#FFC22E` | numbered fuel stops on the map and in lists, fuel-stop badges, warning icon discs | road-sign amber; the only saturated warm fill |
 | `accent-pressed` | `#F0B31F` | pressed amber fill | |
 | `on-accent` | `#14212E` | text and icons on amber fills | 10.1:1 |
 | `route` | `#1565D8` | route line, selected alternative, map selection | survives protanopia against red alerts |
@@ -66,7 +66,7 @@ Rules:
 
 - `primary` appears as one filled button per screen region. Other blue actions are text or
   `primary-soft`.
-- `accent` is for roadside objects and the Report action, never for a second primary button.
+- `accent` is for roadside objects and warnings, never for a second primary button.
 - Never encode meaning in colour alone: every alert also changes icon shape and text.
 - The speed-limit disc is a literal sign: white face, red ring, ink numerals. Over the limit it
   inverts to a red face with white numerals.
@@ -159,9 +159,10 @@ Motion exists to explain a state change, and it stops while the vehicle is movin
   viewport) in the sheet footer.
 - Touch targets ≥ 48×48 (floating round buttons are 52×52); report tiles ≥ 88×88; the space
   between two destructive neighbours ≥ 16.
-- On the map: search pill and chips top; attribution chip bottom left; round map buttons and the
-  amber Report pill bottom right; a bottom sheet covers the lower part of the map and the route
-  is fitted into the part that stays visible. Every sheet starts with a 36×4 drag handle.
+- On the map: search pill and chips top; compass and zoom pill top right; scale bar and
+  attribution bottom left; round map buttons bottom right; a bottom sheet covers the lower part
+  of the map and the route is fitted into the part that stays visible. Every sheet starts with a
+  36×4 drag handle.
 - Text entry is blocked above 8 km/h: the search field collapses to a disabled row with the message
   "Search is paused while moving". Voice is the only input.
 - No horizontal carousels, no auto-advancing anything, no modal on top of a modal.

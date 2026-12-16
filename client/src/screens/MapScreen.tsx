@@ -113,7 +113,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const seededRoomRef = useRef<string | null>(null);
 
   // Offline means: the saved copy only. Drives, garage and fuel stops work; group
-  // drives and reports need the internet.
+  // drives need the internet.
   const offline = state === 'offline';
 
   const groupOn = !offline && !!groupRoom && !!destination && !!routeResult;
@@ -926,7 +926,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 <HazardIcon className="notice__icon" />
                 <div>
                   <b>Offline</b>
-                  <p>Using the map saved on this device. Drives, rides, walks, the saved timetable and speed limits work. Group drives and reports need the internet.</p>
+                  <p>Using the map saved on this device. Drives, rides, walks, the saved timetable and speed limits work. Group drives need the internet.</p>
                 </div>
               </div>
             )}

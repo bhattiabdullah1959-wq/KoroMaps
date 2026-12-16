@@ -29,7 +29,7 @@ function isDestination(value: unknown): value is Destination {
   );
 }
 
-export function emptyPlaces(): SavedPlaces {
+function emptyPlaces(): SavedPlaces {
   return { home: null, work: null };
 }
 
@@ -48,7 +48,7 @@ export function parsePlaces(json: string | null): SavedPlaces {
   }
 }
 
-export function serializePlaces(places: SavedPlaces): string {
+function serializePlaces(places: SavedPlaces): string {
   return JSON.stringify({ home: places.home, work: places.work });
 }
 

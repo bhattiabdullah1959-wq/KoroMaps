@@ -72,7 +72,7 @@ marked "not verified".
 | Fuel prices along the route | Cheapest station for the car's fuel on the route, off-route distance, litres to buy, cost; 24 h behind the pump | Users update prices, sort by price ([help](https://support.google.com/waze/answer/13739802), [help](https://support.google.com/waze/answer/6274027?hl=en)) | Not verified | Not verified | No | Not verified | Not verified | Premium live fuel prices on supported GO services ([TomTom](https://www.tomtom.com/en_gb/navigation/maps-services/premium-services)) | Not verified |
 | Plan built around your car | Year/make/model/variant from the official list; fuel type, L/100 km, tank entered by driver, range, litres, cost, stops | No | Eco-friendly routes in some regions ([help](https://support.google.com/maps/answer/11470237?hl=en)) | No | No | Car and truck profiles ([docs](https://docs.osmand.net/docs/user/navigation/routing/osmand-routing/)) | No | Not verified | Car, RV and truck navigation ([compare](https://copilotgps.com/en-us/compare-features)) |
 | Avoid freeways | "Prefer back roads": x4 time penalty on motorways; says how much freeway is still used | "Avoid freeways" setting ([help](https://support.google.com/waze/answer/6262566?hl=en)) | Avoid highways ([help](https://support.google.com/maps/answer/144339?hl=en-en&ref_topic=3292869)) | Not verified | Not verified | Not verified | Not verified | Not verified | Not verified |
-| Reports | Web: placeholder button, nothing sent. iOS: local queue only | Hazards and road reports ([help](https://support.google.com/waze/answer/13739290)) | Traffic incidents ([help](https://support.google.com/maps/answer/9770907?hl=en)) | Incidents ([support](https://support.apple.com/en-us/105024)) | No | No | Live traffic and incidents, by region ([site](https://www.magicearth.com/traffic)) | Warnings in AmiGO ([support](https://help.tomtom.com/hc/en-us/articles/360013957659-Warnings-in-the-AmiGO-app)) | Not verified |
+| Reports | Web: not built; the placeholder button was removed 16 Dec 2026. iOS: local queue only | Hazards and road reports ([help](https://support.google.com/waze/answer/13739290)) | Traffic incidents ([help](https://support.google.com/maps/answer/9770907?hl=en)) | Incidents ([support](https://support.apple.com/en-us/105024)) | No | No | Live traffic and incidents, by region ([site](https://www.magicearth.com/traffic)) | Warnings in AmiGO ([support](https://help.tomtom.com/hc/en-us/articles/360013957659-Warnings-in-the-AmiGO-app)) | Not verified |
 | Live traffic | No (time from speed limits; stated in the sheet) | Yes | Yes | Yes | No | No | Yes | Yes | Not verified |
 | Scenic routes, road-quality routing, trip log | No (listed in §5) | Not verified | Not verified | Guides ([apple.com](https://www.apple.com/maps)) | No | No | No | No | No |
 
@@ -165,9 +165,9 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   the worker) at start, every 20 s while visible and when the tab becomes visible. That detects a
   dead internet behind working Wi-Fi, where `navigator.onLine` stays true. `?state=offline` stays
   as the dev-only screenshot switch.
-- Offline UI and behaviour: top notice "Using the map saved on this device. Drives and speed
-  limits work. Group drives and reports need the internet."; Report button hidden; Invite buttons
-  disabled with an always-visible note above the footer ("Offline drive. It uses the map, fuel
+- Offline UI and behaviour: top notice (now "Using the map saved on this device. Drives, rides,
+  walks, the saved timetable and speed limits work. Group drives need the internet."; the Report
+  button was removed on 16 Dec 2026); Invite buttons disabled with an always-visible note above the footer ("Offline drive. It uses the map, fuel
   prices and speed limits saved on this device. Group drives need the internet."); an open invite
   sheet falls back to the drive when the network drops; the fuel note says it is the saved copy.
   Search, route planning, garage, fuel popup, fuel stops and stop markers all keep working from
@@ -181,9 +181,9 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   street labels and the position dot, no console errors except the probe's failed request; the
   Mildura drive opened, the fuel popup appeared, APCO Kangaroo Flat showed as stop 1 on the map
   and in the list, the speed limits row read "40, 50, 60, 80, 90, 100, 110 km/h", Invite was
-  disabled and Report was gone; garage search for "hilux 2024" returned cars from the cache.
-  After restarting the server, an `online` event brought back online state, Report and a working
-  Invite sheet. Screenshots: `replica/build/shots/final-offline-*.png`.
+  disabled; garage search for "hilux 2024" returned cars from the cache. After restarting the
+  server, an `online` event brought back online state and a working Invite sheet. Screenshots:
+  `replica/build/shots/final-offline-*.png`.
 - Found and fixed while testing offline: (1) a production build had no MapLibre worker, because
   MapLibre looks for it next to its own module and after bundling that path does not exist, so
   the built app showed a blank map (dev was fine). `useMap.ts` now imports the worker with Vite's
@@ -191,7 +191,7 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   (2) The cache miss caused by `Vary: Origin` (see above). (3) Navigation fell back to the saved
   page only on a network error, not on a proxy error response.
 - Not offline: creating or opening group-drive invites (the sheet is blocked and the buttons are
-  disabled), reports, and anything live. A first-ever visit needs the internet once to save the
+  disabled) and anything live. A first-ever visit needs the internet once to save the
   files. The dev server (`npm run dev`) does not register the worker; try offline with
   `npm run build && npx vite preview --port 3000` in the built app.
 
@@ -532,6 +532,12 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   the scale (200 m ↔ 100 m), Home save/reload/plan, dark mode, and offline with the relay
   stopped (cache reload, Offline notice, `123 swanston street` routed 530 m, Werribee first).
   Screenshots `replica/build/shots/final-release-*.png`.
+- **Fresh-eyes review (16 Dec 2026).** Cut duplicate fields in address sorting, the unused
+  `reachable` set on the car reachability result, dead `.fab--report` styles, an unused list in
+  the address builder and unused exports in `savedPlaces.ts`. The offline notice now names group
+  drives only. Stale Report-button mentions were corrected in DESIGN.md, PROGRESS.md and this
+  plan (README was already right): reports on the web are not built, and the iOS report loop is
+  still a local queue. 82 tests pass again.
 
 ## 5. Final steps, in order
 
@@ -540,7 +546,7 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 | 1 | M0 backend: Postgres/PostGIS + FastAPI + Valhalla 3.9.3 + Photon + PMTiles with Docker on a host | A host with Docker (or permission to choose one) | Real search and routing for all of Australia instead of fixtures; the schema and routes already exist in `replica/architecture.md` / `schema.sql`. |
 | 2 | Move the web client onto those services behind a runtime switch; keep the fixtures for tests and the no-backend mode | Nothing | Driving uses Melbourne CBD streets plus Victorian main roads (motorway/trunk/primary/secondary + numbered connectors) and 1,188 cities, towns, suburbs and villages; rides and walks use the statewide OSM trail fixture and public transport uses the saved timetable. |
 | 3 | Official live fuel prices: approved Consumer ID on the server, refresh job, same CC BY 4.0 attribution | Free application for a Service Victoria Fair Fuel Consumer ID, stored as a server secret (`MICHI_FAIR_FUEL_CONSUMER_ID`) | Replaces the once-fetched community copy; removes the 24 h delay beyond the state's own ~24 h. |
-| 4 | Reports on web: reuse the iOS report type list and outbox rules, add "road defect" as a type | Nothing | Closes the dead Report button and answers the r/waze and r/GoogleMaps requests. Needs step 1 to send anything. |
+| 4 | Reports on web: reuse the iOS report type list and outbox rules, add "road defect" as a type | Nothing | Adds reports on web (the placeholder button is already gone) and answers the r/waze and r/GoogleMaps requests. Needs step 1 to send anything. |
 | 5 | Car-guy features round 2: scenic alternatives (Valhalla costing), road-quality weighting, trip log (opt-in, export GPX/CSV), speed-camera warnings where the data licence allows, EV charging for electric cars | Decisions on which regions and data sources | The deferred items from §3 that need real routing data. |
 | 6 | iOS parity for this pass: Garage, car line and fuel block in the plan sheet, fuel-alert sheet, stop badges on the map, invite link via share sheet | A Mac with Xcode, or a CI runner on a tag, to compile and run `ios/TEST-PROTOCOL.md` | The iOS tree has none of these features yet and has never been compiled. |
 | 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. |
@@ -596,8 +602,10 @@ range. Nothing is invented to fill that gap.
   about 45 MB.
 - Dark mode is a second token set with its own AA check (45 light + 46 dark pairs); the night map
   palette was looked at in screenshots only, not on a low-brightness phone or in bright sunlight.
-- Reports are still a placeholder button: nothing is sent. The invite link for a group drive
-  needs the relay to be running; without it the group sheet says "Can't reach the group relay".
+- Reports are not built on the web client; the old placeholder button was removed on 16 Dec
+  2026. The iOS app queues reports on the phone only and sends nothing. The invite link for a
+  group drive needs the relay to be running; without it the group sheet says "Can't reach the
+  group relay".
 - Fuel prices are a snapshot (prices updated 13 Dec 2026, fetched 14–15 Dec 2026) and about 24 h
   behind the pump. They are a guide, not live pump prices.
 - Addresses are OSM address nodes only: a building whose address is tagged only on a way (not a
@@ -617,11 +625,10 @@ range. Nothing is invented to fill that gap.
 - A car's tank size is asked in the garage (5–400 L): the Green Vehicle Guide does not publish it.
 - Web offline works only in a production build (`npm run build`, then `vite preview` or a static
   host): the service worker is not registered in `npm run dev`, and a first visit needs the
-  internet once. Group drives, reports and anything live are off by design when offline. Tested
+  internet once. Group drives and anything live are off by design when offline. Tested
   offline by stopping the preview server in the cloud browser; not tested on a real phone or with
   the OS network fully disconnected.
-- The Report button was removed on 16 Dec 2026 until reports have a backend; the old
-  voice-search button in the search bar is the Account button. Home and Work are saved in
+- The old voice-search button in the search bar is the Account button. Home and Work are saved in
   localStorage and can only be changed by clearing site data for now (no edit or remove control).
 - Map rotation is mouse right-drag or two-finger twist only (no device heading, no automatic
   rotate); the compass resets north. The scale bar is straight-line ground length at the map

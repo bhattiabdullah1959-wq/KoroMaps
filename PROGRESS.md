@@ -50,6 +50,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     two-finger twist, not device heading; the scale bar is straight-line ground length at the
     map centre; this is release-ready for self-hosting as a PWA, not a store listing.
 
+- Fresh-eyes review of the release pass (16 Dec 2026): removed unused code (duplicate fields in
+  address sorting, the unused `reachable` set on the car reachability result, dead `.fab--report`
+  styles, unused exports in `savedPlaces.ts`, an unused dict in the address builder and the
+  stale "2.7 million" comments, now "about 2.4 million unique rows"); the offline notice now
+  names group drives only; stale Report-button mentions are corrected in `DESIGN.md`,
+  `PROGRESS.md` and `replica/final-plan.md` (README was already right). 82 tests pass; build
+  cache `michi-shell-a3f5215a2d7c`.
+
 - Car routes checked for every place and the search list widened to suburbs and villages
   (15 Dec 2026, twelfth).
   - Cause of the long routes: the old road fixture held only motorways, trunk roads and their
@@ -456,7 +464,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   look, not a dark dashboard): the web app is now a sunlit paper map. Warm off-white map with
   white streets, pale-yellow through-roads and orange motorways; cobalt route with a red
   destination pin; cobalt "you" dot; white floating search pill (with a new winding-road brand
-  mark), white chips, round white map buttons and an amber Report pill; white bottom sheets
+  mark), white chips and round white map buttons (the amber Report pill was removed on
+  16 Dec 2026); white bottom sheets
   with a drag handle, 24px top corners, condensed 26px titles, tinted fact cards (speed limits,
   switch row, fuel card with two number tiles, stop cards with amber numbered signs), amber
   warning cards, green "tank covers it" card, blue pill primary buttons and tonal-blue secondary
@@ -477,8 +486,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   network-first with the saved page as fallback (also on proxy error answers); assets and data are
   cache-first with `ignoreVary` so `Vary: Origin` from a proxy cannot hide the saved copy.
   `App.tsx` tracks real network state (online/offline events + a HEAD probe every 20 s and on tab
-  visible, so dead internet behind live Wi-Fi is detected). Offline the app shows a notice, hides
-  Report, disables the Invite buttons with a note above the footer and closes an open invite
+  visible, so dead internet behind live Wi-Fi is detected). Offline the app shows a notice,
+  disables the Invite buttons with a note above the footer and closes an open invite
   sheet; search, drive planning, garage, fuel popup and fuel stops keep working from the saved
   copy. The drive sheet now shows the speed limits the route uses (`speedLimits` on the route
   result, "Speed limits on this drive: 40, 50, … km/h"). Verified in the built app with the
@@ -696,7 +705,7 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   password reset, rate limits, real backend) → public transport round 2 (next-day services,
   an "arrive by" search, walking legs along real footpaths, school/event services if wanted) and
   iOS parity for trails, activities and transit → finish the offline shell (install prompt,
-  saved-copy screen) and real or removed Home/Work/Report controls → `replica-launch`;
+  saved-copy screen; manifest and icons are done) and start release preparation → `replica-launch`;
   `replica-deploy` only when the user asks.
 - Remaining replica stages not yet run: `replica-backend`, `replica-test`, `replica-diff`,
   `replica-entrepreneur`, `replica-brand`. `replica-launch` and `replica-deploy` are skipped so
@@ -734,7 +743,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   Positions come from the browser location when allowed, otherwise the start of the route.
   Verified with one real browser tab (host, then friend via the invite link) and three simulated
   members posting to the same relay from inside that tab; not across two real devices, phones or
-  networks. Reports still send nothing.
+  networks. Reports still send nothing (iOS queues them on the phone; the web client has no
+  Report button).
 - Accounts (optional, self-hosted relay) store only name and email in `relay/.data/accounts.json`.
   There is no email verification, password reset or login rate limit yet; sessions and OAuth
   states live in the single relay process. Google/Facebook sign-in was tested end to end against
@@ -781,14 +791,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - Routing is a dev fixture: Melbourne CBD streets plus Victorian motorways/trunk roads and towns.
   A town off that network reports "No driving route"; time comes from speed limits, not traffic.
   The Swanston Street route ends at the destination point but loops on the one-way carriageways.
-- Web placeholders unchanged: the voice-search button, Report button and Home/Work chips do
-  nothing (the old voice-search button in the search bar is now the Account button). Tested only
-  in Chromium at 390 × 844; not on a real phone or other browsers.
+- The old voice-search button in the search bar is now the Account button; Home and Work save
+  real places and the Report button was removed on 16 Dec 2026. Tested only in Chromium at
+  390 × 844; not on a real phone or other browsers.
 - Web offline only works in a production build (`npm run build`, then `vite preview` or a static
   host); `npm run dev` does not register the service worker. The first visit needs the internet
   once to save the files. Offline was tested by stopping the preview server in the cloud browser,
-  not with the OS network disconnected and not on a phone. Group drives and reports do not work
-  offline by design.
+  not with the OS network disconnected and not on a phone. Group drives do not work offline by
+  design.
 - The pre-2004 rows, duplicate variants, plug-in artefacts (1.8–2.5 L/100 km) and one 701 L/100 km
   row in the raw Green Vehicle Guide feed are filtered out by `scripts/fetch-vehicles.py`;
   tank size is not published and is asked in the garage.
@@ -906,13 +916,13 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - Offline (15 Dec 2026): the built web app is a saved copy. A service worker precaches the shell,
   assets, fonts and fixtures; pages are network-first with the cached shell as fallback, assets
   cache-first. Offline means saved information only: drives, search, garage, fuel stops and the
-  speed-limit summary work; group drives and reports are switched off. Network state comes from
+  speed-limit summary work; group drives are switched off. Network state comes from
   browser online/offline events plus a HEAD probe that bypasses the cache.
 - MapLibre's parser worker is loaded through Vite `?url` + `setWorkerUrl` in production builds;
   without that the built app shows a blank map because the worker is not next to the bundle.
 - Look (15 Dec 2026): "Michi Daylight" — a light, map-led theme in the family of Google Maps and
   Waze, replacing the dark v1. `primary` cobalt marks route, position, drive time and the one
-  filled button; `accent` amber marks stops, Report and warnings; `danger` red is the destination
+  filled button; `accent` amber marks stops and warnings; `danger` red is the destination
   pin and speed ring; `success` green confirms fuel coverage. Map terrain colours stay in
   `client/src/map/style.ts`; UI roles live in `replica/design/tokens.json`. The destination pin is
   a projected DOM element, like the position dot and stop badges.

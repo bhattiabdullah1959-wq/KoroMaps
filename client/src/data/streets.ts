@@ -205,11 +205,11 @@ export function rankDestinations(
   if (needle.length < 2) return [];
 
   const ranked: { destination: Destination; offset: number; exact: boolean; order: number }[] = [];
-  const consider = (name: string, make: (distance: number) => Destination) => {
+  const consider = (name: string, make: () => Destination) => {
     const folded = fold(name);
     const at = folded.indexOf(needle);
     if (at < 0) return;
-    ranked.push({ destination: make(0), offset: at, exact: folded === needle, order: ranked.length });
+    ranked.push({ destination: make(), offset: at, exact: folded === needle, order: ranked.length });
   };
 
   for (const s of streets) {

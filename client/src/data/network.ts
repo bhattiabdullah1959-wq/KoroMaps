@@ -492,8 +492,6 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
 }
 
 export type CarReachability = {
-  /** Graph node keys a car can reach from the start point in one Dijkstra pass. */
-  reachable: Set<string>;
   /** Whether a car can finish at this point: one of its car end nodes is reachable. */
   canReach(to: LngLat): boolean;
 };
@@ -531,7 +529,6 @@ export function carReachability(graph: Graph, from: LngLat): CarReachability {
     }
   }
   return {
-    reachable,
     canReach(to: LngLat) {
       for (const g of carNodes(graph, to, NEAREST_GOAL_CANDIDATES)) {
         if (reachable.has(g.key)) return true;

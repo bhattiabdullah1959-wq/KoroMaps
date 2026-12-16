@@ -66,6 +66,5 @@ export function scaleBar(metresPerPx: number, maxPx = 96): { metres: number; wid
 
 /** CSS rotation for a compass needle when the map is turned by `bearing` degrees. */
 export function compassAngle(bearing: number): number {
-  const a = (360 - (bearing % 360)) % 360;
-  return a === 0 ? 0 : a;
+  return (360 - (bearing % 360)) % 360;
 }

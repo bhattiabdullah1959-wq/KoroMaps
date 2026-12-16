@@ -197,8 +197,6 @@ body { overflow: hidden; }
 .fab--small { width: 52px; padding: 0; border-radius: 50%; }
 .fab--small svg { color: var(--text); }
 .fab--locate svg { color: var(--primary-ink); }
-.fab--report { background: var(--accent); color: var(--on-accent); font-weight: 700; padding-left: 16px; }
-.fab--report svg { color: var(--on-accent); }
 .fab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* ---------- search results (S02) ---------- */

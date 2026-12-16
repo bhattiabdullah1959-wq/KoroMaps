@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Build the searchable address fixture for the dev map from a Victoria OSM extract.
 
-Writes `client/public/fixtures/victoria-addresses.bin.gz`: every OpenStreetMap
-node in Victoria with both `addr:housenumber` and `addr:street` (2.7 million
-address points). Each row keeps the house number, street, locality, postcode
+Writes `client/public/fixtures/victoria-addresses.bin.gz`: every unique OpenStreetMap
+node in Victoria with both `addr:housenumber` and `addr:street` (about 2.4
+million address points after removing duplicates). Each row keeps the house
+number, street, locality, postcode
 when tagged, and a point rounded to about 11 m (4 decimals) so the file fits in
 the offline copy.
 
@@ -164,7 +165,6 @@ def read_addresses(pbf: pathlib.Path, nearest_town) -> list[tuple[str, str, str,
 
 
 def encode(rows: list[tuple[str, str, str, str, int, int]], today: str) -> tuple[bytes, dict]:
-    streets: dict[str, int] = {}
     street_names: list[str] = []
     locs: dict[str, int] = {}
     loc_names: list[str] = []
@@ -177,7 +177,6 @@ def encode(rows: list[tuple[str, str, str, str, int, int]], today: str) -> tuple
         if street != cur_street:
             starts.append(len(body))
             cur_street = street
-            streets[street] = len(street_names)
             street_names.append(street)
             prev_lat = prev_lng = 0
             first = True

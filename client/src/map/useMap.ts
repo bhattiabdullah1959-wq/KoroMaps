@@ -246,7 +246,7 @@ export function useMap(
 
   /** Puts north back at the top of the map. */
   const resetNorth = useCallback(() => {
-    mapRef.current?.jumpTo({ bearing: 0, pitch: 0 });
+    mapRef.current?.jumpTo({ bearing: 0 });
     setBearing(0);
   }, []);
 

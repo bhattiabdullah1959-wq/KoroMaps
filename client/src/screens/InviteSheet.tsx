@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { CheckIcon, CloseIcon, CopyIcon, UsersIcon } from '../components/icons';
 import { formatDistance } from '../data/geo';
 import { activityProfile, type Activity } from '../data/activity';
+import { notifyDriveInvite, validEmail } from '../data/notifications';
 
 type Props = {
   link: string;
@@ -9,13 +10,19 @@ type Props = {
   distanceM: number;
   /** Carries the travel mode in the link so a friend gets the same plan. */
   activity?: Activity;
+  /** Only a signed-in host can send a friend a notification through the relay. */
+  signedIn?: boolean;
   onClose: () => void;
 };
 
-export function InviteSheet({ link, destinationName, distanceM, activity = 'car', onClose }: Props) {
+export function InviteSheet({ link, destinationName, distanceM, activity = 'car', signedIn = false, onClose }: Props) {
   const profile = activityProfile(activity);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [notifyEmail, setNotifyEmail] = useState('');
+  const [notifyBusy, setNotifyBusy] = useState(false);
+  const [notifyError, setNotifyError] = useState<string | null>(null);
+  const [notifySent, setNotifySent] = useState(false);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const copy = async () => {
@@ -34,6 +41,28 @@ export function InviteSheet({ link, destinationName, distanceM, activity = 'car'
     } catch {
       // The share sheet was closed. Nothing failed and nothing needs saying.
     }
+  };
+
+  const sendNotification = async (event: FormEvent) => {
+    event.preventDefault();
+    if (notifyBusy || !signedIn) return;
+    const email = notifyEmail.trim();
+    if (!validEmail(email)) {
+      setNotifySent(false);
+      setNotifyError('Enter your friend\u2019s email address.');
+      return;
+    }
+    setNotifyBusy(true);
+    setNotifyError(null);
+    setNotifySent(false);
+    const result = await notifyDriveInvite(email, link, destinationName);
+    setNotifyBusy(false);
+    if (!result.ok) {
+      setNotifyError(result.error);
+      return;
+    }
+    setNotifyEmail('');
+    setNotifySent(true);
   };
 
   return (
@@ -81,6 +110,38 @@ export function InviteSheet({ link, destinationName, distanceM, activity = 'car'
             <button className="btn btn--secondary" type="button" onClick={share}>Share</button>
           )}
         </div>
+
+        <hr className="rule" />
+        <span className="t-micro faint">Send a notification</span>
+        <p className="t-caption">
+          Tell a friend about this drive even when Michi is closed. They need an account and Drive
+          notifications turned on in Account.
+        </p>
+        {signedIn ? (
+          <form className="invite-notify" noValidate onSubmit={(event) => { void sendNotification(event); }}>
+            <label className="field">
+              <span className="field__label">Friend’s account email</span>
+              <input
+                className="field__input"
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="friend@example.com"
+                value={notifyEmail}
+                onChange={(e) => { setNotifyEmail(e.target.value); setNotifySent(false); setNotifyError(null); }}
+              />
+            </label>
+            {notifyError && <p className="field__error" role="alert">{notifyError}</p>}
+            {notifySent && <p className="info-line" role="status">Notification sent.</p>}
+            <button className="btn btn--secondary" type="submit" disabled={notifyBusy || !notifyEmail.trim()}>
+              {notifyBusy ? 'Sending\u2026' : 'Send notification'}
+            </button>
+          </form>
+        ) : (
+          <p className="t-caption">Sign in to your account to send a notification, or copy the link above.</p>
+        )}
       </div>
     </section>
   );

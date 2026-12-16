@@ -9,6 +9,10 @@
  *   POST /api/group/:room/location  { client, lng, lat }
  *   POST /api/group/:room/request   { client, id, type, lng, lat }
  *   POST /api/group/:room/vote      { client, requestId, vote: 'accept' | 'decline' }
+ *   GET  /api/push/key
+ *   POST /api/push/subscribe        { endpoint, expirationTime, keys: { p256dh, auth } }
+ *   POST /api/push/unsubscribe      { endpoint }
+ *   POST /api/invites/notify        { to, url, destination }  signed-in host -> friend's devices
  *   …and /api/auth/* (see relay/auth.mjs): optional accounts, email + password,
  *   plus Google/Facebook sign-in when their keys are set.
  *
@@ -21,7 +25,9 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateRequest } from './decide.mjs';
 import { createAuth } from './auth.mjs';
+import { createPushService } from './push.mjs';
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROOM_RE = /^[a-z0-9]{6,24}$/;
 const CLIENT_RE = /^[a-z0-9]{6,24}$/i;
 const REQUEST_RE = /^[a-z0-9]{6,24}$/i;
@@ -53,11 +59,44 @@ const MIME = {
 const cleanText = (value, max) =>
   typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
-export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {} } = {}) {
+export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {} } = {}) {
   /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, lastActive } */
   const rooms = new Map();
   /** Optional accounts (email + password, Google, Facebook). Memory-only unless auth.file is set. */
   const accounts = createAuth(auth ?? {});
+  /** Web Push subscriptions and keys; no disk writes unless push.file / push.vapidFile is set. */
+  const pushService = createPushService({ ...push, publicUrl: push.publicUrl ?? auth?.publicUrl ?? null });
+  /** Recent invite notification times per host account (ten per ten minutes). */
+  const inviteNotices = new Map();
+
+  function allowInviteNotice(userId) {
+    const now = Date.now();
+    const recent = (inviteNotices.get(userId) ?? []).filter((at) => now - at < 10 * 60_000);
+    if (recent.length >= 10) {
+      inviteNotices.set(userId, recent);
+      return false;
+    }
+    recent.push(now);
+    inviteNotices.set(userId, recent);
+    return true;
+  }
+
+  function externalOrigin(req) {
+    if (auth?.publicUrl) return new URL(auth.publicUrl.replace(/\/+$/, '')).origin;
+    // Some preview proxies rewrite Host to an internal address; the browser's same-origin
+    // POST still carries the public origin, which is also what the invite link must match.
+    const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+    if (/^https?:\/\//.test(origin)) {
+      try {
+        return new URL(origin).origin;
+      } catch {
+        // Fall through to the host headers.
+      }
+    }
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim();
+    const secure = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
+    return `${secure ? 'https' : 'http'}://${host}`;
+  }
 
   const sendJson = (res, code, body) => {
     res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -188,6 +227,73 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
       return sendJson(res, 200, { ok: true, rooms: rooms.size });
     }
     if (parts.length >= 2 && parts[1] === 'auth') return accounts.handle(req, res, url);
+
+    if (parts.length === 3 && parts[1] === 'push' && parts[2] === 'key') {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'method not allowed' });
+      return sendJson(res, 200, { ok: true, key: pushService.publicKey });
+    }
+
+    if (parts.length === 3 && parts[1] === 'push' && (parts[2] === 'subscribe' || parts[2] === 'unsubscribe')) {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'method not allowed' });
+      const account = accounts.currentAccount(req);
+      if (!account) return sendJson(res, 401, { error: 'Sign in to turn on drive notifications.' });
+      const body = await readJson(req);
+      if (!body || typeof body !== 'object') return sendJson(res, 400, { error: 'bad body' });
+      if (parts[2] === 'subscribe') {
+        const count = pushService.subscribe(account.id, body.subscription ?? body);
+        if (count === null) return sendJson(res, 400, { error: 'This browser sent a notification subscription the relay cannot use.' });
+        return sendJson(res, 200, { ok: true, count });
+      }
+      const endpoint = typeof body.endpoint === 'string' ? body.endpoint : '';
+      if (!endpoint) return sendJson(res, 400, { error: 'bad endpoint' });
+      return sendJson(res, 200, { ok: true, count: pushService.unsubscribe(account.id, endpoint) });
+    }
+
+    if (parts.length === 3 && parts[1] === 'invites' && parts[2] === 'notify') {
+      if (req.method !== 'POST') return sendJson(res, 405, { error: 'method not allowed' });
+      const host = accounts.currentAccount(req);
+      if (!host) return sendJson(res, 401, { error: 'Sign in to send a drive notification.' });
+      const body = await readJson(req);
+      if (!body || typeof body !== 'object') return sendJson(res, 400, { error: 'bad body' });
+      const email = typeof body.to === 'string' ? body.to.trim().toLowerCase() : '';
+      if (!EMAIL_RE.test(email) || email.length > 120) return sendJson(res, 400, { error: 'Enter a valid email address.' });
+      const target = accounts.findByEmail(email);
+      if (!target) return sendJson(res, 404, { error: 'No Michi account uses that email address.' });
+      if (target.id === host.id) return sendJson(res, 400, { error: "That is your own account. Enter your friend's email." });
+      const rawUrl = typeof body.url === 'string' ? body.url : '';
+      const origin = externalOrigin(req);
+      let link = null;
+      try {
+        link = rawUrl ? new URL(rawUrl, origin) : null;
+      } catch {
+        link = null;
+      }
+      if (!link || link.origin !== origin) {
+        return sendJson(res, 400, { error: 'The invite link is not for this Michi site. Reload Michi and try again.' });
+      }
+      if (pushService.subscriberCount(target.id) === 0) {
+        return sendJson(res, 409, { error: 'That account has no drive notifications turned on. Ask them to turn on Drive notifications in Account, or copy the link instead.' });
+      }
+      if (!allowInviteNotice(host.id)) {
+        return sendJson(res, 429, { error: 'Too many notifications. Wait a few minutes and try again.' });
+      }
+      const destination = cleanText(body.destination, 80) || 'a destination';
+      try {
+        const result = await pushService.notify(target.id, {
+          title: `${host.name} invited you to a drive`,
+          body: `Drive to ${destination}. Tap to open the invite.`,
+          url: link.href,
+        });
+        if (result.sent > 0) return sendJson(res, 200, { ok: true, sent: result.sent });
+        if (result.removed > 0) {
+          return sendJson(res, 409, { error: 'Their notifications have expired. Ask them to open Michi and turn drive notifications on again.' });
+        }
+        return sendJson(res, 502, { error: 'The notification service could not be reached. Try again or copy the link.' });
+      } catch {
+        return sendJson(res, 502, { error: 'The notification service could not be reached. Try again or copy the link.' });
+      }
+    }
+
     if (parts.length !== 4 || parts[1] !== 'group') return sendJson(res, 404, { error: 'not found' });
     const roomId = parts[2];
     const action = parts[3];
@@ -363,7 +469,13 @@ if (isMain) {
     google: { clientId: process.env.GOOGLE_CLIENT_ID || '', clientSecret: process.env.GOOGLE_CLIENT_SECRET || '' },
     facebook: { clientId: process.env.FACEBOOK_CLIENT_ID || '', clientSecret: process.env.FACEBOOK_CLIENT_SECRET || '' },
   };
-  const server = createRelayServer({ staticDir, auth });
+  const push = {
+    file: process.env.PUSH_FILE ? path.resolve(process.env.PUSH_FILE) : path.join(here, '.data', 'push.json'),
+    vapidFile: process.env.VAPID_FILE ? path.resolve(process.env.VAPID_FILE) : path.join(here, '.data', 'vapid.json'),
+    publicUrl: auth.publicUrl,
+    subject: process.env.VAPID_SUBJECT || null,
+  };
+  const server = createRelayServer({ staticDir, auth, push });
   server.listen(port, host, () => {
     const id = Boolean(auth.google.clientId && auth.google.clientSecret);
     const fb = Boolean(auth.facebook.clientId && auth.facebook.clientSecret);

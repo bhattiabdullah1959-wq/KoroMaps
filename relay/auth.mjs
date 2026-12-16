@@ -409,5 +409,5 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     return sendJson(res, 404, { error: 'not found' });
   }
 
-  return { handle, providers };
+  return { handle, providers, currentAccount, findByEmail };
 }

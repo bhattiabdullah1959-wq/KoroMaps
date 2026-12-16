@@ -4,6 +4,38 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Drive invite notifications and iOS IPA status (16 Dec 2026, fourteenth).
+  - Web Push from the relay, built on Node built-ins only (`relay/push.mjs`): VAPID ES256 JWT
+    (`vapidAuthorization`), aes128gcm payload encryption with ECDH P-256 and HKDF (RFC 8291),
+    subscription validation (https endpoint, 65-byte `p256dh`, 16-byte `auth`) and 404/410
+    pruning. VAPID keys and subscriptions persist in `relay/.data/vapid.json` and
+    `relay/.data/push.json` (git-ignored; `VAPID_FILE`, `PUSH_FILE`, `VAPID_SUBJECT` override).
+  - Relay endpoints (`relay/server.mjs`): `GET /api/push/key`; signed-in `POST /api/push/subscribe`
+    and `POST /api/push/unsubscribe`; signed-in host `POST /api/invites/notify` with the friend's
+    account email and same-origin invite link, 10 notices per host per 10 minutes. Errors name
+    the cause: unknown account (404), notifications off or expired (409), bad link (400), push
+    service failure (502). `relay/auth.mjs` now exposes `currentAccount` and `findByEmail`.
+  - Client: `client/src/data/notifications.ts`; Account gets a signed-in "Drive notifications"
+    section (turn on/off, unsupported/blocked/offline notes, unsubscribe on sign-out); Invite
+    sheet has a signed-in form "Friend's account email" / "Send notification"; MapScreen passes
+    `signedIn`. Service worker (`sw-template.js`) shows a push notification (title, body, icon,
+    badge, invite URL data) and opens or focuses the invite link on tap.
+  - Tests: 85 Node tests pass (3 new in `client/tests/push.test.ts`: encrypt/decrypt round trip
+    against an independent RFC 8291 receiver, VAPID signature check, and relay end to end with a
+    fake push service, restart persistence and 410 pruning). Build `michi-shell-a9b8fc37be14`.
+  - Browser (preview, 390x844): created an account, turned Drive notifications on (browser push
+    subscription saved under the account), sent a notification from the signed-in Invite sheet
+    ("Notification sent."), and checked custom invalid-email error. The service worker showed the
+    notification with the expected title, body and invite link when a push was delivered through
+    Chrome DevTools. The relay's real POST to the cloud browser's subscription endpoint returned
+    success, but that external push did not appear in `getNotifications()` within 4 s, and no
+    physical phone was tested; a notification tap was not clicked.
+  - IPA: not built here. This VM is Linux without Xcode/Swift/Docker and has no git remote or
+    GitHub credentials, so an IPA cannot be compiled. `.github/workflows/ios-ipa.yml` builds an
+    unsigned IPA on a GitHub macOS runner (manual "iOS unsigned IPA" workflow or tag `ios-v*`,
+    artifact `michi-unsigned-ipa`); it has not run, and the `ios/` Swift tree still lacks the web
+    accounts and group invites.
+
 - Search exact names first, addresses, map controls and release prep (16 Dec 2026, thirteenth).
   - Search ranking: an exact folded name now comes before longer names that start with the
     query (`streets.ts`). `Ballarat` is first (was `Ballarat East`), `Werribee` first (was

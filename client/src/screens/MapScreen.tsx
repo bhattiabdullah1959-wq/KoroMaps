@@ -1050,6 +1050,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           destinationName={destination.name}
           distanceM={routeResult.distanceM}
           activity={activity}
+          signedIn={!!account}
           onClose={() => setPanel('drive')}
         />
       )}

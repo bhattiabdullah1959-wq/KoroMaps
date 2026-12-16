@@ -91,3 +91,58 @@ self.addEventListener('fetch', (event) => {
     ),
   );
 });
+
+// Drive-invite notifications arrived through the relay's Web Push. The payload is
+// tiny JSON { title, body, url }; the URL is only ever opened on this origin.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const title = typeof data.title === 'string' && data.title ? data.title : 'Michi';
+  const body = typeof data.body === 'string' && data.body ? data.body : 'Open Michi for the latest drive update.';
+  let url = '/';
+  if (typeof data.url === 'string' && data.url) {
+    try {
+      const target = new URL(data.url, self.location.origin);
+      if (target.origin === self.location.origin) url = target.href;
+    } catch {
+      // A malformed link falls back to the app's home page.
+    }
+  }
+  event.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    data: { url },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const raw = event.notification.data && event.notification.data.url;
+  let target = self.location.origin + '/';
+  try {
+    const parsed = new URL(typeof raw === 'string' ? raw : '/', self.location.origin);
+    if (parsed.origin === self.location.origin) target = parsed.href;
+  } catch {
+    // Keep the home page fallback.
+  }
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      try {
+        await client.focus();
+        if ('navigate' in client) {
+          await client.navigate(target);
+          return;
+        }
+      } catch {
+        // Try the next window, or open a new one below.
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});

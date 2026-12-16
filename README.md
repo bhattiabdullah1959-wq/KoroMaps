@@ -16,6 +16,8 @@ keep working without a network. Group drives and accounts use a small self-hoste
 - Map controls: compass (tap to put north back at the top), zoom buttons, scale bar, locate,
   garage, light/dark theme, and saved Home and Work places.
 - Open an invite link to share a drive or run a live group drive with stop requests and votes.
+- Send a drive invite notification to a friend's account (Web Push), so it arrives even when
+  Michi is closed.
 - Optional email/password accounts on the same relay.
 
 ## Run it
@@ -40,7 +42,10 @@ only runs in a built copy, not in dev.
 
 Optional relay environment variables: `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`,
 `FACEBOOK_CLIENT_ID` + `FACEBOOK_CLIENT_SECRET` (sign-in providers), `PUBLIC_URL` (OAuth redirect
-base), `ACCOUNTS_FILE` (where accounts are stored, default `relay/.data/accounts.json`).
+base), `ACCOUNTS_FILE` (where accounts are stored, default `relay/.data/accounts.json`),
+`PUSH_FILE` (drive notification subscriptions, default `relay/.data/push.json`), `VAPID_FILE`
+(the Web Push signing key, generated on first start, default `relay/.data/vapid.json`) and
+`VAPID_SUBJECT` (contact for push services, such as `mailto:you@example.com`).
 
 ## Checks
 
@@ -55,7 +60,10 @@ GitHub Actions runs the Node tests, the build, the contrast check and both icon 
 push (`.github/workflows/web.yml`).
 
 The iOS app in `ios/` is a separate SwiftUI tree with its own workflows and notes; it has not
-been compiled in this environment.
+been compiled in this environment. To make an unsigned sideload IPA on GitHub, push the
+repository and run the **iOS unsigned IPA** workflow (or push a tag `ios-v*`), then download the
+`michi-unsigned-ipa` artifact. See `ios/SIDELOADING.md` for sideloading with SideStore, AltStore
+or Sideloadly.
 
 ## Data and licences
 
@@ -87,6 +95,10 @@ full Waze or Google Maps replacement. Limits that matter:
   9 Dec 2026 – 14 Mar 2027), with at most one change. No live delays.
 - Fuel prices are a snapshot, about 24 hours behind the pump.
 - Group drives need your own relay running, and live positions stop when the relay restarts.
+- Drive invite notifications need HTTPS, a relay account for both people, the host signed in to
+  enter the friend's account email, and the friend with "Drive notifications" turned on in
+  Account. On iPhone and iPad, add Michi to the Home Screen first (iOS 16.4 or newer). Push
+  delivery was not tested on a physical phone.
 - Reports are not built on the web client; the placeholder button was removed. Accounts have no
   email verification or password reset yet.
 - The iOS app is behind the web client and has not been compiled here.

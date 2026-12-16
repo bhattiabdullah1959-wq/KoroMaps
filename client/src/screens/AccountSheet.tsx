@@ -5,6 +5,9 @@ import {
 } from '../data/account';
 import { avatarIndex, cleanName, initials } from '../data/group';
 import type { ThemePref } from '../data/theme';
+import {
+  disableDriveNotifications, enableDriveNotifications, notificationState, type NotificationState,
+} from '../data/notifications';
 import { CloseIcon } from '../components/icons';
 
 type Props = {
@@ -39,11 +42,29 @@ export function AccountSheet({
   const [nameDraft, setNameDraft] = useState(user?.name ?? '');
   const [renameError, setRenameError] = useState<string | null>(null);
   const [renamed, setRenamed] = useState(false);
+  const [notifState, setNotifState] = useState<NotificationState>('off');
+  const [notifBusy, setNotifBusy] = useState(false);
+  const [notifMsg, setNotifMsg] = useState<string | null>(null);
+  const [notifError, setNotifError] = useState<string | null>(null);
   // Sync the draft only when a different account appears; saving a new name must
   // not wipe the "Name saved" message that follows it.
   useEffect(() => {
     setNameDraft(user?.name ?? '');
     setRenamed(false);
+  }, [user?.id]);
+
+  useEffect(() => {
+    let alive = true;
+    setNotifMsg(null);
+    setNotifError(null);
+    if (!user) {
+      setNotifState('off');
+    } else {
+      void notificationState()
+        .then((next) => { if (alive) setNotifState(next); })
+        .catch(() => {});
+    }
+    return () => { alive = false; };
   }, [user?.id]);
 
   const goToProvider = (provider: 'google' | 'facebook') => {
@@ -102,14 +123,40 @@ export function AccountSheet({
     onUser(result.data.user);
   };
 
+  const toggleNotifications = async () => {
+    if (busy || notifBusy || offline) return;
+    setNotifBusy(true);
+    setNotifError(null);
+    setNotifMsg(null);
+    if (notifState === 'on') {
+      await disableDriveNotifications();
+      setNotifState('off');
+      setNotifMsg('Drive notifications are off on this device.');
+    } else {
+      const result = await enableDriveNotifications();
+      if (result.ok) {
+        setNotifState('on');
+        setNotifMsg('Drive notifications are on for this account. Friends can send you a drive invite even when Michi is closed.');
+      } else {
+        setNotifError(result.error);
+        setNotifState(await notificationState());
+      }
+    }
+    setNotifBusy(false);
+  };
+
   const logout = async () => {
     if (busy) return;
     setBusy(true);
+    await disableDriveNotifications();
     const result = await signOutAccount();
     setBusy(false);
     if (result.ok) {
       setError(null);
       setPassword('');
+      setNotifState('off');
+      setNotifMsg(null);
+      setNotifError(null);
       onUser(null);
     } else {
       setError(result.error);
@@ -196,6 +243,37 @@ export function AccountSheet({
               Sign out
             </button>
           </div>
+          <hr className="rule" />
+          <span className="t-micro faint">Drive notifications</span>
+          <p className="t-caption">
+            Get a notification when a friend sends you a drive invite while Michi is closed. On
+            iPhone or iPad, add Michi to the Home Screen first.
+          </p>
+          {notifState === 'unsupported' ? (
+            <p className="t-caption">This browser cannot show notifications. On iPhone or iPad, add Michi to the Home Screen first.</p>
+          ) : (
+            <>
+              {!user.email && (
+                <p className="t-caption">This account has no email address, so friends cannot send you a drive invite notification.</p>
+              )}
+              <div className="account-actions">
+                <button
+                  className="btn btn--secondary"
+                  type="button"
+                  disabled={busy || notifBusy || offline || (!user.email && notifState !== 'on')}
+                  onClick={() => { void toggleNotifications(); }}
+                >
+                  {notifBusy ? 'Please wait\u2026' : notifState === 'on' ? 'Turn off notifications' : 'Turn on notifications'}
+                </button>
+              </div>
+            </>
+          )}
+          {notifState === 'blocked' && (
+            <p className="t-caption">Notifications are blocked. Allow them for Michi in your browser or phone settings, then try again.</p>
+          )}
+          {offline && <p className="info-line info-line--warn" role="status">Turning notifications on or off needs the internet.</p>}
+          {notifError && <p className="field__error" role="alert">{notifError}</p>}
+          {notifMsg && <p className="info-line" role="status">{notifMsg}</p>}
           {appearance}
         </div>
       ) : (

@@ -543,6 +543,37 @@ primary action or active state, no emoji, controls â‰¥ 48 px, stationary text â‰
   plan (README was already right): reports on the web are not built, and the iOS report loop is
   still a local queue. 82 tests pass again.
 
+### Drive invite notifications and iOS IPA (16 Dec 2026, fourteenth pass)
+
+- **Web Push from the relay.** `relay/push.mjs` uses Node built-ins only: VAPID ES256 JWT
+  signing, aes128gcm payload encryption (ECDH P-256 + HKDF, RFC 8291), subscription checks and
+  404/410 removal with a 10 s fetch timeout. Keys and subscriptions are saved in
+  `relay/.data/vapid.json` and `relay/.data/push.json` (git-ignored; `VAPID_FILE`, `PUSH_FILE`,
+  `VAPID_SUBJECT` override). `relay/server.mjs` adds `GET /api/push/key`, signed-in
+  `POST /api/push/subscribe` and `/api/push/unsubscribe`, and signed-in host
+  `POST /api/invites/notify` (friend's account email + same-origin invite link, 10 notices per
+  host per 10 minutes; 404 unknown account, 409 target has no notifications, 400 bad link, 502
+  push service failure). The public origin comes from `PUBLIC_URL`, else the browser's `Origin`
+  header (needed when a preview proxy rewrites Host), else forwarded/host headers.
+- **Client.** `client/src/data/notifications.ts`; Account shows a signed-in "Drive notifications"
+  section with an on/off button, blocked/unsupported/offline notes and unsubscribe on sign-out;
+  the Invite sheet has a "Send a notification" form for signed-in hosts; the service worker
+  shows push notifications and opens the invite link on tap.
+- **Checks.** 85 Node tests pass (3 new: RFC 8291 round trip, VAPID signature, relay end to end
+  with a fake push service, persistence across restart and 410 pruning); build
+  `michi-shell-a9b8fc37be14`. Preview: account created, Drive notifications turned on and the
+  subscription saved; Invite sheet sent "Notification sent." to the subscribed friend; invalid
+  email shows the custom message; Chrome DevTools `ServiceWorker.deliverPushMessage` made the
+  real worker show the notification with the right title, body and invite URL. The relay's real
+  POST to the cloud browser's subscription endpoint returned success, but the notification did
+  not appear in `getNotifications()` within 4 s; no phone was tested and notification click was
+  not clicked.
+- **IPA.** Not built: no macOS/Xcode/Swift or Docker in this VM, and no git remote or GitHub
+  credentials. The existing `.github/workflows/ios-ipa.yml` can build the unsigned IPA on a
+  GitHub macOS runner by manual "iOS unsigned IPA" workflow run or a tag `ios-v*` (artifact
+  `michi-unsigned-ipa`); it has not run here, and the `ios/` tree is behind the web client
+  (no accounts, group invites or notifications).
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -553,7 +584,7 @@ primary action or active state, no emoji, controls â‰¥ 48 px, stationary text â‰
 | 4 | Reports on web: reuse the iOS report type list and outbox rules, add "road defect" as a type | Nothing | Adds reports on web (the placeholder button is already gone) and answers the r/waze and r/GoogleMaps requests. Needs step 1 to send anything. |
 | 5 | Car-guy features round 2: scenic alternatives (Valhalla costing), road-quality weighting, trip log (opt-in, export GPX/CSV), speed-camera warnings where the data licence allows, EV charging for electric cars | Decisions on which regions and data sources | The deferred items from Â§3 that need real routing data. |
 | 6 | iOS parity for this pass: Garage, car line and fuel block in the plan sheet, fuel-alert sheet, stop badges on the map, invite link via share sheet | A Mac with Xcode, or a CI runner on a tag, to compile and run `ios/TEST-PROTOCOL.md` | The iOS tree has none of these features yet and has never been compiled. |
-| 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. |
+| 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. Drive invite push notifications for the web PWA were added on 16 Dec 2026 (VAPID + aes128gcm); stop-request notifications and iOS parity remain open. |
 | 8 | Finish the offline shell: install prompt and a screen to see and clear the saved copy, saved-area packs once real routing lands | Nothing | Started 16 Dec 2026: web app manifest, icons, touch icon and meta tags make the app installable; Home/Work are real and the dead Report button is gone. Still open: a visible saved-copy screen and install prompt. |
 | 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Preparation started 16 Dec 2026: MIT LICENSE, README, PWA manifest and icons, release tests, dead placeholders removed. Public deploy and store listings still need the user's decision. |
 | 10 | Accounts and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, iOS parity for accounts, dark mode, activities, trails and transit; public transport round 2: next-day services, "arrive by" search, walking legs along real footpaths; refresh trail and timetable fixtures as OSM and the feed change | A host, and a decision on how often to refresh fixtures | Rides and walks use the statewide OSM trail fixture (no residential streets; 1 km / 2.5 km straight-line approaches), and transit covers trains, trams, city and town buses and regional coaches for one chosen day from 9 Dec 2026 to 14 Mar 2027. |
@@ -573,6 +604,15 @@ range. Nothing is invented to fill that gap.
   position, stop requests and votes go to whoever runs the relay. Not tested across two real
   devices: verified with one real browser tab (host, then friend via the invite link) plus three
   simulated members hitting the same relay from inside that tab.
+- Drive invite notifications (web PWA only): both people need accounts on the same relay; the
+  host signs in, opens Invite friends and enters the friend's account email, and the friend must
+  turn on Drive notifications in Account on a device that has granted notification permission.
+  HTTPS is required, and on iPhone/iPad Michi must be added to the Home Screen (iOS 16.4+).
+  VAPID keys and subscriptions are saved in `relay/.data/` (git-ignored). Push encryption and the
+  relay send path were tested against a fake push service; the real worker showed a notification
+  when a push was injected with Chrome DevTools, and the relay's POST to the cloud browser's
+  subscription endpoint returned success, but arrival on a physical phone was not observed, and
+  notification tapping/closing was not exercised. The iOS app has no accounts or notifications.
 - Accounts (optional, self-hosted relay): name and email only, stored in `relay/.data/accounts.json`.
   There is no email verification, password reset or login rate limit yet, and sessions and OAuth
   states are held by the single relay process. Google/Facebook sign-in was tested with a stubbed

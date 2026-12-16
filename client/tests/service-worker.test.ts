@@ -33,6 +33,9 @@ test('the service worker saves the shell, assets, fonts and data, and skips maps
     assert.ok(sw.includes('"/assets/index-abc.js"'));
     assert.ok(!sw.includes('__PRECACHE__') && !sw.includes('__VERSION__'));
     assert.ok(sw.includes("request.mode === 'navigate'"), 'pages fall back to the saved shell');
+    assert.ok(sw.includes("addEventListener('push'"), 'push notifications are shown by the worker');
+    assert.ok(sw.includes('showNotification'), 'the worker shows a notification');
+    assert.ok(sw.includes("addEventListener('notificationclick'"), 'tapping a notification opens the invite');
     assert.ok(!listPrecache(dir).includes('/sw.js'), 'a second build does not pick up the worker');
 
     // Any change to a saved file gives a new cache name, so the old copy is deleted on activate.

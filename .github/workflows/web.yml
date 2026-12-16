@@ -1,0 +1,55 @@
+name: Web client checks
+
+# Runs on every push: Node tests, production build, colour contrast gate and icon checks.
+# The iOS workflow lives in ios-ipa.yml and runs on ios/ changes.
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Run Node tests
+        working-directory: client
+        run: npm test
+
+      - name: Build the web app and service worker
+        working-directory: client
+        run: npm run build
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow for the icon checks
+        run: python -m pip install --quiet --disable-pip-version-check pillow
+
+      - name: Check colour contrast
+        run: python replica/design/contrast.py replica/design/tokens.json
+
+      - name: Check web icons and manifest
+        run: python scripts/make-web-icons.py --check
+
+      - name: Check iOS app icon and launch colour
+        run: python ios/tools/make-app-icon.py --check

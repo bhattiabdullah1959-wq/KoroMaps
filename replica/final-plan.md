@@ -532,6 +532,10 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   the scale (200 m ↔ 100 m), Home save/reload/plan, dark mode, and offline with the relay
   stopped (cache reload, Offline notice, `123 swanston street` routed 530 m, Werribee first).
   Screenshots `replica/build/shots/final-release-*.png`.
+- **Web workflow (16 Dec 2026).** `.github/workflows/web.yml` runs on every push: Node 22 runs
+  `npm ci`, `npm test` and `npm run build` in `client/`; Python 3.12 with Pillow runs the contrast
+  gate, `scripts/make-web-icons.py --check` and `ios/tools/make-app-icon.py --check`. It has not
+  run on GitHub from here; the YAML parses and every command passes locally.
 - **Fresh-eyes review (16 Dec 2026).** Cut duplicate fields in address sorting, the unused
   `reachable` set on the car reachability result, dead `.fab--report` styles, an unused list in
   the address builder and unused exports in `savedPlaces.ts`. The offline notice now names group

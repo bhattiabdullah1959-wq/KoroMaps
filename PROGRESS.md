@@ -50,6 +50,11 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     two-finger twist, not device heading; the scale bar is straight-line ground length at the
     map centre; this is release-ready for self-hosting as a PWA, not a store listing.
 
+- GitHub Actions for the web client (16 Dec 2026): new `.github/workflows/web.yml` runs on every
+  push on Node 22 and Python 3.12: `npm ci`, `npm test`, `npm run build`, the contrast gate,
+  `scripts/make-web-icons.py --check` and `ios/tools/make-app-icon.py --check`. Not run on GitHub
+  from here; the YAML parses and the same commands pass locally.
+
 - Fresh-eyes review of the release pass (16 Dec 2026): removed unused code (duplicate fields in
   address sorting, the unused `reachable` set on the car reachability result, dead `.fab--report`
   styles, unused exports in `savedPlaces.ts`, an unused dict in the address builder and the

@@ -51,6 +51,9 @@ python3 replica/design/contrast.py replica/design/tokens.json   # colour contras
 python3 scripts/make-web-icons.py --check   # PWA icon sizes and files (needs Pillow)
 ```
 
+GitHub Actions runs the Node tests, the build, the contrast check and both icon checks on every
+push (`.github/workflows/web.yml`).
+
 The iOS app in `ios/` is a separate SwiftUI tree with its own workflows and notes; it has not
 been compiled in this environment.
 

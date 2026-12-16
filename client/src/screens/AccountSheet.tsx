@@ -6,7 +6,7 @@ import {
 import { avatarIndex, cleanName, initials } from '../data/group';
 import type { ThemePref } from '../data/theme';
 import {
-  disableDriveNotifications, enableDriveNotifications, notificationState, type NotificationState,
+  disableDriveNotifications, enableDriveNotifications, notificationState, validEmail, type NotificationState,
 } from '../data/notifications';
 import { CloseIcon } from '../components/icons';
 
@@ -82,7 +82,7 @@ export function AccountSheet({
       setError('Enter your name.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+    if (!validEmail(mail)) {
       setError('Enter a valid email address.');
       return;
     }

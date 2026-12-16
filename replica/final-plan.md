@@ -573,6 +573,19 @@ primary action or active state, no emoji, controls â‰¥ 48 px, stationary text â‰
   GitHub macOS runner by manual "iOS unsigned IPA" workflow run or a tag `ios-v*` (artifact
   `michi-unsigned-ipa`); it has not run here, and the `ios/` tree is behind the web client
   (no accounts, group invites or notifications).
+- **Fresh-eyes review (16 Dec 2026).** `relay/server.mjs` now accepts only absolute same-origin
+  `/` or `/index.html` links with a decodable v1/v2/v3 `#drive=` payload and rebuilds the
+  canonical link; the `Origin` header is not trusted for the site origin (`PUBLIC_URL`, else
+  forwarded/host headers). `relay/push.mjs` rejects off-curve P-256 `p256dh` keys and drops
+  unused options/counts; client drops unused `sent`/`expirationTime`/wrapper fields and
+  `AccountSheet` uses the shared `validEmail`. 86 Node tests pass, including a VM test of the
+  built worker's push and notification-tap paths (focus + navigate, open a new window, foreign
+  URL fallback, failed focus fallback) and stricter link validation tests; build
+  `michi-shell-616e64c81a98`. In the preview (relay with `PUBLIC_URL`), the Invite sheet sent
+  "Notification sent.", CDP push delivery showed the notification, and the real worker's
+  `notificationclick` handler (focus stubbed for lack of synthetic user activation) navigated
+  the open tab to the invite link and opened the Ballarat drive plan with "You were invited to
+  this drive.". A real OS notification tap was not possible in the cloud browser.
 
 ## 5. Final steps, in order
 

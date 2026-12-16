@@ -18,11 +18,7 @@ export const base64url = (value) => Buffer.from(value).toString('base64url');
 
 export function fromBase64url(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+={0,2}$/.test(value)) return null;
-  try {
-    return Buffer.from(value, 'base64url');
-  } catch {
-    return null;
-  }
+  return Buffer.from(value.replace(/=+$/, ''), 'base64url');
 }
 
 export function generateVapidKeys() {
@@ -43,6 +39,24 @@ function validVapidKeys(keys) {
   const y = fromBase64url(pub?.y);
   const d = fromBase64url(priv?.d);
   return Boolean(x && y && d && x.length === 32 && y.length === 32 && d.length === 32);
+}
+
+/** True for a 65-byte uncompressed point that lies on P-256. */
+function validP256Point(bytes) {
+  if (!bytes || bytes.length !== 65 || bytes[0] !== 4) return false;
+  try {
+    crypto.createPublicKey({
+      key: {
+        kty: 'EC', crv: 'P-256',
+        x: base64url(bytes.subarray(1, 33)),
+        y: base64url(bytes.subarray(33, 65)),
+      },
+      format: 'jwk',
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Uncompressed P-256 public point (65 bytes), as PushManager expects. */
@@ -96,21 +110,20 @@ function hkdfExpand(prk, info, length) {
  * Encrypts a JSON payload for one push subscription in aes128gcm format.
  * Returns the full request body (header and one encrypted record).
  */
-export function encryptPushPayload(payload, subscription, options = {}) {
+export function encryptPushPayload(payload, subscription) {
   const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
   const plaintext = Buffer.from(text, 'utf8');
   if (plaintext.length > MAX_PAYLOAD_BYTES) throw new Error('push payload is too large');
   const uaPublic = fromBase64url(subscription?.keys?.p256dh);
   const authSecret = fromBase64url(subscription?.keys?.auth);
-  if (!uaPublic || uaPublic.length !== 65 || uaPublic[0] !== 4) throw new Error('bad p256dh key');
+  if (!validP256Point(uaPublic)) throw new Error('bad p256dh key');
   if (!authSecret || authSecret.length !== 16) throw new Error('bad auth secret');
 
-  const ecdh = options.ecdh ?? crypto.createECDH('prime256v1');
-  if (!options.ecdh) ecdh.generateKeys();
+  const ecdh = crypto.createECDH('prime256v1');
+  ecdh.generateKeys();
   const asPublic = ecdh.getPublicKey();
   const sharedSecret = ecdh.computeSecret(uaPublic);
-  const salt = options.salt ?? crypto.randomBytes(16);
-  if (salt.length !== 16) throw new Error('bad salt');
+  const salt = crypto.randomBytes(16);
 
   const prkKey = hkdfExtract(authSecret, sharedSecret);
   const keyInfo = Buffer.concat([Buffer.from('WebPush: info\x00', 'utf8'), uaPublic, asPublic]);
@@ -144,7 +157,7 @@ export function normalizeSubscription(input) {
   const auth = input.keys?.auth;
   const p256dhBytes = fromBase64url(p256dh);
   const authBytes = fromBase64url(auth);
-  if (!p256dhBytes || p256dhBytes.length !== 65 || p256dhBytes[0] !== 4) return null;
+  if (!validP256Point(p256dhBytes)) return null;
   if (!authBytes || authBytes.length !== 16) return null;
   return { endpoint, keys: { p256dh, auth } };
 }
@@ -255,24 +268,20 @@ export function createPushService({
   async function notify(userId, payload) {
     const list = [...(store.subscriptions[userId] ?? [])];
     let sent = 0;
-    let failed = 0;
     let removed = 0;
     for (const subscription of list) {
       try {
         const res = await deliver(subscription, payload);
-        if (res && res.ok) {
-          sent += 1;
-        } else if (res && (res.status === 404 || res.status === 410)) {
+        if (res && res.ok) sent += 1;
+        else if (res && (res.status === 404 || res.status === 410)) {
           unsubscribe(userId, subscription.endpoint);
           removed += 1;
-        } else {
-          failed += 1;
         }
       } catch {
-        failed += 1;
+        // A failed delivery does not stop the other devices.
       }
     }
-    return { sent, failed, removed };
+    return { sent, removed };
   }
 
   return { publicKey, subscribe, unsubscribe, subscriberCount, notify };

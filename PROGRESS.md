@@ -4,6 +4,29 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Fresh-eyes review of drive notifications (16 Dec 2026).
+  - Invite link validation in `relay/server.mjs` is strict now: only an absolute same-origin
+    `/` or `/index.html` link with a decodable v1/v2/v3 `#drive=` payload is accepted, and the
+    server rebuilds the canonical `origin/#drive=payload` link. The `Origin` header no longer
+    decides the site origin; it comes from `PUBLIC_URL`, else forwarded/host headers. The
+    preview relay runs with `PUBLIC_URL` set.
+  - Web Push cleanup: reject off-curve P-256 `p256dh` keys at subscribe and encrypt; removed
+    the unused `ecdh`/`salt` options from `encryptPushPayload`, the unused `failed` count from
+    `notify`, the client's `sent` parsing, `expirationTime` field and `{subscription}` wrapper.
+    `AccountSheet` now uses the shared `validEmail`, and the client error text mentions browser
+    settings.
+  - Tests: 86 Node tests pass. New service-worker test runs the built worker in a VM: push shows
+    the invite; tap focuses an open window and navigates to the invite; tap opens a new window
+    when none exists; foreign URLs fall back to the site root; a failed focus still opens the
+    invite. Push tests cover strict link rejection, `/index.html` canonicalization, spoofed
+    `Origin` refusal and off-curve keys. Build `michi-shell-616e64c81a98`.
+  - Browser (preview with `PUBLIC_URL`): Invite sheet sent "Notification sent." with the
+    canonical link; CDP push delivery showed the notification; executing the real service
+    worker's `notificationclick` handler (focus stubbed because a synthetic event has no user
+    activation) navigated the open tab to the invite link and showed the Ballarat drive plan
+    with "You were invited to this drive.". A real OS notification tap cannot be made in the
+    cloud browser, so the activation path was not observed on a device.
+
 - Drive invite notifications and iOS IPA status (16 Dec 2026, fourteenth).
   - Web Push from the relay, built on Node built-ins only (`relay/push.mjs`): VAPID ES256 JWT
     (`vapidAuthorization`), aes128gcm payload encryption with ECDH P-256 and HKDF (RFC 8291),

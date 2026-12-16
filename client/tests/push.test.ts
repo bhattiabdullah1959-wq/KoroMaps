@@ -9,6 +9,7 @@ import {
   base64url, encryptPushPayload, generateVapidKeys, normalizeSubscription, vapidAuthorization,
 } from '../../relay/push.mjs';
 import { createRelayServer } from '../../relay/server.mjs';
+import { buildInviteLink, encodeInvite } from '../src/data/invite.ts';
 import { urlBase64ToUint8Array, validEmail } from '../src/data/notifications.ts';
 
 function hmacSha256(key: Buffer, data: Buffer): Buffer {
@@ -74,6 +75,9 @@ test('a push payload encrypts and decrypts for the subscriber, and bad subscript
   assert.equal(normalizeSubscription({ ...subscription, endpoint: 'http://push.example/send/abc' }), null, 'push endpoints must use https');
   assert.equal(normalizeSubscription({ ...subscription, keys: { ...subscription.keys, p256dh: 'not-a-key' } }), null);
   assert.equal(normalizeSubscription({ ...subscription, keys: { ...subscription.keys, auth: base64url(Buffer.alloc(15)) } }), null);
+  const offCurve = Buffer.from(subscription.keys.p256dh, 'base64url');
+  offCurve[64] ^= 1;
+  assert.equal(normalizeSubscription({ ...subscription, keys: { ...subscription.keys, p256dh: base64url(offCurve) } }), null, 'p256dh must be a point on P-256');
 
   const payload = { title: 'Sam invited you to a drive', body: 'Drive to Ballarat. Tap to open the invite.', url: 'https://michi.test/#drive=abc' };
   const body = encryptPushPayload(payload, subscription);
@@ -146,10 +150,10 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
     const { port } = server.address() as AddressInfo;
     return { server, base: `http://127.0.0.1:${port}` };
   };
-  const post = (base: string, path: string, body: unknown, cookie?: string) =>
+  const post = (base: string, path: string, body: unknown, cookie?: string, extraHeaders: Record<string, string> = {}) =>
     fetch(base + path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...extraHeaders },
       body: JSON.stringify(body),
     });
   const register = async (base: string, name: string, email: string) => {
@@ -174,11 +178,14 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
     const subscribed = await post(running.base, '/api/push/subscribe', subscription, friendCookie);
     assert.equal(subscribed.status, 200);
     assert.deepEqual(await subscribed.json(), { ok: true, count: 1 });
-    const again = await post(running.base, '/api/push/subscribe', { subscription }, friendCookie);
+    const again = await post(running.base, '/api/push/subscribe', subscription, friendCookie);
     assert.equal(again.status, 200);
     assert.deepEqual(await again.json(), { ok: true, count: 1 }, 'the same endpoint is not stored twice');
 
-    const inviteLink = 'https://michi.test/#drive=WzIsIkJhbGxhcmF0Ig';
+    const invite = { name: 'Ballarat', kind: 'town' as const, lng: 143.85, lat: -37.56, avoidFreeways: false };
+    const invitePayload = encodeInvite(invite);
+    const inviteLink = buildInviteLink('https://michi.test/', invite);
+    const pathLink = `https://michi.test/index.html#drive=${invitePayload}`;
     const notify = (to: string, cookie?: string, url = inviteLink, destination = 'Ballarat') =>
       post(running.base, '/api/invites/notify', { to, url, destination }, cookie);
 
@@ -186,11 +193,29 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
     assert.equal((await notify('nobody@example.com', hostCookie)).status, 404);
     assert.equal((await notify('sam@example.com', hostCookie)).status, 400, 'cannot notify your own account');
     assert.equal((await notify('quiet@example.com', hostCookie)).status, 409, 'target has notifications off');
-    const evil = await notify('jo@example.com', hostCookie, 'https://evil.example/#drive=abc');
-    assert.equal(evil.status, 400);
+
+    const evilLink = buildInviteLink('https://evil.example/', invite);
+    const badLinks = [
+      evilLink,
+      buildInviteLink('https://michi.test/about', invite),
+      `https://michi.test/?x=1#drive=${invitePayload}`,
+      'https://michi.test/#drive=abcd',
+      'https://michi.test/#drive=abc',
+      `https://michi.test/#other=${invitePayload}`,
+      inviteLink.replace('https://', 'http://'),
+      `/index.html#drive=${invitePayload}`,
+      `https://user@michi.test/#drive=${invitePayload}`,
+    ];
+    for (const bad of badLinks) {
+      assert.equal((await notify('jo@example.com', hostCookie, bad)).status, 400, `rejects ${bad}`);
+    }
+    const spoofed = await post(running.base, '/api/invites/notify', {
+      to: 'jo@example.com', url: evilLink, destination: 'Ballarat',
+    }, hostCookie, { Origin: 'https://evil.example' });
+    assert.equal(spoofed.status, 400, 'the Origin header cannot change the allowed site origin');
     assert.equal(deliveries.length, 0, 'refused notifications send nothing');
 
-    const sent = await notify('JO@Example.com ', hostCookie);
+    const sent = await notify('JO@Example.com ', hostCookie, pathLink);
     assert.equal(sent.status, 200);
     assert.deepEqual(await sent.json(), { ok: true, sent: 1 });
     assert.equal(deliveries.length, 1);
@@ -204,7 +229,7 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
       title: 'Sam invited you to a drive',
       body: 'Drive to Ballarat. Tap to open the invite.',
       url: inviteLink,
-    });
+    }, 'the /index.html path is saved as the canonical invite link');
 
     // A restart keeps the VAPID key and the friend's subscription, and the old session still works.
     await new Promise<void>((resolve) => running.server.close(() => resolve()));

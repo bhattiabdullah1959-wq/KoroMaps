@@ -42,7 +42,8 @@ only runs in a built copy, not in dev.
 
 Optional relay environment variables: `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`,
 `FACEBOOK_CLIENT_ID` + `FACEBOOK_CLIENT_SECRET` (sign-in providers), `PUBLIC_URL` (OAuth redirect
-base), `ACCOUNTS_FILE` (where accounts are stored, default `relay/.data/accounts.json`),
+base and public site origin for drive invite notifications; set it when a proxy rewrites Host),
+`ACCOUNTS_FILE` (where accounts are stored, default `relay/.data/accounts.json`),
 `PUSH_FILE` (drive notification subscriptions, default `relay/.data/push.json`), `VAPID_FILE`
 (the Web Push signing key, generated on first start, default `relay/.data/vapid.json`) and
 `VAPID_SUBJECT` (contact for push services, such as `mailto:you@example.com`).

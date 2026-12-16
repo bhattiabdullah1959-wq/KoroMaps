@@ -10,7 +10,7 @@
  *   POST /api/group/:room/request   { client, id, type, lng, lat }
  *   POST /api/group/:room/vote      { client, requestId, vote: 'accept' | 'decline' }
  *   GET  /api/push/key
- *   POST /api/push/subscribe        { endpoint, expirationTime, keys: { p256dh, auth } }
+ *   POST /api/push/subscribe        { endpoint, keys: { p256dh, auth } }
  *   POST /api/push/unsubscribe      { endpoint }
  *   POST /api/invites/notify        { to, url, destination }  signed-in host -> friend's devices
  *   …and /api/auth/* (see relay/auth.mjs): optional accounts, email + password,
@@ -59,6 +59,37 @@ const MIME = {
 const cleanText = (value, max) =>
   typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
+/**
+ * Accepts only an invite link for this site and returns its canonical form.
+ * The link must carry a decodable v1/v2/v3 invite payload on the app path.
+ */
+function inviteLinkFor(rawUrl, origin) {
+  if (typeof rawUrl !== 'string' || rawUrl.length > 2000) return null;
+  let link;
+  try {
+    link = new URL(rawUrl);
+  } catch {
+    return null;
+  }
+  if (link.origin !== origin || link.username || link.password || link.search) return null;
+  if (link.pathname !== '/' && link.pathname !== '/index.html') return null;
+  const match = /^#drive=([A-Za-z0-9_-]{4,1600})$/.exec(link.hash);
+  if (!match) return null;
+  let invite;
+  try {
+    invite = JSON.parse(Buffer.from(match[1], 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(invite) || typeof invite[1] !== 'string' || !invite[1] || !['s', 't', 'r', 'a'].includes(invite[2])) return null;
+  const version = invite[0];
+  if (version === 1 ? invite.length !== 6 && invite.length !== 7
+    : version === 2 ? invite.length !== 8
+      : version === 3 ? invite.length !== 9
+        : true) return null;
+  return `${origin}/#drive=${match[1]}`;
+}
+
 export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {} } = {}) {
   /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, lastActive } */
   const rooms = new Map();
@@ -83,16 +114,6 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
 
   function externalOrigin(req) {
     if (auth?.publicUrl) return new URL(auth.publicUrl.replace(/\/+$/, '')).origin;
-    // Some preview proxies rewrite Host to an internal address; the browser's same-origin
-    // POST still carries the public origin, which is also what the invite link must match.
-    const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
-    if (/^https?:\/\//.test(origin)) {
-      try {
-        return new URL(origin).origin;
-      } catch {
-        // Fall through to the host headers.
-      }
-    }
     const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim();
     const secure = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
     return `${secure ? 'https' : 'http'}://${host}`;
@@ -240,7 +261,7 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
       const body = await readJson(req);
       if (!body || typeof body !== 'object') return sendJson(res, 400, { error: 'bad body' });
       if (parts[2] === 'subscribe') {
-        const count = pushService.subscribe(account.id, body.subscription ?? body);
+        const count = pushService.subscribe(account.id, body);
         if (count === null) return sendJson(res, 400, { error: 'This browser sent a notification subscription the relay cannot use.' });
         return sendJson(res, 200, { ok: true, count });
       }
@@ -260,15 +281,8 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
       const target = accounts.findByEmail(email);
       if (!target) return sendJson(res, 404, { error: 'No Michi account uses that email address.' });
       if (target.id === host.id) return sendJson(res, 400, { error: "That is your own account. Enter your friend's email." });
-      const rawUrl = typeof body.url === 'string' ? body.url : '';
-      const origin = externalOrigin(req);
-      let link = null;
-      try {
-        link = rawUrl ? new URL(rawUrl, origin) : null;
-      } catch {
-        link = null;
-      }
-      if (!link || link.origin !== origin) {
+      const link = inviteLinkFor(body.url, externalOrigin(req));
+      if (!link) {
         return sendJson(res, 400, { error: 'The invite link is not for this Michi site. Reload Michi and try again.' });
       }
       if (pushService.subscriberCount(target.id) === 0) {
@@ -282,7 +296,7 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
         const result = await pushService.notify(target.id, {
           title: `${host.name} invited you to a drive`,
           body: `Drive to ${destination}. Tap to open the invite.`,
-          url: link.href,
+          url: link,
         });
         if (result.sent > 0) return sendJson(res, 200, { ok: true, sent: result.sent });
         if (result.removed > 0) {
@@ -472,7 +486,6 @@ if (isMain) {
   const push = {
     file: process.env.PUSH_FILE ? path.resolve(process.env.PUSH_FILE) : path.join(here, '.data', 'push.json'),
     vapidFile: process.env.VAPID_FILE ? path.resolve(process.env.VAPID_FILE) : path.join(here, '.data', 'vapid.json'),
-    publicUrl: auth.publicUrl,
     subject: process.env.VAPID_SUBJECT || null,
   };
   const server = createRelayServer({ staticDir, auth, push });

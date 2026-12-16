@@ -4,7 +4,7 @@
  * shows the notification and opens the invite when it is tapped.
  */
 export type NotificationState = 'on' | 'off' | 'blocked' | 'unsupported';
-export type InviteNotifyResult = { ok: true; sent: number } | { ok: false; error: string };
+export type InviteNotifyResult = { ok: true } | { ok: false; error: string };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -87,13 +87,12 @@ export async function enableDriveNotifications(): Promise<{ ok: true } | { ok: f
         applicationServerKey: urlBase64ToUint8Array(keyData.key) as BufferSource,
       });
     }
-    const json = subscription.toJSON() as { endpoint?: string; expirationTime?: number | null; keys?: Record<string, string> };
+    const json = subscription.toJSON() as { endpoint?: string; keys?: Record<string, string> };
     if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) {
       return { ok: false, error: 'Could not save this device for notifications. Try again.' };
     }
     const response = await postJson('/api/push/subscribe', {
       endpoint: json.endpoint,
-      expirationTime: json.expirationTime ?? null,
       keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
     });
     const data = await response.json().catch(() => ({}));
@@ -103,7 +102,7 @@ export async function enableDriveNotifications(): Promise<{ ok: true } | { ok: f
     }
     return { ok: true };
   } catch {
-    return { ok: false, error: 'Could not turn on notifications. Check the connection and try again.' };
+    return { ok: false, error: 'Could not turn on notifications. Check the connection and browser settings, then try again.' };
   }
 }
 
@@ -125,8 +124,8 @@ export async function disableDriveNotifications(): Promise<void> {
 export async function notifyDriveInvite(to: string, url: string, destination: string): Promise<InviteNotifyResult> {
   try {
     const response = await postJson('/api/invites/notify', { to, url, destination });
-    const data = (await response.json().catch(() => ({}))) as { sent?: unknown };
-    if (response.ok) return { ok: true, sent: Number(data.sent) || 1 };
+    if (response.ok) return { ok: true };
+    const data = await response.json().catch(() => ({}));
     return { ok: false, error: errorText(data, 'Could not send the notification. Try again or copy the link.') };
   } catch {
     return { ok: false, error: 'Cannot reach the Michi relay. Check the connection and try again.' };

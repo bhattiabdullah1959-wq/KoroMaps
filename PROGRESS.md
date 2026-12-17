@@ -44,6 +44,13 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     clean worker reinstall (24 cached files including `/index.html`), an offline reload opens
     the saved app with the Offline notice, and Ballarat with stop Geelong plans 160 km /
     1 h 52 min with marker 1 and no warning. No code change in this pass.
+  - Follow-up test pass (`g`, 17 Dec 2026): malformed and wrong-JSON invite links are ignored
+    cleanly; old v1 and v3 Ballarat links open at 113 km / 1 h 10 min; a 21-stop v4 link is
+    rejected and a 20-stop v4 link opens cold at 118 km / 2 h 5 min with 20 ordered stops,
+    markers 1-20, Add stop disabled, cap message and 0 px overflow. Ballarat via Port Campbell
+    on Public transport shows the stop-specific error naming Port Campbell, keeps the stop and
+    marker, and Car restores 401 km / 4 h 30 min. Duplicate Geelong stops give 160 km /
+    1 h 52 min with markers 1 and 2; removing either keeps one stop at 160 km. No code change.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

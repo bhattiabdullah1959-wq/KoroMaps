@@ -90,6 +90,27 @@ Browser checks at 390 x 844:
 Observed: Playwright offline mode left `navigator.onLine` true; the app showed its Offline
 notice through its own probe. No code change was made in this pass.
 
+## Extra test pass (17 Dec 2026, user command `g`)
+
+Browser checks at 390 x 844:
+
+1. Malformed `#drive=!!!` and wrong-JSON `#drive=eyJhIjoxfQ` links are ignored: no drive sheet,
+   no error, search stays ready.
+2. Old v1 and v3 invite links open Ballarat at 113 km / about 1 h 10 min with the invited note
+   and no page errors.
+3. A v4 invite with 21 stops is rejected like a bad link (no sheet, no stops). A v4 invite with
+   20 stops opens Clifton Hill cold with 118 km / about 2 h 5 min, stops 1 Melbourne to 20
+   Kensington, markers 1 to 20, Add stop disabled, the 20-stop cap message, 0 px overflow and
+   no warning.
+4. Ballarat with stop Port Campbell on Public transport shows "No public transport route" and
+   "Could not plan the stop at Port Campbell. No train, tram, coach or bus stop within 2.5 km of
+   Port Campbell on the saved timetable." The destination, stop 1 and marker 1 stay. Switching
+   back to Car clears the error and shows 401 km / about 4 h 30 min.
+5. Remove Port Campbell goes back to Ballarat alone (113 km / about 1 h 10 min, 0 stops). Add
+   Geelong twice: stops 1 and 2 both Geelong, 160 km / about 1 h 52 min, markers 1 and 2, no
+   warning. Remove stop 1: one Geelong stop stays at 160 km, about 1 h 52 min, marker 1.
+   No page errors in this pass.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

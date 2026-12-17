@@ -251,6 +251,16 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     43.9 km (3.5 L) and 77.9 km (3.4 L); total $14.80. Also checked the fuel failure
     popup (E85 car, no station in reach): clear reason, only Close, focused, Escape
     closed it. New stress test; 107 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`p`, 17 Dec 2026): a cancelled "Add Home" still saved the next
+    destination as Home. Clicking "Add Home" left focus on the chip instead of the
+    search field, and Escape in the search field cleared the search but not the save
+    mode: a later normal Ballarat search silently saved Ballarat as Home. Fixed in
+    `MapScreen`: "Add Home" / "Add Work" focus the search input, and Escape there also
+    cancels the save mode. Browser after (build `michi-shell-a01d358141d5`): Add Home
+    focuses the input; Escape restores "Where to?" and the chips stay "Add Home"/"Add
+    Work"; a later Ballarat plan saves nothing; adding Home with Carlton saves it, the
+    chip reads "Home", and Home survives a reload and plans Carlton. No new Node test;
+    107 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

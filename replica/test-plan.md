@@ -515,6 +515,32 @@ Checks: 107 Node tests pass, 0 fail (new stress test for the 0.0 L stop); `npm r
 build` passes with service worker cache `michi-shell-1b046b5ba2b0`; contrast gate 46
 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `p`)
+
+Saved places: "Add Home", cancelling it, and a later normal search (390 x 844, built app).
+
+1. Before the fix (build `michi-shell-1b046b5ba2b0`, fresh storage): chips "Add Home" and
+   "Add Work" with the hint. Clicking "Add Home" set the placeholder "Search for your
+   home" but focus stayed on the chip. Escape on the chip did nothing; Escape in the
+   search input cleared the search, yet the placeholder stayed "Search for your home".
+   A normal search for Ballarat, then picking Ballarat, planned the 113 km drive and
+   silently saved it: `michi.places.v1` had Ballarat as `home`; closing the plan showed
+   the chip "Home" and no hint.
+2. After the fix (build `michi-shell-a01d358141d5`, fresh storage): clicking "Add Home"
+   focused the search input (`INPUT.searchbar__input`). Escape restored the placeholder
+   "Where to?", focus fell to the page body, `michi.places.v1` stayed empty and the
+   chips stayed "Add Home" / "Add Work" with the hint. A normal search for Ballarat
+   planned the drive; `michi.places.v1` stayed empty and the chips stayed "Add Home" /
+   "Add Work".
+3. Adding Home for real: "Add Home" focused the input, typing Carlton and picking
+   "Carlton" planned it ("Suburb, Victoria · 1.8 km from you"), saved it as `home`, and
+   changed the chip to "Home" (hint gone). After a reload the chip was still "Home";
+   tapping it planned Carlton.
+
+Checks: 107 Node tests pass, 0 fail (no new Node test: the handlers live in the React
+screen); `npm run build` passes with service worker cache `michi-shell-a01d358141d5`;
+contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

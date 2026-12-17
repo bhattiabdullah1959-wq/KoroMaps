@@ -446,11 +446,39 @@ fuel stops for this drive.", only a "Close" button, focused. Escape closed it an
 Drive plan stayed open (focus fell to the page body); the Drive plan showed the same
 reason.
 
+## 23. A cancelled "Add Home" still saved the next destination as Home
+
+- **Symptom (found in the `p` pass):** Fresh browser storage with no saved places
+  (chips "Add Home" and "Add Work"). Clicking "Add Home" changed the search placeholder
+  to "Search for your home", but focus stayed on the chip button, not the search field.
+  Pressing Escape in the search field cleared the search, but the placeholder stayed
+  "Search for your home". A later normal search for Ballarat (and picking it) silently
+  saved Ballarat as Home: the chip became "Home" and `michi.places.v1` held Ballarat.
+- **Cause:** `MapScreen`: `pickSavedPlace` did not move focus to the search input, and the
+  search input's Escape handler cleared `addingStop` but not `savingChip`; only the
+  results Cancel button cleared `savingChip`.
+- **Fix:** `client/src/screens/MapScreen.tsx`: `pickSavedPlace` focuses the search input
+  after "Add Home" / "Add Work"; the search input's Escape handler also clears
+  `savingChip`, so a cancelled add restores "Where to?" and a later destination is not
+  saved.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-1b046b5ba2b0`):
+  after clicking "Add Home" focus was the chip (`BUTTON.chip chip--ghost`); after Escape
+  in the search input the placeholder was still "Search for your home"; picking Ballarat
+  left `michi.places.v1` with Ballarat as `home` and the chip read "Home". After the fix
+  (build `michi-shell-a01d358141d5`): clicking "Add Home" focused the search input
+  (`INPUT.searchbar__input`); Escape restored the placeholder "Where to?", focus fell to
+  the page body and the chips stayed "Add Home" / "Add Work" with the hint. A later
+  Ballarat search planned the drive and left `michi.places.v1` empty; the chips stayed
+  "Add Home" / "Add Work". Adding Home for real (typing Carlton, picking it) saved
+  Carlton, planned it and changed the chip to "Home"; after a reload the chip was still
+  "Home" and tapping it planned Carlton (1.8 km from you). No new Node test (the
+  handlers live in the React screen); 107 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **107 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-1b046b5ba2b0`.
+  `michi-shell-a01d358141d5`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

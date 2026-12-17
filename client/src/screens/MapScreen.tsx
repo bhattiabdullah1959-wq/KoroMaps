@@ -389,6 +389,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setSavingChip(slot);
     setQuery('');
     setFocused(true);
+    requestAnimationFrame(() => searchInputRef.current?.focus());
   }, [savedPlaces, chooseDestination]);
 
   const toggleBackRoads = useCallback(() => {
@@ -1005,6 +1006,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
                     setQuery('');
                     setFocused(false);
                     setAddingStop(false);
+                    // Escape also cancels "Add Home" / "Add Work", so a later search does not
+                    // save its destination there.
+                    setSavingChip(null);
                     (e.target as HTMLInputElement).blur();
                   }
                 }}

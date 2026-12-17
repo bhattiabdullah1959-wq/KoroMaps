@@ -227,6 +227,18 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     picker kept its point; a guest declined one old request, then Send request worked
     and the group sheet listed 12 open cards. New unit test; 106 tests pass; contrast 46
     pairs, 0 failing.
+  - Follow-up test pass (`v`, 17 Dec 2026): the modal result popups did not keep keyboard
+    focus. Tab left the Group alert popup (over an open Group drive sheet) for the map
+    canvas, search input and buttons behind the scrim. In the fuel popup ("One tank is
+    not enough", test car with a 4 L tank on the Ballarat plan), Tab and Shift+Tab stayed
+    on "Plan the stops" and never reached "Not now": the effect focused that button
+    again on every parent render. Fixed: new hook `client/src/useDialogKeys.ts` focuses
+    the first action, keeps Tab and Shift+Tab inside the dialog, closes on Escape and
+    attaches its listener once; `GroupAlert` and `FuelAlert` use it. Browser after
+    (build `michi-shell-0d33785e13d7`): the Group alert kept focus on OK and Escape
+    closed only the popup; the fuel popup cycled "Plan the stops" ↔ "Not now" and
+    Escape closed it. Focus still falls to the page body after closing a popup. No new
+    Node test (needs a DOM); 106 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

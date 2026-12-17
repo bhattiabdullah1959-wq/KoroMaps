@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { carTitle, type Car, type FuelPlan } from '../data/fuel';
 import { formatDistance } from '../data/geo';
 import { FuelIcon } from '../components/icons';
+import { useDialogKeys } from '../useDialogKeys';
 
 type Props = {
   destinationName: string;
@@ -19,20 +20,17 @@ type Props = {
  */
 export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onDismiss }: Props) {
   const hasStops = plan.stops.length > 0 && !plan.failure;
+  const dialogRef = useRef<HTMLDivElement>(null);
   const actionRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    actionRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onDismiss();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onDismiss]);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // Focus starts on the main action (or Close when no stops could be planned),
+  // Tab stays inside the popup, and Escape closes it.
+  useDialogKeys(dialogRef, hasStops ? actionRef : closeRef, onDismiss);
 
   return (
     <div className="scrim" onClick={onDismiss}>
       <div
+        ref={dialogRef}
         className="dialog"
         role="alertdialog"
         aria-modal="true"
@@ -55,7 +53,7 @@ export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onD
             : (plan.failure ?? `No ${plan.fuelLabel} stop could be planned for this drive.`)}
         </p>
         <div className="dialog__actions">
-          <button className="btn btn--secondary" type="button" onClick={onDismiss}>
+          <button ref={closeRef} className="btn btn--secondary" type="button" onClick={onDismiss}>
             {hasStops ? 'Not now' : 'Close'}
           </button>
           {hasStops && (

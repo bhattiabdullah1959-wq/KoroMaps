@@ -456,6 +456,34 @@ Checks: 106 Node tests pass, 0 fail (new unit test for `requestRefusedText`); `n
 build` passes with service worker cache `michi-shell-19a4e47f21dd`; contrast gate 46
 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `v`)
+
+Keyboard focus in the two modal popups, `GroupAlert` and `FuelAlert` (390 x 844, built
+app, relay on port 3000).
+
+1. Before the fix (build `michi-shell-19a4e47f21dd`): 2-person room `wx9r6dila28s`,
+   host Driver on the Ballarat 113 km plan with the Group drive sheet open, requested a
+   Food stop; guest (Guest) accepted. The popup "Stop added to the route" / "Your Food
+   stop is now on the route for everyone in the drive." opened with OK focused. Tab
+   moved focus to the map canvas, then the search input, then a button behind the scrim;
+   Shift+Tab also went behind the popup. Fuel popup: garage seeded with a test car (4 L
+   tank, 10.0 L/100 km, about 40.0 km on a full tank); Ballarat plan showed "One tank is
+   not enough" with body "Your 2020 Test Small holds 4 L and uses about 10.0 L/100 km, so
+   a full tank goes about 40.0 km. The drive to Ballarat is 113 km and uses 11.3 L of
+   Unleaded 91." and buttons "Not now" and "Plan the stops" (focused). Tab and Shift+Tab
+   left focus on "Plan the stops" every time.
+2. After the fix (build `michi-shell-0d33785e13d7`, room `dd6k8mtkuu4t`): the Group alert
+   over the open Group drive sheet kept focus on OK through Tab, Tab, Shift+Tab,
+   Shift+Tab and an 0.8 s wait; Escape closed the popup, the Group drive sheet stayed
+   open and focus fell to the page body. The fuel popup: start on "Plan the stops", Tab →
+   "Not now", Tab → "Plan the stops", Shift+Tab → "Not now", Shift+Tab → "Plan the
+   stops"; after a 1.2 s wait focus stayed on "Plan the stops"; Escape closed the popup,
+   the Drive plan sheet stayed open and focus fell to the page body.
+
+Checks: 106 Node tests pass, 0 fail (no new Node test: the hook needs a DOM); `npm run
+build` passes with service worker cache `michi-shell-0d33785e13d7`; contrast gate 46
+pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

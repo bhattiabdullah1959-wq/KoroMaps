@@ -376,11 +376,47 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   the picker closed and the group sheet listed 12 open cards (11 old and the new one).
   Node: new unit test for `requestRefusedText` (106 tests pass, 0 fail).
 
+## 21. Result popups let Tab go behind them, and the fuel popup kept focus on one button
+
+- **Symptom (found in the `v` pass):** Two modal popups (`role="alertdialog"`,
+  `aria-modal="true"`). (a) 2-person room `wx9r6dila28s`, host Driver (Ballarat 113 km
+  plan, Group drive sheet open) requested a Food stop and guest accepted. The popup "Stop
+  added to the route" opened with OK focused. Tab took focus out of the popup to the map
+  canvas, the search input and page buttons behind the scrim; Shift+Tab also left the
+  popup. (b) 1-person room `dd6k8mtkuu4t` was used later; the fuel popup was tested on
+  the Ballarat 113 km plan with a test car in the garage (4 L tank, 10.0 L/100 km, about
+  40.0 km on a full tank; localStorage `michi.garage.v1`). The popup "One tank is not
+  enough" opened with "Plan the stops" focused. Tab and Shift+Tab never moved to "Not
+  now": focus stayed on "Plan the stops" on every press.
+- **Cause:** Neither popup kept focus inside the dialog; both listened for keys on
+  `window` and did nothing for Tab. `FuelAlert` also had `onDismiss` (a new arrow
+  function from `MapScreen` on every render) in its effect deps, so each parent render
+  ran the effect again and focused "Plan the stops" again.
+- **Fix:** New hook `client/src/useDialogKeys` in `client/src/useDialogKeys.ts`: it
+  focuses the first action on open, keeps Tab and Shift+Tab inside the dialog (wrapping
+  between its buttons), closes on Escape, and attaches its listeners once so a parent
+  re-render cannot pull focus back. `GroupAlert` and `FuelAlert` use it.
+  `FuelAlert` focuses "Plan the stops" when stops could be planned and its secondary
+  button ("Not now" or "Close") when none could be.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-19a4e47f21dd`):
+  GroupAlert Tab sequence left OK for the canvas, the search input and a button
+  (`inAlert: false`); FuelAlert Tab and Shift+Tab stayed on "Plan the stops" every
+  time. After the fix (build `michi-shell-0d33785e13d7`): room `dd6k8mtkuu4t`, host
+  requested a Food stop and guest (Guest) accepted; over the open Group drive sheet the
+  popup "Stop added to the route" / "Your Food stop is now on the route for everyone in
+  the drive." kept focus on OK through Tab, Tab, Shift+Tab, Shift+Tab and an 0.8 s wait;
+  Escape closed the popup and the Group drive sheet stayed open (focus fell to the page
+  body, as after other popups). Fuel popup on the same build: start on "Plan the stops",
+  Tab to "Not now", Tab back to "Plan the stops", Shift+Tab to "Not now", Shift+Tab
+  back to "Plan the stops"; after a 1.2 s wait focus stayed on "Plan the stops"; Escape
+  closed the popup and the Drive plan sheet stayed open (focus fell to the page body).
+  No new Node test (the hook needs a DOM); 106 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **106 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-19a4e47f21dd`.
+  `michi-shell-0d33785e13d7`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

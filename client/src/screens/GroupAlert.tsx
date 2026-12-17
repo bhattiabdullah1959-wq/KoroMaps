@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { stopPhrase, type StopRequest } from '../data/group';
 import { AlertIcon, CheckIcon } from '../components/icons';
+import { useDialogKeys } from '../useDialogKeys';
 
 type Props = {
   kind: 'accepted' | 'declined';
@@ -13,16 +14,10 @@ type Props = {
  * "Declined" is the one the brief asks for: it says that more people declined.
  */
 export function GroupAlert({ kind, request, onClose }: Props) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const okRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    okRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  // Focus starts on OK, Tab stays on OK, and Escape closes the popup.
+  useDialogKeys(dialogRef, okRef, onClose);
 
   const accept = request.votes.accept.length;
   const decline = request.votes.decline.length;
@@ -31,6 +26,7 @@ export function GroupAlert({ kind, request, onClose }: Props) {
   return (
     <div className="scrim scrim--alert" onClick={onClose}>
       <div
+        ref={dialogRef}
         className="dialog"
         role="alertdialog"
         aria-modal="true"

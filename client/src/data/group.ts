@@ -66,6 +66,8 @@ export const RETRY_FIRST_MS = 2500;
 export function nextRetryMs(ms: number): number {
   return Math.min(ms * 2, 10_000);
 }
+/** While a drive is full, ask again at this gap so a free place is taken soon. */
+export const FULL_RETRY_MS = 5000;
 
 const CLIENT_KEY = 'michi-client-id';
 const NAME_KEY = 'michi-group-name';

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { makeRequestId, nextRetryMs, RETRY_FIRST_MS, type GroupState, type Role, type StopType, type Vote } from './data/group';
+import { FULL_RETRY_MS, makeRequestId, nextRetryMs, RETRY_FIRST_MS, type GroupState, type Role, type StopType, type Vote } from './data/group';
 import type { LngLat } from './data/geo';
 
-export type GroupStatus = 'off' | 'connecting' | 'live' | 'reconnecting';
+export type GroupStatus = 'off' | 'connecting' | 'live' | 'reconnecting' | 'full';
 
 /**
  * Tells the relay this tab has left the room. A proxy can keep an event stream
@@ -83,17 +83,40 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
       };
       es.onerror = () => {
         if (stopped) return;
-        setStatus('reconnecting');
         // The browser retries a dropped stream by itself, but not when it gets an
         // error page instead of an event stream (for example a proxy while the relay
         // restarts): then readyState is CLOSED and a new stream is needed here.
-        if (es.readyState !== EventSource.CLOSED) return;
+        if (es.readyState !== EventSource.CLOSED) {
+          setStatus('reconnecting');
+          return;
+        }
         es.close();
-        retryTimer = window.setTimeout(() => {
-          retryTimer = null;
-          open();
-        }, retryMs);
-        retryMs = nextRetryMs(retryMs);
+        const retryLater = (waitMs: number) => {
+          if (stopped) return;
+          retryTimer = window.setTimeout(() => {
+            retryTimer = null;
+            open();
+          }, waitMs);
+          retryMs = nextRetryMs(retryMs);
+        };
+        // A full room refuses the stream with a 409. That is not a relay error:
+        // ask the relay so the person sees that the drive is full.
+        void fetch(`/api/group/${encodeURIComponent(room)}/status?client=${encodeURIComponent(clientId)}`)
+          .then((response) => (response.ok ? (response.json() as Promise<{ full?: boolean }>) : null))
+          .then((info) => {
+            if (stopped) return;
+            if (info?.full) {
+              setStatus('full');
+              retryLater(FULL_RETRY_MS);
+              return;
+            }
+            setStatus('reconnecting');
+            retryLater(retryMs);
+          })
+          .catch(() => {
+            setStatus('reconnecting');
+            retryLater(retryMs);
+          });
       };
     };
     open();

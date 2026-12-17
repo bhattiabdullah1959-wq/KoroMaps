@@ -130,6 +130,17 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     the fix, a 4 s watch during remove and add showed one unchanged Live member list
     and the chip stayed "2 in the drive". Tests: 99 pass; build cache
     `michi-shell-58cc89a6fbc5`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`i`, 17 Dec 2026): a 17th person in a full drive. The relay
+    refuses the event stream with 409 "group full"; EventSource cannot show that, so the
+    tab said "Can't reach the group relay … Retrying…" and its chip said "1 in the
+    drive". Fixed: relay `GET /api/group/:room/status?client=` reports `full`; the client
+    asks it when its stream fails closed and shows "This drive is full" (chip: "Full"),
+    retrying every 5 s. Checked at 390 x 844: before, the 17th tab showed the relay
+    error; after, chip "Group drive, full" at 1.5 s, sheet "This drive is full … tries
+    again every 5 seconds", stream retries at 0.4 s and 6.1 s; after one listener left,
+    the waiting tab joined without reload (16 members, Request a stop enabled, relay
+    status joined). New relay test added; 100 tests pass; build cache
+    `michi-shell-ab6d448a2135`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

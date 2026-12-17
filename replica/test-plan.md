@@ -276,6 +276,31 @@ guest Guest in one room, Ballarat plan with stops Geelong and Bendigo, 378 km).
 Checks: 99 Node tests pass, 0 fail; `npm run build` passes with service worker cache
 `michi-shell-58cc89a6fbc5`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `i`)
+
+A full group drive (16 people) and the next tab (390 x 844, built app, relay on port
+3000; host tab plus 15 curl listeners on the relay's event stream = 16 members; a
+17th listener gets HTTP 409 `group full`).
+
+1. Before the fix (build `michi-shell-58cc89a6fbc5`, room `8y8wxjvg7xrz`): host chip
+   "Group drive, 16 in the drive". The 17th tab (invite link) showed chip "Group drive,
+   1 in the drive" after 6 s, and its Group sheet said "Can't reach the group relay" /
+   "Live positions and stop votes need the Michi relay. Retrying…", with Request a stop
+   disabled. It requested the event stream again at 2.5 s and would back off to 10 s.
+2. After the fix (build `michi-shell-ab6d448a2135`, room `smj1bto7wwjf`): the 17th tab
+   showed chip "Group drive, full" at 1.5 s. Group sheet: "This drive is full" / "This
+   drive has as many people as it can hold. Michi tries again every 5 seconds. You join
+   when someone leaves.", Request a stop disabled, 0 members. Network log: events at
+   0.36 s, status at 1.01 s, events at 6.14 s, status at 6.29 s.
+3. One curl listener left (POST leave; relay status: 15 members, full false). The waiting
+   tab joined without a reload: warning gone, 16 members, Request a stop enabled, chip
+   "Group drive, 16 in the drive"; relay status for its client: joined true, full false,
+   members 16.
+
+Checks: 100 Node tests pass, 0 fail (new relay test for the full room); `npm run build`
+passes with service worker cache `michi-shell-ab6d448a2135`; contrast gate 46 pairs, 0
+failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

@@ -304,3 +304,41 @@ test('relay: strangers cannot vote, request without joining, or reach a bad room
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('relay: a refused 17th member sees "full", not a relay error, and joins when a place frees up', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomfull0001';
+  const people = [];
+  for (let i = 1; i <= 16; i++) {
+    const id = `member0000${String(i).padStart(2, '0')}`;
+    people.push(await join(base, room, id, `Person ${i}`, i === 1 ? 'host' : 'member'));
+  }
+  const status = async (client: string) =>
+    (await (await fetch(`${base}/api/group/${room}/status?client=${client}`)).json()) as {
+      joined: boolean; full: boolean; members: number;
+    };
+  try {
+    await people[0].until((s) => s.members.length === 16);
+    const refused = await fetch(`${base}/api/group/${room}/events?client=latecomer01&name=Late&role=member`);
+    assert.equal(refused.status, 409);
+    assert.equal(((await refused.json()) as { error: string }).error, 'group full');
+    assert.deepEqual(await status('latecomer01'), { ok: true, joined: false, full: true, members: 16 });
+    assert.equal((await status('member000001')).full, false, 'a member already in the room is not refused');
+    // One person leaves: the room has a free place and the refused tab gets in.
+    assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'member000016' })).status, 200);
+    await people[0].until((s) => s.members.length === 15);
+    assert.deepEqual(await status('latecomer01'), { ok: true, joined: false, full: false, members: 15 });
+    const late = await join(base, room, 'latecomer01', 'Late', 'member');
+    try {
+      const joined = await late.until((s) => s.members.length === 16);
+      assert.ok(joined, 'the 17th tab takes the free place');
+      assert.equal((await status('latecomer01')).joined, true);
+      assert.equal((await status('latecomer01')).full, false);
+    } finally {
+      late.close();
+    }
+  } finally {
+    for (const p of people) p.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

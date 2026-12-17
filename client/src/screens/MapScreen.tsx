@@ -1122,6 +1122,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           rootRef={driveSheetRef}
           groupStops={groupStops}
           groupCount={groupRoom && !offline ? Math.max(1, group.members.length) : undefined}
+          groupFull={groupRoom && !offline && group.status === 'full'}
           stops={viaStops}
           onAddStop={startAddStop}
           onRemoveStop={removeStop}

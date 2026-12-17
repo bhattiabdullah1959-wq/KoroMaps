@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  alongRoute, avatarIndex, cleanName, initials, stopLabel, voteCounts, voteSummary,
+  alongRoute, avatarIndex, cleanName, FULL_RETRY_MS, initials, stopLabel, voteCounts, voteSummary,
   type GroupMember, type StopRequest, type Vote,
 } from '../data/group';
 import { formatDistance, type LngLat } from '../data/geo';
@@ -25,6 +25,7 @@ const STATUS_TEXT: Record<GroupStatus, string> = {
   connecting: 'Joining the group drive…',
   live: 'Live',
   reconnecting: "Can't reach the group relay",
+  full: 'This drive is full',
 };
 
 export function GroupSheet({
@@ -81,7 +82,9 @@ export function GroupSheet({
               <p>
                 {status === 'connecting'
                   ? 'Looking for the other people in this drive.'
-                  : 'Live positions and stop votes need the Michi relay. Retrying…'}
+                  : status === 'full'
+                    ? `This drive has as many people as it can hold. Michi tries again every ${FULL_RETRY_MS / 1000} seconds. You join when someone leaves.`
+                    : 'Live positions and stop votes need the Michi relay. Retrying…'}
               </p>
             </div>
           </div>

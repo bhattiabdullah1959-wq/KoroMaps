@@ -6,6 +6,7 @@
  *
  *   GET  /api/health
  *   GET  /api/group/:room/events?client=&name=&role=   Server-Sent Events stream of the room state
+ *   GET  /api/group/:room/status?client=               { joined, full, members } why a stream was refused
  *   POST /api/group/:room/location  { client, lng, lat }
  *   POST /api/group/:room/request   { client, id, type, lng, lat }
  *   POST /api/group/:room/vote      { client, requestId, vote: 'accept' | 'decline' }
@@ -350,6 +351,19 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     const action = parts[3];
     if (!ROOM_RE.test(roomId)) return sendJson(res, 400, { error: 'bad room' });
     if (req.method === 'GET' && action === 'events') return joinEvents(req, res, url, roomId);
+    if (req.method === 'GET' && action === 'status') {
+      // A refused event stream (409, group full) looks like a dead relay to the browser.
+      // The tab asks here so it can tell the person the drive is full instead.
+      const statusRoom = rooms.get(roomId);
+      const statusClient = url.searchParams.get('client') ?? '';
+      const joined = !!statusRoom?.members.has(statusClient);
+      return sendJson(res, 200, {
+        ok: true,
+        joined,
+        full: !!statusRoom && !joined && statusRoom.members.size >= MAX_MEMBERS,
+        members: statusRoom ? statusRoom.members.size : 0,
+      });
+    }
     if (req.method !== 'POST') return sendJson(res, 405, { error: 'method not allowed' });
 
     const body = await readJson(req);

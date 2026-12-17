@@ -201,11 +201,38 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   Geelong) gave 427 km with the group still Live; the host's Group sheet showed Live,
   2 members and Request a stop enabled.
 
+## 14. A 17th person in a full drive saw "Can't reach the group relay"
+
+- **Symptom (found in the `i` pass):** With 16 people in one room, the next tab that
+  opened the invite link got HTTP 409 `group full` for its event stream. EventSource
+  cannot show that status, so the tab treated it as a relay failure: the drive sheet
+  chip said "Group drive, 1 in the drive" (not joined), the Group sheet said "Can't
+  reach the group relay — Live positions and stop votes need the Michi relay.
+  Retrying…", and it retried forever with the wrong reason.
+- **Fix:** new relay endpoint `GET /api/group/:room/status?client=` returns
+  `{ joined, full, members }` (`full` only for someone not in the room when it has 16
+  members). When its event stream fails closed, the client asks this endpoint; if
+  `full`, it shows the new status `full` instead of `reconnecting` and retries every
+  5 s (`FULL_RETRY_MS`), so a free place is taken without a reload. `GroupSheet` shows
+  "This drive is full"; the DriveSheet chip shows "Full" (aria-label "Group drive,
+  full") until joined. A dead relay still shows "Can't reach the group relay".
+- **Checked:** Browser at 390 x 844; host tab plus 15 listeners on the relay's event
+  stream (16 members), 17th tab opens the invite link. Before the fix (build
+  `michi-shell-58cc89a6fbc5`, room `8y8wxjvg7xrz`): 17th tab chip "Group drive, 1 in the
+  drive" after 6 s, Group sheet "Can't reach the group relay … Retrying…", Request a
+  stop disabled. After the fix (build `michi-shell-ab6d448a2135`, room `smj1bto7wwjf`):
+  chip "Group drive, full" at 1.5 s; sheet "This drive is full" and "This drive has
+  as many people as it can hold. Michi tries again every 5 seconds. You join when
+  someone leaves.", Request a stop disabled; network log events 0.36 s, status 1.01 s,
+  events 6.14 s, status 6.29 s. One listener left (POST leave): the waiting tab joined
+  without a reload, warning gone, 16 members, Request a stop enabled, chip "Group
+  drive, 16 in the drive", relay status joined true, full false, members 16.
+
 ## Verification summary
 
-- `cd client && npm test`: **99 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **100 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-58cc89a6fbc5` after the group membership fix.
+  `michi-shell-ab6d448a2135` after the full-drive fix.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

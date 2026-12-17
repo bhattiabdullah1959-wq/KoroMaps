@@ -32,6 +32,8 @@ type Props = {
   /** Stops the group accepted, already placed along the route. */
   groupStops?: { id: string; type: StopType; label: string; byName: string; alongM: number }[];
   groupCount?: number;
+  /** The room is at its member limit, so this tab is not in it yet. */
+  groupFull?: boolean;
   /** Ordered intermediate stops. */
   stops?: Destination[];
   onAddStop?: () => void;
@@ -106,7 +108,7 @@ function rideTitle(leg: TransitRideLeg): string {
 
 export function DriveSheet({
   destination, route, activity, onChangeActivity, transit, leaveAt, onChangeLeaveAt, avoidBack, onToggleBack, car, fuelPlan,
-  fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, stops = [], onAddStop, onRemoveStop, maxStops = 20,
+  fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
   onOpenGroup, onOpenGarage, onInvite, onShowStops, onClose,
 }: Props) {
   const profile = activityProfile(activity);
@@ -135,10 +137,10 @@ export function DriveSheet({
             className="sheet__group"
             type="button"
             onClick={onOpenGroup}
-            aria-label={`Group drive, ${groupCount ?? 1} in the drive`}
+            aria-label={groupFull ? 'Group drive, full' : `Group drive, ${groupCount ?? 1} in the drive`}
           >
             <UsersIcon size={18} />
-            <span>{groupCount ?? 1}</span>
+            <span>{groupFull ? 'Full' : (groupCount ?? 1)}</span>
           </button>
         )}
         <button className="sheet__close" type="button" onClick={onClose} aria-label="Close drive plan">

@@ -87,6 +87,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const viaStopsRef = useRef<Destination[]>([]);
   const [addingStop, setAddingStop] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const pickCancelRef = useRef<HTMLButtonElement>(null);
   const planSeqRef = useRef(0);
   const [trailLines, setTrailLines] = useState<TrailLine[] | null>(null);
   const [transitPlan, setTransitPlan] = useState<TransitPlan | null>(null);
@@ -848,6 +849,22 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setPanel('group');
   }, [pickSnap, pickSending, pickType, group]);
 
+  // The stop picker replaces the search bar and sheets: focus its Cancel button and let Escape leave it.
+  useEffect(() => {
+    if (!picking) return;
+    const frame = requestAnimationFrame(() => pickCancelRef.current?.focus());
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      cancelPick();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [picking, cancelPick]);
+
   const inviteLink = destination
     ? buildInviteLink(`${window.location.origin}${window.location.pathname}`, {
         name: destination.name,
@@ -935,7 +952,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           <div className="pickbar">
             <div className="pickbar__head">
               <span className="pickbar__title">Request a stop</span>
-              <button className="btn btn--ghost btn--sm" type="button" onClick={cancelPick}>Cancel</button>
+              <button ref={pickCancelRef} className="btn btn--ghost btn--sm" type="button" onClick={cancelPick}>Cancel</button>
             </div>
             <div className="stop-types" role="group" aria-label="Kind of stop">
               {STOP_TYPES.map((t) => (

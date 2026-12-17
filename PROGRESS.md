@@ -97,6 +97,17 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     focused "Close group drive"; the next Escape closed it. Focus falls to the page body
     after each close. One console error: 401 from `/api/auth/me` (signed out check, expected).
     Tests: 97 pass; build cache `michi-shell-d7fe477ab15c`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`x`, 17 Dec 2026): stop picker keyboard handling. Opening
+    "Request a stop" left focus on the page body and Escape did not cancel the picker
+    (pickbar and pickfoot stayed). Fixed in `MapScreen.tsx`: the picker focuses its Cancel
+    button on open and Escape cancels picking from anywhere, including after a map tap moves
+    focus to the canvas. Browser check after rebuild (390 x 844, 378 km Ballarat plan with
+    stops Geelong and Bendigo): focus on the pickbar "Cancel"; Tab goes to Lookout then Fuel
+    station; Escape there closes the picker and returns to the Drive plan with both stops.
+    A map tap placed a Lookout 215 km along (moved 6.0 km to the road) with Send request
+    enabled; Escape from the page body closed the picker and sent nothing (Group sheet still
+    "No stop requests yet."). Group sheet Escape still closes the sheet. No console errors.
+    Tests: 97 pass; build cache `michi-shell-6311acf0f44d`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

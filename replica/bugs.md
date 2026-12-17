@@ -135,11 +135,28 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   "Close group drive", and the next Escape closed it. Focus falls to the page body after
   each close.
 
+## 11. Stop picker opened with no focus and ignored Escape
+
+- **Symptom:** Clicking "Request a stop" in the Group sheet showed the picker, but keyboard
+  focus fell to the page body and Escape did not cancel it (found in the `x` pass; same gap
+  as items 9 and 10).
+- **Fix:** `MapScreen` now focuses the pickbar Cancel button when picking starts. A document
+  keydown listener cancels picking on Escape from anywhere in the picker, including after a
+  map tap moves focus to the canvas. The listener is removed when picking ends.
+- **Checked:** Browser at 390 x 844 on the 378 km Ballarat plan with stops Geelong and
+  Bendigo: before the fix, focus was on the body and Escape left the pickbar and pickfoot
+  open. After rebuild, focus is on the pickbar "Cancel"; Tab goes to Lookout then Fuel
+  station; Escape closes the picker and returns to the Drive plan with both stops. A map tap
+  placed "Lookout · 215 km along the route · moved 6.0 km to the road" with Send request
+  enabled; Escape with focus on the body closed the picker, sent no request (Group sheet:
+  "No stop requests yet.", 0 open cards) and kept the stops. No console errors. Focus falls
+  to the page body after cancelling.
+
 ## Verification summary
 
 - `cd client && npm test`: **97 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-d7fe477ab15c` after the sheet keyboard fix.
+  `michi-shell-6311acf0f44d` after the stop picker keyboard fix.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

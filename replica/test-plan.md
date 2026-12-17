@@ -199,6 +199,25 @@ Sheet keyboard handling on the 378 km Ballarat plan with stops Geelong and Bendi
 Checks: 97 Node tests pass, 0 fail; `npm run build` passes with service worker cache
 `michi-shell-d7fe477ab15c`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `x`)
+
+Stop picker keyboard handling on the 378 km Ballarat plan with stops Geelong and Bendigo
+(host tab, 390 x 844).
+
+1. Before the fix: clicking "Request a stop" in the Group sheet showed the pickbar and
+   pickfoot, but focus fell to the page body and Escape left the picker open.
+2. After the fix: the picker opens with focus on the pickbar "Cancel" button. Tab moves to
+   "Lookout", then "Fuel station". Escape on "Fuel station" cancels the picker and returns to
+   the Drive plan with stops 1 Geelong and 2 Bendigo.
+3. A map tap in the upper half placed the stop point: "Lookout · 215 km along the route ·
+   moved 6.0 km to the road", Send request enabled, 1 pick pin, focus on the canvas. Escape
+   with focus on the page body closed the picker, sent no request and kept the drive plan.
+   The Group sheet still showed "No stop requests yet." and 0 open cards.
+4. Escape on the Group sheet still closes it. No console errors.
+
+Checks: 97 Node tests pass, 0 fail; `npm run build` passes with service worker cache
+`michi-shell-6311acf0f44d`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

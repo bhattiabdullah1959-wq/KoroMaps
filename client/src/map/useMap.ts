@@ -27,6 +27,8 @@ export type GroupStopPin = { id: string; type: StopType; lng: number; lat: numbe
 export type MapOverlay = {
   route: LngLat[] | null;
   stops: { id: string; lng: number; lat: number }[];
+  /** Ordered intermediate stops on the route. */
+  waypoints?: { id: string; lng: number; lat: number }[];
   destination: LngLat | null;
   /** Height in px of the sheet that covers the bottom of the map, so the route fits above it. */
   bottomPad?: number;
@@ -37,7 +39,7 @@ export type MapOverlay = {
 };
 
 export const NO_OVERLAY: MapOverlay = {
-  route: null, stops: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null,
+  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null,
 };
 
 const CENTRE: [number, number] = [144.969, -37.8165];
@@ -127,6 +129,7 @@ export function useMap(
 
   const [labels, setLabels] = useState<StreetLabel[]>([]);
   const [stops, setStops] = useState<StopLabel[]>([]);
+  const [waypoints, setWaypoints] = useState<StopLabel[]>([]);
   const [friends, setFriends] = useState<FriendLabel[]>([]);
   const [groupStops, setGroupStops] = useState<GroupStopLabel[]>([]);
   const [draftPin, setDraftPin] = useState<{ x: number; y: number } | null>(null);
@@ -143,6 +146,7 @@ export function useMap(
     const current = overlayRef.current;
     setLabels(collectLabels(map, featuresRef.current));
     setStops(collectStops(map, current.stops));
+    setWaypoints(collectStops(map, current.waypoints ?? []));
     setFriends(collectFriends(map, current.friends));
     setGroupStops(collectGroupStops(map, current.groupStops));
     const draft = current.draft;
@@ -191,7 +195,7 @@ export function useMap(
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, overlay.stops, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, loaded, refresh]);
+  }, [features, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, loaded, refresh]);
 
   // Theme change: repaint the existing layers in place; no style reload, so the
   // route, fitted bounds and pins stay exactly where they are.
@@ -261,7 +265,7 @@ export function useMap(
   }, []);
 
   return {
-    labels, stops, friends, groupStops, draftPin, me, destPin, loaded, panned, bearing, scale,
+    labels, stops, waypoints, friends, groupStops, draftPin, me, destPin, loaded, panned, bearing, scale,
     recentre, resetNorth, zoomIn, zoomOut, mapRef,
   };
 }

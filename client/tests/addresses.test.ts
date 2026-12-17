@@ -69,6 +69,21 @@ test('address search ranks an exact house number first and accepts a postcode', 
   assert.ok(foldWords('St Kilda Rd').join(' ') === 'street kilda road');
 });
 
+test('address search handles postcodes, punctuation, very long input and empty or emoji queries', () => {
+  const withPostcode = searchAddresses(index, '12 collins street melbourne 3000', origin);
+  assert.ok(withPostcode.length > 0);
+  assert.equal(withPostcode[0].house, '12');
+  assert.equal(withPostcode[0].street, 'Collins Street');
+  assert.equal(withPostcode[0].postcode, '3000');
+  assert.ok(searchAddresses(index, '12, collins st., melbourne', origin).some((h) => h.house === '12' && h.street === 'Collins Street'));
+  assert.equal(searchAddresses(index, '', origin).length, 0);
+  assert.equal(searchAddresses(index, '   ', origin).length, 0);
+  assert.equal(searchAddresses(index, '😀😀', origin).length, 0);
+  assert.equal(searchAddresses(index, '1234567890', origin).length, 0);
+  assert.equal(searchAddresses(index, '12 ' + 'a'.repeat(5000), origin).length, 0, 'a 5,000-character input is rejected safely');
+  assert.equal(searchAddresses(index, 'a'.repeat(5000), origin).length, 0);
+});
+
 test('address results mix into destination search only when the query has a number', () => {
   const roads = fixture('melbourne.geojson');
   const streets = toStreets(roads);

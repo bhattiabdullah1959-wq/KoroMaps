@@ -4,6 +4,37 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 
 ## Done
 
+- Complaint research, audit and ordered multi-stop routes (17 Dec 2026).
+  - Researched 49 public complaints about Google Maps, Apple Maps, Waze, Organic Maps, OsmAnd,
+    CoMaps and Magic Earth; saved verbatim quotes and URLs in `replica/reviews.csv`, with
+    counts and limits in `replica/feedback.md`, priorities and positioning in
+    `replica/fixes.md`, and bug evidence in `replica/bugs.md`.
+  - Added ordered multi-stop routes to the web client: add/remove stops, numbered stop rows,
+    waypoint pins, and a 20-stop cap (`MAX_ROUTE_STOPS=20`). Stops are never reordered and
+    work for car, mountain bike, road bike, walk and public transport. Invite links use v4 and
+    carry stops; relay validation checks shape, count, coordinates and length limits. Old v1–v3
+    links still open.
+  - Fixed real bugs found in the audit: same-point routes returned 90.99 m / 6.55 s; tiny-tank
+    fuel planning could silently stop after 32 fills; bike and walk routing could skip a
+    required stop with a straight off-road path; a slow old async plan could overwrite a newer
+    mode or stop; transit had no ordered stops or midnight rollover. A browser check also found
+    "Add stop" results opened behind the open drive sheet; fixed with `z-index: 30`.
+  - Tests: 97 Node tests pass (0 fail). New stress tests cover ordered synthetic and real
+    multi-stop routes, non-car shortcut regression, 20-stop loops, zero-length and duplicate
+    stops, >32 fuel fills, fuel gaps, multi-stop transit with midnight rollover, v4 invite
+    round-trip/limits/rejections, and long/punctuated/empty address queries. `npm run build`
+    passes; service worker cache `michi-shell-4e9f0e736b2a`. Contrast gate: 46 pairs, 0 failing.
+  - Browser (390 x 844, 360 x 740 overflow check): Melbourne to Ballarat 113 km; add Geelong
+    160 km; add Bendigo 378 km with stops 1 Geelong and 2 Bendigo and markers 1 and 2; remove
+    Geelong 269 km with stop 1 Bendigo; zero horizontal overflow; invite link carries Bendigo
+    and reopens cold with "You were invited to this drive."; Mountain bike 289 km / 18 h 5 min
+    and Public transport 6 h 6 min / arrive 18:52 keep the stop. Race test with the highways
+    fixture delayed 2.5 s kept the Public transport plan after switching modes.
+  - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
+    closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
+    after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`
+    and are not checked for trademark or domain availability.
+
 - Fresh-eyes review of drive notifications (16 Dec 2026).
   - Invite link validation in `relay/server.mjs` is strict now: only an absolute same-origin
     `/` or `/index.html` link with a decodable v1/v2/v3 `#drive=` payload is accepted, and the

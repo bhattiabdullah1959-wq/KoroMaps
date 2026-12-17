@@ -1,14 +1,39 @@
-# Michi — comparison, final plan and the 16 Dec 2026 pass
+# Michi — comparison, final plan and the 17 Dec 2026 pass
 
 Michi is a self-hosted, MIT, open-data, offline-first map. This file records what the web client
 can do today, how that compares with current map apps, which car-enthusiast requests drove the
 new features, what was fixed, and the ordered steps left to ship.
 
+## Deep pass — 17 Dec 2026
+
+Researched 49 public complaints about Google Maps, Apple Maps, Waze, Organic Maps, OsmAnd,
+CoMaps and Magic Earth. Quotes and URLs are in `replica/reviews.csv`; counts and limits are in
+`replica/feedback.md`; priorities and the positioning angle are in `replica/fixes.md`; bugs and
+evidence are in `replica/bugs.md`; the test list is in `replica/test-plan.md`.
+
+The main gap was ordered multi-stop routes. The web client now adds and removes stops, shows
+numbered stops and waypoint pins, keeps the order the user chose, and allows up to 20 stops for
+all five activities. Invite links are version 4 and carry the ordered stops; the relay validates
+the shape and size, and old v1–v3 links still decode.
+
+This pass also fixed same-point routes returning a fake distance, a non-car straight-path
+shortcut that could skip a required stop, a fuel planner that could silently truncate at 32
+fills, and a stale async plan that could overwrite a newer mode or stop. Public transport now
+chains ordered stops and rolls over at midnight. A browser test found "Add stop" results behind
+the drive sheet; `.results` now sits above the sheet.
+
+Verified: 97 Node tests pass, build passes (`michi-shell-4e9f0e736b2a`), contrast gate 46 pairs
+with 0 failing AA, and Chromium browser checks at 390 x 844 (with a 360 x 740 overflow check)
+cover adds, removals, invite v4 reopen, Mountain bike, Public transport and the stale-plan race.
+Still open: the 20-stop cap, no live traffic or closures, no lane guidance, Victoria only, no
+physical-phone notification tap, no IPA here, and the iOS tree lacks the newer web features.
+Name ideas are in `replica/names.md`; none are checked for trademark or domain availability.
+
 ## 1. Where Michi stands
 
 | Part | State |
 | --- | --- |
-| Web client (`client/`) | Map with compass, zoom buttons and scale bar; search over Melbourne CBD streets, 2,416,234 Victorian street addresses, 1,188 cities/towns/suburbs/villages and 7,066 named trails (an exact name ranks first), saved Home and Work places, drive plan with distance, time and speed limits, "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker, including the address list); groups and accounts switch off offline. Installable PWA (manifest, 192/512/maskable icons, Apple touch icon). 82 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
+| Web client (`client/`) | Map with compass, zoom buttons and scale bar; search over Melbourne CBD streets, 2,416,234 Victorian street addresses, 1,188 cities/towns/suburbs/villages and 7,066 named trails (an exact name ranks first), saved Home and Work places, drive plan with distance, time and speed limits, ordered multi-stop routes (up to 20 stops, never reordered), "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker, including the address list); groups and accounts switch off offline. Installable PWA (manifest, 192/512/maskable icons, Apple touch icon). 97 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
 | Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian main roads (motorway/trunk/primary/secondary + links + numbered connectors, 80,363 ways), 2,416,234 street addresses (OSM address nodes, 16 Dec 2026) and 1,188 cities, towns, suburbs and villages (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
 | iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. |
 | Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |

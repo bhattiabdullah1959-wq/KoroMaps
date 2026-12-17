@@ -209,6 +209,10 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
     for (const bad of badLinks) {
       assert.equal((await notify('jo@example.com', hostCookie, bad)).status, 400, `rejects ${bad}`);
     }
+    const badV4 = Buffer.from(JSON.stringify([
+      4, 'Ballarat', 't', 143.85, -37.56, 0, '', '', '', [['Geelong', 'x', 144.36, -38.15, '']],
+    ])).toString('base64url');
+    assert.equal((await notify('jo@example.com', hostCookie, `https://michi.test/#drive=${badV4}`)).status, 400, 'rejects a v4 link with a bad stop');
     const spoofed = await post(running.base, '/api/invites/notify', {
       to: 'jo@example.com', url: evilLink, destination: 'Ballarat',
     }, hostCookie, { Origin: 'https://evil.example' });
@@ -244,6 +248,16 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
       url: inviteLink,
     });
 
+    const stopsInvite = {
+      ...invite,
+      stops: [{ name: 'Geelong', kind: 'town' as const, lng: 144.36, lat: -38.15, klass: 'city' }],
+    };
+    const stopsLink = buildInviteLink('https://michi.test/', stopsInvite);
+    const withStops = await notify('jo@example.com', hostCookie, stopsLink, 'Ballarat via Geelong');
+    assert.equal(withStops.status, 200, 'a v4 invite with ordered stops is accepted');
+    assert.equal(deliveries.length, 3);
+    assert.equal(decryptPush(deliveries[2].body, receiver, authSecret).url, stopsLink);
+
     // A dead subscription (410 Gone) is removed, and the next attempt says so plainly.
     pushStatus = 410;
     const gone = await notify('jo@example.com', hostCookie);
@@ -253,7 +267,7 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
     const noneLeft = await notify('jo@example.com', hostCookie);
     assert.equal(noneLeft.status, 409);
     assert.match(((await noneLeft.json()) as { error: string }).error, /no drive notifications/i);
-    assert.equal(deliveries.length, 3, 'a removed subscription is not called again');
+    assert.equal(deliveries.length, 4, 'a removed subscription is not called again');
   } finally {
     await new Promise<void>((resolve) => running.server.close(() => resolve()));
     rmSync(dir, { recursive: true, force: true });

@@ -15,7 +15,7 @@
  * may go either way on a one-way street.
  */
 import { metresBetween, type LngLat } from './geo.ts';
-import type { RoadFeature, RouteResult } from './network.ts';
+import { combineRoutes, type RoadFeature, type RouteResult } from './network.ts';
 
 /** Edge flags stored per way. */
 const W_ONEWAY = 1;
@@ -32,6 +32,8 @@ const START_CANDIDATES = 12;
 const GOAL_CANDIDATES = 32;
 const START_MAX_M = 1000;
 const GOAL_MAX_M = 2500;
+/** Rides and walks try other nodes only within this distance of the closest node. */
+const CANDIDATE_MARGIN_M = 250;
 const CELL = 0.01;
 const APPROACH_SPEED_MPS = 50 / 3.6;
 
@@ -288,6 +290,14 @@ function allowed(flags: number, profile: FastRouteOptions['profile']): boolean {
   return (flags & D_NO_WALK) === 0;
 }
 
+/** Closest nodes to a ride or walk end, limited to those near the closest one. */
+function routeNodesFast(graph: FastGraph, point: LngLat, limit: number, maxMetres: number): { id: number; metres: number }[] {
+  const found = nearestNodesFast(graph, point, limit, maxMetres);
+  if (found.length === 0) return found;
+  const margin = found[0].metres + CANDIDATE_MARGIN_M;
+  return found.filter((f) => f.metres <= margin);
+}
+
 /**
  * Off-road trails count for less than their length when choosing a way, so a
  * ride or walk follows a path up to about 40% longer instead of a busy main
@@ -301,11 +311,14 @@ const OFFROAD_WEIGHT: Record<FastRouteOptions['profile'], number> = {
 
 /** Shortest-distance route over the compact graph at the profile's stated pace. */
 export function routeFast(graph: FastGraph, from: LngLat, to: LngLat, options: FastRouteOptions): RouteResult | null {
+  if (metresBetween(from, to) <= 1) {
+    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [] };
+  }
   const fixedMps = Math.max(1, options.fixedSpeedKph) / 3.6;
   const offroadWeight = OFFROAD_WEIGHT[options.profile];
-  const starts = nearestNodesFast(graph, from, START_CANDIDATES, options.startMaxM ?? START_MAX_M);
+  const starts = routeNodesFast(graph, from, START_CANDIDATES, options.startMaxM ?? START_MAX_M);
   if (starts.length === 0) return null;
-  const goals = nearestNodesFast(graph, to, GOAL_CANDIDATES, options.goalMaxM ?? GOAL_MAX_M);
+  const goals = routeNodesFast(graph, to, GOAL_CANDIDATES, options.goalMaxM ?? GOAL_MAX_M);
   if (goals.length === 0) return null;
   const goalMetres = new Map<number, number>();
   for (const g of goals) goalMetres.set(g.id, g.metres);
@@ -407,6 +420,26 @@ export function routeFast(graph: FastGraph, from: LngLat, to: LngLat, options: F
     offroadM,
     speedLimits: [],
   };
+}
+
+/** Routes through every stop in the order given; stops are never reordered. */
+export function routeFastVia(
+  graph: FastGraph,
+  from: LngLat,
+  via: LngLat[],
+  to: LngLat,
+  options: FastRouteOptions,
+): RouteResult | null {
+  if (via.length === 0) return routeFast(graph, from, to, options);
+  const parts: RouteResult[] = [];
+  let previous = from;
+  for (const next of [...via, to]) {
+    const part = routeFast(graph, previous, next, options);
+    if (!part) return null;
+    parts.push(part);
+    previous = next;
+  }
+  return combineRoutes(parts);
 }
 
 /** Frees the decoded ways once the compact graph has copied what it needs. */

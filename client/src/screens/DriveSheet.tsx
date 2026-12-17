@@ -5,7 +5,7 @@ import type { RouteResult } from '../data/network';
 import type { StopType } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
 import { formatClock, formatYmdWeekday, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
-import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
+import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 
 type Props = {
@@ -32,6 +32,11 @@ type Props = {
   /** Stops the group accepted, already placed along the route. */
   groupStops?: { id: string; type: StopType; label: string; byName: string; alongM: number }[];
   groupCount?: number;
+  /** Ordered intermediate stops. */
+  stops?: Destination[];
+  onAddStop?: () => void;
+  onRemoveStop?: (index: number) => void;
+  maxStops?: number;
   onOpenGroup?: () => void;
   onOpenGarage: () => void;
   onInvite: () => void;
@@ -46,6 +51,51 @@ function kindLine(d: Destination): string {
   return `${CLASS_LABEL[d.klass] ?? 'Road'}, Melbourne`;
 }
 
+/** Ordered stops on the route. They stay in the order added; nothing reorders them. */
+export function RouteStops({
+  stops, onAddStop, onRemoveStop, maxStops,
+}: {
+  stops: Destination[];
+  onAddStop: () => void;
+  onRemoveStop: (index: number) => void;
+  maxStops: number;
+}) {
+  const full = stops.length >= maxStops;
+  return (
+    <div className="route-stops" aria-label="Stops in order">
+      <div className="route-stops__head">
+        <span className="t-micro faint">
+          Stops in order{stops.length > 0 ? ` (${stops.length})` : ''}
+        </span>
+        <button className="btn btn--ghost btn--sm route-stops__add" type="button" onClick={onAddStop} disabled={full}>
+          <PlusIcon size={16} /> Add stop
+        </button>
+      </div>
+      {stops.length > 0 ? (
+        <ol className="route-stops__list">
+          {stops.map((stop, i) => (
+            <li key={`${stop.id}-${i}`} className="route-stop">
+              <span className="route-stop__num" aria-hidden="true">{i + 1}</span>
+              <span className="route-stop__name">{stop.name}</span>
+              <button
+                className="route-stop__remove"
+                type="button"
+                aria-label={`Remove stop ${stop.name}`}
+                onClick={() => onRemoveStop(i)}
+              >
+                <CloseIcon size={16} />
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="t-caption">Stops stay in the order you add them.</p>
+      )}
+      {full && <p className="t-caption">This route has the most stops it can hold ({maxStops}).</p>}
+    </div>
+  );
+}
+
 /** "Train Geelong towards Waurn Ponds" or "Tram 96 towards St Kilda Beach". */
 function rideTitle(leg: TransitRideLeg): string {
   const mode = TRANSIT_MODE_LABEL[leg.mode];
@@ -56,8 +106,8 @@ function rideTitle(leg: TransitRideLeg): string {
 
 export function DriveSheet({
   destination, route, activity, onChangeActivity, transit, leaveAt, onChangeLeaveAt, avoidBack, onToggleBack, car, fuelPlan,
-  fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, onOpenGroup, onOpenGarage, onInvite,
-  onShowStops, onClose,
+  fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, stops = [], onAddStop, onRemoveStop, maxStops = 20,
+  onOpenGroup, onOpenGarage, onInvite, onShowStops, onClose,
 }: Props) {
   const profile = activityProfile(activity);
   const isCar = profile.id === 'car';
@@ -105,6 +155,10 @@ export function DriveSheet({
         )}
 
         <ActivityRow activity={activity} onChange={onChangeActivity} />
+
+        {onAddStop && onRemoveStop && (
+          <RouteStops stops={stops} onAddStop={onAddStop} onRemoveStop={onRemoveStop} maxStops={maxStops} />
+        )}
 
         <div className="drive-summary">
           {plan ? (

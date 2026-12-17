@@ -201,7 +201,7 @@ body { overflow: hidden; }
 
 /* ---------- search results (S02) ---------- */
 .results {
-  position: absolute; left: 0; right: 0; bottom: 0;
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 30;
   max-height: 72%;
   background: var(--surface);
   border-radius: var(--r-sheet);
@@ -303,6 +303,40 @@ body { overflow: hidden; }
   font-size: 14px; line-height: 19px; color: var(--text);
 }
 .invite-note svg { flex: 0 0 auto; color: var(--primary-ink); }
+
+/* ordered stops on the route */
+.route-stops { display: grid; gap: 6px; }
+.route-stops__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
+.route-stops__add { flex: 0 0 auto; margin: -4px -8px -4px 0; }
+.route-stops__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.route-stop {
+  display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 10px;
+  background: var(--surface-2); border-radius: var(--r-sm);
+}
+.route-stop__num {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--primary); color: var(--on-primary);
+  font-family: var(--font-display); font-size: 15px; font-weight: 600; line-height: 1;
+}
+.route-stop__name { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+.route-stop__remove {
+  flex: 0 0 auto; width: var(--target-min); height: var(--target-min); padding: 0;
+  display: grid; place-items: center;
+  background: none; border: 0; border-radius: 50%; color: var(--text-muted); cursor: pointer;
+}
+.route-stop__remove:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* route stop badges on the map */
+.waypoint-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; }
+.waypoint-marker {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--primary); color: var(--on-primary);
+  border: 2.5px solid var(--surface); box-shadow: var(--shadow-float);
+  font-family: var(--font-display); font-size: 16px; font-weight: 700; line-height: 1;
+}
 
 /* drive summary */
 .drive-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }

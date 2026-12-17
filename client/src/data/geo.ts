@@ -24,6 +24,7 @@ export function formatDistance(m: number): string {
 
 /** Driving time from road speeds: "about 8 min", "about 1 h 20 min". */
 export function formatDuration(seconds: number): string {
+  if (seconds <= 0) return '0 min';
   const minutes = Math.max(1, Math.round(seconds / 60));
   if (minutes < 60) return `about ${minutes} min`;
   const hours = Math.floor(minutes / 60);

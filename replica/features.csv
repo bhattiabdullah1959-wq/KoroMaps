@@ -77,3 +77,8 @@ KIRA reads live location during a trip,kira,could,no,no,Off unless enabled
 Michi sends left arriving arrived events,kira,should,no,no,
 Disconnect and revoke KIRA,kira,must,no,no,
 Works normally with KIRA off or unreachable,kira,must,no,no,
+Ordered multi-stop routes (add/remove, never reorder),route,must,yes,yes,20-stop cap MAX_ROUTE_STOPS=20; all five activities; waypoint pins
+Share ordered stops in drive invite,group,should,yes,yes,Invite v4; relay validates shape and length; v1-v3 still decode
+Reject stale async route plan,route,should,no,yes,Plan sequence number prevents slow old result overwriting newer mode or stop
+Zero-length route returns 0 m and 0 min,route,could,yes,yes,Earlier non-car/car routing returned a fake loop distance
+Fuel planner does not silently truncate at 32 fills,fuel,must,yes,yes,Checks destination after loop and reports failure

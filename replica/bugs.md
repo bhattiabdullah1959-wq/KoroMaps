@@ -1,0 +1,123 @@
+# Bugs and gaps found in the 17 Dec 2026 deep pass
+
+Each item states the symptom, the cause, the fix and the check. Automated checks are Node tests
+in `client/tests/`. Browser checks used the built app through the relay at 390 x 844, with one
+layout check at 360 x 740. They are Chromium checks in the cloud browser, not a physical phone.
+
+## 1. No multi-stop routes (feature gap — the main complaint gap)
+
+- **Symptom:** A drive or trip could have only one destination. Waze users complain about a
+  one-stop limit, Google Maps users about a 10-point limit, and Organic Maps and CoMaps users
+  about missing or reordered stop controls.
+- **Fix:** Added ordered stops to `MapScreen`: "Add stop" opens search, the chosen place becomes
+  a numbered stop, and each stop has a remove button. `RouteStops` shows the order and the cap.
+  Waypoint pins show on the map. `routeVia`, `routeFastVia` and `planTransitVia` chain legs
+  through stops. The cap is `MAX_ROUTE_STOPS=20`. Stops are never reordered.
+- **Checked:** Node tests: synthetic ordered route includes both legs in order; real Victoria
+  5-stop route equals the sum of legs in the chosen order; a 20-stop loop works; duplicate and
+  zero-length stops return 0 m; transit multi-stop and midnight rollover pass. Browser:
+  Melbourne CBD to Ballarat (113 km) with Geelong as stop 1 gave 160 km, with Geelong then
+  Bendigo gave 378 km about 4 h 15 min and markers 1 and 2, and removing Geelong gave Bendigo as
+  stop 1 and 269 km. Mountain bike and Public transport also planned with a stop.
+
+## 2. Bike and walk routes could skip a required stop (major)
+
+- **Symptom:** `routeFast(B, D)` returned straight `[B, D]` and skipped `C` when `C` was within
+  about 2.5 km of the start or end. That makes a non-car multi-stop route wrong.
+- **Cause:** Candidate start and end nodes used a fixed distance margin without making sure the
+  two legs joined through a common route node. A straight off-road path looked cheaper than
+  going through the required node.
+- **Fix:** Added `NONCAR_CANDIDATE_MARGIN_M` / `CANDIDATE_MARGIN_M` = 250 m and `rideNodes` /
+  `routeNodesFast` so each leg uses compatible start/end nodes. Normal routing and fast routing
+  agree.
+- **Checked:** Regression test on the synthetic road and fast graph where the old code skipped
+  `C`; the fixed route visits `C` in order. Real Victoria multi-stop tests pass.
+
+## 3. Zero-length route returned a non-zero distance
+
+- **Symptom:** A car route from a point to itself returned 90.99 m and 6.55 s.
+- **Cause:** The router found a nearby edge and walked a loop instead of returning immediately.
+- **Fix:** Early return in `route()`, `routeFast()`, `combineRoutes()`, `routeVia()` and
+  `routeFastVia()` when start and end coordinates are equal: one point, 0 m, 0 s.
+  `formatDuration(0)` now returns "0 min".
+- **Checked:** Node tests for zero-length and duplicate stops. Zero-length multi-stop route
+  returns 0 m and 0 s; `formatDuration(0)` is "0 min".
+
+## 4. Fuel planner could stop early with no failure
+
+- **Symptom:** With a tiny tank and many candidate stations, the planner could return a partial
+  list of fuel stops and no failure reason after reaching the loop guard.
+- **Cause:** The loop guard was 32 fills, and the code after the loop did not confirm that the
+  destination was reached.
+- **Fix:** The guard is now `candidates.length + 1`, and the post-loop check sets failure if the
+  destination is not reached. Failure gives a plain reason and no invented stop.
+- **Checked:** Tests with a tiny tank and a fuel gap. The planner either reaches the destination
+  or fails clearly; it does not return a truncated success.
+
+## 5. A slow old plan could overwrite a newer one
+
+- **Symptom:** After choosing a destination, then quickly changing travel mode, a slow road
+  calculation could finish later and overwrite the newer plan.
+- **Cause:** Each async `plan()` call wrote its result without checking whether a newer plan had
+  started.
+- **Fix:** Added `planSeqRef` in `MapScreen`. A plan stores its sequence number and discards its
+  result if the number is stale. Closing the plan bumps the sequence number.
+- **Checked:** Browser test blocked the highways fixture for 2.5 s, selected Ballarat (car
+  starts loading), switched to Public transport, then waited 3 s more. The final sheet still
+  had Public transport pressed, the same "about 1 h 52 min · arrive 14:40" summary, 5 transit
+  legs, no freeway text and no car fuel warning.
+
+## 6. "Add stop" search results opened behind the drive sheet
+
+- **Symptom:** On tapping "Add stop", the results list was in the DOM but the drive sheet sat on
+  top of it. Taps hit the sheet, so a stop could not be chosen. The same overlap could block a
+  new search while a plan was open.
+- **Cause:** `.results` is an absolutely positioned bottom sheet with no `z-index`; `.sheet`
+  has `z-index: 20`.
+- **Fix:** Added `z-index: 30` to `.results` in `client/src/styles/app.css`.
+- **Checked:** After rebuilding, browser test clicked Geelong and Bendigo results while the
+  drive sheet was open. Stop rows, numbered markers and summaries updated. At 390 px and 360 px
+  the page and sheet had zero horizontal overflow.
+
+## 7. Public transport multi-stop and midnight rollover
+
+- **Symptom:** Transit planning had no way to route through ordered stops, and a leg crossing
+  midnight could use the wrong day's timetable.
+- **Fix:** Added `addDaysYmd()` and `planTransitVia()` in `transit.ts`. It chains legs in stop
+  order, rolls the departure day at midnight, and names the failing waypoint in an error.
+  `MapScreen` calls it when stops exist.
+- **Checked:** Node tests: multi-stop transit chains stops in order; midnight rollover moves to
+  the next day; a no-waypoint plan matches the single-destination plan. Browser: Public
+  transport from Melbourne CBD via Bendigo to Ballarat showed 6 h 6 min, arrive 18:52, with a
+  walk, train legs and 5 itinerary legs.
+
+## 8. Invite links lost stops (v4)
+
+- **Symptom:** A shared drive carried only one destination, so friends did not see the stops.
+- **Fix:** Rewrote `client/src/data/invite.ts` to version 4:
+  `[4, name, kind, lng, lat, avoid, klass, room, activity, stops]`. Each stop is
+  `[name, kind, lng, lat, klass]`. Encode and decode validate coordinates, lengths, kind and
+  klass, and reject more than 20 stops. Legacy v1, v2 and v3 links still decode.
+  `relay/server.mjs` accepts v4 links of length 10 and validates the stop list (array, at most
+  20, each length 5, name/kind/coords/klass). Link length is limited to 8000 characters and
+  payload to 6000.
+- **Checked:** Node tests: v4 round trip; 20-stop link is shorter than 4000 characters;
+  malformed version, bad stop shape, too many stops and overlong payload are rejected by the
+  client and relay; relay push tests accept a valid v4 link with stops and reject a bad one.
+  Browser: after removing Geelong, the invite link decoded as version 4 with Ballarat and one
+  stop Bendigo. Opening it cold restored "You were invited to this drive.", stop 1 Bendigo,
+  289 km, and the route marker.
+
+## Verification summary
+
+- `cd client && npm test`: **97 tests pass, 0 fail** (Node test runner).
+- `cd client && npm run build`: passes, service worker cache
+  `michi-shell-4e9f0e736b2a`.
+- `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
+- Browser checks: listed above. The final preview was served by
+  `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.
+- Not checked here: a physical Android or iOS device; a real OS push-notification tap; Swift
+  compilation or an IPA (Linux VM, no Xcode/Swift/Docker); live traffic and road closures
+  (not implemented); icon and workflow scripts after this VM restore because Pillow/PyYAML are
+  not installed and no icon or workflow file changed. The `/tmp/geovenv` helper from earlier
+  passes is gone after the restore.

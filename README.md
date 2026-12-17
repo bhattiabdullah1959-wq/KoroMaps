@@ -11,11 +11,14 @@ keep working without a network. Group drives and accounts use a small self-hoste
   1,188 cities, towns, suburbs and villages, and 7,066 named trails.
 - Plan car routes with speed limits, "Prefer back roads", and a garage of real Australian cars
   with a fuel-stop planner using published fuel prices.
+- Add up to 20 stops in the order you choose, remove stops, and see numbered waypoint pins.
+  Stops work for all five activities and travel in invite links. Stops are never reordered.
 - Ride (mountain bike, road bike), walk, or take public transport (trains, trams, buses,
   coaches) from the saved PTV timetable, with a departure date and time picker.
 - Map controls: compass (tap to put north back at the top), zoom buttons, scale bar, locate,
   garage, light/dark theme, and saved Home and Work places.
-- Open an invite link to share a drive or run a live group drive with stop requests and votes.
+- Open an invite link to share a drive or run a live group drive with ordered stops and stop
+  requests and votes.
 - Send a drive invite notification to a friend's account (Web Push), so it arrives even when
   Michi is closed.
 - Optional email/password accounts on the same relay.

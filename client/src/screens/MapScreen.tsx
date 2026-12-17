@@ -4,11 +4,11 @@ import {
   loadFixture, loadTrailHeads, loadTowns, rankDestinations, toStreets,
   type Destination, type Street, type Town, type TrailHead,
 } from '../data/streets';
-import { buildGraph, route as findRoute, type Graph, type RouteResult } from '../data/network';
+import { buildGraph, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteResult } from '../data/network';
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
-import { buildFastGraph, releaseFeatures, routeFast, type FastGraph } from '../data/fastgraph';
+import { buildFastGraph, releaseFeatures, routeFastVia, type FastGraph } from '../data/fastgraph';
 import {
-  loadTransit, melbourneTime, melbourneTimeOn, planToRoute, planTransit,
+  loadTransit, melbourneTime, melbourneTimeOn, planToRoute, planTransitVia,
   type LeaveAt, type TransitNetwork, type TransitPlan,
 } from '../data/transit';
 import { planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
@@ -36,7 +36,7 @@ import {
 } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 import { SearchResults } from './SearchResults';
-import { DriveSheet } from './DriveSheet';
+import { DriveSheet, RouteStops } from './DriveSheet';
 import { FuelAlert } from './FuelAlert';
 import { GarageSheet } from './GarageSheet';
 import { InviteSheet } from './InviteSheet';
@@ -82,6 +82,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [savedPlaces, setSavedPlaces] = useState<SavedPlaces>(() => loadPlaces());
   /** Which Home/Work chip asked for a place; the next picked result is saved there. */
   const [savingChip, setSavingChip] = useState<'home' | 'work' | null>(null);
+  /** Ordered stops between the start and the destination. */
+  const [viaStops, setViaStops] = useState<Destination[]>([]);
+  const viaStopsRef = useRef<Destination[]>([]);
+  const [addingStop, setAddingStop] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const planSeqRef = useRef(0);
   const [trailLines, setTrailLines] = useState<TrailLine[] | null>(null);
   const [transitPlan, setTransitPlan] = useState<TransitPlan | null>(null);
   /** Departure chosen in the public transport sheet; null means leave now. */
@@ -231,16 +237,30 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return transitPromiseRef.current;
   }, []);
 
-  const plan = useCallback(async (dest: Destination, avoid: boolean, act: Activity) => {
+  const plan = useCallback(async (dest: Destination, avoid: boolean, act: Activity, stops: Destination[] = viaStopsRef.current) => {
+    const seq = ++planSeqRef.current;
+    const current = () => seq === planSeqRef.current;
     setPlanning(true);
     setRouteError(null);
     const profile = activityProfile(act);
+    const through = stops.length > 0 ? ` through ${stops.map((s) => s.name).join(', ')}` : '';
     try {
       if (profile.id === 'pt') {
         const net = await ensureTransit();
+        if (!current()) return;
         const chosen = leaveAtRef.current;
         const when = chosen ? melbourneTimeOn(chosen.ymd, chosen.minutes) : melbourneTime();
-        const res = planTransit(net, ORIGIN, [dest.lng, dest.lat], when, dest.name);
+        const res = planTransitVia(
+          net,
+          ORIGIN,
+          stops.map((s): LngLat => [s.lng, s.lat]),
+          [dest.lng, dest.lat],
+          when,
+          dest.name,
+          'your start point',
+          stops.map((s) => s.name),
+        );
+        if (!current()) return;
         if (!res.ok) {
           setTransitPlan(null);
           setRouteResult(null);
@@ -253,43 +273,49 @@ export function MapScreen({ state }: { state: ScreenState }) {
       }
       setTransitPlan(null);
       let result: RouteResult | null = null;
+      const via = stops.map((s): LngLat => [s.lng, s.lat]);
       if (profile.id === 'car') {
-        const graph = dest.kind === 'street' ? await ensureCbdGraph() : await ensureFullGraph();
-        result = findRoute(graph, ORIGIN, [dest.lng, dest.lat], {
+        const graph = dest.kind === 'street' && stops.length === 0 ? await ensureCbdGraph() : await ensureFullGraph();
+        if (!current()) return;
+        result = routeVia(graph, ORIGIN, via, [dest.lng, dest.lat], {
           profile: 'car',
           ...(avoid ? { freewayPenalty: FREEWAY_PENALTY } : {}),
         });
-      } else if (dest.kind === 'street') {
+      } else if (dest.kind === 'street' && stops.length === 0) {
         // Short city trips stay on the CBD street graph, which is already loaded.
         const graph = await ensureCbdGraph();
-        result = findRoute(graph, ORIGIN, [dest.lng, dest.lat], { profile: profile.id, fixedSpeedKph: profile.avgKph ?? 5 });
+        if (!current()) return;
+        result = routeVia(graph, ORIGIN, [], [dest.lng, dest.lat], { profile: profile.id, fixedSpeedKph: profile.avgKph ?? 5 });
       } else {
         const fast = await ensureActiveGraph();
-        result = routeFast(fast, ORIGIN, [dest.lng, dest.lat], {
+        if (!current()) return;
+        result = routeFastVia(fast, ORIGIN, via, [dest.lng, dest.lat], {
           profile: profile.id === 'roadbike' ? 'roadbike' : profile.id === 'walk' ? 'walk' : 'mtb',
           fixedSpeedKph: profile.avgKph ?? 5,
         });
       }
+      if (!current()) return;
       if (!result) {
         setRouteResult(null);
         setRouteError(
           profile.id === 'car'
-            ? (dest.kind !== 'street'
-              ? `No driving route to ${dest.name} on this map. The dev road network has Melbourne's city streets and Victoria's main highways and connecting roads only.`
+            ? (dest.kind !== 'street' || stops.length > 0
+              ? `No driving route to ${dest.name}${through} on this map. The dev road network has Melbourne's city streets and Victoria's main highways and connecting roads only.`
               : `No driving route to ${dest.name} on this map.`)
             : profile.id === 'roadbike'
-              ? `No road bike route to ${dest.name} on the saved map. Road bikes stay on roads and sealed paths, and rough tracks, steps and motorway-only links are left out.`
-              : `No ${profile.label.toLowerCase()} route to ${dest.name} on the saved map. The saved trails and roads do not reach it without a motorway.`,
+              ? `No road bike route to ${dest.name}${through} on the saved map. Road bikes stay on roads and sealed paths, and rough tracks, steps and motorway-only links are left out.`
+              : `No ${profile.label.toLowerCase()} route to ${dest.name}${through} on the saved map. The saved trails and roads do not reach it without a motorway.`,
         );
       } else {
         setRouteResult(result);
       }
     } catch {
+      if (!current()) return;
       setRouteResult(null);
       setTransitPlan(null);
       setRouteError('The map data could not load. Check your connection and try again.');
     } finally {
-      setPlanning(false);
+      if (current()) setPlanning(false);
     }
   }, [ensureActiveGraph, ensureCbdGraph, ensureFullGraph, ensureTransit]);
 
@@ -305,12 +331,31 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, []);
 
   const chooseDestination = useCallback((dest: Destination, byInvite = false, avoid = avoidBack, act = activity) => {
+    if (addingStop && destination && !byInvite) {
+      if (viaStopsRef.current.length >= MAX_ROUTE_STOPS) return;
+      const next = [...viaStopsRef.current, dest];
+      viaStopsRef.current = next;
+      setViaStops(next);
+      setAddingStop(false);
+      setFocused(false);
+      setQuery('');
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      setStopsAccepted(false);
+      setAlertOpen(false);
+      alertedKeyRef.current = null;
+      setRouteResult(null);
+      void plan(destination, avoidBack, activity, next);
+      return;
+    }
     if (savingChip) {
       const next = { ...savedPlaces, [savingChip]: dest };
       setSavedPlaces(next);
       savePlaces(next);
       setSavingChip(null);
     }
+    setAddingStop(false);
+    viaStopsRef.current = [];
+    setViaStops([]);
     setFocused(false);
     setQuery('');
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -323,8 +368,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     leaveAtRef.current = null;
     setLeaveAt(null);
     setPanel('drive');
-    void plan(dest, avoid, act);
-  }, [plan, avoidBack, activity, savingChip, savedPlaces]);
+    void plan(dest, avoid, act, []);
+  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination]);
 
   const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
     const saved = savedPlaces[slot];
@@ -365,11 +410,33 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (destination) void plan(destination, avoidBack, activity);
   }, [destination, avoidBack, activity, plan]);
 
+  const removeStop = useCallback((index: number) => {
+    if (!destination) return;
+    const next = viaStopsRef.current.filter((_, i) => i !== index);
+    viaStopsRef.current = next;
+    setViaStops(next);
+    setStopsAccepted(false);
+    setAlertOpen(false);
+    alertedKeyRef.current = null;
+    setRouteResult(null);
+    void plan(destination, avoidBack, activity, next);
+  }, [destination, avoidBack, activity, plan]);
+
+  const startAddStop = useCallback(() => {
+    if (!destination || viaStopsRef.current.length >= MAX_ROUTE_STOPS) return;
+    setAddingStop(true);
+    setSavingChip(null);
+    setQuery('');
+    setFocused(true);
+    requestAnimationFrame(() => searchInputRef.current?.focus());
+  }, [destination]);
+
   const closePlan = useCallback(() => {
     // Drop the invite payload from the address bar so a reload starts fresh.
     if (window.location.hash.startsWith('#drive=')) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
+    planSeqRef.current += 1;
     setPanel('none');
     setDestination(null);
     setRouteResult(null);
@@ -383,6 +450,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setInvited(false);
     setActivity('car');
     alertedKeyRef.current = null;
+    viaStopsRef.current = [];
+    setViaStops([]);
+    setAddingStop(false);
+    setFocused(false);
+    setQuery('');
     leaveGroup();
   }, [leaveGroup]);
 
@@ -403,10 +475,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
         distance: metresBetween(ORIGIN, [invite.lng, invite.lat]),
       };
       const invitedActivity = invite.activity ?? 'car';
+      const invitedStops: Destination[] = (invite.stops ?? []).map((s, i) => ({
+        id: `invite-stop-${i}-${s.lng},${s.lat}`,
+        name: s.name,
+        kind: s.kind,
+        lng: s.lng,
+        lat: s.lat,
+        klass: s.klass ?? (s.kind === 'town' ? 'town' : s.kind === 'trail' ? 'trail' : s.kind === 'address' ? 'Victoria' : 'local'),
+        distance: metresBetween(ORIGIN, [s.lng, s.lat]),
+      }));
+      viaStopsRef.current = invitedStops;
+      setViaStops(invitedStops);
+      setAddingStop(false);
       setAvoidBack(invite.avoidFreeways);
       setActivity(invitedActivity);
       setInvited(true);
       setDestination(dest);
+      setRouteResult(null);
       setStopsAccepted(false);
       setAlertOpen(false);
       setTransitPlan(null);
@@ -424,7 +509,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         setGroupRoom(null);
       }
       setPanel('drive');
-      void plan(dest, invite.avoidFreeways, invitedActivity);
+      void plan(dest, invite.avoidFreeways, invitedActivity, invitedStops);
     };
     applyInvite();
     window.addEventListener('hashchange', applyInvite);
@@ -637,10 +722,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return out;
   }, [activity, transitPlan]);
 
+  const waypointPins = useMemo(
+    () => viaStops.map((s, i) => ({ id: `via-${i}-${s.id}`, lng: s.lng, lat: s.lat })),
+    [viaStops],
+  );
+
   const overlay = useMemo<MapOverlay>(() => {
     if (!routeResult && !destination) return NO_OVERLAY;
     return {
       route: routeResult ? routeResult.coordinates : null,
+      waypoints: waypointPins,
       destination: destination ? [destination.lng, destination.lat] : null,
       stops: activity === 'pt'
         ? transitStops
@@ -652,7 +743,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       groupStops: groupStops.map((s) => ({ id: s.id, type: s.type, lng: s.lng, lat: s.lat })),
       draft: pickSnap ? pickSnap.point : null,
     };
-  }, [routeResult, destination, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops]);
+  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops]);
 
   const onMapClick = useCallback((lngLat: LngLat) => {
     if (picking) setPickPoint(lngLat);
@@ -670,7 +761,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [panel, picking, routeResult, destination]);
 
   const {
-    labels, stops: stopLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, destPin,
+    labels, stops: stopLabels, waypoints: waypointLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, destPin,
     loaded, panned, bearing, scale, recentre, resetNorth, zoomIn, zoomOut, mapRef,
   } = useMap(mapEl, features, overlay, onMapClick, mapTheme);
 
@@ -767,6 +858,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
         klass: destination.klass,
         activity,
         ...(groupRoom ? { room: groupRoom } : {}),
+        ...(viaStops.length > 0
+          ? { stops: viaStops.map((s) => ({ name: s.name, kind: s.kind, lng: s.lng, lat: s.lat, ...(s.klass ? { klass: s.klass } : {}) })) }
+          : {}),
       })
     : '';
 
@@ -799,6 +893,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
       <div className="stop-labels" aria-hidden="true">
         {stopLabels.map((s) => (
           <span key={s.id} className="stop-marker" style={{ left: s.x, top: s.y }}>{s.index}</span>
+        ))}
+      </div>
+
+      <div className="waypoint-labels" aria-hidden="true">
+        {waypointLabels.map((w) => (
+          <span key={w.id} className="waypoint-marker" style={{ left: w.x, top: w.y }}>{w.index}</span>
         ))}
       </div>
 
@@ -860,15 +960,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
             <div className={`searchbar ${searching ? 'searchbar--active' : ''}`}>
               <BrandMark size={30} className="searchbar__brand" />
               <input
+                ref={searchInputRef}
                 className="searchbar__input"
                 type="search"
                 inputMode="search"
-                placeholder={savingChip === 'home' ? 'Search for your home' : savingChip === 'work' ? 'Search for your work' : 'Where to?'}
-                aria-label="Search for a destination"
+                placeholder={addingStop ? 'Add a stop' : savingChip === 'home' ? 'Search for your home' : savingChip === 'work' ? 'Search for your work' : 'Where to?'}
+                aria-label={addingStop ? 'Search for a stop to add' : 'Search for a destination'}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onFocus={() => setFocused(true)}
-                onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); setFocused(false); (e.target as HTMLInputElement).blur(); } }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setQuery('');
+                    setFocused(false);
+                    setAddingStop(false);
+                    (e.target as HTMLInputElement).blur();
+                  }
+                }}
               />
               <button
                 className={`searchbar__account ${account ? `avatar--${avatarIndex(account.id)} searchbar__account--in` : ''}`}
@@ -969,7 +1077,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           query={query}
           results={results}
           onPick={(d) => chooseDestination(d)}
-          onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); }}
+          onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); setAddingStop(false); }}
         />
       )}
 
@@ -994,6 +1102,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
           rootRef={driveSheetRef}
           groupStops={groupStops}
           groupCount={groupRoom && !offline ? Math.max(1, group.members.length) : undefined}
+          stops={viaStops}
+          onAddStop={startAddStop}
+          onRemoveStop={removeStop}
+          maxStops={MAX_ROUTE_STOPS}
           onOpenGroup={groupRoom && !offline ? () => setPanel('group') : undefined}
           onOpenGarage={openGarage}
           onInvite={openInvite}
@@ -1014,6 +1126,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
             </button>
           </div>
           <div className="sheet__body">
+            <RouteStops stops={viaStops} onAddStop={startAddStop} onRemoveStop={removeStop} maxStops={MAX_ROUTE_STOPS} />
             {/* A missing route for one mode is often fine in another (no driving road, but a trail or a bus). */}
             <ActivityRow activity={activity} onChange={changeActivity} />
             {activity === 'pt' && <LeavePicker leaveAt={leaveAt} onChange={changeLeaveAt} />}

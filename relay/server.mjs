@@ -61,10 +61,10 @@ const cleanText = (value, max) =>
 
 /**
  * Accepts only an invite link for this site and returns its canonical form.
- * The link must carry a decodable v1/v2/v3 invite payload on the app path.
+ * The link must carry a decodable v1/v2/v3/v4 invite payload on the app path.
  */
 function inviteLinkFor(rawUrl, origin) {
-  if (typeof rawUrl !== 'string' || rawUrl.length > 2000) return null;
+  if (typeof rawUrl !== 'string' || rawUrl.length > 8000) return null;
   let link;
   try {
     link = new URL(rawUrl);
@@ -73,7 +73,7 @@ function inviteLinkFor(rawUrl, origin) {
   }
   if (link.origin !== origin || link.username || link.password || link.search) return null;
   if (link.pathname !== '/' && link.pathname !== '/index.html') return null;
-  const match = /^#drive=([A-Za-z0-9_-]{4,1600})$/.exec(link.hash);
+  const match = /^#drive=([A-Za-z0-9_-]{4,6000})$/.exec(link.hash);
   if (!match) return null;
   let invite;
   try {
@@ -86,7 +86,24 @@ function inviteLinkFor(rawUrl, origin) {
   if (version === 1 ? invite.length !== 6 && invite.length !== 7
     : version === 2 ? invite.length !== 8
       : version === 3 ? invite.length !== 9
-        : true) return null;
+        : version === 4 ? invite.length !== 10
+          : true) return null;
+  if (version === 4) {
+    const [, , , , , , klass, room, activity, stops] = invite;
+    if (typeof klass !== 'string' || klass.length > 24) return null;
+    if (typeof room !== 'string' || (room !== '' && !/^[a-z0-9]{6,24}$/.test(room))) return null;
+    if (typeof activity !== 'string' || (activity !== '' && !['car', 'mtb', 'roadbike', 'walk', 'pt'].includes(activity))) return null;
+    if (!Array.isArray(stops) || stops.length > 20) return null;
+    for (const stop of stops) {
+      if (!Array.isArray(stop) || stop.length !== 5) return null;
+      const [stopName, stopKind, stopLng, stopLat, stopKlass] = stop;
+      if (typeof stopName !== 'string' || !stopName || stopName.length > 80) return null;
+      if (!['s', 't', 'r', 'a'].includes(stopKind)) return null;
+      if (typeof stopLng !== 'number' || !Number.isFinite(stopLng) || Math.abs(stopLng) > 180) return null;
+      if (typeof stopLat !== 'number' || !Number.isFinite(stopLat) || Math.abs(stopLat) > 90) return null;
+      if (typeof stopKlass !== 'string' || stopKlass.length > 24) return null;
+    }
+  }
   return `${origin}/#drive=${match[1]}`;
 }
 

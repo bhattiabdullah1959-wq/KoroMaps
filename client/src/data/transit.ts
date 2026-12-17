@@ -663,6 +663,83 @@ export function planTransit(
   return { ok: true, plan };
 }
 
+function addDaysYmd(ymd: string, days: number): string {
+  const d = new Date(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8)) + days));
+  return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Plans a trip through ordered waypoints, leaving when at the first point and
+ * taking the next leg from the arrival time of the one before it. If any leg has
+ * no service, the error names the stop that failed. Stops are never reordered.
+ */
+export function planTransitVia(
+  net: TransitNetwork,
+  from: LngLat,
+  via: LngLat[],
+  to: LngLat,
+  when: MelbourneTime,
+  destName = 'this place',
+  originName = 'your start point',
+  viaNames: string[] = [],
+): TransitResult {
+  if (via.length === 0) return planTransit(net, from, to, when, destName, originName);
+  const points = [from, ...via, to];
+  const legs: TransitLeg[] = [];
+  const coordinates: LngLat[] = [];
+  let currentWhen = when;
+  let absoluteNow = when.minutes;
+  let totalWalkM = 0;
+  let totalRideM = 0;
+  let totalRides = 0;
+  let allWalk = true;
+  const notes = new Set<string>();
+  for (let i = 1; i < points.length; i++) {
+    const isLast = i === points.length - 1;
+    const segDest = isLast ? destName : viaNames[i - 1] ?? `stop ${i}`;
+    const segOrigin = i === 1 ? originName : viaNames[i - 2] ?? `stop ${i - 1}`;
+    const res = planTransit(net, points[i - 1], points[i], currentWhen, segDest, segOrigin);
+    if (!res.ok) {
+      return { ok: false, error: isLast && i === 1 ? res.error : `Could not plan the stop at ${segDest}. ${res.error}` };
+    }
+    const p = res.plan;
+    const elapsed = p.arriveMin - p.startMin;
+    absoluteNow += elapsed;
+    const dayShift = Math.floor(absoluteNow / 1440);
+    currentWhen = melbourneTimeOn(addDaysYmd(when.ymd, dayShift), ((absoluteNow % 1440) + 1440) % 1440);
+    for (const leg of p.legs) legs.push(leg);
+    for (const c of p.coordinates) {
+      const last = coordinates[coordinates.length - 1];
+      if (last && last[0] === c[0] && last[1] === c[1]) continue;
+      coordinates.push(c);
+    }
+    totalWalkM += p.walkM;
+    totalRideM += p.rideM;
+    totalRides += p.rides;
+    allWalk = allWalk && p.walkOnly;
+    if (p.dateNote) notes.add(p.dateNote);
+  }
+  const dayKey = (['wd', 'sat', 'sun'] as const)[when.dayIndex];
+  const dayLabel = `${['Weekday', 'Saturday', 'Sunday'][when.dayIndex]}, ${formatYmd(net.meta.days[dayKey])}`;
+  return {
+    ok: true,
+    plan: {
+      legs,
+      startMin: when.minutes,
+      arriveMin: absoluteNow,
+      totalS: Math.max(60, Math.round((absoluteNow - when.minutes) * 60)),
+      walkM: totalWalkM,
+      rideM: Math.round(totalRideM),
+      rides: totalRides,
+      dayIndex: when.dayIndex,
+      dayLabel,
+      dateNote: notes.size > 0 ? [...notes].join(' ') : null,
+      coordinates,
+      walkOnly: allWalk,
+    },
+  };
+}
+
 /** Wraps a plan in the route shape the sheet, map and invite link already use. */
 export function planToRoute(plan: TransitPlan): RouteResult {
   return {

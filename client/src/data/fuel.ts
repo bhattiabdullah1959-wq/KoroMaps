@@ -198,7 +198,11 @@ export function planFuel(
   let fuelL = car.tankL;
   let failure: string | null = null;
 
-  for (let guard = 0; guard < 32; guard++) {
+  // Every stop moves forward to a different station, so the candidate count is a
+  // safe upper bound. The check after the loop catches any plan that ran out of
+  // stops before reaching the destination.
+  const maxStops = candidates.length + 1;
+  for (let guard = 0; guard < maxStops; guard++) {
     const remainingM = route.distanceM - positionM;
     if (fuelL >= remainingM * perMetre - 1e-9) break;
 
@@ -229,6 +233,9 @@ export function planFuel(
     fuelL = arriveFuelL + fillL;
   }
 
+  if (!failure && fuelL < (route.distanceM - positionM) * perMetre - 1e-9) {
+    failure = `No reachable station could cover the remaining distance on ${label}, so Michi cannot plan fuel stops for this drive.`;
+  }
   if (!failure && stops.length === 0) {
     failure = `No stop could cover the remaining distance on ${label}.`;
   }

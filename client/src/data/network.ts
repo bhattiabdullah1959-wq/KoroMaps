@@ -98,6 +98,9 @@ export type RouteResult = {
   speedLimits: SpeedLimitUse[];
 };
 
+/** Most intermediate stops a route or an invite link can carry. */
+export const MAX_ROUTE_STOPS = 20;
+
 /** Speeds in km/h when OSM has no usable maxspeed for a road class. */
 const CLASS_SPEEDS: Record<string, number> = {
   motorway: 100,
@@ -282,6 +285,8 @@ const NEAREST_GOAL_CANDIDATES = 32;
 /** A ride or walk starts at a node within this distance of the start point, and ends within this distance of the destination. */
 const START_CANDIDATE_MAX_M = 1000;
 const GOAL_CANDIDATE_MAX_M = 2500;
+/** Rides and walks may try other nodes within this distance of the closest node (isolated stubs, both sides of a road). */
+const NONCAR_CANDIDATE_MARGIN_M = 250;
 /**
  * How much farther than the closest node a car start or end may be. That covers the
  * opposite carriageway of a divided road or the next corner (about 1 km away at Melton)
@@ -356,6 +361,14 @@ function carNodes(graph: Graph, point: LngLat, limit: number): { key: string; me
   return near.filter((n) => n.metres <= maxMetres);
 }
 
+/** Closest nodes to a ride or walk end, limited to those near the closest one. */
+function rideNodes(graph: Graph, point: LngLat, limit: number, maxMetres: number): { key: string; metres: number }[] {
+  const near = nearestNodes(graph, point, limit, maxMetres);
+  if (near.length === 0) return near;
+  const margin = near[0].metres + NONCAR_CANDIDATE_MARGIN_M;
+  return near.filter((n) => n.metres <= margin);
+}
+
 /**
  * Route over the graph. With no profile (or profile "car") this is the driving
  * route: fastest by road speed limits, motorways allowed unless `noMotorways`
@@ -369,6 +382,9 @@ function carNodes(graph: Graph, point: LngLat, limit: number): { key: string; me
  * approach leg, counted in distance and time.
  */
 export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOptions = {}): RouteResult | null {
+  if (metresBetween(from, to) <= 1) {
+    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [] };
+  }
   const profile: TravelProfile = options.profile ?? 'car';
   const fixedMps = options.fixedSpeedKph && options.fixedSpeedKph > 0 ? options.fixedSpeedKph / 3.6 : null;
   const noMotorways = options.noMotorways === true || profile !== 'car';
@@ -388,7 +404,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   // instead of passing every exit and coming back. The straight approach leg is counted.
   const nearOnly = profile !== 'car';
   const starts = nearOnly
-    ? nearestNodes(graph, from, NEAREST_START_CANDIDATES, START_CANDIDATE_MAX_M)
+    ? rideNodes(graph, from, NEAREST_START_CANDIDATES, START_CANDIDATE_MAX_M)
     : carNodes(graph, from, NEAREST_START_CANDIDATES);
   if (starts.length === 0) return null;
   for (const s of starts) {
@@ -399,7 +415,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     }
   }
   const goals = nearOnly
-    ? nearestNodes(graph, to, NEAREST_GOAL_CANDIDATES, GOAL_CANDIDATE_MAX_M)
+    ? rideNodes(graph, to, NEAREST_GOAL_CANDIDATES, GOAL_CANDIDATE_MAX_M)
     : carNodes(graph, to, NEAREST_GOAL_CANDIDATES);
   for (const g of goals) goalMetres.set(g.key, g.metres);
   if (goalMetres.size === 0) return null;
@@ -489,6 +505,58 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
         .map(([kph, metres]) => ({ kph, metres }))
         .sort((a, b) => a.kph - b.kph);
   return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits };
+}
+
+/** Joins routes end to end into one route, without duplicating the shared point. */
+export function combineRoutes(parts: RouteResult[]): RouteResult {
+  const coordinates: LngLat[] = [];
+  const limits = new Map<number, number>();
+  let distanceM = 0;
+  let durationS = 0;
+  let freewayM = 0;
+  let offroadM = 0;
+  for (const part of parts) {
+    for (const point of part.coordinates) {
+      const last = coordinates[coordinates.length - 1];
+      if (last && last[0] === point[0] && last[1] === point[1]) continue;
+      coordinates.push(point);
+    }
+    distanceM += part.distanceM;
+    durationS += part.durationS;
+    freewayM += part.freewayM;
+    offroadM += part.offroadM;
+    for (const limit of part.speedLimits) {
+      limits.set(limit.kph, (limits.get(limit.kph) ?? 0) + limit.metres);
+    }
+  }
+  const speedLimits: SpeedLimitUse[] = [...limits.entries()]
+    .map(([kph, metres]) => ({ kph, metres }))
+    .sort((a, b) => a.kph - b.kph);
+  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits };
+}
+
+/**
+ * Routes from `from` to `to` through every stop in the order given. Each leg is
+ * found with the same options; if any leg cannot be routed, the whole route is
+ * null. Stops are never reordered.
+ */
+export function routeVia(
+  graph: Graph,
+  from: LngLat,
+  via: LngLat[],
+  to: LngLat,
+  options: RouteOptions = {},
+): RouteResult | null {
+  if (via.length === 0) return route(graph, from, to, options);
+  const parts: RouteResult[] = [];
+  let previous = from;
+  for (const next of [...via, to]) {
+    const part = route(graph, previous, next, options);
+    if (!part) return null;
+    parts.push(part);
+    previous = next;
+  }
+  return combineRoutes(parts);
 }
 
 export type CarReachability = {

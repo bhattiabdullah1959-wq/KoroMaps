@@ -30,6 +30,13 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     and reopens cold with "You were invited to this drive."; Mountain bike 289 km / 18 h 5 min
     and Public transport 6 h 6 min / arrive 18:52 keep the stop. Race test with the highways
     fixture delayed 2.5 s kept the Public transport plan after switching modes.
+  - Follow-up test pass (`w`, 17 Dec 2026): Escape in "Add stop" returns to destination search
+    and keeps the 113 km plan; Mountain bike with stop Geelong (169 km, 10 h 32 min) and stop 2
+    Mildura (1054 km, about 65 h 51 min) plans; the UI accepts 20 stops then disables Add stop
+    with the cap message (South Yarra to Reservoir 78.7 km, 1 h 25 min); the 20-stop invite
+    link is 1414 characters, version 4 with 20 stops; removing stop 1 re-enables Add stop
+    (19 stops, 77.5 km); closing and reopening Ballarat resets stops to 0. Escape did not close
+    the Invite sheet; its Close invite button works. No code change in this pass.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

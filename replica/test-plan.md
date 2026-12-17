@@ -44,6 +44,30 @@ Viewport 390 x 844, with a 360 x 740 overflow check.
 11. First browser attempt found the results list behind the drive sheet. After the CSS fix and
     rebuild, steps 2–5 passed.
 
+## Extra test pass (17 Dec 2026, user command `w`)
+
+Browser checks at 390 x 844, with a 360 x 740 overflow check:
+
+1. Ballarat plan open; tap "Add stop" then press Escape. Focus returns to destination search
+   (`Where to?`), the drive sheet stays open, the plan stays 113 km / 1 h 10 min, and no stop
+   is added.
+2. Ballarat with stop Geelong: car 160 km / 1 h 52 min; Mountain bike 169 km / 10 h 32 min.
+   Add stop Mildura: Mountain bike 1054 km / about 65 h 51 min, stops 1 Geelong and 2 Mildura,
+   no error.
+3. South Yarra with 20 added stops (Carlton through Reservoir): stop list shows 20 in order,
+   summary 78.7 km / 1 h 25 min, "Add stop" is disabled, and the sheet says "This route has
+   the most stops it can hold (20)." Page and sheet horizontal overflow are 0 at 360 px.
+4. Invite link with those 20 stops: 1414 characters, payload 1324 characters, version 4,
+   stop count 20, first stop Carlton, last stop Reservoir.
+5. Close Invite with its Close invite button, then remove stop Carlton: 19 stops, first stop
+   Fitzroy, summary 77.5 km / 1 h 23 min, "Add stop" is enabled again.
+6. Close the plan and choose Ballarat again: stops reset to 0, summary 113 km / 1 h 10 min,
+   "Add stop" is enabled.
+
+Observed, not changed: Escape did not close the Invite sheet. The Close invite button works.
+The other sheets also have no Escape handler. This is a small keyboard-accessibility gap, not a
+blocked flow. No code change was made in this pass.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

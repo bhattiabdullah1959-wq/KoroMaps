@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { evaluateRequest } from '../../relay/decide.mjs';
 import { createRelayServer } from '../../relay/server.mjs';
-import { RETRY_FIRST_MS, STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, nextRetryMs, voteSummary } from '../src/data/group.ts';
+import { RETRY_FIRST_MS, STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, nextRetryMs, takeNewResults, voteSummary } from '../src/data/group.ts';
 
 const votes = (accept: string[], decline: string[]) => ({ accept, decline });
 
@@ -88,6 +88,30 @@ test('ids, names and stop helpers behave', () => {
     { id: 'b', name: 'B', role: 'member', lng: null, lat: null, at: 0 },
     { id: 'c', name: 'C', role: 'member', lng: null, lat: null, at: 0 },
   ]), '1 accepted · 0 declined · 1 waiting');
+});
+
+test('two stop requests that settle together give two popups, once each', () => {
+  const req = (id: string, by: string, status: 'open' | 'accepted' | 'declined', decidedAt?: number) => ({
+    id, by, byName: by, type: 'food' as const, lng: 0, lat: 0, status, votes: votes([], []), createdAt: 0,
+    ...(decidedAt === undefined ? {} : { decidedAt }),
+  });
+  const seen = new Set<string>();
+  const requests = [
+    req('r1', 'me', 'accepted', 200),
+    req('r2', 'me', 'declined', 100),
+    req('r3', 'me', 'open'),
+    req('r4', 'other', 'accepted', 150),
+  ];
+  // Both of my settled results come back, oldest first. My open request and another
+  // person's result are not mine to show yet.
+  const first = takeNewResults(requests, 'me', seen);
+  assert.deepEqual(first.map((r) => `${r.id}:${r.status}`), ['r2:declined', 'r1:accepted']);
+  assert.deepEqual([...seen].sort(), ['r1', 'r2']);
+  // Nothing is shown twice.
+  assert.deepEqual(takeNewResults(requests, 'me', seen), []);
+  // My open request shows its result when it settles later.
+  const later = [...requests.filter((r) => r.id !== 'r3'), req('r3', 'me', 'accepted', 300)];
+  assert.deepEqual(takeNewResults(later, 'me', seen).map((r) => r.id), ['r3']);
 });
 
 test('a stop snaps onto the route at the right distance along it', () => {

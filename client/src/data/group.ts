@@ -154,6 +154,24 @@ export function voteSummary(request: StopRequest, members: GroupMember[]): strin
   return parts.join(' · ');
 }
 
+export type SettledRequest = StopRequest & { status: 'accepted' | 'declined' };
+
+/**
+ * Settled requests made by this client that have not been shown yet, oldest result first.
+ * Every result is returned, so two requests that settle together show two popups. Each id is
+ * added to `seen` so the same result never shows twice. An open request stays unseen until
+ * it settles; other people's requests are never yours to show.
+ */
+export function takeNewResults(requests: StopRequest[], clientId: string, seen: Set<string>): SettledRequest[] {
+  const fresh: SettledRequest[] = [];
+  for (const r of requests) {
+    if (r.by !== clientId || r.status === 'open' || seen.has(r.id)) continue;
+    seen.add(r.id);
+    fresh.push(r as SettledRequest);
+  }
+  return fresh.sort((a, b) => (a.decidedAt ?? 0) - (b.decidedAt ?? 0));
+}
+
 /** A point on the route nearest to where a stop was asked for. */
 export type RoutePoint = { point: LngLat; alongM: number; offRouteM: number };
 

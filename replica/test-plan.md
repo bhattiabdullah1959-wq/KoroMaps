@@ -326,6 +326,34 @@ the drive, and new relay test 'a member who leaves no longer decides an open vot
 `npm run build` passes with service worker cache `michi-shell-ab6d448a2135`; contrast
 gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `x` again)
+
+Two stop requests by the same person that settle before the first result popup is dismissed
+(390 x 844, built app, relay on port 3000; 2-person room `bw1bk3zesk8t`: host Driver and
+one guest on the Ballarat 113 km plan).
+
+1. Before the fix (build `michi-shell-ab6d448a2135`): the guest asked for a Lookout (47.0 km
+   along the route, moved 9.3 km to the road) and a Food stop (85.1 km along, moved 26.2 km
+   to the road). The host accepted both in one step. History on the host and the guest
+   showed both "Lookout · Added to the route" and "Food · Added to the route", but the
+   guest got only one popup ("Stop added to the route", Lookout); after OK there was no
+   second popup, so the Food result was lost.
+2. After the fix (build `michi-shell-39b39f706887`, guest tab reloaded into the same room;
+   the two old results were seeded as seen and did not pop up again): the guest asked for
+   a Fuel station (68.8 km along) and a Stop (84.0 km along). The host declined the Fuel
+   station and accepted the Stop in one step. The guest saw "Stop request declined" /
+   "More people declined your Fuel station stop than accepted it, so it was dropped from
+   the drive." / "1 declined, 0 accepted." with OK focused; OK showed "Stop added to the
+   route" / "Your Stop stop is now on the route for everyone in the drive." / "0 declined,
+   1 accepted." with OK focused; OK left no popup.
+3. After both popups: history showed 4 rows (Stop accepted, Fuel station declined, Lookout
+   accepted, Food accepted); the drive sheet "Stops from the group" listed Lookout 47.0
+   km, Stop 84.0 km, Food 85.1 km with 3 group stop pins; the route stayed 113 km.
+
+Checks: 103 Node tests pass, 0 fail (new unit test for two results settling together);
+`npm run build` passes with service worker cache `michi-shell-39b39f706887`; contrast
+gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

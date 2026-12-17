@@ -20,7 +20,7 @@ import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
   STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
-  rememberedName, saveName, stopLabel, type Role, type StopRequest, type StopType,
+  rememberedName, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
 } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
 import {
@@ -115,7 +115,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [pickPoint, setPickPoint] = useState<LngLat | null>(null);
   const [pickError, setPickError] = useState<string | null>(null);
   const [pickSending, setPickSending] = useState(false);
-  const [groupAlert, setGroupAlert] = useState<{ kind: 'accepted' | 'declined'; request: StopRequest } | null>(null);
+  /** Popups waiting to be shown: one per settled request, first in line on screen. */
+  const [groupAlerts, setGroupAlerts] = useState<{ kind: 'accepted' | 'declined'; request: StopRequest }[]>([]);
   const seenResultsRef = useRef<Set<string>>(new Set());
   const seededRoomRef = useRef<string | null>(null);
 
@@ -329,7 +330,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setPickPoint(null);
     setPickError(null);
     setPickSending(false);
-    setGroupAlert(null);
+    setGroupAlerts([]);
     seenResultsRef.current = new Set();
     seededRoomRef.current = null;
   }, []);
@@ -502,6 +503,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       leaveAtRef.current = null;
       setLeaveAt(null);
       alertedKeyRef.current = null;
+      setGroupAlerts([]);
       seenResultsRef.current = new Set();
       seededRoomRef.current = null;
       if (invite.room) {
@@ -592,12 +594,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
       }
       return;
     }
-    for (const r of snapshot.requests) {
-      if (r.by !== clientId || r.status === 'open' || seenResultsRef.current.has(r.id)) continue;
-      seenResultsRef.current.add(r.id);
-      setGroupAlert({ kind: r.status, request: r });
+    const fresh = takeNewResults(snapshot.requests, clientId, seenResultsRef.current);
+    if (fresh.length > 0) {
+      // Add every new result to the queue: two results never overwrite each other.
+      setGroupAlerts((prev) => [...prev, ...fresh.map((r) => ({ kind: r.status, request: r }))]);
     }
   }, [group.state, clientId]);
+
+  const dismissGroupAlert = useCallback(() => {
+    setGroupAlerts((prev) => prev.slice(1));
+  }, []);
 
   // ---- fuel prices and car catalogue, loaded on first use ---------------
 
@@ -1261,7 +1267,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         </div>
       )}
 
-      <div className={`bottom ${searching || sheetOpen || picking || groupAlert ? 'bottom--hidden' : ''}`}>
+      <div className={`bottom ${searching || sheetOpen || picking || groupAlerts.length > 0 ? 'bottom--hidden' : ''}`}>
         <div className="bottom__left">
           {scale && (
             <span className="scale" role="img" aria-label={`Map scale: ${scale.label}`}>
@@ -1291,8 +1297,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
         </div>
       </div>
 
-      {groupAlert && (
-        <GroupAlert kind={groupAlert.kind} request={groupAlert.request} onClose={() => setGroupAlert(null)} />
+      {groupAlerts.length > 0 && (
+        <GroupAlert
+          key={groupAlerts[0].request.id}
+          kind={groupAlerts[0].kind}
+          request={groupAlerts[0].request}
+          onClose={dismissGroupAlert}
+        />
       )}
     </main>
   );

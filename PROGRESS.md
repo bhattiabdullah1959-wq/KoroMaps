@@ -154,6 +154,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     without her voting, and the drive sheet listed the group stop (1 pin, route 113 km).
     New unit and relay tests added; 102 tests pass; build cache
     `michi-shell-ab6d448a2135`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`x` again, 17 Dec 2026): two stop requests from one person that
+    settle together. In a 2-person drive (Driver host, guest on the Ballarat 113 km plan)
+    the guest asked for a Lookout and a Food stop; the host accepted both. History showed
+    both "Added to the route", but the guest got only one popup (the Lookout); after OK
+    there was no second popup and the Food result was lost. Cause: `MapScreen` kept a
+    single `groupAlert` and marked every settled request as seen in one loop, so each new
+    result overwrote the one before it. Fixed: new helper `takeNewResults` in
+    `client/src/data/group.ts` returns every new settled result for this client, oldest
+    first and once each; `MapScreen` keeps a queue of popups (one `GroupAlert` at a time,
+    keyed by request id, next one after OK). After the fix (guest tab on build
+    `michi-shell-39b39f706887`, room `bw1bk3zesk8t`): the guest asked for a Fuel station
+    and a Stop; the host declined the Fuel and accepted the Stop in one step. The guest
+    got "Stop request declined" ("1 declined, 0 accepted."), pressed OK, then "Stop
+    added to the route" ("0 declined, 1 accepted."), pressed OK, then no popup. History
+    showed 4 rows; the drive sheet listed 3 group stops (Lookout 47.0 km, Stop 84.0 km,
+    Food 85.1 km) and 3 pins; the route stayed 113 km. New unit test added; 103 tests
+    pass; build cache `michi-shell-39b39f706887`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

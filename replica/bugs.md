@@ -253,11 +253,35 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   unit test for votes from people not in the drive and new relay test 'a member who
   leaves no longer decides an open vote' (102 tests pass, 0 fail).
 
+## 16. Only one popup showed when two of your stop requests settled together
+
+- **Symptom (found in the `x` again pass):** In a 2-person drive (Driver host, guest) on
+  the Ballarat 113 km plan, the guest asked for a Lookout and a Food stop. The host
+  accepted both. History showed both "Added to the route", but the guest got only one
+  popup (the Lookout); after OK there was no second popup, so the Food result was lost.
+- **Cause:** `MapScreen` kept one `groupAlert` state. The effect marked every newly settled
+  request of this client as seen and called `setGroupAlert` for each in the same loop, so
+  each result replaced the one before it.
+- **Fix:** New `takeNewResults` in `client/src/data/group.ts` returns every new settled
+  result of this client, oldest first and once each (open requests stay unseen until they
+  settle). `MapScreen` keeps a queue `groupAlerts`; one `GroupAlert` shows at a time, keyed
+  by request id, and OK removes the first so the next result appears. Closing the plan or
+  opening another invite clears the queue.
+- **Checked:** Browser at 390 x 844, room `bw1bk3zesk8t`, guest tab on build
+  `michi-shell-39b39f706887`. After the fix the guest asked for a Fuel station and a Stop;
+  the host declined the Fuel and accepted the Stop in one step. The guest saw "Stop
+  request declined" ("1 declined, 0 accepted."), pressed OK, then "Stop added to the
+  route" ("0 declined, 1 accepted."), pressed OK, then no popup. History showed 4 rows;
+  the drive sheet listed 3 group stops (Lookout 47.0 km, Stop 84.0 km, Food 85.1 km) and
+  3 pins. Before the fix (build `michi-shell-ab6d448a2135`) the same flow with two accepted
+  requests showed only the first popup and lost the Food result. Node: new unit test for
+  two results settling together (103 tests pass, 0 fail).
+
 ## Verification summary
 
-- `cd client && npm test`: **102 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **103 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-ab6d448a2135` (client code unchanged since the full-drive fix).
+  `michi-shell-39b39f706887`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

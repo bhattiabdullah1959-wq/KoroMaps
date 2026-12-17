@@ -301,11 +301,56 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   and 68.8 km along) with 2 pins and the route stayed 113 km. Before the fix (build
   `michi-shell-39b39f706887`) the same flow lost the picker on the first Escape.
 
+## 18. A renamed member kept their old name, and a reconnect could drop them and their vote
+
+- **Symptom (found in the `j` pass):** In a 2-person drive (Driver host, guest) on the
+  Ballarat 113 km plan (room `p43a94czkqns`), the guest asked for a generic Stop. The host
+  saw "Guest asks to stop here". The guest renamed to Jo: the member list showed Jo, but
+  the open card still said "Guest asks to stop here". After the host accepted, the
+  history row read "Guest · 0 declined, 1 accepted" and the drive sheet row read "Stop |
+  47.0 km along · asked by Guest".
+- **Cause:** The vote card, decided history and group stop row used `byName`, which the
+  relay saves on the request when it is made. Also, `relay/server.mjs` dropped a member at
+  once when their event stream closed. A rename closes the old stream and opens a new one;
+  if the old close was handled first, the member was removed and their votes were pruned
+  from open requests, which could settle those votes as if the member had left.
+- **Fix:** New `requesterName` in `client/src/data/group.ts` returns the current member
+  name and falls back to `byName` when the member has left; `GroupSheet` and `MapScreen`
+  group stops use it. In `relay/server.mjs`, `joinEvents` points the member at the new
+  stream before ending the old one; a closed stream now waits `STREAM_GRACE_MS` (4 s,
+  option `streamGraceMs` for tests) before `dropMember`, and a reconnect cancels the wait.
+  `POST /leave` still drops the member at once.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-aa0a12f7b841`) the
+  open card, history and drive sheet group stop kept "Guest" after the rename to Jo. After
+  the fix (build `michi-shell-bad83310cf52`, room `v3xl2v5t3d9q`): the open card read "Jo
+  asks to stop here · 84.0 km along"; the drive sheet row read "Stop | 47.0 km along ·
+  asked by Jo" with 1 pin and route 113 km; history rows read "Jo · 0 declined, 1
+  accepted" and "Jo · 1 declined, 0 accepted". Node: new unit test for `requesterName`
+  and new relay test 'a renamed member keeps their place and vote; a closed stream drops
+  them after a short wait' (105 tests pass, 0 fail).
+
+## 19. The generic stop popup said "Your Stop stop"
+
+- **Symptom (found in the `j` pass):** In the room `p43a94czkqns` the guest asked for a
+  Stop (type other) and the host accepted. The guest popup read "Your Stop stop is now on
+  the route for everyone in the drive."
+- **Cause:** `GroupAlert` added " stop" to `stopLabel(request.type)`, and the label for
+  type `other` is "Stop".
+- **Fix:** New `stopPhrase` in `client/src/data/group.ts` returns "stop" for type `other`
+  and "Lookout stop", "Fuel station stop" or "Food stop" otherwise. `GroupAlert` uses
+  it for the accepted and declined text.
+- **Checked:** Browser after the fix (build `michi-shell-bad83310cf52`, room
+  `v3xl2v5t3d9q`): the accepted popup read "Stop added to the route" with "Your stop is
+  now on the route for everyone in the drive." and "0 declined, 1 accepted.", OK focused;
+  the declined popup read "Stop request declined" with "More people declined your stop
+  than accepted it, so it was dropped from the drive." and "1 declined, 0 accepted.".
+  Node: new unit test for `stopPhrase` (105 tests pass, 0 fail).
+
 ## Verification summary
 
-- `cd client && npm test`: **103 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **105 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-aa0a12f7b841`.
+  `michi-shell-bad83310cf52`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

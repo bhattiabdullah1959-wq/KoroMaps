@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { evaluateRequest } from '../../relay/decide.mjs';
 import { createRelayServer } from '../../relay/server.mjs';
-import { RETRY_FIRST_MS, STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, nextRetryMs, takeNewResults, voteSummary } from '../src/data/group.ts';
+import { RETRY_FIRST_MS, STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, nextRetryMs, requesterName, stopPhrase, takeNewResults, voteSummary } from '../src/data/group.ts';
 
 const votes = (accept: string[], decline: string[]) => ({ accept, decline });
 
@@ -90,6 +90,17 @@ test('ids, names and stop helpers behave', () => {
   ]), '1 accepted · 0 declined · 1 waiting');
 });
 
+test('names follow a rename and the generic stop reads as "stop", not "Stop stop"', () => {
+  assert.equal(stopPhrase('other'), 'stop');
+  assert.equal(stopPhrase('lookout'), 'Lookout stop');
+  assert.equal(stopPhrase('fuel'), 'Fuel station stop');
+  assert.equal(stopPhrase('food'), 'Food stop');
+  const req = { id: 'r', by: 'a', byName: 'Old Name', type: 'other' as const, lng: 0, lat: 0, status: 'open' as const, votes: votes([], []), createdAt: 0 };
+  const member = { id: 'a', name: 'Ana', role: 'member' as const, lng: null, lat: null, at: 0 };
+  assert.equal(requesterName(req, [member]), 'Ana', 'a rename shows on open cards, history and group stops');
+  assert.equal(requesterName(req, []), 'Old Name', 'the name saved with the request stays when the member has left');
+});
+
 test('two stop requests that settle together give two popups, once each', () => {
   const req = (id: string, by: string, status: 'open' | 'accepted' | 'declined', decidedAt?: number) => ({
     id, by, byName: by, type: 'food' as const, lng: 0, lat: 0, status, votes: votes([], []), createdAt: 0,
@@ -137,8 +148,8 @@ type Snapshot = {
   requests: { id: string; by: string; status: string; votes: { accept: string[]; decline: string[] } }[];
 };
 
-async function startRelay() {
-  const server = createRelayServer();
+async function startRelay(streamGraceMs?: number) {
+  const server = createRelayServer(streamGraceMs === undefined ? {} : { streamGraceMs });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return { server, base: `http://127.0.0.1:${port}` };
@@ -351,6 +362,49 @@ test('relay: a member who leaves no longer decides an open vote', async () => {
   } finally {
     host.close();
     sam.close();
+    alex.close();
+    jo.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('relay: a renamed member keeps their place and vote; a closed stream drops them after a short wait', async () => {
+  const { server, base } = await startRelay(150);
+  const room = 'roomrename01';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  const alex = await join(base, room, 'alex000003', 'Alex', 'member');
+  const jo = await join(base, room, 'jo00000004', 'Jo', 'member');
+  let sam2: Awaited<ReturnType<typeof join>> | null = null;
+  try {
+    await host.until((s) => s.members.length === 4);
+    await post(base, `/api/group/${room}/request`, { client: 'host000001', id: 'req0000008', type: 'lookout', lng: 143.86, lat: -37.56 });
+    await jo.until((s) => s.requests.length === 1);
+    // Sam accepts while Alex and Jo have not voted: 1 accepted, 2 waiting, still open.
+    await post(base, `/api/group/${room}/vote`, { client: 'sam0000002', requestId: 'req0000008', vote: 'accept' });
+    const voted = await host.until((s) => s.requests[0].votes.accept.length === 1);
+    assert.equal(voted.requests[0].status, 'open');
+    // Sam renames: the stream reconnects with the same client id and a new name.
+    sam.close();
+    sam2 = await join(base, room, 'sam0000002', 'Sammy', 'member');
+    const renamed = await host.until((s) => s.members.some((m) => m.id === 'sam0000002' && m.name === 'Sammy'));
+    assert.equal(renamed.members.length, 4);
+    assert.deepEqual(renamed.requests[0].votes, { accept: ['sam0000002'], decline: [] }, 'the vote stays with the member through the rename');
+    assert.equal(renamed.requests[0].status, 'open');
+    // Past the old stream's close wait: the member and the vote are still there.
+    await new Promise<void>((resolve) => setTimeout(resolve, 250));
+    const kept = await host.until((s) => s.members.length === 4);
+    assert.equal(kept.members.length, 4);
+    assert.deepEqual(kept.requests[0].votes, { accept: ['sam0000002'], decline: [] });
+    // Without a reconnect the member is dropped after the wait, and the vote with them.
+    sam2.close();
+    const gone = await host.until((s) => s.members.length === 3 && !s.members.some((m) => m.id === 'sam0000002'));
+    assert.deepEqual(gone.requests[0].votes, { accept: [], decline: [] }, 'a member who left no longer counts in the open vote');
+    assert.equal(gone.requests[0].status, 'open');
+  } finally {
+    host.close();
+    sam.close();
+    sam2?.close();
     alex.close();
     jo.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));

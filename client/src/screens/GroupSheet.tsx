@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  alongRoute, avatarIndex, cleanName, FULL_RETRY_MS, initials, stopLabel, voteCounts, voteSummary,
+  alongRoute, avatarIndex, cleanName, FULL_RETRY_MS, initials, requesterName, stopLabel, voteCounts, voteSummary,
   type GroupMember, type StopRequest, type Vote,
 } from '../data/group';
 import { formatDistance, type LngLat } from '../data/geo';
@@ -112,7 +112,7 @@ export function GroupSheet({
                     <div className="vote-card__main">
                       <span className="vote-card__title">{stopLabel(r.type)}</span>
                       <span className="vote-card__sub">
-                        {isMine ? 'Your request' : `${r.byName} asks to stop here`}
+                        {isMine ? 'Your request' : `${requesterName(r, members)} asks to stop here`}
                         {along != null ? ` · ${formatDistance(along)} along` : ''}
                       </span>
                     </div>
@@ -216,7 +216,7 @@ export function GroupSheet({
                         {stopLabel(r.type)} · {r.status === 'accepted' ? 'Added to the route' : 'Declined'}
                       </span>
                       <span className="vote-history__sub">
-                        {r.byName} · {counts.decline} declined, {counts.accept} accepted
+                        {requesterName(r, members)} · {counts.decline} declined, {counts.accept} accepted
                       </span>
                     </span>
                   </li>

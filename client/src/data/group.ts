@@ -14,6 +14,16 @@ export function stopLabel(type: StopType): string {
   return STOP_TYPES.find((t) => t.type === type)?.label ?? 'Stop';
 }
 
+/** "Lookout stop", "Food stop", or just "stop" for the generic kind (never "Stop stop"). */
+export function stopPhrase(type: StopType): string {
+  return type === 'other' ? 'stop' : `${stopLabel(type)} stop`;
+}
+
+/** The requester's current name: a rename shows on cards, history and stops; byName is the fallback once they leave. */
+export function requesterName(request: StopRequest, members: GroupMember[]): string {
+  return members.find((m) => m.id === request.by)?.name ?? request.byName;
+}
+
 export type Role = 'host' | 'member';
 export type Vote = 'accept' | 'decline';
 

@@ -187,6 +187,29 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     drive sheet then listed both group stops (39.6 km and 68.8 km along) with 2 pins; the
     route stayed 113 km. No new unit test (the key handling lives in the React screen);
     103 tests pass; build cache `michi-shell-aa0a12f7b841`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`j`, 17 Dec 2026): a renamed member kept their old name in the
+    group vote UI, and a generic stop popup said "Your Stop stop". In the 2-person room
+    `p43a94czkqns` (Ballarat 113 km plan), the guest asked for a Stop; the host saw
+    "Guest asks to stop here". The guest renamed to Jo: the member list showed Jo, but the
+    open card still said "Guest asks to stop here", and after the host accepted, the
+    history row and the drive sheet group stop still said "Guest" ("asked by Guest").
+    The popup read "Your Stop stop is now on the route for everyone in the drive." Cause:
+    cards, history and group stops read `byName` saved at request time, and the popup
+    added " stop" to the label "Stop". Fixed: new helpers `requesterName` and
+    `stopPhrase` in `client/src/data/group.ts`; `GroupSheet`, `MapScreen` group stops and
+    `GroupAlert` use them. Also fixed in `relay/server.mjs`: a closed stream dropped the
+    member at once, so a rename or short network drop could remove the member and prune
+    their votes from open stop requests; a reconnect now keeps the member and the votes,
+    and a closed stream without a reconnect drops the member after 4 seconds (POST
+    /leave still drops at once). After the fix (both tabs on build
+    `michi-shell-bad83310cf52`, room `v3xl2v5t3d9q`): the open card showed "Jo asks to
+    stop here" after the rename; the accepted popup read "Your stop is now on the route
+    for everyone in the drive." and the declined popup read "More people declined your
+    stop than accepted it, so it was dropped from the drive."; history rows read "Jo ·
+    0 declined, 1 accepted" and "Jo · 1 declined, 0 accepted"; the drive sheet listed
+    "Stop | 47.0 km along · asked by Jo" with 1 pin and the route stayed 113 km. New unit
+    and relay tests added; 105 tests pass; build cache `michi-shell-bad83310cf52`;
+    contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

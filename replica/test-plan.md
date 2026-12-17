@@ -387,6 +387,44 @@ Checks: 103 Node tests pass, 0 fail (no new unit test: the key handling lives in
 React screen); `npm run build` passes with service worker cache
 `michi-shell-aa0a12f7b841`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `j`)
+
+Renamed member name, generic stop wording, and a rename/reconnect keeping its vote
+(390 x 844, built app, relay on port 3000).
+
+1. Before the fix (build `michi-shell-aa0a12f7b841`, 2-person room `p43a94czkqns`:
+   host Driver and guest on the Ballarat 113 km plan): the guest asked for a Stop
+   (type other) at 47.0 km along. The host saw "Stop | Guest asks to stop here · 47.0 km
+   along". The guest renamed to Jo in the group sheet; the member list showed Jo, but
+   the open card still said "Guest asks to stop here". The host accepted: the guest
+   popup read "Your Stop stop is now on the route for everyone in the drive." ("0
+   declined, 1 accepted."). History read "Stop · Added to the route | Guest · 0
+   declined, 1 accepted" and the drive sheet row read "Stop | 47.0 km along · asked by
+   Guest" with 1 pin and route 113 km.
+2. Rename with an open vote (4 people: host, guest, third tab, fourth listening on the
+   relay): the guest asked for a Lookout; the host accepted ("1 accepted · 0 declined ·
+   2 waiting", "You accepted. Waiting for the others.") and renamed. The host kept the
+   member place and the accept in that run. A closed stream without a reconnect now
+   waits 4 seconds before the member is dropped, so a rename or a short network drop
+   cannot prune the member's votes from open requests; POST /leave still drops at once.
+   Node relay test 'a renamed member keeps their place and vote; a closed stream drops
+   them after a short wait' checks both cases with a 150 ms wait.
+3. After the fix (both tabs on build `michi-shell-bad83310cf52`, 2-person room
+   `v3xl2v5t3d9q`): the guest asked for a Stop and renamed to Jo. The open card then read
+   "Stop | Jo asks to stop here · 84.0 km along". The host accepted; the guest popup
+   read "Stop added to the route" with "Your stop is now on the route for everyone in
+   the drive." and "0 declined, 1 accepted.", OK focused. The guest asked for another
+   Stop; the host declined; the popup read "Stop request declined" with "More people
+   declined your stop than accepted it, so it was dropped from the drive." and "1
+   declined, 0 accepted.". The host history rows read "Stop · Declined | Jo · 1
+   declined, 0 accepted", "Stop · Added to the route | Jo · 0 declined, 1 accepted"
+   and "Stop · Added to the route | Jo · 0 declined, 1 accepted"; the drive sheet row
+   read "Stop | 47.0 km along · asked by Jo" with 1 pin and route 113 km.
+
+Checks: 105 Node tests pass, 0 fail (new unit test for `stopPhrase` and `requesterName`,
+new relay rename/grace test); `npm run build` passes with service worker cache
+`michi-shell-bad83310cf52`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

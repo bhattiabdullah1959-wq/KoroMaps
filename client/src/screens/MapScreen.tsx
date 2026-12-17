@@ -20,7 +20,7 @@ import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
   STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
-  rememberedName, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
+  rememberedName, requesterName, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
 } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
 import {
@@ -700,14 +700,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
           id: r.id,
           type: r.type,
           label: stopLabel(r.type),
-          byName: r.byName,
+          byName: requesterName(r, group.members),
           alongM: snap?.alongM ?? 0,
           lng: snap?.point[0] ?? r.lng,
           lat: snap?.point[1] ?? r.lat,
         };
       })
       .sort((a, b) => a.alongM - b.alongM);
-  }, [group.requests, routeResult]);
+  }, [group.requests, group.members, routeResult]);
 
   /** Friends with a live position; you are not drawn twice. */
   const friendPins = useMemo(

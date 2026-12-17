@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { stopLabel, type StopRequest } from '../data/group';
+import { stopPhrase, type StopRequest } from '../data/group';
 import { AlertIcon, CheckIcon } from '../components/icons';
 
 type Props = {
@@ -26,7 +26,7 @@ export function GroupAlert({ kind, request, onClose }: Props) {
 
   const accept = request.votes.accept.length;
   const decline = request.votes.decline.length;
-  const label = stopLabel(request.type);
+  const phrase = stopPhrase(request.type);
 
   return (
     <div className="scrim scrim--alert" onClick={onClose}>
@@ -46,8 +46,8 @@ export function GroupAlert({ kind, request, onClose }: Props) {
         </h2>
         <p id="group-alert-body" className="t-body">
           {kind === 'accepted'
-            ? `Your ${label} stop is now on the route for everyone in the drive.`
-            : `More people declined your ${label} stop than accepted it, so it was dropped from the drive.`}
+            ? `Your ${phrase} is now on the route for everyone in the drive.`
+            : `More people declined your ${phrase} than accepted it, so it was dropped from the drive.`}
         </p>
         <p className="t-body">{decline} declined, {accept} accepted.</p>
         <div className="dialog__actions">

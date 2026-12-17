@@ -61,6 +61,12 @@ export function randomId(length = 10): string {
 export const makeRoomId = () => randomId(12);
 export const makeRequestId = () => `r${randomId(11)}`;
 
+/** Wait before opening a new event stream the browser gave up on: 2.5 s, 5 s, then 10 s. */
+export const RETRY_FIRST_MS = 2500;
+export function nextRetryMs(ms: number): number {
+  return Math.min(ms * 2, 10_000);
+}
+
 const CLIENT_KEY = 'michi-client-id';
 const NAME_KEY = 'michi-group-name';
 

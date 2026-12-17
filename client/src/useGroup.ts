@@ -1,8 +1,32 @@
 import { useCallback, useEffect, useState } from 'react';
-import { makeRequestId, type GroupState, type Role, type StopType, type Vote } from './data/group';
+import { makeRequestId, nextRetryMs, RETRY_FIRST_MS, type GroupState, type Role, type StopType, type Vote } from './data/group';
 import type { LngLat } from './data/geo';
 
 export type GroupStatus = 'off' | 'connecting' | 'live' | 'reconnecting';
+
+/**
+ * Tells the relay this tab has left the room. A proxy can keep an event stream
+ * open after a tab closes; without this call the person stays in the room as
+ * "Live" and counts as a vote that has not come in yet.
+ */
+function sendLeave(room: string, clientId: string): void {
+  const url = `/api/group/${encodeURIComponent(room)}/leave`;
+  const body = JSON.stringify({ client: clientId });
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      if (navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }))) return;
+    }
+  } catch {
+    // Fall through to fetch.
+  }
+  try {
+    void fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {
+      // The relay is already gone; nothing else to do.
+    });
+  } catch {
+    // Nothing else to do.
+  }
+}
 
 type Args = {
   room: string | null;
@@ -34,24 +58,65 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
     setState(null);
     setStatus('connecting');
     const query = new URLSearchParams({ client: clientId, name, role });
-    const source = new EventSource(`/api/group/${encodeURIComponent(room)}/events?${query.toString()}`);
-    const onState = (event: MessageEvent) => {
-      try {
-        const next = JSON.parse(String(event.data)) as GroupState;
-        if (next && next.room === room && Array.isArray(next.members) && Array.isArray(next.requests)) setState(next);
-      } catch {
-        // A malformed frame is ignored; the next state frame replaces it.
-      }
+    const url = `/api/group/${encodeURIComponent(room)}/events?${query.toString()}`;
+    let source: EventSource | null = null;
+    let retryTimer: number | null = null;
+    let stopped = false;
+    let retryMs = RETRY_FIRST_MS;
+
+    const open = () => {
+      if (stopped) return;
+      const es = new EventSource(url);
+      source = es;
+      const onState = (event: MessageEvent) => {
+        try {
+          const next = JSON.parse(String(event.data)) as GroupState;
+          if (next && next.room === room && Array.isArray(next.members) && Array.isArray(next.requests)) setState(next);
+        } catch {
+          // A malformed frame is ignored; the next state frame replaces it.
+        }
+      };
+      es.addEventListener('state', onState as EventListener);
+      es.onopen = () => {
+        retryMs = RETRY_FIRST_MS;
+        setStatus('live');
+      };
+      es.onerror = () => {
+        if (stopped) return;
+        setStatus('reconnecting');
+        // The browser retries a dropped stream by itself, but not when it gets an
+        // error page instead of an event stream (for example a proxy while the relay
+        // restarts): then readyState is CLOSED and a new stream is needed here.
+        if (es.readyState !== EventSource.CLOSED) return;
+        es.close();
+        retryTimer = window.setTimeout(() => {
+          retryTimer = null;
+          open();
+        }, retryMs);
+        retryMs = nextRetryMs(retryMs);
+      };
     };
-    source.addEventListener('state', onState as EventListener);
-    source.onopen = () => setStatus('live');
-    source.onerror = () => setStatus('reconnecting');
+    open();
     return () => {
-      source.removeEventListener('state', onState as EventListener);
-      source.close();
+      stopped = true;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      source?.close();
       setStatus('off');
     };
   }, [room, enabled, clientId, name, role]);
+
+  // ---- leave: tell the relay at once when this tab leaves the room ----
+  // A rename reconnects the stream with the new name but keeps the same membership,
+  // so name is not in the deps: only a new room, going offline or closing the plan leaves.
+  useEffect(() => {
+    if (!room || !enabled) return;
+    const leave = () => sendLeave(room, clientId);
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      leave();
+    };
+  }, [room, enabled, clientId]);
 
   // ---- live position: browser location when allowed, else the map's start point ----
   useEffect(() => {

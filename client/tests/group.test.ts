@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { evaluateRequest } from '../../relay/decide.mjs';
 import { createRelayServer } from '../../relay/server.mjs';
-import { STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, voteSummary } from '../src/data/group.ts';
+import { RETRY_FIRST_MS, STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, nextRetryMs, voteSummary } from '../src/data/group.ts';
 
 const votes = (accept: string[], decline: string[]) => ({ accept, decline });
 
@@ -50,6 +50,13 @@ test('the vote settles early once the missing votes cannot change the outcome', 
   assert.deepEqual(evaluateRequest({ requesterId: 'a', memberIds: four, votes: votes([], ['b', 'c']) }), {
     status: 'declined', accept: 0, decline: 2, waiting: 1,
   });
+});
+
+test('a stream the browser gave up on backs off from 2.5 s to 10 s', () => {
+  assert.equal(RETRY_FIRST_MS, 2500);
+  assert.equal(nextRetryMs(RETRY_FIRST_MS), 5000);
+  assert.equal(nextRetryMs(5000), 10_000);
+  assert.equal(nextRetryMs(10_000), 10_000);
 });
 
 test('ids, names and stop helpers behave', () => {
@@ -244,6 +251,39 @@ test('relay: with four people a stop is declined only when more people decline',
   }
 });
 
+test('relay: leave drops the member at once and settles a vote that the departure decides', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomleave001';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  const alex = await join(base, room, 'alex000003', 'Alex', 'member');
+  const jo = await join(base, room, 'jo00000004', 'Jo', 'member');
+  try {
+    await host.until((s) => s.members.length === 4);
+    await post(base, `/api/group/${room}/request`, { client: 'host000001', id: 'req0000006', type: 'food', lng: 144.9, lat: -37.7 });
+    await jo.until((s) => s.requests.length === 1);
+    await post(base, `/api/group/${room}/vote`, { client: 'sam0000002', requestId: 'req0000006', vote: 'accept' });
+    await post(base, `/api/group/${room}/vote`, { client: 'alex000003', requestId: 'req0000006', vote: 'decline' });
+    const open = await host.until((s) => s.requests[0].votes.decline.length === 1);
+    assert.equal(open.requests[0].status, 'open', 'one accept, one decline, one member not heard from');
+    // Jo leaves without voting: the 1-1 tie passes, and Jo is gone from the room at once.
+    const left = await post(base, `/api/group/${room}/leave`, { client: 'jo00000004' });
+    assert.equal(left.status, 200);
+    const settled = await host.until((s) => s.members.length === 3 && s.requests[0].status === 'accepted');
+    assert.deepEqual(settled.members.map((m) => m.id).sort(), ['alex000003', 'host000001', 'sam0000002']);
+    assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'jo00000004' })).status, 200, 'a second leave call is harmless');
+    assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'sam0000002' })).status, 200);
+    const fewer = await host.until((s) => s.members.length === 2);
+    assert.deepEqual(fewer.members.map((m) => m.id).sort(), ['alex000003', 'host000001']);
+  } finally {
+    host.close();
+    sam.close();
+    alex.close();
+    jo.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
 test('relay: strangers cannot vote, request without joining, or reach a bad room', async () => {
   const { server, base } = await startRelay();
   const room = 'roomguard123';
@@ -255,6 +295,10 @@ test('relay: strangers cannot vote, request without joining, or reach a bad room
     assert.equal((await post(base, `/api/group/${room}/request`, { client: 'host000001', id: 'req0000004', type: 'casino', lng: 144.9, lat: -37.7 })).status, 400);
     assert.equal((await post(base, '/api/group/BAD!/location', { client: 'host000001', lng: 144.9, lat: -37.7 })).status, 400);
     assert.equal((await fetch(`${base}/api/health`)).status, 200);
+    assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'stranger001' })).status, 200, 'leaving without being in the room changes nothing');
+    assert.equal((await post(base, '/api/group/nosuchroom1/leave', { client: 'host000001' })).status, 404);
+    const stillThere = await host.until((s) => s.members.length === 1);
+    assert.equal(stillThere.members[0].id, 'host000001', 'a stranger cannot remove the host');
   } finally {
     host.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));

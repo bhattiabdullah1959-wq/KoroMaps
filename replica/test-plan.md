@@ -218,6 +218,44 @@ Stop picker keyboard handling on the 378 km Ballarat plan with stops Geelong and
 Checks: 97 Node tests pass, 0 fail; `npm run build` passes with service worker cache
 `michi-shell-6311acf0f44d`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `a` again)
+
+Group drive edge cases on the 378 km Ballarat plan with stops Geelong and Bendigo
+(390 x 844, built app, tabs for host Driver and guests Ann, Bob and Cat).
+
+1. Four-person vote: Cat requests a Lookout (304 km along, moved 4.8 km to the road).
+   Host accepts: "1 accepted · 0 declined · 2 waiting". Ann declines: "1 accepted ·
+   1 declined · 1 waiting" and no alert on Cat. Bob accepts: the request settles as
+   accepted (2 accepted, 1 declined); Cat gets "Stop added to the route" with "1
+   declined, 2 accepted"; every Group sheet shows "Lookout · Added to the route".
+2. Closed tab (before the fix): Cat requests a Food stop; host accepts, Ann declines
+   ("1 accepted · 1 declined · 1 waiting"), Bob closes his tab without voting. Bob stays
+   "Live" on the other tabs for more than 40 s and the vote stays open (Cat gets no
+   alert); a second closed tab took about a minute to drop. Cause: on the hosted preview
+   the proxy keeps the event stream open after a tab closes; direct connections to the
+   relay drop at once.
+3. Closed tab (after the fix): in a fresh four-person room the same vote is set up;
+   closing Ann's tab drops her from the host's member list in 592 ms and Cat gets "Stop
+   added to the route" ("1 declined, 1 accepted") in 576 ms. History: "1 declined,
+   1 accepted".
+4. Relay restart (before the fix): after the relay is stopped and started again, hidden
+   tabs stay on "Can't reach the group relay … Retrying…" with Request a stop disabled
+   for good; `/api/health` shows only the visible host's room. The browser does not retry
+   an EventSource that got an error page, and the hook had no retry of its own.
+5. Relay restart (after the fix): stopping the relay shows the warning on the hidden
+   Group sheet and moves the visible tab (Cat) to the Offline note, closing its Group
+   sheet by design. After the relay starts again, the host chip is back at once, the
+   visible tab leaves the offline state with the chip "Group drive, 3 in the drive" and
+   the hidden Group sheet is Live again with 3 members and Request a stop enabled (within
+   1.4 s of polling). Old requests are gone (rooms live in memory, as designed).
+6. Host closes the plan with a live group: host sees the search screen, no group chip, no
+   sheet and an empty hash; Ann sees Driver gone from the member list in 482 ms (members
+   Ann and Cat, no Host badge). A new Ballarat drive and Invite makes a new room
+   (`4gmumyu6gtzy`, not the old `0mcwde6effao`) with "Group drive, 1 in the drive".
+
+Checks: 99 Node tests pass, 0 fail; `npm run build` passes with service worker cache
+`michi-shell-e184a6451b07`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

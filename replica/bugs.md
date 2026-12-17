@@ -152,11 +152,37 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   "No stop requests yet.", 0 open cards) and kept the stops. No console errors. Focus falls
   to the page body after cancelling.
 
+## 12. A closed tab stayed in the group drive, and a lost relay stream never reconnected
+
+- **Symptom (found in the `a` pass):** In a four-person group drive, one guest declined
+  and another had not voted; the last voter closed their tab. The relay still showed that
+  person as "Live" and counted them as waiting for more than 40 s (on the hosted preview
+  a proxy kept the event stream open), so the vote did not settle; another closed tab was
+  dropped about a minute later. Separately, after a relay restart the visible tab
+  recovered through the 20-second online probe, but hidden tabs stayed on "Can't reach
+  the group relay … Retrying…" for good: a browser does not retry an EventSource that got
+  an error page, and the hook had no retry of its own.
+- **Fix:** The relay has `POST /api/group/:room/leave { client }`, which drops the member
+  at once (ends their stream, settles votes the departure decides, tells the rest). It is
+  harmless when called twice or by someone not in the room. `useGroup` sends that leave
+  with `navigator.sendBeacon` on `pagehide` and when the tab leaves the room (plan closed,
+  offline), but not on a rename. `useGroup` also opens a new stream when the browser gave
+  up on one (readyState CLOSED), backing off 2.5 s, 5 s, then 10 s.
+- **Checked:** Browser at 390 x 844, final build `michi-shell-e184a6451b07`, 378 km
+  Ballarat plan with stops Geelong and Bendigo. Before the fixes, closing Bob's tab left
+  him a member for 40+ s and the vote open. After: closing Ann's tab dropped her in
+  592 ms and Cat's alert appeared in 576 ms ("1 declined, 1 accepted"). Stopping the relay
+  showed the warning on the hidden Group sheet; after the relay started again the hidden
+  tab was Live within 1.4 s with 3 members and Request a stop enabled (the visible tab
+  recovered through the online probe). Host closing the plan removed Driver from the
+  members in 482 ms; a new Invite link made a new room. Old requests do not survive a
+  relay restart (in memory, as designed).
+
 ## Verification summary
 
-- `cd client && npm test`: **97 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **99 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-6311acf0f44d` after the stop picker keyboard fix.
+  `michi-shell-e184a6451b07` after the group leave and stream retry fixes.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

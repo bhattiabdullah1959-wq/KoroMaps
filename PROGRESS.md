@@ -108,6 +108,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     enabled; Escape from the page body closed the picker and sent nothing (Group sheet still
     "No stop requests yet."). Group sheet Escape still closes the sheet. No console errors.
     Tests: 97 pass; build cache `michi-shell-6311acf0f44d`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`a` again, 17 Dec 2026): group drive edge cases. A four-person
+    vote stays open at 1 accepted / 1 declined / 1 waiting and settles 2–1 when the last
+    guest accepts. Found two group-drive bugs: a closed tab stayed in the room as "Live"
+    and counted as waiting for 40+ seconds (a proxy kept the event stream open), so a
+    vote did not settle; and after a relay restart hidden tabs stayed on "Can't reach
+    the group relay … Retrying…" for good because the browser does not retry an
+    EventSource that got an error page. Fixed with `POST /api/group/:room/leave` (sent
+    on `pagehide` and when leaving the room) and a client stream retry (2.5 s, 5 s,
+    10 s). After the fixes, closing a tab dropped the member in 592 ms and settled the
+    vote; after a relay restart the hidden tab was Live again within 1.4 s with members
+    restored (requests live in memory and do not survive a restart). Closing the host's
+    plan removed the host from members in 482 ms and a new Invite link made a new room.
+    Tests: 99 pass; build cache `michi-shell-e184a6451b07`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

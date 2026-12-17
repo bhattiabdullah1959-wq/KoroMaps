@@ -9,6 +9,7 @@
  *   POST /api/group/:room/location  { client, lng, lat }
  *   POST /api/group/:room/request   { client, id, type, lng, lat }
  *   POST /api/group/:room/vote      { client, requestId, vote: 'accept' | 'decline' }
+ *   POST /api/group/:room/leave     { client }   the tab left (closed plan, offline, tab closed)
  *   GET  /api/push/key
  *   POST /api/push/subscribe        { endpoint, keys: { p256dh, auth } }
  *   POST /api/push/unsubscribe      { endpoint }
@@ -178,6 +179,29 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     return changed;
   }
 
+  /**
+   * Removes a member, settles any vote the change decides, and tells the rest.
+   * With closedRes, only that stream's member is removed (a newer stream may have
+   * replaced it); without it the member is leaving on purpose, so their stream ends too.
+   */
+  function dropMember(room, client, closedRes = null) {
+    const member = room.members.get(client);
+    if (!member || (closedRes && member.res !== closedRes)) return false;
+    room.members.delete(client);
+    if (!closedRes && member.res) {
+      try {
+        member.res.end();
+      } catch {
+        // The stream is already closed.
+      }
+    }
+    room.lastActive = Date.now();
+    settleRoom(room);
+    if (room.members.size === 0 && room.requests.size === 0) rooms.delete(room.id);
+    else broadcast(room);
+    return true;
+  }
+
   function readJson(req) {
     return new Promise((resolve) => {
       let size = 0;
@@ -249,13 +273,9 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
 
     req.on('close', () => {
       clearInterval(beat);
-      const current = rooms.get(roomId)?.members.get(client);
-      if (!current || current.res !== res) return; // replaced by a newer connection, or room cleaned up
-      room.members.delete(client);
-      room.lastActive = Date.now();
-      settleRoom(room);
-      if (room.members.size === 0 && room.requests.size === 0) rooms.delete(roomId);
-      else broadcast(room);
+      const currentRoom = rooms.get(roomId);
+      // Nothing to do when the stream was replaced by a newer connection or the room is already gone.
+      if (currentRoom) dropMember(currentRoom, client, res);
     });
   }
 
@@ -337,6 +357,12 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     const room = rooms.get(roomId);
     if (!room) return sendJson(res, 404, { error: 'no such group drive' });
     const client = typeof body.client === 'string' ? body.client : '';
+    if (action === 'leave') {
+      // The tab left on purpose. Some proxies keep the event stream open after a tab
+      // closes, so do not wait for the socket to drop: remove the member now.
+      dropMember(room, client);
+      return sendJson(res, 200, { ok: true });
+    }
     const member = room.members.get(client);
     if (!member) return sendJson(res, 403, { error: 'join the group drive first' });
 

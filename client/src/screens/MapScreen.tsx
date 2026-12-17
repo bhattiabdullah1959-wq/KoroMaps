@@ -119,6 +119,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [groupAlerts, setGroupAlerts] = useState<{ kind: 'accepted' | 'declined'; request: StopRequest }[]>([]);
   const seenResultsRef = useRef<Set<string>>(new Set());
   const seededRoomRef = useRef<string | null>(null);
+  /** True while a group result popup is on screen; Escape closes that popup first. */
+  const groupAlertOpenRef = useRef(false);
+  groupAlertOpenRef.current = groupAlerts.length > 0;
 
   // Offline means: the saved copy only. Drives, garage and fuel stops work; group
   // drives need the internet.
@@ -864,6 +867,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const frame = requestAnimationFrame(() => pickCancelRef.current?.focus());
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      // A result popup can sit over the picker; Escape closes the popup only, so the chosen point stays.
+      if (groupAlertOpenRef.current) return;
       e.preventDefault();
       cancelPick();
     };

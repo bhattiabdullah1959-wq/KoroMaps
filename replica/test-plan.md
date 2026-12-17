@@ -354,6 +354,39 @@ Checks: 103 Node tests pass, 0 fail (new unit test for two results settling toge
 `npm run build` passes with service worker cache `michi-shell-39b39f706887`; contrast
 gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `r`)
+
+Escape on a group result popup that sits over the stop picker (390 x 844, built app, relay
+on port 3000; 2-person room `96ywvz83u6dm`: host Driver and one guest on the Ballarat
+113 km plan).
+
+1. Before the fix (build `michi-shell-39b39f706887`): the guest asked for a Lookout stop
+   (39.6 km along, moved 24.6 km to the road). The guest then opened "Request a stop"
+   again and placed a point (Lookout, 84.0 km along, moved 23.3 km to the road). The host
+   accepted the first request. The guest saw "Stop added to the route" with OK focused
+   over the picker. One Escape closed the popup and also cancelled the picker: the
+   pickbar and the pickfoot were gone and the placed point was lost.
+2. After the fix (build `michi-shell-aa0a12f7b841`): the guest asked for a Lookout stop
+   (39.6 km along), opened the picker again and placed a point (84.0 km along, moved
+   23.3 km to the road). The host accepted; the popup appeared over the picker with OK
+   focused and the pickbar and pickfoot still shown. One Escape closed the popup only:
+   the pickbar stayed, the hint stayed "Tap somewhere else to move it." and the pickfoot
+   stayed "Lookout / 84.0 km along the route · moved 23.3 km to the road". Focus fell to
+   the page body (accepted after closing a popup).
+3. A map click with the picker still open moved the point (Lookout, 62.3 km along, moved
+   10.0 km to the road). A second Escape cancelled the picker and returned to the Drive
+   plan sheet.
+4. OK path: with a new stop requested (68.8 km along) and the picker open with a point
+   (84.0 km along), the host accepted. The guest saw the popup with OK focused; Enter on
+   OK closed the popup and kept the picker, its hint and its point (84.0 km along, moved
+   18.8 km to the road). Escape then cancelled the picker; the drive sheet "Stops from
+   the group" listed Lookout 39.6 km and Lookout 68.8 km along with 2 group stop pins and
+   the route stayed 113 km.
+
+Checks: 103 Node tests pass, 0 fail (no new unit test: the key handling lives in the
+React screen); `npm run build` passes with service worker cache
+`michi-shell-aa0a12f7b841`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

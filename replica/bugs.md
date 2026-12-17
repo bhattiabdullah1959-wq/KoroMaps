@@ -277,11 +277,35 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   requests showed only the first popup and lost the Food result. Node: new unit test for
   two results settling together (103 tests pass, 0 fail).
 
+## 17. Escape on a result popup over the stop picker also cancelled the picker
+
+- **Symptom (found in the `r` pass):** In a 2-person drive (Driver host, guest) on the
+  Ballarat 113 km plan, the guest asked for a Lookout stop, then opened "Request a stop"
+  again and placed a point 84.0 km along the route. While the picker was open, the host
+  accepted the first request. The alert "Stop added to the route" appeared over the
+  picker. One Escape closed the alert and also cancelled the picker: the pickbar and the
+  pickfoot disappeared and the placed point was lost.
+- **Cause:** The picker listens for Escape on `document` (`MapScreen`), and `GroupAlert`
+  listens for Escape on `window`. Both handlers ran for the same key press.
+- **Fix:** `MapScreen` keeps `groupAlertOpenRef` (true while a result popup is on
+  screen). The picker's Escape handler returns without cancelling while that ref is true,
+  so Escape closes only the popup; the next Escape cancels the picker.
+- **Checked:** Browser at 390 x 844, room `96ywvz83u6dm`. After the fix (build
+  `michi-shell-aa0a12f7b841`): with the popup over the picker (point 84.0 km along, moved
+  23.3 km to the road), the first Escape closed the popup and the picker stayed with its
+  point, hint and Send request button; focus fell to the page body. A map click moved
+  the point (62.3 km along, moved 10.0 km); the second Escape cancelled the picker and
+  returned to the Drive plan. With a new stop requested and the picker open (point
+  84.0 km along, moved 18.8 km to the road), Enter on the focused OK button closed the
+  popup and kept the picker and its point. The drive sheet listed 2 group stops (39.6 km
+  and 68.8 km along) with 2 pins and the route stayed 113 km. Before the fix (build
+  `michi-shell-39b39f706887`) the same flow lost the picker on the first Escape.
+
 ## Verification summary
 
 - `cd client && npm test`: **103 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-39b39f706887`.
+  `michi-shell-aa0a12f7b841`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

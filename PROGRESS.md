@@ -171,6 +171,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     showed 4 rows; the drive sheet listed 3 group stops (Lookout 47.0 km, Stop 84.0 km,
     Food 85.1 km) and 3 pins; the route stayed 113 km. New unit test added; 103 tests
     pass; build cache `michi-shell-39b39f706887`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`r`, 17 Dec 2026): Escape on a group result popup that sat over the
+    stop picker also cancelled the picker. In a 2-person drive (Driver host, guest on the
+    Ballarat 113 km plan, room `96ywvz83u6dm`) the guest asked for a Lookout stop, opened
+    the picker again and placed a point 84.0 km along the route; the host accepted the
+    first stop. The alert showed over the picker; one Escape closed the alert and the
+    picker, and the placed point was lost. Cause: the picker's document keydown listener
+    and `GroupAlert`'s window keydown listener both ran for the same key. Fixed:
+    `MapScreen` now skips cancelling the picker while a result popup is on screen
+    (`groupAlertOpenRef`), so Escape closes only the popup. After the fix (both tabs on
+    build `michi-shell-aa0a12f7b841`): Escape closed the alert and the picker stayed with
+    its point (84.0 km along, moved 23.3 km to the road); clicking the map moved the point
+    (62.3 km along, moved 10.0 km); a second Escape cancelled the picker. With an alert
+    over the picker, Enter on OK closed the alert and kept the picker and its point. The
+    drive sheet then listed both group stops (39.6 km and 68.8 km along) with 2 pins; the
+    route stayed 113 km. No new unit test (the key handling lives in the React screen);
+    103 tests pass; build cache `michi-shell-aa0a12f7b841`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

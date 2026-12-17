@@ -197,9 +197,15 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
       }
     }
     // A member who left is no longer part of the vote: take their vote back out of
-    // every open request so the people still in the drive decide it.
-    for (const r of room.requests.values()) {
+    // every open request so the people still in the drive decide it. An open request
+    // goes with the member who asked for it: the rest do not add a stop for someone
+    // who is no longer in the drive. Settled requests stay in the history.
+    for (const [id, r] of room.requests) {
       if (r.status !== 'open') continue;
+      if (r.by === client) {
+        room.requests.delete(id);
+        continue;
+      }
       r.votes.accept = r.votes.accept.filter((c) => c !== client);
       r.votes.decline = r.votes.decline.filter((c) => c !== client);
     }

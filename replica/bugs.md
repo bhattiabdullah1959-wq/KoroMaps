@@ -499,9 +499,36 @@ reason.
   focused "Pick a date", set the date field to 18/12/2026 and replanned ("Leaves at
   21:44 on Fri 18 Dec 2026..."). No new Node test (needs a DOM); 107 tests pass, 0 fail.
 
+## 25. A member who left still had their open stop request decided
+
+- **Symptom (found in the `z` pass):** In a 3-person drive (Driver host, Ann, Bob) on
+  the Ballarat 113 km plan, Ann asked for a Lookout stop (69.2 km along, moved 13.6 km
+  to the road) and the host declined ("0 accepted · 1 declined · 1 waiting"). Ann then
+  closed her plan and left the drive; the member list became Driver and Bob, yet the
+  open card still said "Ann asks to stop here" and kept counting Ann's request. The host
+  changed to Accept: the request settled as accepted, history read "Lookout · Added to
+  the route | Ann · 0 declined, 1 accepted", and the drive sheet listed "Lookout |
+  69.2 km along · asked by Ann" though Ann was no longer in the drive.
+- **Cause:** `relay/server.mjs` `dropMember` pruned the leaving member's votes from
+  open requests but kept an open request made by the leaving member, so the remaining
+  members could still settle it.
+- **Fix:** `dropMember` now removes open requests whose requester is the member who
+  left. Settled requests stay in the history (byName fallback), and other open requests
+  keep their votes minus the leaver's.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-3813e751fc59`):
+  after Ann left, the card stayed and the host's Accept added the stop asked by Ann.
+  After the relay restart with the fix: after Ann left there were 0 open cards and 0
+  decided rows, members Driver and Bob; Bob then asked for a Food stop (69.0 km along,
+  moved 11.2 km to the road), the host accepted, history read "Food · Added to the
+  route | Bob · 0 declined, 1 accepted", Bob saw the popup "Stop added to the route" /
+  "Your Food stop is now on the route for everyone in the drive." / "0 declined, 1
+  accepted." with OK focused, and the drive sheet listed "Food | 69.0 km along · asked
+  by Bob". Node: new relay test 'an open request goes when the member who asked leaves
+  the drive' (108 tests pass, 0 fail).
+
 ## Verification summary
 
-- `cd client && npm test`: **107 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
   `michi-shell-3813e751fc59`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.

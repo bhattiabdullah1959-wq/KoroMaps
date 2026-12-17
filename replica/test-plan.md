@@ -5,7 +5,7 @@ transit stops, and the "Add stop" UI.
 
 ## Automated tests (Node)
 
-Run: `cd client && npm test` — **97 tests pass, 0 fail**.
+Run: `cd client && npm test` — **108 tests pass, 0 fail**.
 
 New or extended coverage:
 
@@ -574,6 +574,34 @@ Invite links for other travel modes and the public transport departure calendar
 Checks: 107 Node tests pass, 0 fail (no new Node test: the calendar hook needs a DOM);
 `npm run build` passes with service worker cache `michi-shell-3813e751fc59`; contrast
 gate 46 pairs, 0 failing AA.
+
+## Extra test pass (17 Dec 2026, user command `z`)
+
+The member who asked for a stop leaves the group drive while the request is open
+(390 x 844, built app, relay on port 3000, Ballarat 113 km plan).
+
+1. Before the fix (build `michi-shell-3813e751fc59`, 3-person room: Driver host, Ann,
+   Bob): Ann asked for a Lookout stop (69.2 km along the route, moved 13.6 km to the
+   road). Host declined: "Lookout | Ann asks to stop here · 69.2 km along | 0 accepted ·
+   1 declined · 1 waiting | You declined. Waiting for the others. | Change". Ann closed
+   her plan and left the drive; the host member list became Driver and Bob, but the
+   open card still read "Ann asks to stop here" with "0 accepted · 1 declined · 1
+   waiting". The host clicked Change then Accept: the request settled as accepted,
+   history read "Lookout · Added to the route | Ann · 0 declined, 1 accepted", and the
+   drive sheet listed "Lookout | 69.2 km along · asked by Ann".
+2. After the fix: the same steps left 0 open vote cards and 0 decided rows on the
+   host's Group sheet, with members Driver and Bob and no stop added.
+3. Bob (still in the drive) asked for a Food stop (69.0 km along, moved 11.2 km to the
+   road); the host card read "Food | Bob asks to stop here · 69.0 km along | 0 accepted ·
+   0 declined · 1 waiting". The host accepted: history read "Food · Added to the route |
+   Bob · 0 declined, 1 accepted"; Bob got "Stop added to the route" / "Your Food stop
+   is now on the route for everyone in the drive." / "0 declined, 1 accepted." with OK
+   focused, and OK closed the popup. The host's drive sheet listed "Food | 69.0 km along
+   · asked by Bob". No page errors.
+
+Checks: 108 Node tests pass, 0 fail (new relay test 'an open request goes when the
+member who asked leaves the drive'); `npm run build` passes with service worker cache
+`michi-shell-3813e751fc59` (no client code changed); contrast gate 46 pairs, 0 failing AA.
 
 ## Not checked
 

@@ -375,6 +375,45 @@ test('relay: a member who leaves no longer decides an open vote', async () => {
   }
 });
 
+test('relay: an open request goes when the member who asked leaves the drive', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomreqleave';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  const alex = await join(base, room, 'alex000003', 'Alex', 'member');
+  const jo = await join(base, room, 'jo00000004', 'Jo', 'member');
+  try {
+    await host.until((s) => s.members.length === 4);
+    // Jo asks; Sam accepts and two people have not voted, so the request stays open.
+    await post(base, `/api/group/${room}/request`, { client: 'jo00000004', id: 'req0000011', type: 'food', lng: 144.9, lat: -37.7 });
+    await host.until((s) => s.requests.length === 1);
+    await post(base, `/api/group/${room}/vote`, { client: 'sam0000002', requestId: 'req0000011', vote: 'accept' });
+    const open = await host.until((s) => s.requests[0].votes.accept.length === 1);
+    assert.equal(open.requests[0].status, 'open');
+    // Jo leaves: Jo's open request is removed with them, and the others stay in the drive.
+    assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'jo00000004' })).status, 200);
+    const gone = await host.until((s) => s.members.length === 3);
+    assert.deepEqual(gone.requests, [], 'the open request by the member who left is removed');
+    assert.equal((await post(base, `/api/group/${room}/vote`, { client: 'alex000003', requestId: 'req0000011', vote: 'accept' })).status, 404, 'a removed request takes no more votes');
+    // A request by someone who stays keeps its votes and can still settle; when that
+    // person leaves later, the open request goes too.
+    await post(base, `/api/group/${room}/request`, { client: 'sam0000002', id: 'req0000012', type: 'lookout', lng: 144.9, lat: -37.7 });
+    await host.until((s) => s.requests.length === 1);
+    await post(base, `/api/group/${room}/vote`, { client: 'alex000003', requestId: 'req0000012', vote: 'decline' });
+    const stillOpen = await host.until((s) => s.requests[0].votes.decline.length === 1);
+    assert.equal(stillOpen.requests[0].status, 'open');
+    assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'sam0000002' })).status, 200);
+    const goneToo = await host.until((s) => s.members.length === 2);
+    assert.deepEqual(goneToo.requests, [], 'a later request by a member who leaves is removed too');
+  } finally {
+    host.close();
+    sam.close();
+    alex.close();
+    jo.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
 test('relay: a renamed member keeps their place and vote; a closed stream drops them at once', async () => {
   const { server, base } = await startRelay();
   const room = 'roomrename01';

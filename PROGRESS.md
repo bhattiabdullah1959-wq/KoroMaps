@@ -276,6 +276,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     Tab/Shift+Tab inside the days, Next month stays in the dialog, Escape and picking
     18 Dec return to "Pick a date" (date 18/12/2026, replanned for Fri 18 Dec). No new
     Node test; 107 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`z`, 17 Dec 2026): the member who asked for a stop leaves the
+    group drive while the request is open. On the old relay (build
+    `michi-shell-3813e751fc59`), in a 3-person room on the Ballarat 113 km plan (Driver
+    host, Ann, Bob), Ann asked for a Lookout (69.2 km along, moved 13.6 km to the road)
+    and the host declined ("0 accepted · 1 declined · 1 waiting"). Ann then closed her
+    plan and left the room (members became Driver and Bob), but the open card still
+    said "Ann asks to stop here" and the host could change to Accept: the request
+    settled as accepted with history "Ann · 0 declined, 1 accepted" and the drive sheet
+    showed "Lookout · 69.2 km along · asked by Ann". Fixed in `relay/server.mjs`
+    `dropMember`: an open request goes with the member who asked for it; settled
+    requests stay in the history and other open requests keep their votes minus the
+    leaver's. Browser after: Ann left, 0 open cards, 0 decided rows, members Driver and
+    Bob; Bob then asked for a Food stop (69.0 km along), the host accepted, history
+    "Bob · 0 declined, 1 accepted", Bob's popup "Stop added to the route", and the
+    drive sheet listed "Food · 69.0 km along · asked by Bob". New relay test; 108 tests
+    pass; build cache `michi-shell-3813e751fc59`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

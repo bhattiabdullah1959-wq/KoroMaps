@@ -111,6 +111,43 @@ Browser checks at 390 x 844:
    warning. Remove stop 1: one Geelong stop stays at 160 km, about 1 h 52 min, marker 1.
    No page errors in this pass.
 
+## Extra test pass (17 Dec 2026, user command `a`)
+
+Browser checks at 390 x 844:
+
+1. Live group drive with ordered stops: host picks Ballarat, adds Geelong and Bendigo (378 km),
+   opens Invite. The link is 293 characters and carries version 4, the room code and both
+   stops. A second tab opens the link: invited note, stops 1 Geelong and 2 Bendigo, 2 waypoint
+   markers, "Group drive, 2 in the drive", and one friend pin on each map.
+2. Guest opens the group sheet: no warning, both members live, "Request a stop" enabled.
+   Request a stop: type Food, tap the map near the route, picker shows "Food 315 km along the
+   route · moved 540 m to the road"; Send request shows "Your request · 315 km along ·
+   0 accepted · 0 declined · 1 waiting".
+3. Host opens the group sheet: card "Food · Driver asks to stop here · 315 km along" with
+   Decline and Accept. Accept: the card moves to Decided ("Food · Added to the route,
+   0 declined, 1 accepted"), the drive sheet lists "Food · 315 km along · asked by Driver"
+   and one group stop pin shows. Guest gets the popup "Stop added to the route" and the same
+   Decided row. No page errors.
+4. Keyboard only on a fresh page: Tab from the search input reaches Account, Cancel and the
+   result buttons; Enter on Ballarat opens the 113 km plan and focus falls to the page body.
+   Tab reaches Add stop; Enter moves focus to the search input ("Add a stop"); typing Geelong
+   and Tab reaches the first result; Enter adds stop 1 Geelong (160 km). Tab reaches "Remove
+   stop Geelong"; Enter returns to Ballarat alone (113 km, 0 stops).
+5. Stop search with a space: Add stop, type "St Kilda": 5 results (St Kilda, St Kilda Road,
+   St Kilda West, St Kilda East, cycleway); Enter on the first adds stop 1 St Kilda and plans
+   123 km.
+6. Offline invite: close the second tab, set the browser offline, open a cold invite link that
+   has a room and stops Geelong and Bendigo. The saved app opens with the invited note, both
+   stops, 2 markers, the Offline note, no group chip and a disabled Invite button. Add stop
+   Carlton still works: 3 stops, 527 km. No page errors.
+7. Back online: after about 12 s the Offline note clears; closing Invite shows "Group drive,
+   1 in the drive", the 3 stops and 527 km. The invite link carries version 4, the same room
+   code and stops Geelong, Bendigo and Carlton (353 characters).
+
+Observed, not changed: after a stop is picked or removed with the keyboard, focus falls to the
+page body. A guest in a second tab of the same browser profile shares the saved name "Driver"
+from local storage; the member list shows You and Host badges to tell the two apart.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

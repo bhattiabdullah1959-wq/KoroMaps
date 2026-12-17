@@ -51,6 +51,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     on Public transport shows the stop-specific error naming Port Campbell, keeps the stop and
     marker, and Car restores 401 km / 4 h 30 min. Duplicate Geelong stops give 160 km /
     1 h 52 min with markers 1 and 2; removing either keeps one stop at 160 km. No code change.
+  - Follow-up test pass (`a`, 17 Dec 2026): live group drive with ordered stops works. Host
+    Ballarat with stops Geelong and Bendigo creates a v4 link (293 characters, room code); a
+    second tab that opens it shows the invited note, both stops, 2 markers, "Group drive, 2 in
+    the drive" and the friend pin on both maps. Guest requests a Food stop near the route
+    (315 km along, moved 540 m to the road); host votes Accept; the stop is added for both,
+    with the group stop pin, "Stops from the group" row and the guest's "Stop added to the
+    route" alert. Keyboard only: Tab from search reaches Account, Cancel and results; Enter
+    picks Ballarat, then Add stop, type Geelong, Enter on the result adds stop 1 (160 km) and
+    Enter on Remove stop Geelong returns to 113 km. Stop search with a space ("St Kilda") adds
+    stop 1 St Kilda and plans 123 km. An offline reload of an invite link with a room and two
+    stops opens the saved app with the invited note, both stops, the Offline note, no group
+    chip and a disabled Invite button; adding Carlton still plans 527 km. After the network
+    returns, the app shows online again within 12 s, the group chip returns and the invite
+    link carries all three stops with the same room code. Observed, not changed: after a stop
+    is picked or removed with the keyboard, focus falls to the page body; a guest in a second
+    tab of the same browser profile shares the saved name "Driver" (the member list shows You
+    and Host badges). No code change in this pass.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

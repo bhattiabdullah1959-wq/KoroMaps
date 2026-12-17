@@ -37,6 +37,13 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     link is 1414 characters, version 4 with 20 stops; removing stop 1 re-enables Add stop
     (19 stops, 77.5 km); closing and reopening Ballarat resets stops to 0. Escape did not close
     the Invite sheet; its Close invite button works. No code change in this pass.
+  - Follow-up test pass (`m`, 17 Dec 2026): searching again while a plan is open works and
+    replaces Ballarat (113 km) with Geelong (73.4 km, about 50 min, stops reset to 0); Cancel
+    while adding a stop keeps the plan and resets search; Carlton via Fitzroy and Collingwood
+    gives Walk 6.0 km / 1 h 12 min and Road bike 6.1 km / 17 min with both stops kept. After a
+    clean worker reinstall (24 cached files including `/index.html`), an offline reload opens
+    the saved app with the Offline notice, and Ballarat with stop Geelong plans 160 km /
+    1 h 52 min with marker 1 and no warning. No code change in this pass.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

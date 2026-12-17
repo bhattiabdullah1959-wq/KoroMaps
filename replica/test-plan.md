@@ -68,6 +68,28 @@ Observed, not changed: Escape did not close the Invite sheet. The Close invite b
 The other sheets also have no Escape handler. This is a small keyboard-accessibility gap, not a
 blocked flow. No code change was made in this pass.
 
+## Extra test pass (17 Dec 2026, user command `m`)
+
+Browser checks at 390 x 844:
+
+1. Ballarat plan open (113 km); click the search bar and type Geelong. Results show above the
+   open sheet; choose Geelong. Heading becomes Geelong, 73.4 km / about 50 min, stops 0,
+   waypoint markers 0.
+2. Tap Add stop, type Bendigo, then tap Cancel. The search bar returns to "Search for a
+   destination" / "Where to?", stops stay 0 and the 73.4 km plan stays open.
+3. Carlton with stops Fitzroy and Collingwood: Walk 6.0 km / about 1 h 12 min; Road bike
+   6.1 km / about 17 min. Both keep stops 1 Fitzroy and 2 Collingwood and show no warning.
+4. Offline test setup: close the extra app tabs, unregister the worker and delete caches, then
+   load the app online until the worker is active with 24 cached files and `/index.html` saved.
+   The first offline try failed because an earlier manual cache clear left only 13 runtime files
+   and no saved page; that was a test artifact, not an app fault.
+5. With the browser offline, reload: the saved app opens, the Offline notice shows, Ballarat
+   is found, and adding Geelong gives 160 km / 1 h 52 min, stop 1 Geelong, marker 1, no warning.
+   Network is restored after the test.
+
+Observed: Playwright offline mode left `navigator.onLine` true; the app showed its Offline
+notice through its own probe. No code change was made in this pass.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

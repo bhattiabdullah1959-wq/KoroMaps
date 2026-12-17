@@ -317,9 +317,10 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
 - **Fix:** New `requesterName` in `client/src/data/group.ts` returns the current member
   name and falls back to `byName` when the member has left; `GroupSheet` and `MapScreen`
   group stops use it. In `relay/server.mjs`, `joinEvents` points the member at the new
-  stream before ending the old one; a closed stream now waits `STREAM_GRACE_MS` (4 s,
-  option `streamGraceMs` for tests) before `dropMember`, and a reconnect cancels the wait.
-  `POST /leave` still drops the member at once.
+  stream before ending the old one, so the old stream's close cannot drop the member
+  that just reconnected. A closed stream and `POST /leave` still drop the member at
+  once. (A fresh-eyes review cut the 4-second stream-grace timer that an earlier version
+  of this fix added: the reorder alone keeps the member and the vote.)
 - **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-aa0a12f7b841`) the
   open card, history and drive sheet group stop kept "Guest" after the rename to Jo. After
   the fix (build `michi-shell-bad83310cf52`, room `v3xl2v5t3d9q`): the open card read "Jo
@@ -327,7 +328,7 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   asked by Jo" with 1 pin and route 113 km; history rows read "Jo · 0 declined, 1
   accepted" and "Jo · 1 declined, 0 accepted". Node: new unit test for `requesterName`
   and new relay test 'a renamed member keeps their place and vote; a closed stream drops
-  them after a short wait' (105 tests pass, 0 fail).
+  them at once' (105 tests pass, 0 fail).
 
 ## 19. The generic stop popup said "Your Stop stop"
 

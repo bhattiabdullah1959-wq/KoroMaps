@@ -197,11 +197,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     cards, history and group stops read `byName` saved at request time, and the popup
     added " stop" to the label "Stop". Fixed: new helpers `requesterName` and
     `stopPhrase` in `client/src/data/group.ts`; `GroupSheet`, `MapScreen` group stops and
-    `GroupAlert` use them. Also fixed in `relay/server.mjs`: a closed stream dropped the
-    member at once, so a rename or short network drop could remove the member and prune
-    their votes from open stop requests; a reconnect now keeps the member and the votes,
-    and a closed stream without a reconnect drops the member after 4 seconds (POST
-    /leave still drops at once). After the fix (both tabs on build
+    `GroupAlert` use them. Also in `relay/server.mjs`, `joinEvents` now points the member
+    at the new stream before closing the old one, so the old stream's close cannot drop
+    a renamed or reconnected member and prune their votes from open stop requests; a
+    closed stream and `POST /leave` still drop the member at once. After the fix (both tabs on build
     `michi-shell-bad83310cf52`, room `v3xl2v5t3d9q`): the open card showed "Jo asks to
     stop here" after the rename; the accepted popup read "Your stop is now on the route
     for everyone in the drive." and the declined popup read "More people declined your
@@ -210,6 +209,11 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     "Stop | 47.0 km along · asked by Jo" with 1 pin and the route stayed 113 km. New unit
     and relay tests added; 105 tests pass; build cache `michi-shell-bad83310cf52`;
     contrast 46 pairs, 0 failing.
+  - Fresh-eyes review of that commit (17 Dec 2026): cut the 4-second stream-grace timer
+    and the `streamGraceMs` option. The reorder above alone keeps the renamed member and
+    their vote; a closed stream drops the member at once again, as before. The name and
+    stop-wording fixes stay. Node tests 105 pass; the relay was not re-checked in the
+    browser.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

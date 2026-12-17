@@ -404,11 +404,11 @@ Renamed member name, generic stop wording, and a rename/reconnect keeping its vo
 2. Rename with an open vote (4 people: host, guest, third tab, fourth listening on the
    relay): the guest asked for a Lookout; the host accepted ("1 accepted · 0 declined ·
    2 waiting", "You accepted. Waiting for the others.") and renamed. The host kept the
-   member place and the accept in that run. A closed stream without a reconnect now
-   waits 4 seconds before the member is dropped, so a rename or a short network drop
-   cannot prune the member's votes from open requests; POST /leave still drops at once.
-   Node relay test 'a renamed member keeps their place and vote; a closed stream drops
-   them after a short wait' checks both cases with a 150 ms wait.
+   member place and the accept in that run. `joinEvents` points the member at the new
+   stream before closing the old one, so the old stream's close cannot drop the member
+   and prune their votes from open requests; a closed stream and POST /leave still drop
+   the member at once. Node relay test 'a renamed member keeps their place and vote; a
+   closed stream drops them at once' checks both cases.
 3. After the fix (both tabs on build `michi-shell-bad83310cf52`, 2-person room
    `v3xl2v5t3d9q`): the guest asked for a Stop and renamed to Jo. The open card then read
    "Stop | Jo asks to stop here · 84.0 km along". The host accepted; the guest popup
@@ -422,8 +422,13 @@ Renamed member name, generic stop wording, and a rename/reconnect keeping its vo
    read "Stop | 47.0 km along · asked by Jo" with 1 pin and route 113 km.
 
 Checks: 105 Node tests pass, 0 fail (new unit test for `stopPhrase` and `requesterName`,
-new relay rename/grace test); `npm run build` passes with service worker cache
+new relay rename test); `npm run build` passes with service worker cache
 `michi-shell-bad83310cf52`; contrast gate 46 pairs, 0 failing AA.
+
+Fresh-eyes review of the `j` commit (same day): the 4-second stream-grace timer and its
+`streamGraceMs` option were cut as not needed; the stream reorder stays, and a closed
+stream drops the member at once. The relay rename test passes with the reorder alone
+(105 tests). The relay was not re-checked in the browser after this cut.
 
 ## Not checked
 

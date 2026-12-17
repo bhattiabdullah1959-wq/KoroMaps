@@ -148,8 +148,8 @@ type Snapshot = {
   requests: { id: string; by: string; status: string; votes: { accept: string[]; decline: string[] } }[];
 };
 
-async function startRelay(streamGraceMs?: number) {
-  const server = createRelayServer(streamGraceMs === undefined ? {} : { streamGraceMs });
+async function startRelay() {
+  const server = createRelayServer();
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return { server, base: `http://127.0.0.1:${port}` };
@@ -368,8 +368,8 @@ test('relay: a member who leaves no longer decides an open vote', async () => {
   }
 });
 
-test('relay: a renamed member keeps their place and vote; a closed stream drops them after a short wait', async () => {
-  const { server, base } = await startRelay(150);
+test('relay: a renamed member keeps their place and vote; a closed stream drops them at once', async () => {
+  const { server, base } = await startRelay();
   const room = 'roomrename01';
   const host = await join(base, room, 'host000001', 'Driver', 'host');
   const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
@@ -391,12 +391,12 @@ test('relay: a renamed member keeps their place and vote; a closed stream drops 
     assert.equal(renamed.members.length, 4);
     assert.deepEqual(renamed.requests[0].votes, { accept: ['sam0000002'], decline: [] }, 'the vote stays with the member through the rename');
     assert.equal(renamed.requests[0].status, 'open');
-    // Past the old stream's close wait: the member and the vote are still there.
+    // A moment later the old stream's close must not drop the member or the vote.
     await new Promise<void>((resolve) => setTimeout(resolve, 250));
     const kept = await host.until((s) => s.members.length === 4);
     assert.equal(kept.members.length, 4);
     assert.deepEqual(kept.requests[0].votes, { accept: ['sam0000002'], decline: [] });
-    // Without a reconnect the member is dropped after the wait, and the vote with them.
+    // Without a reconnect the member is dropped at once, and the vote with them.
     sam2.close();
     const gone = await host.until((s) => s.members.length === 3 && !s.members.some((m) => m.id === 'sam0000002'));
     assert.deepEqual(gone.requests[0].votes, { accept: [], decline: [] }, 'a member who left no longer counts in the open vote');

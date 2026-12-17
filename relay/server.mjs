@@ -37,8 +37,6 @@ const STOP_TYPES = new Set(['lookout', 'food', 'fuel', 'other']);
 const MAX_BODY = 16 * 1024;
 const MAX_OPEN_REQUESTS = 12;
 const MAX_MEMBERS = 16;
-/** A closed stream may be a rename or a short network drop: keep the member and their votes this long. */
-const STREAM_GRACE_MS = 4_000;
 const HEARTBEAT_MS = 20_000;
 const CLEANUP_MS = 5 * 60_000;
 
@@ -111,7 +109,7 @@ function inviteLinkFor(rawUrl, origin) {
   return `${origin}/#drive=${match[1]}`;
 }
 
-export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {}, streamGraceMs = STREAM_GRACE_MS } = {}) {
+export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {} } = {}) {
   /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, lastActive } */
   const rooms = new Map();
   /** Optional accounts (email + password, Google, Facebook). Memory-only unless auth.file is set. */
@@ -190,10 +188,6 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
   function dropMember(room, client, closedRes = null) {
     const member = room.members.get(client);
     if (!member || (closedRes && member.res !== closedRes)) return false;
-    if (member.dropTimer) {
-      clearTimeout(member.dropTimer);
-      member.dropTimer = null;
-    }
     room.members.delete(client);
     if (!closedRes && member.res) {
       try {
@@ -263,16 +257,12 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     const askedRole = url.searchParams.get('role') === 'host' ? 'host' : 'member';
     // The first host stays the host for the life of the room.
     const role = existing?.role === 'host' ? 'host' : askedRole;
-    const member = existing ?? { id: client, name, role, lng: null, lat: null, at: Date.now(), res: null, dropTimer: null };
-    // A rename or reconnect replaces the old stream with the same member: cancel a
-    // pending drop and point the member at the new stream before closing the old
-    // one, so the old stream's close handler cannot remove the member that just
-    // reconnected (and prune their votes from open stop requests).
+    const member = existing ?? { id: client, name, role, lng: null, lat: null, at: Date.now(), res: null };
+    // A rename or reconnect replaces the old stream with the same member: point the
+    // member at the new stream before closing the old one, so the old stream's close
+    // handler cannot remove the member that just reconnected (and prune their votes
+    // from open stop requests).
     const oldRes = existing?.res ?? null;
-    if (existing?.dropTimer) {
-      clearTimeout(existing.dropTimer);
-      existing.dropTimer = null;
-    }
     member.name = name;
     member.role = role;
     member.res = res;
@@ -296,20 +286,9 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
 
     req.on('close', () => {
       clearInterval(beat);
-      const currentRoom = rooms.get(roomId);
-      const current = currentRoom?.members.get(client);
       // Nothing to do when the stream was replaced by a newer connection or the room is already gone.
-      if (!currentRoom || !current || current.res !== res) return;
-      // A closed stream is often a rename or a short network drop, not a departure: give
-      // the browser its retry window to reconnect as the same member with its votes
-      // intact. Leaving the drive on purpose still calls POST /leave and drops at once.
-      if (current.dropTimer) clearTimeout(current.dropTimer);
-      current.dropTimer = setTimeout(() => {
-        current.dropTimer = null;
-        const liveRoom = rooms.get(roomId);
-        if (liveRoom) dropMember(liveRoom, client, res);
-      }, streamGraceMs);
-      current.dropTimer.unref?.();
+      const currentRoom = rooms.get(roomId);
+      if (currentRoom) dropMember(currentRoom, client, res);
     });
   }
 

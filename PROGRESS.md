@@ -292,6 +292,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     "Bob · 0 declined, 1 accepted", Bob's popup "Stop added to the route", and the
     drive sheet listed "Food · 69.0 km along · asked by Bob". New relay test; 108 tests
     pass; build cache `michi-shell-3813e751fc59`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`g`, 17 Dec 2026): the Drive plan sheet opens with focus on the
+    page body and ignores Escape, unlike the other sheets. On the old build (cache
+    `michi-shell-3813e751fc59`) a Ballarat 113 km plan left focus on BODY and Escape left
+    the sheet open (the departure calendar inside it still closed on Escape). Fixed in
+    `DriveSheet.tsx`: the Close button gets focus on open and Escape closes the plan;
+    Escape inside the departure calendar closes only the calendar. The loading/no-route
+    drive sheet in `MapScreen.tsx` (e.g. Public transport to Port Campbell) got the same
+    rules. Browser after (build `michi-shell-2eca50c0c3e9`): Ballarat plan opened on
+    "Close drive plan"; Tab went to the first travel-mode chip and Shift+Tab back; Escape
+    closed the plan (0 sheets, "Where to?", 2 chips). On Public transport, opening "Pick a
+    date" focused Thu 17 Dec 2026, Escape closed only the calendar and focused "Pick a
+    date", and the next Escape closed the plan. On the no-route sheet (Port Campbell on
+    Public transport), focus was on "Close drive plan"; Escape in its calendar closed only
+    the calendar, and the next Escape closed the plan. No new Node test (needs a DOM);
+    108 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

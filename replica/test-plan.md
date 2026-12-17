@@ -603,6 +603,30 @@ Checks: 108 Node tests pass, 0 fail (new relay test 'an open request goes when t
 member who asked leaves the drive'); `npm run build` passes with service worker cache
 `michi-shell-3813e751fc59` (no client code changed); contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `g` again)
+
+Keyboard handling on the Drive plan sheet (390 x 844, built app):
+
+1. Before the fix (build `michi-shell-3813e751fc59`): picked Ballarat from a fresh page
+   (113 km plan open). Focus fell to the page body (`BODY`), and Escape left the Drive
+   plan open (1 sheet). On Public transport the departure calendar still worked: focus
+   on "Thu 17 Dec 2026", Escape closed only the calendar and kept the plan.
+2. After the fix (build `michi-shell-2eca50c0c3e9`): opening Ballarat focused "Close drive
+   plan"; Tab went to the first travel-mode chip ("Car") and Shift+Tab back to "Close
+   drive plan". Escape closed the plan: 0 drive sheets, placeholder "Where to?", both
+   chips shown.
+3. On Public transport, "Pick a date" focused "Thu 17 Dec 2026" inside the calendar;
+   Escape closed only the calendar and focused "Pick a date" with the plan still open;
+   the next Escape closed the plan (0 sheets, "Where to?").
+4. No-route sheet: Ballarat with stop Port Campbell on Public transport showed "No public
+   transport route" with focus on "Close drive plan". Opening "Pick a date" focused
+   "Thu 17 Dec 2026"; Escape closed only the calendar (plan stayed, focus back on "Pick
+   a date"); the next Escape closed the plan (0 sheets, "Where to?").
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: the handlers live in the React
+screens); `npm run build` passes with service worker cache `michi-shell-2eca50c0c3e9`;
+contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

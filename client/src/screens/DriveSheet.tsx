@@ -1,3 +1,4 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { CLASS_LABEL, TRAIL_KIND_LABEL, placeKindLabel, type Destination } from '../data/streets';
 import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
@@ -119,9 +120,22 @@ export function DriveSheet({
   const buyTotal = fuelPlan ? fuelPlan.stops.reduce((sum, s) => sum + s.costAud, 0) : 0;
   const stopPlanReady = Boolean(fuelPlan && fuelPlan.needsStop && !fuelPlan.failure && fuelPlan.stops.length > 0);
   const needsPrimaryStop = Boolean(car && stopPlanReady && !stopsAccepted);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Escape') return;
+    // Escape inside the departure calendar closes only the calendar, not the plan.
+    if ((e.target as HTMLElement | null)?.closest?.('[role="dialog"]')) return;
+    e.stopPropagation();
+    onClose();
+  };
 
   return (
-    <section ref={rootRef} className="sheet sheet--drive" aria-label="Drive plan">
+    <section ref={rootRef} className="sheet sheet--drive" aria-label="Drive plan" onKeyDown={onKeyDown}>
       <div className="sheet__head">
         <div className="sheet__titles">
           <h2 className="t-title sheet__title">
@@ -143,7 +157,7 @@ export function DriveSheet({
             <span>{groupFull ? 'Full' : (groupCount ?? 1)}</span>
           </button>
         )}
-        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close drive plan">
+        <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close drive plan">
           <CloseIcon />
         </button>
       </div>

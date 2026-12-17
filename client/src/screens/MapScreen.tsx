@@ -122,6 +122,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   /** True while a group result popup is on screen; Escape closes that popup first. */
   const groupAlertOpenRef = useRef(false);
   groupAlertOpenRef.current = groupAlerts.length > 0;
+  /** Close button of the drive sheet shown while a route is loading or has no route. */
+  const fallbackCloseRef = useRef<HTMLButtonElement>(null);
 
   // Offline means: the saved copy only. Drives, garage and fuel stops work; group
   // drives need the internet.
@@ -903,6 +905,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const sheetOpen = panel !== 'none';
   const driveSheetVisible = panel === 'drive' && !picking;
 
+  // The loading and no-route drive sheet follows the same keyboard rules as the full one.
+  useEffect(() => {
+    if (driveSheetVisible && destination && !routeResult) fallbackCloseRef.current?.focus();
+  }, [driveSheetVisible, destination, routeResult]);
+
   return (
     <main className="screen">
       <div ref={mapEl} className="map" />
@@ -1151,13 +1158,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
       )}
 
       {driveSheetVisible && destination && !routeResult && (
-        <section className="sheet sheet--drive" aria-label="Drive plan">
+        <section
+          className="sheet sheet--drive"
+          aria-label="Drive plan"
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return;
+            // Escape inside the departure calendar closes only the calendar, not the plan.
+            if ((e.target as HTMLElement | null)?.closest?.('[role="dialog"]')) return;
+            e.stopPropagation();
+            closePlan();
+          }}
+        >
           <div className="sheet__head">
             <div className="sheet__titles">
               <h2 className="t-title">{destination.name}</h2>
               <p className="t-caption">Drive plan</p>
             </div>
-            <button className="sheet__close" type="button" onClick={closePlan} aria-label="Close drive plan">
+            <button ref={fallbackCloseRef} className="sheet__close" type="button" onClick={closePlan} aria-label="Close drive plan">
               <CloseIcon />
             </button>
           </div>

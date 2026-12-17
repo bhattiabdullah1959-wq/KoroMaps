@@ -526,11 +526,35 @@ reason.
   by Bob". Node: new relay test 'an open request goes when the member who asked leaves
   the drive' (108 tests pass, 0 fail).
 
+## 26. The Drive plan sheet opened with no focus and ignored Escape
+
+- **Symptom (found in the `g` again pass):** Picking Ballarat opened the 113 km Drive
+  plan with keyboard focus on the page body, and pressing Escape did not close it. The
+  other sheets (Invite, Account, Garage, Group) and the stop picker already focused
+  their Close/Cancel button and closed on Escape (items 9, 10, 11).
+- **Cause:** `DriveSheet` had no initial focus and no Escape handler, and neither did the
+  loading/no-route drive sheet in `MapScreen`.
+- **Fix:** `client/src/screens/DriveSheet.tsx` focuses its "Close drive plan" button on
+  open and closes the plan on Escape. `MapScreen.tsx` gives the loading/no-route drive
+  sheet the same close-button focus and Escape close. In both, Escape pressed inside the
+  departure calendar (`role="dialog"`) is left to the calendar, so it closes only the
+  calendar and returns focus to "Pick a date".
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-3813e751fc59`):
+  focus after opening Ballarat was BODY and Escape left the sheet open. After the fix
+  (build `michi-shell-2eca50c0c3e9`): opening Ballarat focused "Close drive plan"; Tab
+  went to the first travel-mode chip and Shift+Tab back; Escape closed the plan (0
+  sheets, "Where to?", 2 chips). On Public transport, the calendar focused "Thu 17 Dec
+  2026"; Escape closed only the calendar and focused "Pick a date"; the next Escape
+  closed the plan. On the no-route sheet (Ballarat with stop Port Campbell on Public
+  transport), focus was on "Close drive plan"; Escape in the calendar closed only the
+  calendar and focused "Pick a date"; the next Escape closed the plan. No new Node test
+  (needs a DOM); 108 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-3813e751fc59`.
+  `michi-shell-2eca50c0c3e9`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

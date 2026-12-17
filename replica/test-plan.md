@@ -148,6 +148,37 @@ Observed, not changed: after a stop is picked or removed with the keyboard, focu
 page body. A guest in a second tab of the same browser profile shares the saved name "Driver"
 from local storage; the member list shows You and Host badges to tell the two apart.
 
+## Extra test pass (17 Dec 2026, user command `g` again)
+
+Browser checks at 390 x 844, built app, three tabs in one browser profile:
+
+1. Group decline: host (Ballarat, stops Geelong and Bendigo, 378 km) and two guests join the
+   same room ("Group drive, 3 in the drive"). Guest A requests a Food stop (200 km along,
+   moved 1.1 km to the road). Host declines. All three see no open card and a "Food · Declined"
+   history row ("1 declined, 0 accepted"). Guest A gets the alert "Stop request declined" with
+   "More people declined your Food stop than accepted it, so it was dropped from the drive."
+   and "1 declined, 0 accepted". No new group stop is added; the route stays 378 km.
+2. Tie vote: Guest A requests a Stop (144 km along, moved 15.2 km to the road). Host declines:
+   card shows "0 accepted · 1 declined · 1 waiting" and "You declined. Waiting for the
+   others." with Change. Guest B clicks Accept. The request settles as accepted ("1 declined,
+   1 accepted"), Guest A gets "Stop added to the route" with "1 declined, 1 accepted", and all
+   three drive sheets list "Stop · 144 km along".
+3. Vote change: Guest A requests a Lookout (167 km along, moved 1.4 km to the road). Host
+   declines, clicks Change, then Accept. The request settles as accepted without Guest B
+   voting ("0 declined, 1 accepted"); Guest A gets "Stop added to the route" with "0 declined,
+   1 accepted".
+4. Group stops on the map and sheet: all three drive sheets list the group stops in distance
+   order (Stop 144 km, Lookout 167 km, Food 315 km); each map shows 3 group stop pins and 2
+   friend pins; the route stays 378 km with stops 1 Geelong and 2 Bendigo.
+5. Invite sheet keyboard: opening Invite left focus on the page body and Escape did not close
+   the sheet. Fixed in `client/src/screens/InviteSheet.tsx`: the Close invite button gets focus
+   on open, and Escape closes the sheet from the button or from the link textarea. After a
+   rebuild, opening Invite focuses "Close invite"; Escape closes the sheet and returns to the
+   378 km Drive plan. Focus falls to the page body after closing (not changed).
+
+Checks: 97 Node tests pass, 0 fail; `npm run build` passes with service worker cache
+`michi-shell-1b347a0082f7`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

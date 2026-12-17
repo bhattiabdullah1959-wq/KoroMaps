@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { CheckIcon, CloseIcon, CopyIcon, UsersIcon } from '../components/icons';
 import { formatDistance } from '../data/geo';
 import { activityProfile, type Activity } from '../data/activity';
@@ -23,7 +23,19 @@ export function InviteSheet({ link, destinationName, distanceM, activity = 'car'
   const [notifyBusy, setNotifyBusy] = useState(false);
   const [notifyError, setNotifyError] = useState<string | null>(null);
   const [notifySent, setNotifySent] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+    }
+  };
 
   const copy = async () => {
     try {
@@ -66,10 +78,10 @@ export function InviteSheet({ link, destinationName, distanceM, activity = 'car'
   };
 
   return (
-    <section className="sheet" aria-label="Invite friends">
+    <section className="sheet" aria-label="Invite friends" onKeyDown={onKeyDown}>
       <div className="sheet__head">
         <h2 className="t-title">Invite friends</h2>
-        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close invite">
+        <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close invite">
           <CloseIcon />
         </button>
       </div>

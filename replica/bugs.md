@@ -108,11 +108,21 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   stop Bendigo. Opening it cold restored "You were invited to this drive.", stop 1 Bendigo,
   289 km, and the route marker.
 
+## 9. Invite sheet ignored Escape and opened with no focus
+
+- **Symptom:** Opening Invite friends left keyboard focus on the page body, and pressing Escape
+  did not close the sheet (found in the `w` pass; fixed in the `g` repeat pass).
+- **Fix:** `InviteSheet` now focuses its Close invite button on open and closes on Escape from
+  anywhere inside the sheet (button or link textarea).
+- **Checked:** Browser at 390 x 844: focus is on "Close invite" after opening; Escape from the
+  button and from the link textarea closes the sheet and returns to the 378 km Drive plan.
+  Focus still falls to the page body after closing.
+
 ## Verification summary
 
 - `cd client && npm test`: **97 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-4e9f0e736b2a`.
+  `michi-shell-1b347a0082f7` after the Invite sheet fix.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

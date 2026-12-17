@@ -68,6 +68,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     is picked or removed with the keyboard, focus falls to the page body; a guest in a second
     tab of the same browser profile shares the saved name "Driver" (the member list shows You
     and Host badges). No code change in this pass.
+  - Follow-up test pass (`g` repeat, 17 Dec 2026): group stop votes and the Invite sheet key
+    handling. A host and two guests ("3 in the drive") voted on three stop requests. A Food
+    request declined by the host (1 declined, 0 accepted) was dropped for all three; the
+    requester saw "Stop request declined" with "1 declined, 0 accepted" and the route stayed
+    378 km. A Stop request with one decline and one accept (tie) was accepted for all three
+    ("1 declined, 1 accepted"), with the requester alert "Stop added to the route"; all three
+    drive sheets listed the group stops sorted by distance (Stop 144 km, Lookout 167 km, Food
+    315 km) and showed 3 group pins and 2 friend pins. A Lookout request where the host changed
+    their vote from Decline to Accept settled as accepted without the third member voting
+    ("0 declined, 1 accepted"). Opening Invite left focus on the page body and Escape did not
+    close the sheet; fixed in `client/src/screens/InviteSheet.tsx` (focus the Close invite
+    button on open, close on Escape from the sheet). Browser check after rebuild: focus on
+    "Close invite", Escape from the button and from the link textarea closes the sheet and
+    returns to the 378 km Drive plan. Focus still falls to the page body after closing.
+    Tests: 97 pass; build cache `michi-shell-1b347a0082f7`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

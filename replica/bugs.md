@@ -474,11 +474,36 @@ reason.
   "Home" and tapping it planned Carlton (1.8 km from you). No new Node test (the
   handlers live in the React screen); 107 tests pass, 0 fail.
 
+## 24. The departure calendar opened with focus outside it
+
+- **Symptom (found in the `q` pass):** On the Public transport plan (Ballarat), the
+  "Pick a date" button opened the calendar popup (`role="dialog"`, "Choose departure
+  date"). Focus stayed outside the dialog (on the map canvas in the test), and Tab moved
+  to the search input, Account, compass and zoom buttons behind the sheet, not into the
+  calendar.
+- **Cause:** `CalendarPopup` in `client/src/components/TravelControls.tsx` never moved
+  focus into the popup and had no Tab handling. It is rendered hidden until a layout
+  effect measures its position, so focusing on mount alone would not work.
+- **Fix:** `CalendarPopup` now uses `useDialogKeys` (focus the chosen day, keep Tab and
+  Shift+Tab inside the dialog, Escape closes and returns focus to "Pick a date"). A
+  small effect focuses the chosen day once the popup has its position; picking a day
+  also returns focus to "Pick a date".
+- **Checked:** Browser at 390 x 844, Public transport plan to Ballarat. Before the fix
+  (build `michi-shell-a01d358141d5`): calendar open, focus on the map canvas; Tab went
+  to the search input, Account, compass, Zoom in, Zoom out. After the fix (build
+  `michi-shell-3813e751fc59`): opening the calendar focused "Thu 17 Dec 2026" inside the
+  dialog; Tab moved to Fri 18, Sat 19, Sun 20 Dec (all inside the dialog); Shift+Tab
+  moved back; a click on "Next month" kept focus on it and showed January 2027, Tab
+  moved to "Fri 1 Jan 2027"; Escape closed the calendar and focused "Pick a date".
+  Reopening focused the chosen day again; picking "Fri 18 Dec 2026" closed the calendar,
+  focused "Pick a date", set the date field to 18/12/2026 and replanned ("Leaves at
+  21:44 on Fri 18 Dec 2026..."). No new Node test (needs a DOM); 107 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **107 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-a01d358141d5`.
+  `michi-shell-3813e751fc59`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

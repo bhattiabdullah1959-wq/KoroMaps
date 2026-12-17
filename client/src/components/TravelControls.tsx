@@ -5,6 +5,7 @@ import {
   melbourneTime, shiftMonth, ymdToInputDate, type LeaveAt,
 } from '../data/transit';
 import { ActivityGlyph, CalendarIcon, ChevronIcon, MinusIcon, PlusIcon } from './icons';
+import { useDialogKeys } from '../useDialogKeys';
 
 /** The travel-mode chips, shared by the plan sheet and the no-route sheet. */
 export function ActivityRow({ activity, onChange }: { activity: Activity; onChange: (activity: Activity) => void }) {
@@ -44,6 +45,18 @@ function CalendarPopup({ dateYmd, todayYmd, anchorRef, pickerRef, onPick, onClos
   const [view, setView] = useState(() => ({ year: Number(dateYmd.slice(0, 4)), month: Number(dateYmd.slice(4, 6)) }));
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const popRef = useRef<HTMLDivElement>(null);
+  const selectedRef = useRef<HTMLButtonElement>(null);
+  // Focus starts on the chosen day, Tab stays inside the calendar, and Escape closes it
+  // and returns focus to the "Pick a date" button.
+  const closeAndReturn = useCallback(() => {
+    onClose();
+    anchorRef.current?.focus();
+  }, [onClose, anchorRef]);
+  useDialogKeys(popRef, selectedRef, closeAndReturn);
+  // The popup is hidden until its position is measured; focus the chosen day once it is shown.
+  useEffect(() => {
+    if (pos) selectedRef.current?.focus();
+  }, [pos]);
 
   useLayoutEffect(() => {
     const popup = popRef.current;
@@ -58,28 +71,21 @@ function CalendarPopup({ dateYmd, todayYmd, anchorRef, pickerRef, onPick, onClos
     setPos({ top, left });
   }, [anchorRef, view]);
 
-  // Close on a press outside, Escape, or any scroll/resize (the button may have moved).
+  // Close on a press outside or any scroll/resize (the button may have moved).
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       if (!pickerRef.current?.contains(e.target as Node)) onClose();
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      onClose();
-      anchorRef.current?.focus();
-    };
     const onMove = () => onClose();
     document.addEventListener('pointerdown', onDown, true);
-    document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', onMove, true);
     window.addEventListener('resize', onMove);
     return () => {
       document.removeEventListener('pointerdown', onDown, true);
-      document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', onMove, true);
       window.removeEventListener('resize', onMove);
     };
-  }, [anchorRef, onClose, pickerRef]);
+  }, [onClose, pickerRef]);
 
   return (
     <div
@@ -116,12 +122,13 @@ function CalendarPopup({ dateYmd, todayYmd, anchorRef, pickerRef, onPick, onClos
           ymd ? (
             <button
               key={ymd}
+              ref={ymd === dateYmd ? selectedRef : undefined}
               type="button"
               className={`leave-picker__day${ymd === dateYmd ? ' leave-picker__day--on' : ''}${ymd === todayYmd ? ' leave-picker__day--today' : ''}`}
               aria-label={formatYmdWeekday(ymd)}
               aria-pressed={ymd === dateYmd}
               aria-current={ymd === todayYmd ? 'date' : undefined}
-              onClick={() => onPick(ymd)}
+              onClick={() => { onPick(ymd); anchorRef.current?.focus(); }}
             >
               {Number(ymd.slice(6, 8))}
             </button>

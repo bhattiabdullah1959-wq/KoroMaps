@@ -541,6 +541,40 @@ Checks: 107 Node tests pass, 0 fail (no new Node test: the handlers live in the 
 screen); `npm run build` passes with service worker cache `michi-shell-a01d358141d5`;
 contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `q`)
+
+Invite links for other travel modes and the public transport departure calendar
+(390 x 844, built app, relay on port 3000).
+
+1. Walk invite with stops (build `michi-shell-a01d358141d5`): planned Carlton with
+   stops Fitzroy and Collingwood, switched to Walk (6.0 km, about 1 h 12 min), opened
+   Invite. Payload `[4,"Carlton","t",144.96843,-37.80042,0,"suburb","sse40xiuivbd",
+   "walk",[["Fitzroy",...],["Collingwood",...]]]`, link 310 characters. Cold open in a
+   new tab: invited note, Walk chip on, stops 1 Fitzroy and 2 Collingwood, 6.0 km, about
+   1 h 12 min, walk pace note.
+2. Prefer back roads invite: closed the plan, planned Ballarat (113 km, about 1 h 10
+   min, 102 km of freeway), turned "Prefer back roads" on (167 km, about 2 h 8 min, 2.4
+   km of freeway). Payload avoid slot was 1. Cold open: invited note, "Prefer back
+   roads" switch on, 167 km, about 2 h 8 min.
+3. Public transport invite: switched Ballarat to Public transport (about 1 h 53 min,
+   leaves now, train legs Sunbury and Ballarat). Payload activity `pt`. Cold open in a
+   new tab: invited note, Public transport chip on, the same train itinerary.
+4. Departure calendar, before the fix (build `michi-shell-a01d358141d5`): opened "Pick
+   a date"; the dialog "Choose departure date" appeared (December 2026, Thu 17 Dec
+   selected), but focus stayed outside it and Tab moved to the search input, Account,
+   compass, Zoom in and Zoom out behind the sheet.
+5. Departure calendar, after the fix (build `michi-shell-3813e751fc59`): opening "Pick a
+   date" focused "Thu 17 Dec 2026" inside the dialog; Tab moved to Fri 18, Sat 19, Sun
+   20 Dec and Shift+Tab moved back, all inside the dialog. Clicking "Next month" kept
+   focus on it (January 2027); Tab moved to "Fri 1 Jan 2027". Escape closed the calendar
+   and focused "Pick a date". Reopening focused the chosen day; picking "Fri 18 Dec
+   2026" closed the calendar, focused "Pick a date", set the date to 18/12/2026 and
+   replanned: "Leaves at 21:44 on Fri 18 Dec 2026...".
+
+Checks: 107 Node tests pass, 0 fail (no new Node test: the calendar hook needs a DOM);
+`npm run build` passes with service worker cache `michi-shell-3813e751fc59`; contrast
+gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

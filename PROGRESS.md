@@ -261,6 +261,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     Work"; a later Ballarat plan saves nothing; adding Home with Carlton saves it, the
     chip reads "Home", and Home survives a reload and plans Carlton. No new Node test;
     107 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`q`, 17 Dec 2026): invite links with a non-car activity, stops
+    and back roads, plus the public transport departure calendar. Cold-opening the
+    invites worked: Walk with stops Fitzroy and Collingwood (payload activity `walk`, 2
+    stops; guest showed Walk selected, 6.0 km, about 1 h 12 min); Prefer back roads
+    (payload avoid 1; guest switch on, 167 km, about 2 h 8 min); Public transport to
+    Ballarat (payload activity `pt`; guest showed the same train itinerary). Bug found:
+    the departure calendar opened with focus outside it, and Tab went to the search
+    input, Account, compass and zoom buttons behind the sheet. Fixed in
+    `CalendarPopup` (`TravelControls.tsx`): it uses `useDialogKeys` (focus the chosen
+    day, Tab stays inside, Escape closes and returns focus to "Pick a date"), focuses
+    the chosen day after the popup is positioned, and picking a day returns focus to
+    "Pick a date". Browser after (build `michi-shell-3813e751fc59`): focus on Thu 17 Dec,
+    Tab/Shift+Tab inside the days, Next month stays in the dialog, Escape and picking
+    18 Dec return to "Pick a date" (date 18/12/2026, replanned for Fri 18 Dec). No new
+    Node test; 107 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

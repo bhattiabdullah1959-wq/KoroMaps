@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
 import { carTitle, fuelLabel, fullTankRangeM, FUEL_NAMES, type Car } from '../data/fuel';
 import { formatDistance } from '../data/geo';
@@ -25,10 +25,22 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, onChange, onClos
   const [nickname, setNickname] = useState('');
   const [error, setError] = useState<string | null>(null);
   const tankRef = useRef<HTMLInputElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     if (picked) tankRef.current?.focus();
   }, [picked]);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+    }
+  };
 
   const results = useMemo(
     () => (vehicles ? searchVehicles(vehicles.vehicles, query, 30) : []),
@@ -84,10 +96,10 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, onChange, onClos
   };
 
   return (
-    <section className="sheet" aria-label="Garage">
+    <section className="sheet" aria-label="Garage" onKeyDown={onKeyDown}>
       <div className="sheet__head">
         <h2 className="t-title">Garage</h2>
-        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close garage">
+        <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close garage">
           <CloseIcon />
         </button>
       </div>
@@ -180,7 +192,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, onChange, onClos
                   placeholder="Make, model or year"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); (e.target as HTMLInputElement).blur(); } }}
+                  onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setQuery(''); (e.target as HTMLInputElement).blur(); closeRef.current?.focus(); } }}
                 />
               </label>
               <p className="t-caption">

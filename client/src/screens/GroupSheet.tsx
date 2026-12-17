@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   alongRoute, avatarIndex, cleanName, initials, stopLabel, voteCounts, voteSummary,
   type GroupMember, type StopRequest, type Vote,
@@ -32,7 +32,19 @@ export function GroupSheet({
 }: Props) {
   const [nameDraft, setNameDraft] = useState(myName);
   const [changing, setChanging] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const connected = status === 'live';
+
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+    }
+  };
 
   const commitName = () => {
     const next = cleanName(nameDraft);
@@ -52,10 +64,10 @@ export function GroupSheet({
   const alongFor = (r: StopRequest) => (routeCoords ? alongRoute(routeCoords, [r.lng, r.lat])?.alongM ?? null : null);
 
   return (
-    <section className="sheet" aria-label="Group drive">
+    <section className="sheet" aria-label="Group drive" onKeyDown={onKeyDown}>
       <div className="sheet__head">
         <h2 className="t-title">Group drive</h2>
-        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close group drive">
+        <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close group drive">
           <CloseIcon />
         </button>
       </div>
@@ -178,7 +190,10 @@ export function GroupSheet({
                 value={nameDraft}
                 onChange={(e) => setNameDraft(e.target.value)}
                 onBlur={commitName}
-                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                  if (e.key === 'Escape') { e.stopPropagation(); (e.target as HTMLInputElement).blur(); closeRef.current?.focus(); }
+                }}
               />
             </label>
           </>

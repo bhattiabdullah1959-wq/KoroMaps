@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
   PROVIDER_LABEL, oauthStartUrl, registerAccount, renameAccount, signInAccount, signOutAccount,
   type AccountUser, type AuthConfig,
@@ -46,6 +46,18 @@ export function AccountSheet({
   const [notifBusy, setNotifBusy] = useState(false);
   const [notifMsg, setNotifMsg] = useState<string | null>(null);
   const [notifError, setNotifError] = useState<string | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+    }
+  };
   // Sync the draft only when a different account appears; saving a new name must
   // not wipe the "Name saved" message that follows it.
   useEffect(() => {
@@ -191,10 +203,10 @@ export function AccountSheet({
   );
 
   return (
-    <section className="sheet" aria-label="Account">
+    <section className="sheet" aria-label="Account" onKeyDown={onKeyDown}>
       <div className="sheet__head">
         <h2 className="t-title">Account</h2>
-        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close account">
+        <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close account">
           <CloseIcon />
         </button>
       </div>

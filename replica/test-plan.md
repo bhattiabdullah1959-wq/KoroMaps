@@ -179,6 +179,26 @@ Browser checks at 390 x 844, built app, three tabs in one browser profile:
 Checks: 97 Node tests pass, 0 fail; `npm run build` passes with service worker cache
 `michi-shell-1b347a0082f7`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `n`)
+
+Sheet keyboard handling on the 378 km Ballarat plan with stops Geelong and Bendigo (host tab).
+
+1. Before the fix: opening Garage or Group (DOM click) left focus on the Account button, and
+   Escape did not close the sheet. Source check: `AccountSheet` had no Escape handler either.
+2. Account: opens focused on "Close account". Escape closes it and returns to the Drive plan,
+   from the Close button and from the email field (typed "a").
+3. Garage: opens focused on "Close garage". Escape closes it and returns to the Drive plan.
+   Typing "toyota" in the search then pressing Escape clears the search, keeps the Garage
+   sheet open and moves focus to "Close garage"; the next Escape closes it.
+4. Group drive: opens focused on "Close group drive". Escape closes it and returns to the
+   Drive plan. Pressing Escape in the Your name field keeps the sheet open (the name draft
+   commits on blur) and moves focus to "Close group drive"; the next Escape closes it.
+5. After each close, focus falls to the page body (not changed; same as the Invite sheet).
+   Console: one 401 from `/api/auth/me`, the signed-out session check.
+
+Checks: 97 Node tests pass, 0 fail; `npm run build` passes with service worker cache
+`michi-shell-d7fe477ab15c`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

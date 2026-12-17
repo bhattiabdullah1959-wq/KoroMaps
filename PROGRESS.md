@@ -83,6 +83,20 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     "Close invite", Escape from the button and from the link textarea closes the sheet and
     returns to the 378 km Drive plan. Focus still falls to the page body after closing.
     Tests: 97 pass; build cache `michi-shell-1b347a0082f7`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`n`, 17 Dec 2026): keyboard handling in the Account, Garage and Group
+    sheets. Before the fix, Garage and Group opened with focus on the Account button and
+    ignored Escape; Account had no Escape handler either. Fixed in `AccountSheet.tsx`,
+    `GarageSheet.tsx` and `GroupSheet.tsx`: each sheet focuses its Close button on open and
+    closes on Escape. Garage search and the Group name field keep Escape for themselves
+    (clear or commit) and move focus to the Close button, so a second Escape closes the
+    sheet. Browser check after rebuild (390 x 844, 378 km Ballarat plan with 2 stops): Account
+    opened on "Close account"; Escape closed it from the button and from the email field.
+    Garage opened on "Close garage"; Escape closed it; Escape in the search cleared "toyota",
+    kept the sheet and focused "Close garage"; the next Escape closed it. Group opened on
+    "Close group drive"; Escape closed it; Escape in the Your name field kept the sheet and
+    focused "Close group drive"; the next Escape closed it. Focus falls to the page body
+    after each close. One console error: 401 from `/api/auth/me` (signed out check, expected).
+    Tests: 97 pass; build cache `michi-shell-d7fe477ab15c`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

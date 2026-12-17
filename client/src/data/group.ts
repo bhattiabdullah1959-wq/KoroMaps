@@ -24,6 +24,13 @@ export function requesterName(request: StopRequest, members: GroupMember[]): str
   return members.find((m) => m.id === request.by)?.name ?? request.byName;
 }
 
+/** What the stop picker says when the relay refuses a stop request. */
+export function requestRefusedText(error: string | null): string {
+  return error === 'too many open requests'
+    ? 'This drive has too many open stop requests. Wait for a vote to finish, then try again.'
+    : 'The group relay could not take the request. Check the connection and try again.';
+}
+
 export type Role = 'host' | 'member';
 export type Vote = 'accept' | 'decline';
 

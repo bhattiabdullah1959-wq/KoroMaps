@@ -347,11 +347,40 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   than accepted it, so it was dropped from the drive." and "1 declined, 0 accepted.".
   Node: new unit test for `stopPhrase` (105 tests pass, 0 fail).
 
+## 20. A refused stop request blamed the connection
+
+- **Symptom (found in the `e` pass):** In a 1-person drive (Driver host) on the Ballarat
+  113 km plan (room `lbvayhc5dn4m`), the drive already had 12 open stop requests. The
+  host opened "Request a stop", picked Stop at 47.0 km along and pressed "Send request"
+  (13th request). The picker said "The group relay could not take the request. Check the
+  connection and try again.", but the connection was fine: the relay answered HTTP 409
+  `too many open requests` (cap `MAX_OPEN_REQUESTS = 12`). Retrying could never work
+  until an open request was decided.
+- **Cause:** `useGroup` `post` returned only `response.ok`, and `sendPick` always used
+  the connection message.
+- **Fix:** `useGroup` `post` now reads the relay's `error` word on a refused request;
+  `requestStop` returns `{ ok, error }` and `vote` still returns a boolean. New
+  `requestRefusedText(error)` in `client/src/data/group.ts` says "This drive has too
+  many open stop requests. Wait for a vote to finish, then try again." for `too many open
+  requests`, and keeps the connection message for a network failure or other refusal.
+  `MapScreen` `sendPick` uses it.
+- **Checked:** Browser at 390 x 844, room `wlxza99hvu3d`. Before the fix (build
+  `michi-shell-bad83310cf52`): 12 open requests (made with the host's client id), 12
+  open cards in the group sheet, the 13th request showed the connection message.
+  After the fix (build `michi-shell-19a4e47f21dd`): the 13th request showed "This drive
+  has too many open stop requests. Wait for a vote to finish, then try again."; the
+  picker stayed open with "Stop | 39.6 km along the route · moved 24.6 km to the road".
+  A guest joined and declined one old request (history row "Stop · Declined | Jo ·
+  1 declined, 0 accepted", where Jo is the host's remembered name); after closing the
+  result popup, "Send request" succeeded:
+  the picker closed and the group sheet listed 12 open cards (11 old and the new one).
+  Node: new unit test for `requestRefusedText` (106 tests pass, 0 fail).
+
 ## Verification summary
 
-- `cd client && npm test`: **105 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **106 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-bad83310cf52`.
+  `michi-shell-19a4e47f21dd`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

@@ -214,6 +214,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     their vote; a closed stream drops the member at once again, as before. The name and
     stop-wording fixes stay. Node tests 105 pass; the relay was not re-checked in the
     browser.
+  - Follow-up test pass (`e`, 17 Dec 2026): a refused stop request blamed the connection.
+    With 12 open requests in the drive (the relay cap, `MAX_OPEN_REQUESTS = 12`), the
+    13th request got HTTP 409 `too many open requests`, but the picker said "The group
+    relay could not take the request. Check the connection and try again." Fixed:
+    `useGroup` `post` reads the relay's `error` word; new `requestRefusedText` in
+    `client/src/data/group.ts` gives the real reason ("This drive has too many open stop
+    requests. Wait for a vote to finish, then try again.") and keeps the connection
+    message for a network failure or another refusal. Browser at 390 x 844: before, the
+    wrong message appeared in room `lbvayhc5dn4m`; after (build
+    `michi-shell-19a4e47f21dd`, room `wlxza99hvu3d`), the new message appeared and the
+    picker kept its point; a guest declined one old request, then Send request worked
+    and the group sheet listed 12 open cards. New unit test; 106 tests pass; contrast 46
+    pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

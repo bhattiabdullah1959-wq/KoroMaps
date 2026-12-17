@@ -180,18 +180,21 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
     };
   }, [room, enabled, status, clientId, fallback]);
 
+  /** Posts one action; on a refused request, carries the relay's error word so the UI can say why. */
   const post = useCallback(
-    async (action: string, body: Record<string, unknown>): Promise<boolean> => {
-      if (!room || !enabled) return false;
+    async (action: string, body: Record<string, unknown>): Promise<{ ok: boolean; error: string | null }> => {
+      if (!room || !enabled) return { ok: false, error: null };
       try {
         const response = await fetch(`/api/group/${encodeURIComponent(room)}/${action}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ client: clientId, ...body }),
         });
-        return response.ok;
+        if (response.ok) return { ok: true, error: null };
+        const data = (await response.json().catch(() => null)) as { error?: unknown } | null;
+        return { ok: false, error: typeof data?.error === 'string' ? data.error : null };
       } catch {
-        return false;
+        return { ok: false, error: null };
       }
     },
     [room, enabled, clientId],
@@ -204,7 +207,7 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
   );
 
   const vote = useCallback(
-    (requestId: string, choice: Vote) => post('vote', { requestId, vote: choice }),
+    async (requestId: string, choice: Vote) => (await post('vote', { requestId, vote: choice })).ok,
     [post],
   );
 

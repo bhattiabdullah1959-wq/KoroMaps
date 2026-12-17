@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { evaluateRequest } from '../../relay/decide.mjs';
 import { createRelayServer } from '../../relay/server.mjs';
-import { RETRY_FIRST_MS, STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, nextRetryMs, requesterName, stopPhrase, takeNewResults, voteSummary } from '../src/data/group.ts';
+import { RETRY_FIRST_MS, STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, nextRetryMs, requesterName, requestRefusedText, stopPhrase, takeNewResults, voteSummary } from '../src/data/group.ts';
 
 const votes = (accept: string[], decline: string[]) => ({ accept, decline });
 
@@ -99,6 +99,13 @@ test('names follow a rename and the generic stop reads as "stop", not "Stop stop
   const member = { id: 'a', name: 'Ana', role: 'member' as const, lng: null, lat: null, at: 0 };
   assert.equal(requesterName(req, [member]), 'Ana', 'a rename shows on open cards, history and group stops');
   assert.equal(requesterName(req, []), 'Old Name', 'the name saved with the request stays when the member has left');
+});
+
+test('a refused stop request says why when the drive has too many open requests', () => {
+  assert.equal(requestRefusedText('too many open requests'), 'This drive has too many open stop requests. Wait for a vote to finish, then try again.');
+  // A network failure or any other refusal keeps the connection message.
+  assert.equal(requestRefusedText(null), 'The group relay could not take the request. Check the connection and try again.');
+  assert.equal(requestRefusedText('join the group drive first'), 'The group relay could not take the request. Check the connection and try again.');
 });
 
 test('two stop requests that settle together give two popups, once each', () => {

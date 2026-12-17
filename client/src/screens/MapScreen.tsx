@@ -20,7 +20,7 @@ import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
   STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
-  rememberedName, requesterName, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
+  rememberedName, requesterName, requestRefusedText, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
 } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
 import {
@@ -850,10 +850,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (!pickSnap || pickSending) return;
     setPickSending(true);
     setPickError(null);
-    const ok = await group.requestStop({ type: pickType, lng: pickSnap.point[0], lat: pickSnap.point[1] });
+    const sent = await group.requestStop({ type: pickType, lng: pickSnap.point[0], lat: pickSnap.point[1] });
     setPickSending(false);
-    if (!ok) {
-      setPickError('The group relay could not take the request. Check the connection and try again.');
+    if (!sent.ok) {
+      setPickError(requestRefusedText(sent.error));
       return;
     }
     setPicking(false);

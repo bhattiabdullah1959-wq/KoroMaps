@@ -430,6 +430,32 @@ Fresh-eyes review of the `j` commit (same day): the 4-second stream-grace timer 
 stream drops the member at once. The relay rename test passes with the reorder alone
 (105 tests). The relay was not re-checked in the browser after this cut.
 
+## Extra test pass (17 Dec 2026, user command `e`)
+
+A stop request refused because the drive has too many open requests (390 x 844, built
+app, relay on port 3000).
+
+1. Before the fix (build `michi-shell-bad83310cf52`, 1-person room `lbvayhc5dn4m`,
+   Driver host on the Ballarat 113 km plan): 12 open requests were made with the host's
+   client id (HTTP 200 each); the group sheet showed 12 open cards and "Request a stop"
+   was enabled. The host picked Stop at 47.0 km along ("moved 9.3 km to the road") and
+   pressed "Send request": the relay refused the 13th request (HTTP 409 `too many open
+   requests`), and the picker said "The group relay could not take the request. Check
+   the connection and try again."
+2. After the fix (build `michi-shell-19a4e47f21dd`, 1-person room `wlxza99hvu3d`,
+   Driver host; 12 open requests again): the picker showed "This drive has too many open
+   stop requests. Wait for a vote to finish, then try again." and stayed open with Stop
+   at 39.6 km along ("moved 24.6 km to the road"). A guest joined on the relay stream
+   and declined one old request; the host popup read "Stop request declined" with "More
+   people declined your stop than accepted it, so it was dropped from the drive."; after
+   OK, "Send request" worked: the picker closed, the group sheet showed 12 open cards
+   (11 old and the new one), and history read "Stop · Declined | Jo · 1 declined, 0
+   accepted" (Jo is the host's remembered name).
+
+Checks: 106 Node tests pass, 0 fail (new unit test for `requestRefusedText`); `npm run
+build` passes with service worker cache `michi-shell-19a4e47f21dd`; contrast gate 46
+pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

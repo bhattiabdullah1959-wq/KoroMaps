@@ -230,6 +230,23 @@ test('fuel stops: a very small tank on a long drive completes more than 32 fills
   assert.ok(plan.stops.every((s) => Number.isFinite(s.costAud) && s.costAud >= 0));
 });
 
+test('fuel stops: a station just past the last fill does not become a 0.0 L stop', () => {
+  // Ballarat-style drive: 113 km with a 5 L tank at 10 L/100 km (50 km range) and
+  // stations at 8.4 km (cheapest), 8.6 km (slightly dearer), 43.9 km and 77.9 km.
+  const car: Car = { id: 'small', year: 2020, make: 'Test', model: 'Small', variant: '', fuel: 'P95', l100: 10, hybrid: false, tankL: 5 };
+  const r = straightRoute(113);
+  const stations = [
+    stationOn(113, 8.4, 179.3), stationOn(113, 8.6, 179.5),
+    stationOn(113, 43.9, 183.9), stationOn(113, 77.9, 198.9),
+  ];
+  const plan = planFuel(r, car, stations, { P95: 'Premium 95' });
+  assert.equal(plan.failure, null, plan.failure ?? '');
+  const shown = plan.stops.map((s) => `${Math.round(s.alongM / 1000)} km: ${s.fillL.toFixed(2)} L`).join(', ');
+  assert.ok(plan.stops.every((s) => s.fillL >= 0.5), `every stop puts in a real amount: ${shown}`);
+  assert.ok(!plan.stops.some((s) => s.station.name === 'Station 8.6 km'), `the 8.6 km station just after the 8.4 km fill is skipped: ${shown}`);
+  assert.deepEqual(plan.stops.map((s) => Math.round(s.alongM / 1000)), [8, 44, 78], shown);
+});
+
 test('fuel stops: a gap with no reachable station fails cleanly, never with a partial list', () => {
   const car: Car = { id: 'tiny', year: 2015, make: 'Test', model: 'Mini', variant: '', fuel: 'P95', l100: 20, hybrid: false, tankL: 5 };
   const r = straightRoute(900);

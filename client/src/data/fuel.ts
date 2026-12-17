@@ -135,6 +135,9 @@ export function stationsOnRoute(
   return out;
 }
 
+/** A top-up smaller than this barely adds range; such a stop is skipped. */
+const MIN_FILL_L = 0.5;
+
 /**
  * Works out whether a full tank covers the drive, and if not, where to refuel.
  *
@@ -143,9 +146,10 @@ export function stationsOnRoute(
  * left. Among those it prefers the cheapest station from which a full tank
  * reaches the destination, so it does not top up a few litres early in the drive
  * when one later station does the job; when none can finish, it fills to full at
- * the cheapest reachable station and repeats. It buys just enough when that is
- * less than a full tank. Nothing here uses a price that is not in the feed: a
- * station without a published price is never picked.
+ * the cheapest reachable station that can take at least half a litre and repeats
+ * (so a station just past the last fill does not become a "Put in 0.0 L" stop). It
+ * buys just enough when that is less than a full tank. Nothing here uses a price
+ * that is not in the feed: a station without a published price is never picked.
  */
 export function planFuel(
   route: RouteResult,
@@ -216,7 +220,11 @@ export function planFuel(
       break;
     }
     const finishers = reachable.filter((c) => (route.distanceM - c.alongM) * perMetre <= car.tankL + 1e-9);
-    const pool = finishers.length > 0 ? finishers : reachable;
+    // A station just past the last fill can take only a few drops; driving on to the
+    // next station costs the same and avoids a "Put in 0.0 L" stop.
+    const roomAt = (c: StationOnRoute) => car.tankL - Math.max(0, fuelL - (c.alongM - positionM) * perMetre);
+    const useful = reachable.filter((c) => roomAt(c) >= MIN_FILL_L);
+    const pool = finishers.length > 0 ? finishers : useful.length > 0 ? useful : reachable;
     pool.sort((a, b) => a.price - b.price || b.alongM - a.alongM);
     const chosen = pool[0];
     const arriveFuelL = Math.max(0, fuelL - (chosen.alongM - positionM) * perMetre);

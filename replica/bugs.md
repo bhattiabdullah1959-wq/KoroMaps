@@ -412,11 +412,45 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   closed the popup and the Drive plan sheet stayed open (focus fell to the page body).
   No new Node test (the hook needs a DOM); 106 tests pass, 0 fail.
 
+## 22. The fuel plan stopped for 0.0 L at a station 200 m after the last fill
+
+- **Symptom (found in the `k` pass):** Ballarat 113 km plan with a test car in the
+  garage (5 L tank, 10.0 L/100 km, about 50.0 km on a full tank, Unleaded 91; the tank
+  minimum in the Garage form is 5 L). The fuel popup "One tank is not enough" said
+  "Michi found 4 stations selling Unleaded 91 along the way...". After "Plan the stops"
+  the Drive plan listed 4 fuel stops, two of them 200 m apart: "Burk Kingsville ...
+  Unleaded 91 179.3 c/L · 8.4 km along · 1976 m off route — Put in 0.8 L for $1.50" and
+  "Unleaded 91 179.5 c/L · 8.6 km along · 601 m off route — Put in 0.0 L for $0.03".
+- **Cause:** With no station that could finish the drive, `planFuel` filled to full at
+  the cheapest reachable station (8.4 km), then picked the next cheapest reachable
+  station (8.6 km). The car was still almost full, so only 0.02 L fitted in the tank.
+- **Fix:** `client/src/data/fuel.ts`: when no station can finish, `planFuel` now picks
+  the cheapest reachable station that can take at least `MIN_FILL_L` (0.5 L); if none
+  can, it falls back to the old choice. The station 200 m after a fill no longer becomes
+  a stop.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-0d33785e13d7`):
+  the popup said 4 stations and the list showed the 8.4 km and 8.6 km stops with "Put in
+  0.0 L for $0.03". After the fix (build `michi-shell-1b046b5ba2b0`): the popup said
+  "Michi found 3 stations selling Unleaded 91 along the way..."; the list showed 3 stops:
+  Burk Kingsville 8.4 km, "Put in 0.8 L for $1.50"; 7-Eleven Melton South 43.9 km, "Put
+  in 3.5 L for $6.53"; mobil ballan westbound 77.9 km, "Put in 3.4 L for $6.77"; "Fuel
+  bought on the way: $14.80. The car starts on a full tank." Node: new test in
+  `client/tests/stress.test.ts` with the same 113 km route, tank and four stations
+  (107 tests pass, 0 fail).
+
+Also checked in the `k` pass: the fuel failure popup. Ballarat plan with an E85 test car
+(5 L tank, about 50 km on a full tank), which has no station in reach in the price list:
+the popup read "One tank is not enough" with "No station selling Ethanol 85 with a
+published price is within reach of the fuel left (about 50 km), so Michi cannot plan
+fuel stops for this drive.", only a "Close" button, focused. Escape closed it and the
+Drive plan stayed open (focus fell to the page body); the Drive plan showed the same
+reason.
+
 ## Verification summary
 
-- `cd client && npm test`: **106 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **107 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-0d33785e13d7`.
+  `michi-shell-1b046b5ba2b0`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

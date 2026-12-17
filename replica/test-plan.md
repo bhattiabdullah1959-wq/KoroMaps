@@ -484,6 +484,37 @@ Checks: 106 Node tests pass, 0 fail (no new Node test: the hook needs a DOM); `n
 build` passes with service worker cache `michi-shell-0d33785e13d7`; contrast gate 46
 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `k`)
+
+The fuel popup flows: failure with no station in reach, and planning fuel stops on the
+Ballarat 113 km plan (390 x 844, built app, test car seeded in the garage).
+
+1. Failure (build `michi-shell-0d33785e13d7`): E85 test car, 5 L tank, 10.0 L/100 km
+   (about 50.0 km on a full tank). The popup read "One tank is not enough" with "Your
+   2020 Test Flex holds 5 L and uses about 10.0 L/100 km, so a full tank goes about
+   50.0 km. The drive to Ballarat is 113 km and uses 11.3 L of Ethanol 85." and "No
+   station selling Ethanol 85 with a published price is within reach of the fuel left
+   (about 50 km), so Michi cannot plan fuel stops for this drive."; the only button was
+   "Close", focused. Escape closed it, the Drive plan stayed open (focus fell to the
+   page body) and showed the same reason.
+2. Before the fix (same build): Unleaded 91 test car, 5 L tank, 10.0 L/100 km. The popup
+   said "Michi found 4 stations selling Unleaded 91 along the way, each within reach on
+   the fuel left. It picks the cheapest option at each stop and tops up there." with
+   "Plan the stops" focused. Enter accepted; the Drive plan listed 4 fuel stops:
+   Burk Kingsville 8.4 km, "Put in 0.8 L for $1.50"; a station at 8.6 km, 601 m off
+   route, "Put in 0.0 L for $0.03"; 7-Eleven Melton South 43.9 km, "Put in 3.5 L for
+   $6.49"; mobil ballan westbound 77.9 km, "Put in 3.4 L for $6.77"; "Fuel bought on
+   the way: $14.80."
+3. After the fix (build `michi-shell-1b046b5ba2b0`): the popup said "Michi found 3
+   stations selling Unleaded 91 along the way..."; Enter accepted; the Drive plan
+   listed 3 fuel stops: Burk Kingsville 8.4 km, "Put in 0.8 L for $1.50"; 7-Eleven
+   Melton South 43.9 km, "Put in 3.5 L for $6.53"; mobil ballan westbound 77.9 km,
+   "Put in 3.4 L for $6.77"; "Fuel bought on the way: $14.80."
+
+Checks: 107 Node tests pass, 0 fail (new stress test for the 0.0 L stop); `npm run
+build` passes with service worker cache `michi-shell-1b046b5ba2b0`; contrast gate 46
+pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

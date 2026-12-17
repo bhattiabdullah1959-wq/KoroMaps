@@ -239,6 +239,18 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     closed only the popup; the fuel popup cycled "Plan the stops" ↔ "Not now" and
     Escape closed it. Focus still falls to the page body after closing a popup. No new
     Node test (needs a DOM); 106 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`k`, 17 Dec 2026): the fuel plan stopped for 0.0 L at a station
+    just past the last fill. Ballarat 113 km plan with a 5 L, 10.0 L/100 km car (about
+    50 km range, Unleaded 91): the fuel popup said 4 stations, and accepting listed a
+    stop at 8.4 km (0.8 L, $1.50) and another at 8.6 km ("Put in 0.0 L for $0.03").
+    Cause: after filling to full at the cheapest reachable station, `planFuel` picked
+    the next cheapest reachable station 200 m later, where only 0.02 L fitted. Fixed in
+    `client/src/data/fuel.ts`: when no station can finish, it picks the cheapest
+    reachable station that can take at least 0.5 L (`MIN_FILL_L`), else falls back. After
+    (build `michi-shell-1b046b5ba2b0`): popup said 3 stations; list showed 8.4 km (0.8 L),
+    43.9 km (3.5 L) and 77.9 km (3.4 L); total $14.80. Also checked the fuel failure
+    popup (E85 car, no station in reach): clear reason, only Close, focused, Escape
+    closed it. New stress test; 107 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

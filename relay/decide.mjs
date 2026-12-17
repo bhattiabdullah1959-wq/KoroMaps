@@ -11,10 +11,14 @@
  * @returns {{ status: 'open' | 'accepted' | 'declined', accept: number, decline: number, waiting: number }}
  */
 export function evaluateRequest({ requesterId, memberIds, votes }) {
-  const accept = votes.accept.length;
-  const decline = votes.decline.length;
   const voters = memberIds.filter((id) => id !== requesterId);
-  const waiting = voters.filter((id) => !votes.accept.includes(id) && !votes.decline.includes(id)).length;
+  // Only people still in the drive count: a vote kept in the list after its member left is ignored.
+  const voterIds = new Set(voters);
+  const acceptIds = new Set(votes.accept.filter((id) => voterIds.has(id)));
+  const declineIds = new Set(votes.decline.filter((id) => voterIds.has(id)));
+  const accept = acceptIds.size;
+  const decline = declineIds.size;
+  const waiting = voters.filter((id) => !acceptIds.has(id) && !declineIds.has(id)).length;
   const base = { accept, decline, waiting };
 
   // Nobody has voted yet: a request never passes on its own.

@@ -301,6 +301,31 @@ Checks: 100 Node tests pass, 0 fail (new relay test for the full room); `npm run
 passes with service worker cache `michi-shell-ab6d448a2135`; contrast gate 46 pairs, 0
 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `t`)
+
+A member who leaves a group drive while a stop vote is open (390 x 844, built app,
+relay on port 3000; host Driver plus guests Ann, Bob and Cat in room `1m6quc67vpls`,
+Ballarat 113 km).
+
+1. Bob requests a Lookout (75.9 km along the route, moved 4.1 km to the road). All four
+   Group sheets show "0 accepted · 0 declined · 3 waiting".
+2. Ann taps Decline: "0 accepted · 1 declined · 2 waiting".
+3. Ann closes her tab. Member list becomes Driver, Bob, Cat. Before the fix, the card
+   still showed "0 accepted · 1 declined · 2 waiting" (Ann's decline still counted).
+   After the fix it shows "0 accepted · 0 declined · 2 waiting".
+4. Driver taps Accept. Before the fix the vote stayed open ("1 accepted · 1 declined ·
+   1 waiting"); Cat's decline then gave "2 declined, 1 accepted", a declined alert on
+   Bob, and no stop. After the fix the request settles at once as accepted: history
+   "Lookout · Added to the route" and "Bob · 0 declined, 1 accepted" on every open
+   tab, Bob's alert "Stop added to the route" with "0 declined, 1 accepted", and Cat's
+   card is gone without her voting. The host's drive sheet lists "Lookout · 75.9 km
+   along · asked by Bob" with 1 group stop pin; the route stays 113 km.
+
+Checks: 102 Node tests pass, 0 fail (new unit test for ignored votes of people not in
+the drive, and new relay test 'a member who leaves no longer decides an open vote');
+`npm run build` passes with service worker cache `michi-shell-ab6d448a2135`; contrast
+gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

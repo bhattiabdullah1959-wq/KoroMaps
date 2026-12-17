@@ -228,11 +228,36 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   without a reload, warning gone, 16 members, Request a stop enabled, chip "Group
   drive, 16 in the drive", relay status joined true, full false, members 16.
 
+## 15. A member who left the drive still decided an open stop vote
+
+- **Symptom (found in the `t` pass):** In a 4-person drive (Driver host, Ann, Bob,
+  Cat), Bob asked for a stop. Ann declined ("0 accepted · 1 declined · 2 waiting"),
+  then closed her tab. Ann disappeared from the member list, but the vote card still
+  said "1 declined". Driver's accept left the vote open ("1 accepted · 1 declined ·
+  1 waiting") because Ann's decline still counted. Cat's decline then gave "2 declined,
+  1 accepted" and dropped the stop, though of the people still in the drive Driver
+  accepted and Cat declined (a tie, which passes).
+- **Cause:** `dropMember` removed the person from `room.members` but left their id in
+  the open requests' `votes.accept` / `votes.decline`; `evaluateRequest` counted the
+  raw array lengths. The client also counted those arrays, so the card showed the
+  departed vote.
+- **Fix:** `relay/server.mjs` `dropMember` removes the leaving member from the votes
+  of every open request before `settleRoom` (settled history keeps its record);
+  `relay/decide.mjs` `evaluateRequest` also counts only votes from current members
+  other than the requester.
+- **Checked:** Browser at 390 x 844, room `1m6quc67vpls`, Ballarat 113 km. After the
+  fix: Ann left and the card showed "0 accepted · 0 declined · 2 waiting"; Driver
+  accepted and the request settled at once as accepted ("0 declined, 1 accepted") with
+  Bob's "Stop added to the route" alert, Cat's card cleared without a vote, history
+  "Bob · 0 declined, 1 accepted", and 1 group stop pin on the drive sheet. Node: new
+  unit test for votes from people not in the drive and new relay test 'a member who
+  leaves no longer decides an open vote' (102 tests pass, 0 fail).
+
 ## Verification summary
 
-- `cd client && npm test`: **100 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **102 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-ab6d448a2135` after the full-drive fix.
+  `michi-shell-ab6d448a2135` (client code unchanged since the full-drive fix).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

@@ -141,6 +141,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     the waiting tab joined without reload (16 members, Request a stop enabled, relay
     status joined). New relay test added; 100 tests pass; build cache
     `michi-shell-ab6d448a2135`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`t`, 17 Dec 2026): a member who leaves still decided an open stop
+    vote. In a 4-person drive (Driver host, Ann, Bob, Cat) Bob asked for a stop, Ann
+    declined ("0 accepted · 1 declined · 2 waiting"), then Ann closed her tab. The card
+    still said "1 declined" and Driver's accept left the vote open ("1 accepted ·
+    1 declined · 1 waiting"); Cat's decline then dropped the stop ("2 declined, 1
+    accepted"). Fixed in `relay/server.mjs` (`dropMember` removes the leaving member's
+    vote from open requests before `settleRoom`) and `relay/decide.mjs` (`evaluateRequest`
+    counts only votes from current voters). After the fix: when Ann left the card showed
+    "0 accepted · 0 declined · 2 waiting"; Driver's accept settled it at once as accepted
+    ("0 declined, 1 accepted"), Bob got "Stop added to the route", Cat's card cleared
+    without her voting, and the drive sheet listed the group stop (1 pin, route 113 km).
+    New unit and relay tests added; 102 tests pass; build cache
+    `michi-shell-ab6d448a2135`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

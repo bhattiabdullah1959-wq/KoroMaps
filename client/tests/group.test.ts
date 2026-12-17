@@ -40,6 +40,20 @@ test('a stop passes when everyone or more people accept; a tie passes', () => {
   assert.equal(evaluateRequest({ requesterId: 'a', memberIds: ['a', 'b', 'c'], votes: votes(['b'], ['c']) }).status, 'accepted');
 });
 
+test('a vote from someone who is no longer in the drive is not counted', () => {
+  // Ann declined, then left. The people still in the drive are a, b and c; Ann's decline is ignored.
+  assert.deepEqual(evaluateRequest({ requesterId: 'a', memberIds: ['a', 'b', 'c'], votes: votes([], ['ann']) }), {
+    status: 'open', accept: 0, decline: 0, waiting: 2,
+  });
+  // b accepts: even if c declines, it is 1-0, so the stop passes at once.
+  assert.deepEqual(evaluateRequest({ requesterId: 'a', memberIds: ['a', 'b', 'c'], votes: votes(['b'], ['ann']) }), {
+    status: 'accepted', accept: 1, decline: 0, waiting: 1,
+  });
+  // The same with three voters where one who accepted has gone.
+  assert.equal(evaluateRequest({ requesterId: 'a', memberIds: ['a', 'b', 'c', 'd'], votes: votes(['ann'], ['b']) }).status, 'open');
+  assert.equal(evaluateRequest({ requesterId: 'a', memberIds: ['a', 'b', 'c', 'd'], votes: votes(['ann', 'c'], ['b']) }).status, 'open');
+});
+
 test('the vote settles early once the missing votes cannot change the outcome', () => {
   const four = ['a', 'b', 'c', 'd'];
   // Two accepts, one still to vote: even a decline leaves 2-1.
@@ -275,6 +289,41 @@ test('relay: leave drops the member at once and settles a vote that the departur
     assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'sam0000002' })).status, 200);
     const fewer = await host.until((s) => s.members.length === 2);
     assert.deepEqual(fewer.members.map((m) => m.id).sort(), ['alex000003', 'host000001']);
+  } finally {
+    host.close();
+    sam.close();
+    alex.close();
+    jo.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('relay: a member who leaves no longer decides an open vote', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomleftvote';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  const alex = await join(base, room, 'alex000003', 'Alex', 'member');
+  const jo = await join(base, room, 'jo00000004', 'Jo', 'member');
+  try {
+    await host.until((s) => s.members.length === 4);
+    await post(base, `/api/group/${room}/request`, { client: 'host000001', id: 'req0000007', type: 'lookout', lng: 143.86, lat: -37.56 });
+    await jo.until((s) => s.requests.length === 1);
+    await post(base, `/api/group/${room}/vote`, { client: 'sam0000002', requestId: 'req0000007', vote: 'decline' });
+    const declined = await host.until((s) => s.requests[0].votes.decline.length === 1);
+    assert.equal(declined.requests[0].status, 'open');
+    // Sam leaves: the decline goes with Sam and the request is back to no votes.
+    assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'sam0000002' })).status, 200);
+    const clean = await jo.until((s) => s.members.length === 3 && s.requests[0].votes.decline.length === 0);
+    assert.equal(clean.requests[0].status, 'open');
+    assert.deepEqual(clean.requests[0].votes, { accept: [], decline: [] });
+    // Alex accepts. Jo has not voted, but even a decline from Jo cannot beat 1-0.
+    await post(base, `/api/group/${room}/vote`, { client: 'alex000003', requestId: 'req0000007', vote: 'accept' });
+    const accepted = await host.until((s) => s.requests[0].status !== 'open');
+    assert.equal(accepted.requests[0].status, 'accepted');
+    assert.deepEqual(accepted.requests[0].votes, { accept: ['alex000003'], decline: [] });
+    // Jo's late decline is refused because the request is settled.
+    assert.equal((await post(base, `/api/group/${room}/vote`, { client: 'jo00000004', requestId: 'req0000007', vote: 'decline' })).status, 409);
   } finally {
     host.close();
     sam.close();

@@ -196,6 +196,13 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
         // The stream is already closed.
       }
     }
+    // A member who left is no longer part of the vote: take their vote back out of
+    // every open request so the people still in the drive decide it.
+    for (const r of room.requests.values()) {
+      if (r.status !== 'open') continue;
+      r.votes.accept = r.votes.accept.filter((c) => c !== client);
+      r.votes.decline = r.votes.decline.filter((c) => c !== client);
+    }
     room.lastActive = Date.now();
     settleRoom(room);
     if (room.members.size === 0 && room.requests.size === 0) rooms.delete(room.id);

@@ -256,6 +256,26 @@ Group drive edge cases on the 378 km Ballarat plan with stops Geelong and Bendig
 Checks: 99 Node tests pass, 0 fail; `npm run build` passes with service worker cache
 `michi-shell-e184a6451b07`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (17 Dec 2026, user command `d`)
+
+Group drive while the route is edited (390 x 844, built app, 2 tabs: host Driver and
+guest Guest in one room, Ballarat plan with stops Geelong and Bendigo, 378 km).
+
+1. Before the fix: the host removes the Geelong stop. A 4 s watch on the guest's
+   Group sheet logs Driver present and Live, then missing at 1.3 s (Driver left the
+   room), then back at 2.3 s as "Waiting for their position" and Live again at 4.3 s.
+   The host's chip goes "Group drive, 2 in the drive" → "1 in the drive" → "2 in the
+   drive". Cause: group membership required a route result; removing a stop cleared
+   it while replanning.
+2. After the fix: the same watch logs one unchanged member list (Driver Live, Guest
+   Live) for the whole 4 s; the host chip stays "Group drive, 2 in the drive"; the
+   route becomes 269 km with stop Bendigo. Adding Geelong back puts it after Bendigo
+   (427 km) and the group is still Live with 2 members; the host's Group sheet shows
+   Live, 2 members, Request a stop enabled.
+
+Checks: 99 Node tests pass, 0 fail; `npm run build` passes with service worker cache
+`michi-shell-58cc89a6fbc5`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

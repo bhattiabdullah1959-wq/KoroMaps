@@ -123,7 +123,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // drives need the internet.
   const offline = state === 'offline';
 
-  const groupOn = !offline && !!groupRoom && !!destination && !!routeResult;
+  // Stay in the room while the drive is open, also while a new route or stop is being worked out:
+  // replanning briefly clears routeResult, and leaving then would drop the person from the group
+  // and settle open votes as if they had gone.
+  const groupOn = !offline && !!groupRoom && !!destination;
   const group = useGroup({
     room: groupRoom,
     clientId,

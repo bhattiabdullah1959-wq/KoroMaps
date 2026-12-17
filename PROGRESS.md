@@ -121,6 +121,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     restored (requests live in memory and do not survive a restart). Closing the host's
     plan removed the host from members in 482 ms and a new Invite link made a new room.
     Tests: 99 pass; build cache `michi-shell-e184a6451b07`; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`d`, 17 Dec 2026): editing a stop in a live group drive.
+    Removing the Geelong stop on a 2-person 378 km Ballarat plan made the host leave
+    and rejoin the room (the guest saw Driver vanish at 1.3 s and return "Waiting for
+    their position" at 2.3 s; the host chip went 2 → 1 → 2) because membership
+    required a route result, which replanning clears. Fixed in `MapScreen.tsx`: the
+    group stream stays on while the drive is open (room, destination, online). After
+    the fix, a 4 s watch during remove and add showed one unchanged Live member list
+    and the chip stayed "2 in the drive". Tests: 99 pass; build cache
+    `michi-shell-58cc89a6fbc5`; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

@@ -178,11 +178,34 @@ layout check at 360 x 740. They are Chromium checks in the cloud browser, not a 
   members in 482 ms; a new Invite link made a new room. Old requests do not survive a
   relay restart (in memory, as designed).
 
+## 13. Editing a stop in a live group drive dropped you from the room
+
+- **Symptom (found in the `d` pass):** In a 2-person group drive on the 378 km
+  Ballarat plan (stops Geelong and Bendigo), the host removed the Geelong stop. The
+  guest's member list showed Driver disappear, the host chip went from "2 in the
+  drive" to "1 in the drive", and Driver came back as "Waiting for their position" for
+  about 2.5 s. Cause: group membership required a route result; removing or adding a
+  stop clears the route while it is replanned, which switched the group off (and now
+  also sent the leave call).
+- **Fix:** `MapScreen` keeps the group stream on while the drive is open (room,
+  destination, online), not only while a route result exists. Replanning no longer
+  ends and rejoins the room, so an open vote is not settled as if the person had left.
+  Leaving still happens when the plan is closed, the room changes or Michi goes
+  offline.
+- **Checked:** Browser at 390 x 844, build `michi-shell-58cc89a6fbc5`, fresh 2-person
+  room (Driver host, Guest). Before the fix, a 4 s watch after removing Geelong logged
+  Driver missing at 1.3 s, back "Waiting for their position" at 2.3 s and Live at
+  4.3 s; the host chip went 2 → 1 → 2. After the fix the same watch logged one
+  unchanged line (Driver Live, Guest Live) and the chip stayed "Group drive, 2 in the
+  drive"; stops became [Bendigo] at 269 km. Adding Geelong back (order Bendigo,
+  Geelong) gave 427 km with the group still Live; the host's Group sheet showed Live,
+  2 members and Request a stop enabled.
+
 ## Verification summary
 
 - `cd client && npm test`: **99 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-e184a6451b07` after the group leave and stream retry fixes.
+  `michi-shell-58cc89a6fbc5` after the group membership fix.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.

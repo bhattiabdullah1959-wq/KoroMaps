@@ -363,6 +363,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
       savePlaces(next);
       setSavingChip(null);
     }
+    // A new destination is a new drive: leave the live group instead of keeping
+    // the room while the friends in it still follow the old destination.
+    if (!byInvite) leaveGroup();
     setAddingStop(false);
     viaStopsRef.current = [];
     setViaStops([]);
@@ -379,7 +382,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setLeaveAt(null);
     setPanel('drive');
     void plan(dest, avoid, act, []);
-  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination]);
+  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup]);
 
   const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
     const saved = savedPlaces[slot];

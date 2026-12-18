@@ -307,6 +307,17 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     Public transport), focus was on "Close drive plan"; Escape in its calendar closed only
     the calendar, and the next Escape closed the plan. No new Node test (needs a DOM);
     108 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`h`, 18 Dec 2026): a new destination while a live group drive is
+    open. On the old build (cache `michi-shell-2eca50c0c3e9`), host Driver on Ballarat
+    (113 km) shared the drive and a guest joined (2 in the drive, both on Ballarat). Host
+    searched Geelong from the search bar and picked it: host showed Geelong 73.4 km but
+    still had group chip "2" and the same room code, while the guest stayed on Ballarat
+    113 km with 2 in the drive. Fixed in `MapScreen.tsx` `chooseDestination`: a normal new
+    destination calls `leaveGroup()`, like closing the plan. Browser after (build
+    `michi-shell-27c1d7861cc9`): host on Geelong 73.4 km with no group chip, guest stayed on
+    Ballarat 113 km and dropped to 1 in the drive; guest's Group sheet listed only Driver
+    (YOU) and no host; the host's Invite link for Geelong had a new room code. No new Node
+    test (the handler is in a React screen); 108 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

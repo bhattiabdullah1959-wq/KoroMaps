@@ -627,6 +627,25 @@ Checks: 108 Node tests pass, 0 fail (no new Node test: the handlers live in the 
 screens); `npm run build` passes with service worker cache `michi-shell-2eca50c0c3e9`;
 contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (18 Dec 2026, user command `h`)
+
+Changing destination in a live group drive (390 x 844, built app):
+
+1. Before the fix (build `michi-shell-2eca50c0c3e9`): fresh storage; host picked Ballarat
+   (113 km) and opened Invite; guest opened the link (invited note, Ballarat 113 km,
+   group chip 2). Host closed Invite and searched Geelong from the search bar while the
+   Drive plan stayed open; picking Geelong showed Geelong 73.4 km, still with group chip
+   2 and the same room code. Guest stayed on Ballarat 113 km with group chip 2.
+2. After the fix (build `michi-shell-27c1d7861cc9`): same steps. Host on Geelong 73.4 km
+   had no group chip (first buttons: Close drive plan, Car, Mountain bike, Road bike).
+   Guest stayed on Ballarat 113 km and the group chip dropped from 2 to 1. Guest's Group
+   sheet listed only Driver (YOU): "No stop requests yet." and no host row. Host opened
+   Invite again on Geelong: the link carried a different room code.
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: the handler is in a React screen);
+`npm run build` passes with service worker cache `michi-shell-27c1d7861cc9`; contrast gate
+46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

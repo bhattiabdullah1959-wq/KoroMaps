@@ -550,14 +550,33 @@ reason.
   calendar and focused "Pick a date"; the next Escape closed the plan. No new Node test
   (needs a DOM); 108 tests pass, 0 fail.
 
+## 27. A new destination kept the old group drive and room
+
+- **Symptom (found in the `h` pass):** In a 2-person live drive (host Driver on Ballarat,
+  113 km; guest joined, "2 in the drive"), the host searched Geelong from the search bar
+  and picked it while the Drive plan was open. The host's sheet showed Geelong 73.4 km
+  with the group chip still at 2 and the same room code. The guest stayed on Ballarat
+  113 km and also showed 2 in the drive, so one room had two different destinations.
+- **Cause:** `MapScreen` `chooseDestination` replaced the destination and route but did
+  not clear the live group room, so both tabs stayed members of the same room.
+- **Fix:** `chooseDestination` now calls `leaveGroup()` for a normal new destination
+  (unless choosing a stop or an invite link). This matches closing the plan: the old room
+  drops this member and the next Invite starts a new room.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-2eca50c0c3e9`):
+  host on Geelong 73.4 km still showed group chip 2; guest on Ballarat 113 km also showed
+  2. After the fix (build `michi-shell-27c1d7861cc9`): host on Geelong 73.4 km had no
+  group chip; guest stayed on Ballarat 113 km and dropped to 1 in the drive; the guest's
+  Group sheet listed only Driver (YOU), no host; the host's new Invite link had a new room
+  code. No new Node test (needs a DOM); 108 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-2eca50c0c3e9`.
+  `michi-shell-27c1d7861cc9`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
-  `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-b145f048-132a-4fe3-924a-39e7d2e29fb8.freebuff.site node relay/server.mjs`.
+  `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.
 - Not checked here: a physical Android or iOS device; a real OS push-notification tap; Swift
   compilation or an IPA (Linux VM, no Xcode/Swift/Docker); live traffic and road closures
   (not implemented); icon and workflow scripts after this VM restore because Pillow/PyYAML are

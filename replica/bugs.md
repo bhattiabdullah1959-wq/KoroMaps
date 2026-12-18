@@ -669,11 +669,32 @@ reason.
   moved to "Plan the stops"; a second Escape closed the fuel popup and left the open
   Garage sheet. No new Node test (needs a DOM); 108 tests pass, 0 fail.
 
+## 33. Search results covered the Account sheet (minor)
+
+- **Symptom:** On the built app, typing "Ball" showed 7 search results. Clicking the
+  Account button opened the Account sheet, but the results panel stayed on screen above
+  it: the email field and the "Create account" button were covered, and a click at
+  their position hit the search results panel instead.
+- **Cause:** The Account button did not end the active search, so `focused`/`query`
+  stayed set. `.results` has `z-index: 30` and `.sheet` has `z-index: 20`.
+- **Fix:** In `client/src/screens/MapScreen.tsx`, the Account button clears the query,
+  closes the results, and cancels an armed Add stop or Add Home/Work before it opens
+  the Account sheet (same reset as Cancel and Escape in the search field).
+- **Checked:** Before the fix (build `michi-shell-b48cda4fcc1c`): with "Ball" typed,
+  the Account sheet and `.results` were both present; `elementFromPoint` at the email
+  field and at "Create account" returned the results section. After the fix (build
+  `michi-shell-47c96bb38cc0`): results count 0, input empty, focus on "Close account";
+  the email field and Create account button were top-most and accepted typed text
+  (name "Bella", email "bella@example.com"); Escape closed Account with an empty
+  "Where to?" search. Also checked by keyboard (Tab from the search field to Account,
+  Enter), and with "Add Home" armed: the armed chip cleared, and a later Ballarat plan
+  left Home unsaved (`michi.places.v1` null). No new Node test (React state).
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-b48cda4fcc1c`.
+  `michi-shell-47c96bb38cc0`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.

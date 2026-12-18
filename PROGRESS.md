@@ -392,6 +392,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     only "Stop added to the route" and focused "Not now" in the fuel popup; Tab moved to
     "Plan the stops"; a second Escape closed the fuel popup and returned to the open Garage
     sheet. No new Node test (needs a DOM); 108 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`b`, 18 Dec 2026): the Account button opened the Account sheet
+    while the search results were still showing. The results panel (z-index 30) sat over
+    the Account sheet (z-index 20): the email field and "Create account" button were
+    covered and a mouse click on them hit the results panel. Confirmed on the old build
+    (`michi-shell-b48cda4fcc1c`) with query "Ball" and 7 results. Fixed in
+    `client/src/screens/MapScreen.tsx`: opening Account now clears the search query,
+    closes the results, and cancels an armed Add stop or Add Home/Work. Browser after
+    (build `michi-shell-47c96bb38cc0`): after clicking Account with "Ball" typed, results
+    were 0, the input was empty and focus was on "Close account"; the email field and
+    Create account button were top-most and took typed text (name "Bella", email
+    "bella@example.com"); Escape closed Account with an empty "Where to?" search. The same
+    by keyboard (Tab from the search field to Account, Enter). With "Add Home" armed and
+    "Ball" typed, Account cleared the search and the armed chip (placeholder back to
+    "Where to?"); a later Ballarat plan worked and Home stayed saved as null. No new Node
+    test (React state); 108 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

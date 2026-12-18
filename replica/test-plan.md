@@ -764,6 +764,32 @@ Checks: 108 Node tests pass, 0 fail (no new Node test: needs a DOM); `npm run bu
 passes with service worker cache `michi-shell-b48cda4fcc1c`; contrast gate 46 pairs,
 0 failing AA.
 
+## Extra test pass (18 Dec 2026, user command `b`)
+
+Search results over the Account sheet (390 x 844, built app):
+
+1. Before the fix (build `michi-shell-b48cda4fcc1c`): typed "Ball" and got 7 results
+   (Ballan, Ballark Track, Ballarat East, Ballarat, Ballarat North, Ballarat Central,
+   Ballarat - Skipton Rail Trail). Clicked the Account button: the Account sheet opened,
+   but `section.results` stayed open. The results box (top 256, bottom 796) covered the
+   form; `elementFromPoint` at the email field and at "Create account" returned the
+   results section, not the sheet.
+2. After the fix (build `michi-shell-47c96bb38cc0`): repeated the steps on a clean
+   cache. Results count 0, the search input was empty, focus was on "Close account",
+   and the email field and Create account button were top-most. Typed name "Bella" and
+   email "bella@example.com" into the form. Escape closed Account; the input showed
+   "Where to?" with no results.
+3. Keyboard: typed "Bal", Tab moved to the Account button, Enter opened Account with
+   no results and focus on "Close account".
+4. Armed "Add Home", typed "Ball" (placeholder "Search for your home"), clicked Account:
+   results closed, and after Escape the placeholder was "Where to?" with no results.
+   Then searched Ballarat, opened the 113 km plan and closed it: the chips still showed
+   "Add Home" and "Add Work", and `michi.places.v1` was null (Home not saved).
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run build`
+passes with service worker cache `michi-shell-47c96bb38cc0`; contrast gate 46 pairs,
+0 failing AA. No page errors in this pass.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

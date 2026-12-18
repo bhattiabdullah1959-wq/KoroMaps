@@ -1041,7 +1041,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 className={`searchbar__account ${account ? `avatar--${avatarIndex(account.id)} searchbar__account--in` : ''}`}
                 type="button"
                 aria-label={account ? `Account: ${account.name}` : 'Account'}
-                onClick={() => { setAccountNotice(null); setPanel('account'); }}
+                onClick={() => {
+                  // Opening Account ends any search in progress: its results panel sits above
+                  // sheets, so leaving it open would cover the Account form.
+                  setQuery('');
+                  setFocused(false);
+                  setAddingStop(false);
+                  setSavingChip(null);
+                  setAccountNotice(null);
+                  setPanel('account');
+                }}
               >
                 {account ? initials(account.name) : <PersonIcon size={20} />}
               </button>

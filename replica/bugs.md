@@ -647,14 +647,33 @@ reason.
   enough" again; "Not now" stayed in Garage and closing it showed the warning with 0
   stops. "Plan the stops" closed Garage to the Drive plan with 1 stop; switching to Big
   showed the full-tank note and 0 stops; switching back to Small opened the popup again
-  and "Plan the stops" showed 1 stop. No new Node test (React state); 108 tests pass,
-  0 fail.
+  and "Plan the stops" showed 1 stop. No new   Node test (React state); 108 tests pass, 0 fail.
+
+## 32. One Escape closed two popups at once
+
+- **Symptom (found in the `e` repeat pass):** In a 3-person drive on the 113 km Ballarat
+  plan with the Small car, the fuel popup "One tank is not enough" was open over Garage.
+  Ann accepted the host's Lookout stop, so "Stop added to the route" appeared over the
+  fuel popup (2 alertdialogs, focus on OK). One Escape press closed both popups and focus
+  fell to the page body.
+- **Cause:** `useDialogKeys` attached a separate window keydown listener for each open
+  dialog, and every listener handled the same Escape event.
+- **Fix:** `client/src/useDialogKeys.ts` now checks that its dialog is the top-most
+  `[role="alertdialog"], [role="dialog"]` in the page before handling Escape or Tab. When
+  a popup closes and another dialog stays open, focus moves to the first control in the
+  remaining dialog.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-88642f57fe4c`):
+  one Escape closed both popups (0 alertdialogs, focus on BODY, Garage still open). After
+  the fix (build `michi-shell-b48cda4fcc1c`): with both popups open (focus on OK), one
+  Escape closed only the group popup, leaving the fuel popup with focus on "Not now"; Tab
+  moved to "Plan the stops"; a second Escape closed the fuel popup and left the open
+  Garage sheet. No new Node test (needs a DOM); 108 tests pass, 0 fail.
 
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-88642f57fe4c`.
+  `michi-shell-b48cda4fcc1c`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.

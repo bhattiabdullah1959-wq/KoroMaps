@@ -379,6 +379,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     with 1 stop; switching to Big showed the full-tank note and 0 stops; switching back
     to Small opened the popup again and "Plan the stops" showed 1 stop. No new Node
     test (React state); 108 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`e` again, 18 Dec 2026): a group result popup over an open fuel
+    popup. In a 3-person drive (Driver host, Ann, Bob) on the 113 km Ballarat plan with the
+    Small car (5 L tank), the host asked for a Lookout stop, then opened Garage and switched
+    Big → Small so the fuel popup "One tank is not enough" opened over Garage. Ann accepted
+    the stop, so the group popup "Stop added to the route" appeared over the fuel popup
+    (2 alertdialogs, focus on OK). On the old build (cache `michi-shell-88642f57fe4c`), one
+    Escape closed both popups and focus fell to the page body. Fixed in
+    `client/src/useDialogKeys.ts`: only the top dialog handles Escape and Tab, and when a
+    popup closes while another dialog stays open, focus goes to the first control in the
+    remaining dialog. Browser after (build `michi-shell-b48cda4fcc1c`): one Escape closed
+    only "Stop added to the route" and focused "Not now" in the fuel popup; Tab moved to
+    "Plan the stops"; a second Escape closed the fuel popup and returned to the open Garage
+    sheet. No new Node test (needs a DOM); 108 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

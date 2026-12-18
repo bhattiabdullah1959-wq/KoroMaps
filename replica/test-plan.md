@@ -740,6 +740,30 @@ Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run bu
 passes with service worker cache `michi-shell-88642f57fe4c`; contrast gate 46 pairs,
 0 failing AA.
 
+## Extra test pass (18 Dec 2026, user command `e` again)
+
+A group result popup that opens over the fuel popup (390 x 844, built app, 113 km
+Ballarat drive, 3 people: Driver host, Ann, Bob; Small 5 L tank car active):
+
+1. Host planned Ballarat, dismissed the fuel popup with "Not now", opened Invite for the
+   room link and closed it. Ann and Bob joined the link, dismissed their own fuel popup,
+   and renamed in the Group sheet. Host opened Group drive, requested a Lookout stop
+   (75.9 km along) and sent it; the card showed "0 accepted · 0 declined · 2 waiting".
+2. Host closed Group drive, opened Garage, clicked Use on Big then Use on Small: the fuel
+   popup "One tank is not enough" opened over the open Garage sheet. Ann accepted the
+   stop; the host then had 2 alertdialogs: "One tank is not enough" and "Stop added to
+   the route" (focus on OK).
+3. Before the fix (build `michi-shell-88642f57fe4c`): one Escape left 0 alertdialogs and
+   focus on BODY, with the Garage sheet still open.
+4. After the fix (build `michi-shell-b48cda4fcc1c`): one Escape closed only "Stop added
+   to the route"; the fuel popup stayed open with focus on "Not now". Tab moved to
+   "Plan the stops". A second Escape closed the fuel popup and returned to the open
+   Garage sheet.
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: needs a DOM); `npm run build`
+passes with service worker cache `michi-shell-b48cda4fcc1c`; contrast gate 46 pairs,
+0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

@@ -424,6 +424,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     tank is not enough"; after "Not now" the plan showed 2020 Test Small and the warning;
     switching back to Big in tab 1 showed the full-tank note and no popup. No new Node test
     (React state); 108 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`p` again, 18 Dec 2026): the group name shared by two tabs in one
+    live drive. On the old build (cache `michi-shell-93960d341ccf`), tab A hosted Ballarat
+    and tab B joined by the invite link (both named Driver). Tab B renamed to Alex in
+    Group drive: `michi-group-name` became Alex and tab B's list showed Alex, but tab A's
+    open Group drive sheet still showed "Driver" in "Your name" and its own member was
+    "Driver You Host". Fixed in `MapScreen.tsx`: the `storage` listener also follows
+    `michi-group-name` (exported as `NAME_KEY` from `client/src/data/group.ts`), so
+    `myName` changes and the room stream reconnects with the new name; `GroupSheet.tsx`
+    syncs the "Your name" draft when the name prop changes. Browser after (build
+    `michi-shell-cdafe855ae59`): tab B renamed to Alex; tab A's open sheet input changed
+    to "Alex" without reopening, its member list became "Alex You Host", "Alex", and tab
+    B's list became "Alex Host", "Alex You"; storage was Alex. Tab A then renamed to
+    Sam: tab B's open sheet input and list changed to "Sam" ("Sam Host", "Sam You") and
+    storage was Sam. No new Node test (React state); 108 tests pass; contrast 46 pairs, 0
+    failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

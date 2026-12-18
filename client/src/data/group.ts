@@ -87,7 +87,8 @@ export function nextRetryMs(ms: number): number {
 export const FULL_RETRY_MS = 5000;
 
 const CLIENT_KEY = 'michi-client-id';
-const NAME_KEY = 'michi-group-name';
+/** Shared by every tab in this browser so a rename shows everywhere. */
+export const NAME_KEY = 'michi-group-name';
 
 /** One id per browser tab: a person who opens the invite in a second tab counts as a second member. */
 export function getClientId(): string {

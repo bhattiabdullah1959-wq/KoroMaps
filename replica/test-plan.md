@@ -818,6 +818,29 @@ Saved places and other shared browser storage with two tabs open (390 x 844, bui
 Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run build` passes
 with service worker cache `michi-shell-93960d341ccf`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (18 Dec 2026, user command `p` again)
+
+The group name shared by two tabs in one live drive (390 x 844, built app, relay on port
+3000):
+
+1. Before the fix (build `michi-shell-93960d341ccf`): tab A searched Ballarat, opened the
+   113 km Drive plan and Invite friends (host, saved name "Driver"). Tab B opened the
+   invite link and joined the room (2 in the drive). Tab B opened Group drive and renamed
+   to "Alex" (Enter): `michi-group-name` became "Alex"; tab B's sheet showed "Alex"
+   and its members were "Driver Host", "Alex You". Tab A opened Group drive: "Your name"
+   still showed "Driver" and its own member was "Driver You Host" (the relay still had
+   tab A as Driver).
+2. After the fix (build `michi-shell-cdafe855ae59`): same steps, with tab A's Group
+   drive sheet open while tab B renamed. Tab B's rename to "Alex" changed tab A's
+   "Your name" field to "Alex" without closing the sheet, and tab A's member list became
+   "Alex You Host", "Alex"; tab B's list became "Alex Host", "Alex You"; storage and
+   both inputs held "Alex".
+3. The other direction: tab A renamed to "Sam". Tab B's open sheet input changed to
+   "Sam" and its list became "Sam Host", "Sam You"; storage held "Sam".
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run build` passes
+with service worker cache `michi-shell-cdafe855ae59`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

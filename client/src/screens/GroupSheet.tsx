@@ -40,6 +40,11 @@ export function GroupSheet({
     closeRef.current?.focus();
   }, []);
 
+  // A rename in another tab (or a sign-in that brings its own name) updates the field.
+  useEffect(() => {
+    setNameDraft(myName);
+  }, [myName]);
+
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
       e.stopPropagation();

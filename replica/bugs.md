@@ -718,11 +718,34 @@ reason.
   the warning. Tab 1 made Big active again: tab 2 showed the full-tank note and no popup.
   No new Node test (React state); 108 tests pass, 0 fail.
 
+## 35. A rename in one tab left the other tab's group name stale
+
+- **Symptom (found in the `p` again pass):** With Michi open in two tabs in one live group
+  drive (tab A hosted Ballarat, tab B joined by the invite link), tab B renamed to "Alex"
+  in Group drive. `michi-group-name` became "Alex" and tab B's list showed Alex, but tab
+  A's open Group drive sheet still showed "Driver" in "Your name" and its own member was
+  still "Driver You Host" in the drive. The relay kept the old name for tab A.
+- **Cause:** `MapScreen` loaded the group name from `localStorage` once at mount (and on
+  host/join). Its `storage` listener followed saved places, the garage and the theme, but
+  not `michi-group-name`; `GroupSheet` kept the initial name in a draft that did not follow
+  the `myName` prop.
+- **Fix:** `client/src/data/group.ts` exports `NAME_KEY`. `client/src/screens/MapScreen.tsx`
+  updates `myName` from `loadName()` when another tab changes or clears storage, so the
+  room stream reconnects with the new name and the relay updates the member.
+  `client/src/screens/GroupSheet.tsx` syncs the "Your name" draft when `myName` changes.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-93960d341ccf`): tab A
+  showed "Driver You Host" and input "Driver" while storage held "Alex" and tab B showed
+  "Alex Host", "Alex You". After the fix (build `michi-shell-cdafe855ae59`): tab B renamed to
+  Alex; tab A's open sheet input changed to "Alex", its member list became "Alex You Host",
+  "Alex", and tab B's list became "Alex Host", "Alex You"; storage was "Alex". Tab A then
+  renamed to Sam: tab B's open sheet input and list changed to "Sam" ("Sam Host", "Sam
+  You") and storage was "Sam". No new Node test (React state); 108 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-93960d341ccf`.
+  `michi-shell-cdafe855ae59`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.

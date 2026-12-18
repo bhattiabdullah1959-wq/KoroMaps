@@ -19,7 +19,7 @@ import { compassAngle, formatDistance, metresBetween, type LngLat } from '../dat
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
-  STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
+  NAME_KEY, STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
   rememberedName, requesterName, requestRefusedText, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
 } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
@@ -684,11 +684,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
     saveGarage(next);
   }, [garage.activeId]);
 
-  // Other tabs share Home, Work, the garage and the theme through localStorage.
-  // Follow their changes so an older tab does not overwrite a newer save with stale data.
+  // Other tabs share Home, Work, the garage, the theme and the group name through
+  // localStorage. Follow their changes so an older tab does not overwrite a newer
+  // save with stale data, and a rename shows in every tab in the drive.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.storageArea !== window.localStorage) return;
+      if (e.key === NAME_KEY || e.key === null) {
+        const saved = loadName();
+        if (saved) setMyName((prev) => (prev === saved ? prev : saved));
+      }
       if (e.key === SAVED_PLACES_KEY || e.key === null) setSavedPlaces(loadPlaces());
       if (e.key === GARAGE_KEY || e.key === null) {
         const next = loadGarage();

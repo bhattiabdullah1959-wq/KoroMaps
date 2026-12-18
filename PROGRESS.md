@@ -318,6 +318,20 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     Ballarat 113 km and dropped to 1 in the drive; guest's Group sheet listed only Driver
     (YOU) and no host; the host's Invite link for Geelong had a new room code. No new Node
     test (the handler is in a React screen); 108 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`i`, 18 Dec 2026): pasting an invite link while the stop picker is
+    open in a group drive. On the old build (cache `michi-shell-27c1d7861cc9`), host Driver
+    was on the Ballarat 113 km drive with a guest ("2 in the drive"), opened Group drive
+    and Request a stop, and placed a Lookout (70.1 km along, moved 18.7 km to the road). A
+    link to another Geelong group drive was pasted with a same-document hash change (tab
+    stayed alive): the host switched room (old guest dropped to 1, new Geelong host showed
+    2) but the Drive plan was hidden and the old picker stayed open, with the old point
+    resnapped to the new route ("Lookout | 26.0 km along the route · moved 53.6 km to the
+    road", Cancel and Send request). Fixed in `MapScreen.tsx` `applyInvite`: it calls
+    `leaveGroup()` first, so the picker, chosen point and old popups are cleared. Browser
+    after (build `michi-shell-217e7e9892ed`): pasting the Geelong link opened the Geelong
+    drive plan (73.4 km, invited note, "Group drive, 2 in the drive", focus on "Close
+    drive plan"), no picker or pickfoot; old guest 1, new Geelong host 2. No new Node test
+    (the handler is in a React screen); 108 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

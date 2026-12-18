@@ -479,6 +479,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const applyInvite = () => {
       const invite = readInviteFromHash(window.location.hash);
       if (!invite) return;
+      // A pasted invite link opens a new drive: drop the stop picker, its chosen point
+      // and any group popups from the old drive.
+      leaveGroup();
       const dest: Destination = {
         id: `invite-${invite.lng},${invite.lat}`,
         name: invite.name,
@@ -529,7 +532,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     applyInvite();
     window.addEventListener('hashchange', applyInvite);
     return () => window.removeEventListener('hashchange', applyInvite);
-  }, [plan]);
+  }, [plan, leaveGroup]);
 
   // ---- account and theme ------------------------------------------------
 

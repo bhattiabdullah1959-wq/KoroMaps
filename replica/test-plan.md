@@ -646,6 +646,27 @@ Checks: 108 Node tests pass, 0 fail (no new Node test: the handler is in a React
 `npm run build` passes with service worker cache `michi-shell-27c1d7861cc9`; contrast gate
 46 pairs, 0 failing AA.
 
+## Extra test pass (18 Dec 2026, user command `i`)
+
+Pasting an invite link while the stop picker is open in a group drive (390 x 844, built app):
+
+1. Before the fix (build `michi-shell-27c1d7861cc9`): host Driver on the Ballarat 113 km
+   drive, guest joined (group chip 2). Host opened Group drive and Request a stop, tapped
+   the map (Lookout, 70.1 km along, moved 18.7 km to the road). A link to another Geelong
+   group drive was pasted with `location.hash` (same-document hash change; tab stayed
+   alive). The host switched room (old guest chip 1, new Geelong host chip 2 after closing
+   Invite), but the Drive plan was gone (0 sheets) and the picker stayed: pickbar "Request
+   a stop", pickfoot "Lookout | 26.0 km along the route · moved 53.6 km to the road" with
+   Cancel and Send request.
+2. After the fix (build `michi-shell-217e7e9892ed`): same steps. The host showed 1 sheet
+   "Drive plan", title "Geelong", summary "73.4 km", the invited note, group chip "Group
+   drive, 2 in the drive", focus on "Close drive plan", and no pickbar or pickfoot. The old
+   guest stayed on Ballarat 113 km with chip 1; the new Geelong host showed 2.
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: the handler is in a React screen);
+`npm run build` passes with service worker cache `michi-shell-217e7e9892ed`; contrast gate
+46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

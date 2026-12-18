@@ -569,11 +569,30 @@ reason.
   Group sheet listed only Driver (YOU), no host; the host's new Invite link had a new room
   code. No new Node test (needs a DOM); 108 tests pass, 0 fail.
 
+## 28. Pasting an invite link left the stop picker open from the old drive
+
+- **Symptom (found in the `i` pass):** In a 2-person drive on Ballarat (113 km), the host
+  opened Request a stop and placed a Lookout (70.1 km along, moved 18.7 km to the road).
+  A link to another group drive (Geelong) was pasted into the tab. The host moved to the
+  new room, but the Drive plan was hidden (0 sheets) and the picker stayed open with the
+  old point resnapped to the new route: "Lookout | 26.0 km along the route · moved 53.6 km
+  to the road", with Cancel and Send request.
+- **Cause:** `MapScreen` `applyInvite` replaced the destination, room and alerts but did not
+  clear `picking`, `pickPoint`, `pickError` or `pickSending`.
+- **Fix:** `applyInvite` now calls `leaveGroup()` before it sets up the new invite. This
+  clears the picker, its chosen point, any in-progress send flag and old group popups.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-27c1d7861cc9`):
+  after the paste, 0 sheets, picker open, pickfoot Lookout 26.0 km along, moved 53.6 km.
+  After the fix (build `michi-shell-217e7e9892ed`): after the paste, 1 Drive plan sheet
+  (Geelong, 73.4 km, invited note, "Group drive, 2 in the drive", focus on Close drive
+  plan), no pickbar or pickfoot; old guest chip 1, new Geelong host chip 2. No new Node
+  test (needs a DOM); 108 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-27c1d7861cc9`.
+  `michi-shell-217e7e9892ed`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.

@@ -363,6 +363,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     chips "Add Home" / "Add Work", and a normal Carlton search left `michi.places.v1`
     unset (no silent Home save). No new Node test (React screen); 108 tests pass;
     contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`r`, 18 Dec 2026): switching the active car in Garage with
+    the fuel popup. Seeded two cars: Small (5 L tank, 8.0 L/100 km, Unleaded 91) and
+    Big (60 L tank), active Small, on the 113 km Ballarat drive. On the old build
+    (cache `michi-shell-1c839c6100b0`), the popup showed "One tank is not enough"
+    (range about 62.5 km, drive uses 9.1 L). After "Not now", switching to Big showed
+    "One full tank covers this drive, arriving with about 50.9 L". Switching back to
+    Small showed 0 popups; the Drive plan had only the warning and "Plan the fuel
+    stops". Fixed in `MapScreen.tsx`: the alert effect clears `alertedKeyRef` when
+    there is no alert key, and `updateGarage` resets `stopsAccepted`, `alertOpen` and
+    `alertedKeyRef` when the active car changes. Browser after (build
+    `michi-shell-88642f57fe4c`): switching from Big to Small in Garage opened "One tank
+    is not enough" again on top of Garage; "Not now" stayed in Garage, and closing it
+    showed the warning with 0 stops. "Plan the stops" closed Garage to the Drive plan
+    with 1 stop; switching to Big showed the full-tank note and 0 stops; switching back
+    to Small opened the popup again and "Plan the stops" showed 1 stop. No new Node
+    test (React state); 108 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

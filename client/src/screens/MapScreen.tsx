@@ -672,9 +672,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
   );
 
   const updateGarage = useCallback((next: Garage) => {
+    // A different car is a different fuel plan: ask again before showing stops.
+    if (next.activeId !== garage.activeId) {
+      setStopsAccepted(false);
+      setAlertOpen(false);
+      alertedKeyRef.current = null;
+    }
     setGarage(next);
     saveGarage(next);
-  }, []);
+  }, [garage.activeId]);
 
   const fuelPlan = useMemo<FuelPlan | null>(() => {
     if (!routeResult || !activeCar || !fuelFile || activity !== 'car') return null;
@@ -690,6 +696,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   useEffect(() => {
     if (!alertKey) {
+      alertedKeyRef.current = null;
       setAlertOpen(false);
       return;
     }

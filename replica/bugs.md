@@ -625,11 +625,36 @@ reason.
   "Add Home" / "Add Work"; a normal Carlton search left `michi.places.v1` unset. No new
   Node test (needs a DOM); 108 tests pass, 0 fail.
 
+## 31. Switching cars kept the old fuel popup key and stop acceptance
+
+- **Symptom (found in the `r` pass):** With a Small car (5 L tank, 8.0 L/100 km) on the
+  113 km Ballarat drive, the fuel popup showed "One tank is not enough". After "Not
+  now", switching to a Big car (60 L tank, covers the drive) and back to Small did not
+  show the popup again; the Drive plan only showed the warning and "Plan the fuel
+  stops". The `stopsAccepted` flag also survived a car change, so accepting stops for
+  one car could show them for another car without asking.
+- **Cause:** `alertKey` became null for the Big car, but the effect did not clear
+  `alertedKeyRef`; `updateGarage` did not reset `stopsAccepted`, `alertOpen` or
+  `alertedKeyRef` when `activeId` changed.
+- **Fix:** The alert effect clears `alertedKeyRef` when there is no alert key.
+  `updateGarage` resets `stopsAccepted`, `alertOpen` and `alertedKeyRef` whenever the
+  active car changes.
+- **Checked:** Browser at 390 x 844 with two seeded garage cars. Before the fix (build
+  `michi-shell-1c839c6100b0`): after dismissing Small's alert, switching to Big showed
+  "One full tank covers this drive, arriving with about 50.9 L"; switching back to Small
+  showed 0 popups and only the warning / "Plan the fuel stops". After the fix (build
+  `michi-shell-88642f57fe4c`): switching back to Small in Garage opened "One tank is not
+  enough" again; "Not now" stayed in Garage and closing it showed the warning with 0
+  stops. "Plan the stops" closed Garage to the Drive plan with 1 stop; switching to Big
+  showed the full-tank note and 0 stops; switching back to Small opened the popup again
+  and "Plan the stops" showed 1 stop. No new Node test (React state); 108 tests pass,
+  0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-1c839c6100b0`.
+  `michi-shell-88642f57fe4c`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.

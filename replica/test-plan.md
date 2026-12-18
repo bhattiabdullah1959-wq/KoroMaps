@@ -716,6 +716,30 @@ Checks: 108 Node tests pass, 0 fail (no new Node test: handlers are in a React s
 `npm run build` passes with service worker cache `michi-shell-1c839c6100b0`; contrast gate
 46 pairs, 0 failing AA.
 
+## Extra test pass (18 Dec 2026, user command `r`)
+
+Switching the active car in Garage with the fuel popup (390 x 844, built app, 113 km
+Ballarat drive, seeded cars: Small 5 L tank / 8.0 L/100 km / Unleaded 91, Big 60 L tank;
+Small active first):
+
+1. Before the fix (build `michi-shell-1c839c6100b0`): popup "One tank is not enough"
+   (range about 62.5 km; drive uses 9.1 L). Clicked "Not now" (popup 0, Drive warning
+   with "Show the fuel stop plan"). Switched to Big in Garage and closed it: "One full
+   tank covers this drive, arriving with about 50.9 L", 0 stops. Switched back to Small
+   and closed Garage: 0 popups, Drive warning with "Plan the fuel stops", 0 stops.
+2. After the fix (build `michi-shell-88642f57fe4c`): switched to Big in Garage (0
+   popups) and closed it (full-tank note, 50.9 L, "Invite friends to this drive").
+   Switched to Small in Garage: popup "One tank is not enough" opened over the open
+   Garage sheet. "Not now" returned to Garage; closing Garage showed the Drive warning
+   and 0 stops. On another pass, "Plan the stops" over Garage closed it to the Drive
+   plan with 1 fuel stop and "Invite friends to this drive"; switching to Big showed the
+   full-tank note and 0 stops; switching back to Small in Garage opened the popup again
+   and "Plan the stops" showed 1 stop.
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run build`
+passes with service worker cache `michi-shell-88642f57fe4c`; contrast gate 46 pairs,
+0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

@@ -302,7 +302,7 @@ export type TransitPlan = {
   rides: number;
   dayIndex: 0 | 1 | 2;
   dayLabel: string;
-  /** Set when today is outside the saved feed window. */
+  /** Set when the departure date is outside the saved feed window. */
   dateNote: string | null;
   /** Ride plus walking geometry for the map, start to destination. */
   coordinates: LngLat[];
@@ -368,7 +368,7 @@ export function planTransit(
   const dayLabel = `${['Weekday', 'Saturday', 'Sunday'][day]}, ${formatYmd(net.meta.days[dayKey])}`;
   const outside = when.ymd < net.meta.validFrom || when.ymd > net.meta.validTo;
   const dateNote = outside && net.meta.validFrom && net.meta.validTo
-    ? `The saved timetable covers ${formatYmd(net.meta.validFrom)} to ${formatYmd(net.meta.validTo)}. Today is outside that window, so check times before you travel.`
+    ? `The saved timetable covers ${formatYmd(net.meta.validFrom)} to ${formatYmd(net.meta.validTo)}. This date is outside that window, so check times before you travel.`
     : null;
   const fromLabel = originName === 'your start point' ? 'Your start' : originName;
 

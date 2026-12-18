@@ -332,6 +332,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     drive plan (73.4 km, invited note, "Group drive, 2 in the drive", focus on "Close
     drive plan"), no picker or pickfoot; old guest 1, new Geelong host 2. No new Node test
     (the handler is in a React screen); 108 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`j` again, 18 Dec 2026): typed departure date and time fields on
+    the Public transport plan (Ballarat). Valid single-digit input was accepted and
+    reformatted: time "9:30" became "09:30" ("Leaves at 09:30 on Fri 18 Dec 2026", about
+    1 h 50 min, arrive 11:20); date "1/1/2027" and time "9:05" became "01/01/2027" and
+    "09:05" ("Leaves at 09:05 on Fri 1 Jan 2027", about 2 h 3 min, arrive 11:08). Invalid
+    time "24:00" and date "31/02/2027" set aria-invalid and showed the hint, kept the old
+    plan, and reset to the last valid value on blur. Typing 15/03/2027 (outside the
+    9 Dec 2026 - 14 Mar 2027 window) planned on the weekday timetable, but the note said
+    "Today is outside that window" while today, 18 Dec 2026, was inside it. Fixed in
+    `client/src/data/transit.ts`: the note now says "This date is outside that window,
+    so check times before you travel."; the transit test matches the new wording. Browser
+    after (build `michi-shell-f9a4ee02252a`): the 15/03/2027 note read "The saved timetable
+    covers 9 Dec 2026 to 14 Mar 2027. This date is outside that window, so check times
+    before you travel." with "Leaves at 13:38 on Mon 15 Mar 2027" and no invalid mark.
+    108 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

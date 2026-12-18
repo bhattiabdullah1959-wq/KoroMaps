@@ -667,6 +667,33 @@ Checks: 108 Node tests pass, 0 fail (no new Node test: the handler is in a React
 `npm run build` passes with service worker cache `michi-shell-217e7e9892ed`; contrast gate
 46 pairs, 0 failing AA.
 
+## Extra test pass (18 Dec 2026, user command `j` again)
+
+Typed departure date and time fields on the Public transport plan (390 x 844, built app,
+Ballarat, fresh storage):
+
+1. Before the fix (build `michi-shell-217e7e9892ed`): initial fields 18/12/2026 and 13:36,
+   "Leaves now at 13:36", about 1 h 52 min / arrive 15:28. Typing time "9:30" reformatted
+   to "09:30" and planned "Leaves at 09:30 on Fri 18 Dec 2026", about 1 h 50 min / arrive
+   11:20, with a Now button. Typing "24:00" set `aria-invalid`, showed "Use day/month/year
+   and 24-hour time, like 19/12/2026 and 14:30.", kept the 09:30 plan, and blur reset it
+   to 09:30 and cleared the hint. Typing date "31/02/2027" set `aria-invalid` and the
+   hint, kept the plan, and blur reset it to 18/12/2026. Typing date "1/1/2027" and time
+   "9:05" reformatted to 01/01/2027 and 09:05, "Leaves at 09:05 on Fri 1 Jan 2027", about
+   2 h 3 min / arrive 11:08. Typing 15/03/2027 planned "Leaves at 09:05 on Mon 15 Mar
+   2027" and showed "The saved timetable covers 9 Dec 2026 to 14 Mar 2027. Today is
+   outside that window, so check times before you travel." Today (18 Dec 2026) was inside
+   the window; only the chosen date was outside.
+2. After the fix (build `michi-shell-f9a4ee02252a`): fresh page, Ballarat, Public
+   transport, typed 15/03/2027. The date field showed 15/03/2027 with no invalid mark, the
+   summary showed about 1 h 50 min / arrive 15:28, "Leaves at 13:38 on Mon 15 Mar 2027",
+   and the note read "The saved timetable covers 9 Dec 2026 to 14 Mar 2027. This date is
+   outside that window, so check times before you travel."
+
+Checks: 108 Node tests pass, 0 fail (the existing out-of-window transit test now checks
+"This date is outside that window"); `npm run build` passes with service worker cache
+`michi-shell-f9a4ee02252a`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

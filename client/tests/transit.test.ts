@@ -246,7 +246,7 @@ test('a date outside the saved timetable window still plans, with a note', () =>
   const res = planTransit(net, [144.9605, -37.81], [145.055, -37.81], { minutes: 560, dayIndex: 0, ymd: '20270401', weekday: 3 });
   assert.ok(res.ok);
   assert.match(res.plan.dateNote ?? '', /covers 9 Dec 2026 to 14 Mar 2027/);
-  assert.match(res.plan.dateNote ?? '', /Today is outside that window/);
+  assert.match(res.plan.dateNote ?? '', /This date is outside that window/);
   // With no service left at the chosen time, the error says the same thing.
   const late = planTransit(net, [144.9605, -37.81], [145.055, -37.81], { minutes: 23 * 60, dayIndex: 0, ymd: '20270401', weekday: 3 });
   assert.equal(late.ok, false);

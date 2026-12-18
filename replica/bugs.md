@@ -588,11 +588,28 @@ reason.
   plan), no pickbar or pickfoot; old guest chip 1, new Geelong host chip 2. No new Node
   test (needs a DOM); 108 tests pass, 0 fail.
 
+## 29. The out-of-window timetable note blamed "Today" for a chosen date
+
+- **Symptom (found in the `j` again pass):** On the Public transport plan (Ballarat),
+  typing 15/03/2027 in Departure date showed the note "The saved timetable covers 9 Dec
+  2026 to 14 Mar 2027. Today is outside that window, so check times before you travel."
+  Today was 18 Dec 2026, inside the window; only the chosen date was outside.
+- **Cause:** `planTransit` in `client/src/data/transit.ts` used the same "Today" wording
+  for the live time and for a typed departure date.
+- **Fix:** The note now says "This date is outside that window, so check times before you
+  travel." The test in `client/tests/transit.test.ts` matches the new wording.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-217e7e9892ed`),
+  after typing 15/03/2027 the note said "Today is outside that window". After the fix
+  (build `michi-shell-f9a4ee02252a`), the note said "This date is outside that window",
+  the date field showed 15/03/2027 with no invalid mark, and the plan showed "Leaves at
+  13:38 on Mon 15 Mar 2027" and about 1 h 50 min / arrive 15:28. Node: 108 tests pass,
+  0 fail (the existing out-of-window test now checks the new wording).
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-217e7e9892ed`.
+  `michi-shell-f9a4ee02252a`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.

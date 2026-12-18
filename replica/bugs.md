@@ -605,11 +605,31 @@ reason.
   13:38 on Mon 15 Mar 2027" and about 1 h 50 min / arrive 15:28. Node: 108 tests pass,
   0 fail (the existing out-of-window test now checks the new wording).
 
+## 30. A pasted invite link kept the search results and "Add Home" state
+
+- **Symptom (found in the `s` pass):** Tapping "Add Home" and typing "Bal" showed 7
+  results. Pasting a Ballarat invite link (same-document hash change) opened the 113 km
+  Drive plan, but the 7 results stayed on top of it and the placeholder still read
+  "Search for your home". With no query typed, closing the invited plan left the
+  placeholder "Search for your home" and the Add Home intent active.
+- **Cause:** `MapScreen` `applyInvite` did not clear `focused`, `query` or `savingChip`,
+  and `closePlan` did not clear `savingChip`.
+- **Fix:** `applyInvite` now clears the search query, focus and saved-place intent.
+  `closePlan` also clears the saved-place intent.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-f9a4ee02252a`):
+  after the paste, 7 results showed over the Ballarat 113 km plan and placeholder stayed
+  "Search for your home"; after closing an empty "Add Home" invite, placeholder stayed
+  "Search for your home". After the fix (build `michi-shell-1c839c6100b0`): the pasted
+  link showed only the Ballarat 113 km Drive plan (invited note, 0 results, placeholder
+  "Where to?", focus Close drive plan); after close, placeholder "Where to?" and chips
+  "Add Home" / "Add Work"; a normal Carlton search left `michi.places.v1` unset. No new
+  Node test (needs a DOM); 108 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-f9a4ee02252a`.
+  `michi-shell-1c839c6100b0`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.

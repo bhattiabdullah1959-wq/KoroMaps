@@ -694,6 +694,28 @@ Checks: 108 Node tests pass, 0 fail (the existing out-of-window transit test now
 "This date is outside that window"); `npm run build` passes with service worker cache
 `michi-shell-f9a4ee02252a`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (18 Dec 2026, user command `s`)
+
+Pasting an invite link while the search bar is in use (390 x 844, built app, v1 Ballarat
+113 km invite link pasted with a same-document hash change):
+
+1. Before the fix (build `michi-shell-f9a4ee02252a`): fresh storage; clicked "Add Home"
+   (placeholder "Search for your home"), typed "Bal" (7 results). After the paste the
+   Drive plan opened (Ballarat, 113 km) but 7 results stayed over it (results count 7,
+   body began "7 RESULTS ..."), placeholder still "Search for your home", focus on
+   "Close drive plan". In a fresh page, "Add Home" with no query then paste opened
+   Ballarat 113 km with placeholder "Search for your home"; Close drive plan left 0
+   sheets, placeholder "Search for your home", chips "Add Home" / "Add Work".
+2. After the fix (build `michi-shell-1c839c6100b0`): same typed-query steps: Drive plan
+   Ballarat 113 km, invited note, results count 0, placeholder "Where to?", focus on
+   "Close drive plan". Empty "Add Home" then paste: Ballarat 113 km, placeholder "Where
+   to?"; Close drive plan: 0 sheets, placeholder "Where to?", chips "Add Home" / "Add
+   Work". A normal search for Carlton planned the drive and `michi.places.v1` stayed null.
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: handlers are in a React screen);
+`npm run build` passes with service worker cache `michi-shell-1c839c6100b0`; contrast gate
+46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

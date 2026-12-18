@@ -347,6 +347,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     covers 9 Dec 2026 to 14 Mar 2027. This date is outside that window, so check times
     before you travel." with "Leaves at 13:38 on Mon 15 Mar 2027" and no invalid mark.
     108 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`s`, 18 Dec 2026): pasting an invite link while the search bar is
+    in use. On the old build (cache `michi-shell-f9a4ee02252a`), tapping "Add Home" and
+    typing "Bal" showed 7 results with placeholder "Search for your home"; pasting a
+    Ballarat v1 invite link (same-document hash change) opened the 113 km Drive plan but
+    the 7 results stayed on top of it and the placeholder still said "Search for your
+    home". With an empty "Add Home" query, the plan opened with the same placeholder;
+    closing the plan left placeholder "Search for your home" and chips "Add Home" /
+    "Add Work" with the Add Home intent still active. Fixed in `MapScreen.tsx`:
+    `applyInvite` clears the search query, focus and saved-place intent, and `closePlan`
+    clears the saved-place intent. Browser after (build `michi-shell-1c839c6100b0`):
+    with the typed query the pasted link showed only the Ballarat 113 km Drive plan with
+    the invited note, 0 results, placeholder "Where to?" and focus on "Close drive
+    plan"; with empty "Add Home", the plan and its close both showed "Where to?",
+    chips "Add Home" / "Add Work", and a normal Carlton search left `michi.places.v1`
+    unset (no silent Home save). No new Node test (React screen); 108 tests pass;
+    contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

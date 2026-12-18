@@ -469,6 +469,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setAddingStop(false);
     setFocused(false);
     setQuery('');
+    setSavingChip(null);
     leaveGroup();
   }, [leaveGroup]);
 
@@ -504,6 +505,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
       viaStopsRef.current = invitedStops;
       setViaStops(invitedStops);
       setAddingStop(false);
+      setFocused(false);
+      setQuery('');
+      setSavingChip(null);
       setAvoidBack(invite.avoidFreeways);
       setActivity(invitedActivity);
       setInvited(true);

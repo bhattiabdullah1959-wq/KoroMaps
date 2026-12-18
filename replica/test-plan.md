@@ -790,6 +790,34 @@ Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run bu
 passes with service worker cache `michi-shell-47c96bb38cc0`; contrast gate 46 pairs,
 0 failing AA. No page errors in this pass.
 
+## Extra test pass (18 Dec 2026, user command `s` again)
+
+Saved places and other shared browser storage with two tabs open (390 x 844, built app):
+
+1. Before the fix (build `michi-shell-47c96bb38cc0`): fresh storage. Tab 2 opened first and
+   showed "Add Home" / "Add Work" with the hint "No saved places yet". Tab 1 clicked
+   "Add Home", searched "Richmond", picked the Richmond suburb (plan opened) and closed the
+   plan: tab 1 showed "Home" / "Add Work". Tab 2 still showed "Add Home" / "Add Work" and
+   the hint. Tab 2 clicked "Add Work", searched "Geelong", picked Geelong and closed the
+   plan: `michi.places.v1` became `{ home: null, work: Geelong }`, so Home was lost. Tab 1
+   after a reload showed "Add Home" / "Work".
+2. After the fix (build `michi-shell-93960d341ccf`): same steps. When tab 1 saved Home,
+   tab 2 changed to "Home" / "Add Work" and the hint went away. Tab 2 then saved Work:
+   `michi.places.v1` held both Home (Richmond) and Work (Geelong); tab 1 after a reload
+   showed "Home" and "Work".
+3. Garage and theme: tab 2 opened Garage (0 cars) while tab 1 wrote two cars (Big 60 L
+   active, Small 5 L) to `michi.garage.v1` and set `michi.theme` to dark. Tab 2 showed both
+   cars (big row "2021 Test Big" with Active, "2020 Test Small") without reopening, and its
+   page theme became dark.
+4. Fuel popup with another tab's car change: tab 2 planned Ballarat (113 km) with Big active
+   and closed Garage: "One full tank covers this drive, arriving with about 50.9 L", 0
+   popups. Tab 1 changed the active car to Small in storage: tab 2 opened "One tank is not
+   enough" (1 alertdialog). "Not now" left the plan on "2020 Test Small" with the warning.
+   Tab 1 set Big active again: tab 2 showed the full-tank note and 0 popups.
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run build` passes
+with service worker cache `michi-shell-93960d341ccf`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

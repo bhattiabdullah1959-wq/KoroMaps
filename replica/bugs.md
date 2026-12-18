@@ -690,11 +690,39 @@ reason.
   Enter), and with "Add Home" armed: the armed chip cleared, and a later Ballarat plan
   left Home unsaved (`michi.places.v1` null). No new Node test (React state).
 
+## 34. A second tab overwrote Home when it saved Work
+
+- **Symptom (found in the `s` again pass):** With Michi open in two tabs, tab 1 saved Home
+  (Richmond). Tab 2, opened before that, still showed "Add Home" and the hint "No saved
+  places yet". Tab 2 then saved Work (Geelong) and wrote `{ home: null, work: Geelong }`.
+  Home was lost in both tabs after a reload. The garage and theme had the same stale state:
+  a car added or a theme chosen in one tab did not show in the other.
+- **Cause:** `MapScreen` loaded saved places, the garage and the theme from `localStorage`
+  once at mount and did not listen for `storage` events from other tabs.
+- **Fix:** `client/src/screens/MapScreen.tsx` now listens for `storage` events and reloads
+  saved places, the garage and the theme when another tab changes them (or clears storage).
+  A changed active car resets the fuel popup key and stop acceptance, like a car change in
+  Garage. `GARAGE_KEY` in `client/src/data/garage.ts` and `THEME_KEY` in
+  `client/src/data/theme.ts` are exported for this.
+- **Checked:** Browser at 390 x 844. Before the fix (build `michi-shell-47c96bb38cc0`): tab 2
+  opened first showed "Add Home"/"Add Work"; after tab 1 saved Home (Richmond), tab 2 still
+  showed "Add Home" and saved Work (Geelong) as `{ home: null, work: Geelong }`; tab 1 after
+  reload showed "Add Home" and "Work". After the fix (build `michi-shell-93960d341ccf`):
+  tab 2 changed to "Home"/"Add Work" with no hint after tab 1 saved Home; tab 2 then saved
+  Work and storage held both Richmond and Geelong; tab 1 after reload showed "Home" and
+  "Work". With tab 2's Garage open (0 cars), tab 1 wrote two cars to storage: tab 2 showed
+  both rows (Big active, Small) without reopening. Tab 1 set the theme to dark: tab 2
+  switched to dark. With tab 2 on the Ballarat 113 km plan and Big active ("One full tank
+  covers this drive, arriving with about 50.9 L"), tab 1 made Small active: tab 2 opened the
+  fuel popup "One tank is not enough"; after "Not now" the plan showed 2020 Test Small and
+  the warning. Tab 1 made Big active again: tab 2 showed the full-tank note and no popup.
+  No new Node test (React state); 108 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-47c96bb38cc0`.
+  `michi-shell-93960d341ccf`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.

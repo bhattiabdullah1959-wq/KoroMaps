@@ -13,18 +13,18 @@ import {
 } from '../data/transit';
 import { planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
-import { loadGarage, saveGarage, type Garage } from '../data/garage';
+import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
 import { compassAngle, formatDistance, metresBetween, type LngLat } from '../data/geo';
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
-import { loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
+import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
   STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
   rememberedName, requesterName, requestRefusedText, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
 } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
 import {
-  applyTheme, loadThemePref, resolveTheme, saveThemePref, systemPrefersDark, type ThemePref,
+  applyTheme, loadThemePref, resolveTheme, saveThemePref, systemPrefersDark, THEME_KEY, type ThemePref,
 } from '../data/theme';
 import {
   AUTH_ERRORS, fetchAuthConfig, fetchMe, renameAccount, takeAuthReturn, type AccountUser, type AuthConfig,
@@ -72,6 +72,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const driveSheetRef = useRef<HTMLElement | null>(null);
 
   const [garage, setGarage] = useState<Garage>(() => loadGarage());
+  const garageActiveRef = useRef<string | null>(garage.activeId);
+  garageActiveRef.current = garage.activeId;
   const [vehicles, setVehicles] = useState<VehicleFile | null>(null);
   const [vehiclesFailed, setVehiclesFailed] = useState(false);
   const [fuelFile, setFuelFile] = useState<FuelFile | null>(null);
@@ -681,6 +683,27 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setGarage(next);
     saveGarage(next);
   }, [garage.activeId]);
+
+  // Other tabs share Home, Work, the garage and the theme through localStorage.
+  // Follow their changes so an older tab does not overwrite a newer save with stale data.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== window.localStorage) return;
+      if (e.key === SAVED_PLACES_KEY || e.key === null) setSavedPlaces(loadPlaces());
+      if (e.key === GARAGE_KEY || e.key === null) {
+        const next = loadGarage();
+        if (next.activeId !== garageActiveRef.current) {
+          setStopsAccepted(false);
+          setAlertOpen(false);
+          alertedKeyRef.current = null;
+        }
+        setGarage(next);
+      }
+      if (e.key === THEME_KEY || e.key === null) setThemePref(loadThemePref());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const fuelPlan = useMemo<FuelPlan | null>(() => {
     if (!routeResult || !activeCar || !fuelFile || activity !== 'car') return null;

@@ -1,6 +1,6 @@
 import type { Car } from './fuel';
 
-const KEY = 'michi.garage.v1';
+export const GARAGE_KEY = 'michi.garage.v1';
 
 export type Garage = {
   cars: Car[];
@@ -28,7 +28,7 @@ function isCar(value: unknown): value is Car {
 /** The garage lives in this browser only. Nothing about a car leaves the device. */
 export function loadGarage(): Garage {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(GARAGE_KEY);
     if (!raw) return { cars: [], activeId: null };
     const parsed = JSON.parse(raw) as { cars?: unknown; activeId?: unknown };
     const cars = Array.isArray(parsed.cars) ? parsed.cars.filter(isCar) : [];
@@ -41,7 +41,7 @@ export function loadGarage(): Garage {
 
 export function saveGarage(garage: Garage) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(garage));
+    localStorage.setItem(GARAGE_KEY, JSON.stringify(garage));
   } catch {
     // Private browsing or a full quota: the garage still works for this visit.
   }

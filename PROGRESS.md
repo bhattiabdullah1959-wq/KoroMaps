@@ -407,6 +407,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     "Ball" typed, Account cleared the search and the armed chip (placeholder back to
     "Where to?"); a later Ballarat plan worked and Home stayed saved as null. No new Node
     test (React state); 108 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (`s` again, 18 Dec 2026): two tabs open at once (shared
+    localStorage). On the old build (cache `michi-shell-47c96bb38cc0`), tab 2 opened first
+    and showed "Add Home" / "Add Work" with the empty hint. Tab 1 saved Home (Richmond);
+    tab 2 still showed "Add Home" and saved Work (Geelong), which wrote `{ home: null, work:
+    Geelong }` and lost Home; tab 1 after a reload showed "Add Home" / "Work". Fixed in
+    `MapScreen.tsx`: a `storage` listener reloads saved places, the garage and the theme
+    when another tab changes or clears them, and resets the fuel popup key and stop
+    acceptance when the active car changes. `GARAGE_KEY` and `THEME_KEY` are exported for
+    this. Browser after (build `michi-shell-93960d341ccf`): tab 2 changed to "Home" /
+    "Add Work" (no hint) after tab 1 saved Home; tab 2 then saved Work and storage kept both
+    Richmond and Geelong; tab 1 after reload showed "Home" and "Work". With tab 2's Garage
+    open, tab 1 wrote two cars to storage and tab 2 showed both rows (Big active, Small)
+    without reopening; tab 1 set the theme to dark and tab 2 switched to dark. With tab 2 on
+    the Ballarat 113 km plan and Big active, tab 1 made Small active: tab 2 opened "One
+    tank is not enough"; after "Not now" the plan showed 2020 Test Small and the warning;
+    switching back to Big in tab 1 showed the full-tank note and no popup. No new Node test
+    (React state); 108 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

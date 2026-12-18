@@ -2,12 +2,12 @@
 export type ThemePref = 'auto' | 'light' | 'dark';
 export type EffectiveTheme = 'light' | 'dark';
 
-const KEY = 'michi.theme';
+export const THEME_KEY = 'michi.theme';
 const THEME_COLOURS: Record<EffectiveTheme, string> = { light: '#F2EFE7', dark: '#0E141B' };
 
 export function loadThemePref(): ThemePref {
   try {
-    const saved = localStorage.getItem(KEY);
+    const saved = localStorage.getItem(THEME_KEY);
     return saved === 'light' || saved === 'dark' || saved === 'auto' ? saved : 'auto';
   } catch {
     return 'auto';
@@ -16,7 +16,7 @@ export function loadThemePref(): ThemePref {
 
 export function saveThemePref(pref: ThemePref): void {
   try {
-    localStorage.setItem(KEY, pref);
+    localStorage.setItem(THEME_KEY, pref);
   } catch {
     // Private mode: the choice lasts for this visit only.
   }

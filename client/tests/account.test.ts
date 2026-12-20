@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
@@ -511,6 +511,17 @@ test('account sync requests pass the copy revision and read it back', async () =
     if (odd.ok) assert.equal(odd.rev, undefined);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test('forms that check the email address show their own message, not the browser one', () => {
+  for (const file of ['AccountSheet.tsx', 'InviteSheet.tsx']) {
+    const source = readFileSync(new URL(`../src/screens/${file}`, import.meta.url), 'utf8');
+    const forms = source.split('<form').slice(1).filter((chunk) => chunk.slice(0, chunk.indexOf('</form>')).includes('type="email"'));
+    assert.ok(forms.length > 0, `${file} has a form with an email field`);
+    for (const form of forms) {
+      assert.match(form.slice(0, form.indexOf('>') + 1), /\bnoValidate\b/, `${file}: the email form turns off the browser's own validation`);
+    }
   }
 });
 

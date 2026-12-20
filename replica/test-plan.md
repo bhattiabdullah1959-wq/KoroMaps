@@ -1271,6 +1271,59 @@ trip in `invite.test.ts`; the reject test now uses a 41-character klass; `push.t
 an invite notification with the 26-character address link); `npm run build` passes with
 service worker cache `michi-shell-49ecc4c574ce`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (20 Dec 2026, user command `x`, Garage and account form)
+
+Garage, theme and account form on the built app (390 x 844, relay on port 3000):
+
+1. Garage through the UI (online, build `michi-shell-49ecc4c574ce`, empty garage): "No car in
+   your garage yet." and "Add your car"; Garage opened focused on "Close garage"; searching
+   "corolla" listed cars such as "2025 Toyota Corolla Cross 2.0L Hybrid 2WD | Unleaded 91 ·
+   4.2 L/100 km"; picking a car focused the tank field; tank empty, 4, 4.9 and 400.5 gave
+   "Enter the tank size in litres, from 5 to 400."; 5 was accepted. Added the hybrid with a
+   50 L tank and nickname "Daily" (Active, range 1190 km, saved in `michi.garage.v1`); the
+   drive sheet then said "One full tank covers this drive, arriving with about 45.2 L."
+   Added a second petrol car with a 5 L tank (not active); "Use" opened the fuel alert over
+   Garage ("One tank is not enough … holds 5 L", "Plan the stops" focused); "Not now" kept
+   Garage open; "Plan the stops" closed Garage and showed 1 stop ("7-Eleven Melton South …
+   43.9 km along · 1357 m off route · Put in 2.6 L for $4.84", "Fuel bought on the way:
+   $4.84."). Removing the active car made the other car active; removing the last car left
+   `{"cars":[],"activeId":null}` and the drive sheet said "No car in your garage yet."; a
+   first small-tank petrol car opened the fuel alert immediately over Garage.
+2. Garage offline: with preview-origin requests aborted, a reload from the service worker
+   cache showed the offline note; a 5 L petrol car made the Ballarat plan need fuel stops;
+   Garage showed the saved car, the car list still loaded from the cache (search "corolla
+   cross petrol" returned a result), and a 60 L "OfflineHybrid" car added while offline was
+   kept with the other car in storage; the footnote read "Your garage is saved in this
+   browser only."
+3. Theme Auto: fresh storage on a light device gave `data-theme` light, meta theme-color
+   `#F2EFE7`, toggle "Switch to dark mode"; switching the device to dark while Auto changed
+   `data-theme`, the meta colour, the toggle label and the Account caption ("Auto follows this
+   device, which is set to dark right now."); a manual toggle saved `michi.theme` = light and
+   stopped following the device; choosing Auto again followed both device changes live.
+4. Account form (online, build `michi-shell-49ecc4c574ce`): empty submit gave "Enter your
+   name."; name "Alice", email "not-an-email", password "12345678" with a real mouse click
+   did NOT show the app's email message — the old error stayed, the form's submit event never
+   fired, and the email field showed the browser message "Please include an '@' in the email
+   address. 'not-an-email' is missing an '@'." The form had no `noValidate` (the Invite sheet
+   notification form already had it). Bug 48, fixed by adding `noValidate`.
+5. After the fix (build `michi-shell-df0f94637782`): the same click showed "Enter a valid
+   email address."; "alice@example" showed the same; password "short" gave "The password
+   needs at least 8 characters."; the existing account gave "An account with that email
+   already exists. Sign in instead." On the Sign in tab the error cleared; " RACE7269A@Example.com "
+   with an empty password gave "Enter your password."; "wrongpass1" gave "That email and
+   password do not match an account."; the right password signed in as Race A and pulled the
+   RemoteA garage and the Home chip. Signed out and cleared storage at the end.
+6. Reviewed without change: Group sheet, sync merge and equality functions, distance and
+   duration formatting, and `speedMps`. Two highway fixture ways carry maxspeed "6080" and
+   "60100"; `speedMps` drops any limit of 160 km/h or more and uses the class speed (60
+   km/h), so no wrong limit reaches a drive.
+7. Cleanup: storage cleared, home screen with 0 sheets, placeholder "Where to?", chips
+   "Add Home" / "Add Work", signed out, online, relay health ok.
+
+Checks: 144 Node tests pass, 0 fail (new: forms with an email field in `AccountSheet.tsx` and
+`InviteSheet.tsx` set `noValidate`); `npm run build` passes with service worker cache
+`michi-shell-df0f94637782`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

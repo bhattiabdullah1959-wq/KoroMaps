@@ -1099,19 +1099,45 @@ reason.
 - **Observed, not changed:** the stops list shows an address stop as "6 Main Street" only,
   without the suburb and postcode.
 
+## 48. The account form let the browser hide its own email message
+
+- **Symptom (found in the `x` pass, 20 Dec 2026):** In Account → Create account, after a
+  submit with an empty name showed "Enter your name.", filling name "Alice", email
+  "not-an-email", password "12345678" and pressing "Create account" with a real mouse click
+  changed nothing: the form kept the old error "Enter your name.". The email field was
+  `:invalid` with the browser message "Please include an '@' in the email address.
+  'not-an-email' is missing an '@'." and the form's submit event never fired. The same
+  blocked the Sign in tab for an email with leading or trailing spaces
+  (" RACE7269A@Example.com "), though the app trims the email before checking it.
+- **Cause:** `client/src/screens/AccountSheet.tsx` had no `noValidate` on its form, so the
+  browser's native validation of `<input type="email">` stopped the submit before `submit()`
+  and its `validEmail` check ran. The Invite sheet's notification form already used
+  `noValidate`.
+- **Fix:** Added `noValidate` to the account form, so the app's own check and message
+  ("Enter a valid email address.") always run.
+- **Checked:** 144 Node tests pass, 0 fail (new: every form with an email field in
+  `AccountSheet.tsx` and `InviteSheet.tsx` sets `noValidate`). Browser build
+  `michi-shell-df0f94637782`: "not-an-email" showed "Enter a valid email address." on a real
+  click; "alice@example" showed the same; short password, existing account, empty password,
+  wrong password and sign-in with " RACE7269A@Example.com " each showed their app message,
+  and the right password signed in as Race A with the RemoteA garage. Signed out and cleared
+  storage at the end.
+
 ## Verification summary
 
-No app bug was found in the `s` pass (20 Dec 2026): an offline reload while signed in with
-offline garage edits merged correctly on reconnect, and a signed-out edit merged when the
-same account signed back in. Two direct tests were added for those paths. The `z` pass (20
-Dec 2026) found and fixed bug 45 (a past public transport departure). The `a` pass (20 Dec
-2026) found and fixed bug 46 ("Prefer back roads" stayed on for the next drive). The `d` pass
-(20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of the
-postcode); see `replica/test-plan.md`.
+The `x` pass (20 Dec 2026) tested Garage through the UI online and offline and theme Auto
+(all correct) and found and fixed bug 48 (the account form let the browser hide its own
+email message). The `s` pass (20 Dec 2026) found no app bug: an offline reload while signed
+in with offline garage edits merged correctly on reconnect, and a signed-out edit merged
+when the same account signed back in; two direct tests were added for those paths. The `z`
+pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). The `a` pass
+(20 Dec 2026) found and fixed bug 46 ("Prefer back roads" stayed on for the next drive). The
+`d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
+the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **143 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **144 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-49ecc4c574ce`.
+  `michi-shell-df0f94637782`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://a93lgdqlbh-3000.agent37.app node relay/server.mjs`

@@ -742,6 +742,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     3156", chip "Home"), and a Public transport plan to the address (about 1 h 29 min, arrive
     22:58). Observed, not changed: the stops list shows an address stop as "6 Main Street"
     only, without the suburb and postcode.
+  - Extra test pass (20 Dec 2026, user command `x`, Garage and account form): Garage was
+    tested through the UI for the first time (add cars online and offline, tank 5–400 L
+    validation, the first-car fuel popup, switching and removing cars, offline reload with
+    the cached Garage), and theme Auto was followed live as the device colour scheme changed:
+    all correct. The account form had a real bug. In Account → Create account, after a submit
+    with an empty name showed "Enter your name.", filling name "Alice", email "not-an-email",
+    password "12345678" and pressing "Create account" (real mouse click) changed nothing: the
+    old error stayed and the email field showed the browser's own message "Please include an
+    '@' in the email address…". Cause: `client/src/screens/AccountSheet.tsx` had no
+    `noValidate`, so the browser's native validation of `<input type="email">` blocked the
+    submit before the app's `validEmail` check ran (the Invite sheet's notification form
+    already had `noValidate`). Fixed: added `noValidate` to the account form. New Node test:
+    every form with an email field in `AccountSheet.tsx` and `InviteSheet.tsx` sets
+    `noValidate` (144 tests pass, 0 fail). Browser after (build
+    `michi-shell-df0f94637782`): "not-an-email" showed "Enter a valid email address." on a real
+    click, then "alice@example", short password, duplicate email, "Enter your password.",
+    wrong password and sign-in with " RACE7269A@Example.com " all showed their messages and
+    signed in as Race A. Signed out and cleared storage at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

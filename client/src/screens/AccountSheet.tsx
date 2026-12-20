@@ -303,7 +303,7 @@ export function AccountSheet({
           {appearance}
         </div>
       ) : (
-        <form className="sheet__body account-form" onSubmit={submit}>
+        <form className="sheet__body account-form" noValidate onSubmit={submit}>
           {notice && <p className="info-line info-line--warn" role="status">{notice}</p>}
           <p className="t-caption">
             An account keeps your garage, Home and Work, and your name in group drives on every device where you sign in. Michi works without one.

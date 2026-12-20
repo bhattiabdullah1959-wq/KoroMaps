@@ -249,3 +249,19 @@ export function planFuel(
   }
   return { ...base, needsStop: true, stops: failure ? [] : stops, failure };
 }
+
+/**
+ * Which fuel key the "One tank is not enough" popup has been shown for, and whether
+ * to open it now. The key is null for a moment while an account check hides the car
+ * on reconnect; keeping the remembered key stops an accepted or dismissed popup from
+ * coming back for the same drive. A new drive, activity, back-road choice, stop list
+ * or car resets the remembered key at its source.
+ */
+export function fuelAlertToOpen(
+  alertedKey: string | null,
+  alertKey: string | null,
+): { alertedKey: string | null; open: boolean } {
+  if (!alertKey) return { alertedKey, open: false };
+  if (alertedKey === alertKey) return { alertedKey, open: false };
+  return { alertedKey: alertKey, open: true };
+}

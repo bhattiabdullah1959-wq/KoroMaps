@@ -11,7 +11,7 @@ import {
   loadTransit, melbourneTime, melbourneTimeOn, planToRoute, planTransitVia,
   type LeaveAt, type TransitNetwork, type TransitPlan,
 } from '../data/transit';
-import { planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
+import { fuelAlertToOpen, planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
 import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
@@ -864,14 +864,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
     : null;
 
   useEffect(() => {
-    if (!alertKey) {
-      alertedKeyRef.current = null;
-      setAlertOpen(false);
-      return;
-    }
-    if (alertedKeyRef.current === alertKey) return;
-    alertedKeyRef.current = alertKey;
-    setAlertOpen(true);
+    const next = fuelAlertToOpen(alertedKeyRef.current, alertKey);
+    alertedKeyRef.current = next.alertedKey;
+    if (next.open) setAlertOpen(true);
+    else if (!alertKey) setAlertOpen(false);
   }, [alertKey]);
 
   const showStopsOnMap = Boolean(stopsAccepted && fuelPlan && !fuelPlan.failure && fuelPlan.stops.length > 0);

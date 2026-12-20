@@ -1123,11 +1123,36 @@ reason.
   and the right password signed in as Race A with the RemoteA garage. Signed out and cleared
   storage at the end.
 
+## 49. An answered fuel popup came back after the connection dropped and returned
+
+- **Symptom (found in the `n` pass, 20 Dec 2026):** With a 5 L car active and a 113 km
+  Ballarat plan, "One tank is not enough" showed with "Not now" / "Plan the stops".
+  "Plan the stops" closed the popup and the drive sheet showed the stop ("Put in 2.6 L for
+  $4.84", "Fuel bought on the way: $4.84."). A short offline → online change then put the
+  popup back over the drive sheet and moved focus to "Plan the stops", while the accepted
+  stops were still shown. The same happened after "Not now".
+- **Cause:** Coming back online makes `MapScreen` check the account again
+  (`setAuthChecked(false)`), so `syncPending` is true for a moment and `activeCar` becomes
+  null. `fuelPlan` and `alertKey` then go null, and the alert effect cleared
+  `alertedKeyRef.current` on a null key; when the check finished the key returned and the
+  effect opened the popup as if for a new drive.
+- **Fix:** `fuelAlertToOpen(alertedKey, alertKey)` in `client/src/data/fuel.ts` keeps the
+  remembered key when the key is null, closes on null, and opens only for a new key.
+  `MapScreen.tsx` uses it. A new destination, activity, back-road choice, stop list or car
+  still resets the remembered key at its source.
+- **Checked:** 145 Node tests pass, 0 fail (new: an answered fuel popup does not come back
+  after a reconnect; a different car opens it again). Browser build
+  `michi-shell-34525d1d855f` (asset `index-DjlbUZhz.js`): after "Plan the stops", offline →
+  online kept the popup closed with the stops shown and focus on the sheet; after "Not now",
+  offline → online kept it closed; a new Ballarat plan and a "Prefer back roads" toggle
+  opened it again (167 km route).
+
 ## Verification summary
 
-The `x` pass (20 Dec 2026) tested Garage through the UI online and offline and theme Auto
-(all correct) and found and fixed bug 48 (the account form let the browser hide its own
-email message). The `s` pass (20 Dec 2026) found no app bug: an offline reload while signed
+The `n` pass (20 Dec 2026) tested the map controls (all correct) and found and fixed bug 49
+(an answered fuel popup came back after the connection dropped and returned). The `x` pass
+(20 Dec 2026) tested Garage through the UI online and offline and theme Auto (all correct)
+and found and fixed bug 48 (the account form let the browser hide its own email message). The `s` pass (20 Dec 2026) found no app bug: an offline reload while signed
 in with offline garage edits merged correctly on reconnect, and a signed-out edit merged
 when the same account signed back in; two direct tests were added for those paths. The `z`
 pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). The `a` pass
@@ -1135,9 +1160,9 @@ pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). T
 `d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
 the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **144 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **145 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-df0f94637782`.
+  `michi-shell-34525d1d855f`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://a93lgdqlbh-3000.agent37.app node relay/server.mjs`

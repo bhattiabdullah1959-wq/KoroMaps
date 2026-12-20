@@ -760,6 +760,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     click, then "alice@example", short password, duplicate email, "Enter your password.",
     wrong password and sign-in with " RACE7269A@Example.com " all showed their messages and
     signed in as Race A. Signed out and cleared storage at the end.
+  - Extra test pass (20 Dec 2026, user command `n`, map controls and fuel popup): map
+    controls worked (compass needle and "Reset map to north" after keyboard and right-drag
+    rotation, reset, "Recentre the map" after a drag, zoom keys and buttons, scale bar
+    200 m / 50 m / 10 m and clamped at both zoom ends, no errors). The fuel popup had a real
+    bug. With a 5 L car and a 113 km Ballarat plan, "Plan the stops" closed the popup and
+    showed the stop (2.6 L for $4.84, "Fuel bought on the way: $4.84."); after a brief
+    offline → online change the "One tank is not enough" popup came back over the drive
+    sheet and took focus to "Plan the stops" (same after "Not now"). Cause: on reconnect the
+    account check sets `syncPending`, which hides the active car for a moment, so `alertKey`
+    went null; the alert effect cleared `alertedKeyRef` on null and opened the popup again
+    when the key returned. Fixed: `fuelAlertToOpen(alertedKey, alertKey)` in
+    `client/src/data/fuel.ts` keeps the remembered key when the key is null for a moment;
+    `MapScreen.tsx` uses it. Plan, activity, back-road, stop-list and car changes still
+    reset the key where they happen. New Node test (145 tests pass, 0 fail). Browser after
+    (build `michi-shell-34525d1d855f`, asset `index-DjlbUZhz.js`): accepting the popup and
+    then offline → online kept it closed with the stops shown and focus not taken; "Not now"
+    then offline → online kept it closed; a new Ballarat plan and a back-roads toggle opened
+    it again (167 km route). Storage cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

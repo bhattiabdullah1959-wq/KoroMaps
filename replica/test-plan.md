@@ -1324,6 +1324,49 @@ Checks: 144 Node tests pass, 0 fail (new: forms with an email field in `AccountS
 `InviteSheet.tsx` set `noValidate`); `npm run build` passes with service worker cache
 `michi-shell-df0f94637782`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (20 Dec 2026, user command `n`, map controls and fuel popup)
+
+Map controls and the fuel popup on the built app (relay on port 3000):
+
+1. Map controls (build `michi-shell-df0f94637782`, fresh load, viewport 500 x 796):
+   compass aria-label "Compass: north is up", needle `rotate(0deg)`; scale bar "200 m"
+   (70 px). `Shift+=` twice zoomed in (50 m, then 10 m at 56 px); `-` twice zoomed out (20 m,
+   then 50 m); the Zoom in / Zoom out buttons changed 50 m → 20 m → 50 m. A mouse drag showed
+   "Recentre the map"; it returned the scale to "200 m" and removed the button. `Shift+ArrowRight`
+   three times turned the compass to "Reset map to north", needle `rotate(315deg)`; clicking
+   it reset to north (0deg). A right-button drag rotated again (288deg) and reset. 26 clicks
+   on Zoom in stopped at a 68 px bar; 34 clicks on Zoom out stopped at a 20 px bar; no page
+   errors.
+2. Fuel popup and reconnect (build `michi-shell-49ecc4c574ce` first): fresh storage; a 5 L
+   petrol Corolla Cross (6.0 L/100 km, 83.3 km range) was the active car. Ballarat plan:
+   113 km / about 1 h 10 min; "One tank is not enough … The drive to Ballarat is 113 km and
+   uses 6.8 L of Unleaded 91." with "Not now" and "Plan the stops". With "Prefer back
+   roads" on the plan was 167 km / about 2 h 8 min (2 stations, 1.3 L + 4.3 L, "Fuel bought
+   on the way: $10.67."); the alert text matched 167 km and 10.0 L. Toggling back roads off
+   reset the accepted stops and opened the alert for the 113 km route again.
+3. Repro of bug 49: clicking "Plan the stops" closed the alert and showed the stop ("Put in
+   2.6 L for $4.84", "Fuel bought on the way: $4.84."). Dispatching `offline` then `online`
+   on the page reopened the "One tank is not enough" alert over the drive sheet with focus on
+   "Plan the stops", while the sheet still showed the accepted stops.
+4. After the fix (build `michi-shell-34525d1d855f`, loaded asset `index-DjlbUZhz.js`):
+   Ballarat plan with the 5 L car opened the alert; "Plan the stops" closed it; `offline`
+   (offline note in the sheet) then `online` left the alert closed, the stops shown
+   (2.6 L for $4.84) and focus on the sheet. Closing the plan and planning Ballarat again
+   opened the alert again. "Not now" closed it; `offline` then `online` left it closed and the
+   sheet showed "Show the fuel stop plan" and the "Plan the fuel stops" footer button.
+   Toggling "Prefer back roads" on opened the alert again for the 167 km route.
+5. Reviewed without change: travel date/time picker (`LeavePicker`), invite name and stop
+   lengths against the relay limits, relay email case handling and invite-link validation,
+   `syncEngine.ts`, `useGroup.ts`, `useDialogKeys.ts`.
+6. Cleanup: storage cleared, home screen with 0 sheets and 0 dialogs, placeholder "Where
+   to?", chips "Add Home" / "Add Work", signed out, online, relay health ok. The cloud
+   browser's old cache `michi-shell-49ecc4c574ce` was still present while the new service
+   worker installed; the page ran the new build's asset.
+
+Checks: 145 Node tests pass, 0 fail (new: `fuelAlertToOpen` keeps the remembered key when the
+key is null for a moment, opens for a new key); `npm run build` passes with service worker
+cache `michi-shell-34525d1d855f`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

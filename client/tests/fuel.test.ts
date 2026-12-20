@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  fullTankRangeM, litresFor, planFuel, stationsOnRoute, type Car, type FuelFile, type Station,
+  fuelAlertToOpen, fullTankRangeM, litresFor, planFuel, stationsOnRoute, type Car, type FuelFile, type Station,
 } from '../src/data/fuel.ts';
 import { buildGraph, route, type RoadFeature } from '../src/data/network.ts';
 import { metresBetween, type LngLat } from '../src/data/geo.ts';
@@ -166,4 +166,16 @@ test('the real fixtures: Mildura on 45 L needs a real Victorian P95 stop', () =>
     assert.ok(plan.rangeM > 400_000);
   }
   assert.ok(fuel.stations.every((s) => s.prices && Object.keys(s.prices).length > 0));
+});
+
+test('an answered fuel popup does not come back after a reconnect', () => {
+  const key = 'town-ballarat|143.86,-37.56|f|car-1|5';
+  assert.deepEqual(fuelAlertToOpen(null, key), { alertedKey: key, open: true }, 'first time: open');
+  assert.deepEqual(fuelAlertToOpen(key, key), { alertedKey: key, open: false }, 'already shown: stay closed');
+  assert.deepEqual(fuelAlertToOpen(key, null), { alertedKey: key, open: false }, 'car hidden for a moment while the account check runs: closed, key kept');
+  assert.deepEqual(fuelAlertToOpen(key, key), { alertedKey: key, open: false }, 'key back after reconnect: still closed');
+  assert.deepEqual(fuelAlertToOpen(key, ''), { alertedKey: key, open: false }, 'an empty key is no key');
+  const newCar = 'town-ballarat|143.86,-37.56|f|car-2|60';
+  assert.deepEqual(fuelAlertToOpen(key, newCar), { alertedKey: newCar, open: true }, 'a different car opens it again');
+  assert.deepEqual(fuelAlertToOpen(null, null), { alertedKey: null, open: false }, 'no plan: closed');
 });

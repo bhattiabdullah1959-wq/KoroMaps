@@ -1192,6 +1192,41 @@ current minute, later today and tomorrow); `npm run build` passes with service w
 Limit: a plan already open keeps its times as the clock moves on (same as "leaves now");
 pick Now or a new time to replan.
 
+## Extra test pass (20 Dec 2026, user command `a`)
+
+"Prefer back roads" after closing a drive plan (390 x 844, built app, Car mode):
+
+1. Before the fix (build `michi-shell-98eab850292d`): planned Ballarat (113 km / about
+   1 h 10 min, "Uses 102 km of freeway."), turned "Prefer back roads" on (167 km / about
+   2 h 8 min, "Uses 2.4 km of freeway."), closed the plan (0 sheets, "Where to?") and chose
+   Geelong. Geelong opened at 102 km / about 1 h 19 min with "No freeways on this route."
+   and the switch still on (normal: 73.4 km / about 50 min, 59.9 km of freeway). Bendigo
+   opened at 160 km / about 1 h 53 min with the switch still on, and an invite opened from a
+   back-roads plan carried the same choice.
+2. Cause: `closePlan` reset the activity to Car, the departure time and the stops, but not
+   `avoidBack`. Fix: `client/src/screens/MapScreen.tsx` calls `setAvoidBack(false)` in
+   `closePlan`.
+3. After the fix (build `michi-shell-a05cb279c97f`, storage and old caches cleared):
+   Ballarat opened at 113 km with the switch off; turning it on gave 167 km and "Uses 2.4 km
+   of freeway."; Close left 0 sheets and "Where to?". Geelong opened at 73.4 km / about
+   50 min with "Uses 59.9 km of freeway." and the switch off. Turning the switch on for
+   Geelong gave 102 km / about 1 h 19 min and "No freeways on this route.". Closing Geelong
+   and choosing Bendigo gave 152 km / about 1 h 34 min, "Uses 118 km of freeway." and the
+   switch off.
+4. Invite with back roads: the Geelong plan with the switch on made a 129-character invite
+   link. Opened cold in the same tab it showed Geelong 102 km with the switch on. Close drive
+   plan left 0 sheets, an empty hash and "Where to?". Choosing Ballarat then gave 113 km,
+   "Uses 102 km of freeway." and the switch off, so the invite choice did not leak into the
+   next drive.
+
+Checks: 142 Node tests pass, 0 fail (no new Node test: the handler is in a React screen);
+`npm run build` passes with service worker cache `michi-shell-a05cb279c97f`; contrast gate
+46 pairs, 0 failing AA.
+
+Observed, not changed: a new destination chosen from the search bar while a plan stays open
+keeps the current travel mode and back-roads switch (both are visible on the sheet); closing
+the plan starts the next drive fresh.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

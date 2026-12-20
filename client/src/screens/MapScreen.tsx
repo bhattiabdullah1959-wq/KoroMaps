@@ -574,6 +574,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setAlertOpen(false);
     setInvited(false);
     setActivity('car');
+    setAvoidBack(false);
     alertedKeyRef.current = null;
     viaStopsRef.current = [];
     setViaStops([]);

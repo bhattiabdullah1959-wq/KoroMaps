@@ -701,6 +701,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     2026, left Sun 20 Dec and Mon 21 Dec enabled, and picking today set 20:27 and replanned.
     Limit: a plan already open stays as planned as the clock moves on (same as "leaves now");
     press Now or pick a new time to replan.
+  - Extra test pass (20 Dec 2026, user command `a`, back roads across plans): "Prefer back
+    roads" stayed on after closing a drive plan. Reproduced on build `michi-shell-98eab850292d`:
+    Ballarat (113 km, 102 km of freeway) with the switch on (167 km, 2.4 km of freeway), Close,
+    then Geelong opened at 102 km / about 1 h 19 min with "No freeways on this route." and the
+    switch still on (normal 73.4 km / about 50 min, 59.9 km of freeway); Bendigo opened at
+    160 km with the switch still on. Cause: `closePlan` reset the activity to Car, the
+    departure time and the stops, but not `avoidBack`. Fixed in `client/src/screens/MapScreen.tsx`:
+    `closePlan` now calls `setAvoidBack(false)`. No new Node test (handler in a React screen;
+    142 tests pass). Browser after (build `michi-shell-a05cb279c97f`): Ballarat 113 km with the
+    switch off; on 167 km and 2.4 km of freeway; Close gave 0 sheets and "Where to?"; Geelong
+    73.4 km / about 50 min with 59.9 km of freeway and the switch off; switch on gave 102 km /
+    about 1 h 19 min and no freeways; Bendigo 152 km / about 1 h 34 min with 118 km of freeway
+    and the switch off. A back-roads Geelong invite link (129 characters) opened cold at
+    102 km with the switch on; closing it (0 sheets, empty hash, "Where to?") and planning
+    Ballarat gave 113 km with the switch off. Observed, not changed: a new destination chosen
+    from the search bar while a plan stays open keeps the travel mode and switch (both
+    visible on the sheet).
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

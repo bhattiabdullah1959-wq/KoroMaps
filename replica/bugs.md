@@ -1049,17 +1049,39 @@ reason.
 - **Limit:** A plan already open keeps its times as the clock moves on (same as "leaves
   now"); press Now or pick a new time to replan.
 
+## 46. "Prefer back roads" stayed on for the next drive
+
+- **Symptom (found in the `a` pass, 20 Dec 2026):** Planned Ballarat (113 km, 102 km of
+  freeway) and turned on "Prefer back roads" (167 km, 2.4 km of freeway). Closed the plan and
+  chose Geelong: it opened at 102 km / about 1 h 19 min with "No freeways on this route." and
+  the switch still on (normal: 73.4 km / about 50 min, 59.9 km of freeway). Bendigo opened at
+  160 km with the switch still on. An invite link made from such a Geelong plan carried the
+  back-roads choice to friends too.
+- **Cause:** `closePlan` in `client/src/screens/MapScreen.tsx` reset the travel mode to Car,
+  the departure time and the stops, but not `avoidBack`. It stayed true after the switch was
+  turned on or after an invite link with `avoidFreeways`.
+- **Fix:** `closePlan` now calls `setAvoidBack(false)` next to `setActivity('car')`.
+- **Checked:** 142 Node tests pass, 0 fail (no new Node test: the handler is in a React
+  screen). Browser build `michi-shell-a05cb279c97f`: Ballarat was 113 km with the switch off;
+  turning it on gave 167 km and 2.4 km of freeway; after Close, Geelong opened at 73.4 km /
+  about 50 min with 59.9 km of freeway and the switch off, and Bendigo at 152 km / about
+  1 h 34 min with 118 km of freeway and the switch off. A Geelong plan with the switch on
+  made a 129-character invite link; opened cold it showed 102 km with the switch on; closing
+  it (0 sheets, empty hash, "Where to?") and planning Ballarat gave 113 km with the switch
+  off.
+
 ## Verification summary
 
 No app bug was found in the `s` pass (20 Dec 2026): an offline reload while signed in with
 offline garage edits merged correctly on reconnect, and a signed-out edit merged when the
 same account signed back in. Two direct tests were added for those paths. The `z` pass (20
-Dec 2026) found and fixed bug 45 (a past public transport departure); see
+Dec 2026) found and fixed bug 45 (a past public transport departure). The `a` pass (20 Dec
+2026) found and fixed bug 46 ("Prefer back roads" stayed on for the next drive); see
 `replica/test-plan.md`.
 
 - `cd client && npm test`: **142 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-98eab850292d`.
+  `michi-shell-a05cb279c97f`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://a93lgdqlbh-3000.agent37.app node relay/server.mjs`

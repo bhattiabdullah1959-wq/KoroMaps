@@ -1021,16 +1021,45 @@ reason.
   Against a relay without revisions, pushes carry none and concurrent online writes are still
   last-write-wins.
 
+## 45. A public transport plan could leave in the past
+
+- **Symptom (found in the `z` pass, 20 Dec 2026):** At 20:22 Melbourne time, Ballarat with
+  Public transport showed "Leaves now at 20:22". Pressing "15 minutes earlier" set 20:07 and
+  replanned "Leaves at 20:07 on Sun 20 Dec 2026", with a train boarding at 20:13 (already
+  gone) and arrive 22:03. Typing 08:00 that day planned a 08:30 train and arrive 10:31, and
+  typing 19/12/2026 with 08:00 planned on Saturday 19 Dec (arrive 10:27). No hint appeared.
+- **Cause:** `LeavePicker` accepted any valid calendar date and time, the 15-minute minus
+  button could step below the current minute, and the calendar left past days enabled.
+  `MapScreen` passed the chosen date and minute straight to `planTransitVia` through
+  `melbourneTimeOn` without comparing them with the current Melbourne time.
+- **Fix:** `client/src/data/transit.ts` adds `isPastDeparture(when, now = melbourneTime())`.
+  `TravelControls.tsx` uses it to disable earlier steps into the past, reject a typed past
+  date or a past time today with `aria-invalid` and the hint "Choose a date and time from now
+  on." (keeping the last plan and resetting the field on blur), start a date change to today
+  from the current minute when the picked clock time has passed, and disable calendar days
+  before today; `app.css` styles disabled days.
+- **Checked:** 142 Node tests pass, 0 fail (new: `isPastDeparture` for earlier today,
+  yesterday, the current minute, later today and tomorrow). Browser build
+  `michi-shell-98eab850292d` at 20:26-20:27 Melbourne time: minus disabled on leave-now; plus
+  15 gave 20:41, minus 15 returned to 20:26 and disabled minus; typed 08:00 and 19/12/2026
+  showed the hint and invalid field, kept the 20:26 plan, and reset on blur; tomorrow 08:00
+  planned on the weekday timetable with minus enabled; switching the date to today clamped
+  the time to the current minute; the calendar disabled Sat 19 Dec, kept Sun 20 Dec and Mon
+  21 Dec enabled, and picking today replanned from 20:27.
+- **Limit:** A plan already open keeps its times as the clock moves on (same as "leaves
+  now"); press Now or pick a new time to replan.
+
 ## Verification summary
 
 No app bug was found in the `s` pass (20 Dec 2026): an offline reload while signed in with
 offline garage edits merged correctly on reconnect, and a signed-out edit merged when the
-same account signed back in. Two direct tests were added for those paths; see
+same account signed back in. Two direct tests were added for those paths. The `z` pass (20
+Dec 2026) found and fixed bug 45 (a past public transport departure); see
 `replica/test-plan.md`.
 
-- `cd client && npm test`: **141 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **142 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-54dbee00ac0e`.
+  `michi-shell-98eab850292d`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://a93lgdqlbh-3000.agent37.app node relay/server.mjs`

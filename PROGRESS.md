@@ -676,6 +676,31 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     signed-in account is not checked until the connection returns, so the sheet footnote says
     "saved in this browser only" in that time. Limit: the offline reload and the second
     device were simulated in one browser profile with request routing and a direct relay PUT.
+  - Extra test pass (20 Dec 2026, user command `z` again, past departures): a public transport
+    plan could leave in the past. Reproduced on build `michi-shell-54dbee00ac0e` at 20:22
+    Melbourne time, Sunday 20 Dec 2026, Ballarat with Public transport (leaves now at 20:22,
+    arrive 22:11): pressing "15 minutes earlier" set 20:07 and replanned "Leaves at 20:07 on
+    Sun 20 Dec 2026" with a train boarding at 20:13, arrive 22:03. Typing 08:00 the same day
+    planned "Leaves at 08:00 on Sun 20 Dec 2026" (arrive 10:31) and typing 19/12/2026 with
+    08:00 planned "Leaves at 08:00 on Sat 19 Dec 2026" (arrive 10:27); neither showed a hint
+    or invalid mark. Cause: `LeavePicker` accepted any real calendar date and time, the
+    15-minute buttons stepped back below the current minute, and `MapScreen` planned with
+    `melbourneTimeOn` without comparing with the clock. Fixed: `client/src/data/transit.ts`
+    adds `isPastDeparture(when, now = melbourneTime())`; `TravelControls.tsx` blocks earlier
+    steps into the past, marks a typed past date or time today invalid with "Choose a date and
+    time from now on." (keeps the last plan and resets on blur), starts a date change to today
+    from the current minute when the picked clock time has already gone, and disables calendar
+    days before today (`.leave-picker__day:disabled` in `app.css`). One new Node test (142
+    tests pass, 0 fail). Browser after (build `michi-shell-98eab850292d`, 20:26-20:27
+    Melbourne time): leave-now showed minus disabled; plus 15 gave 20:41, minus 15 returned to
+    20:26 with minus disabled again; typed 08:00 showed the hint and invalid time, kept
+    "Leaves at 20:26 on Sun 20 Dec 2026", and blur reset the field to 20:26; typed 19/12/2026
+    showed the hint and invalid date, kept the plan, and blur reset it to 20/12/2026; tomorrow
+    (21/12/2026) at 08:00 planned "Leaves at 08:00 on Mon 21 Dec 2026" with minus enabled;
+    typing date 20/12/2026 then clamped the time to 20:26; the calendar disabled Sat 19 Dec
+    2026, left Sun 20 Dec and Mon 21 Dec enabled, and picking today set 20:27 and replanned.
+    Limit: a plan already open stays as planned as the clock moves on (same as "leaves now");
+    press Now or pick a new time to replan.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

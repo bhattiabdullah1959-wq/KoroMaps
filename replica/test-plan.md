@@ -1153,6 +1153,45 @@ order and the second uses the first push's revision; an edit made while signed o
 dirty and merges when the same account signs back in); `npm run build` passes with service
 worker cache `michi-shell-54dbee00ac0e`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (20 Dec 2026, user command `z` again, past departures)
+
+A public transport departure in the past (390 x 844, built app, relay on port 3000; clock
+20:22-20:27 Melbourne time, Sunday 20 Dec 2026, Ballarat with Public transport):
+
+1. Before the fix (build `michi-shell-54dbee00ac0e`): the plan read "Leaves now at 20:22",
+   arrive 22:11. Pressing "15 minutes earlier" set the date and time to 20/12/2026 20:07 and
+   replanned "Leaves at 20:07 on Sun 20 Dec 2026" with a train boarding at 20:13 at Town Hall
+   Station, arrive 22:03. Typing time 08:00 planned "Leaves at 08:00 on Sun 20 Dec 2026"
+   (arrive 10:31). Typing date 19/12/2026 with time 08:00 planned "Leaves at 08:00 on Sat 19 Dec
+   2026" (arrive 10:27). No hint or invalid mark appeared and blur did not reset the fields.
+2. Cause: `LeavePicker` accepted any real calendar date and time, the 15-minute buttons
+   stepped below the current minute, and `MapScreen` planned with `melbourneTimeOn` without
+   comparing with the clock. Fix: `isPastDeparture` in `client/src/data/transit.ts`;
+   `TravelControls.tsx` disables earlier steps into the past, marks a typed past date or time
+   today invalid with "Choose a date and time from now on." while keeping the last plan and
+   resetting on blur, starts a change to today from the current minute if the picked clock
+   time has passed, and disables calendar days before today; `app.css` styles the disabled
+   day.
+3. After the fix (build `michi-shell-98eab850292d`, baseline at 20:26): leave-now had the minus
+   button disabled. Plus 15 minutes gave 20:41; minus 15 returned to 20:26 and disabled minus
+   again. Typed 08:00 set `aria-invalid` and showed the hint, kept "Leaves at 20:26 on Sun 20
+   Dec 2026", and blur reset the time to 20:26 and cleared the hint. Typed 19/12/2026 set
+   `aria-invalid` on the date and showed the hint, kept the plan, and blur reset the date to
+   20/12/2026. Choosing 21/12/2026 at 08:00 planned "Leaves at 08:00 on Mon 21 Dec 2026" with
+   minus enabled; typing date 20/12/2026 then clamped the time to 20:26 and planned from
+   then. The calendar disabled Sat 19 Dec 2026, left Sun 20 Dec 2026 (selected) and Mon 21 Dec
+   2026 enabled; picking today set 20:27 and replanned.
+4. No app errors (two 401s from the signed-out `/api/auth/me` check, expected). Browser
+   cleanup: storage cleared, home screen with "Add Home"/"Add Work", cache
+   `michi-shell-98eab850292d`.
+
+Checks: 142 Node tests pass, 0 fail (new: `isPastDeparture` for earlier today, yesterday, the
+current minute, later today and tomorrow); `npm run build` passes with service worker cache
+`michi-shell-98eab850292d`; contrast gate 46 pairs, 0 failing AA.
+
+Limit: a plan already open keeps its times as the clock moves on (same as "leaves now");
+pick Now or a new time to replan.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

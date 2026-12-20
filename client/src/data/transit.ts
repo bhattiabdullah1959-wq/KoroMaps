@@ -130,6 +130,11 @@ export function toTransitNetwork(file: TransitFile): TransitNetwork {
 /** A chosen departure: local date as YYYYMMDD and minutes after midnight. */
 export type LeaveAt = { ymd: string; minutes: number };
 
+/** True when a chosen departure is before the current Melbourne minute. */
+export function isPastDeparture(when: LeaveAt, now: MelbourneTime = melbourneTime()): boolean {
+  return when.ymd < now.ymd || (when.ymd === now.ymd && when.minutes < now.minutes);
+}
+
 export type MelbourneTime = {
   /** Minutes after midnight in Melbourne. */
   minutes: number;

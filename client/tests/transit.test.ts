@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   calendarCells, formatClock, formatMonthYear, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
-  melbourneTime, melbourneTimeOn, planToRoute, planTransit, shiftMonth, toTransitNetwork,
+  isPastDeparture, melbourneTime, melbourneTimeOn, planToRoute, planTransit, shiftMonth, toTransitNetwork,
   ymdToInputDate, type TransitFile, type TransitPlan, type TransitRideLeg, type TransitWalkLeg,
 } from '../src/data/transit.ts';
 
@@ -117,6 +117,15 @@ test('departure date and time helpers accept real calendar values only', () => {
   const feb27 = calendarCells(2027, 2);
   assert.equal(feb27[0], '20270201', '1 Feb 2027 is a Monday: no leading blanks');
   assert.equal(feb27.length, 28);
+});
+
+test('a departure earlier than the current Melbourne minute is in the past', () => {
+  const now = melbourneTimeOn('20261220', 20 * 60 + 22);
+  assert.equal(isPastDeparture({ ymd: '20261220', minutes: 20 * 60 + 7 }, now), true, '15 minutes earlier today');
+  assert.equal(isPastDeparture({ ymd: '20261219', minutes: 23 * 60 + 59 }, now), true, 'yesterday evening');
+  assert.equal(isPastDeparture({ ymd: '20261220', minutes: 20 * 60 + 22 }, now), false, 'the current minute is allowed');
+  assert.equal(isPastDeparture({ ymd: '20261220', minutes: 20 * 60 + 37 }, now), false, 'later today');
+  assert.equal(isPastDeparture({ ymd: '20261221', minutes: 0 }, now), false, 'tomorrow just after midnight');
 });
 
 test('a direct ride: walk, wait for the next departure, ride, walk', () => {

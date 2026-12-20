@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ACTIVITIES, type Activity } from '../data/activity';
 import {
   calendarCells, formatClock, formatMonthYear, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
-  melbourneTime, shiftMonth, ymdToInputDate, type LeaveAt,
+  isPastDeparture, melbourneTime, shiftMonth, ymdToInputDate, type LeaveAt,
 } from '../data/transit';
 import { ActivityGlyph, CalendarIcon, ChevronIcon, MinusIcon, PlusIcon } from './icons';
 import { useDialogKeys } from '../useDialogKeys';
@@ -128,6 +128,7 @@ function CalendarPopup({ dateYmd, todayYmd, anchorRef, pickerRef, onPick, onClos
               aria-label={formatYmdWeekday(ymd)}
               aria-pressed={ymd === dateYmd}
               aria-current={ymd === todayYmd ? 'date' : undefined}
+              disabled={ymd < todayYmd}
               onClick={() => { onPick(ymd); anchorRef.current?.focus(); }}
             >
               {Number(ymd.slice(6, 8))}
@@ -164,13 +165,21 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
 
   const closeCalendar = useCallback(() => setCalOpen(false), []);
 
-  const dateOk = inputDateToYmd(dateText) !== null;
-  const timeOk = inputTimeToMinutes(timeText) !== null;
+  const typedYmd = inputDateToYmd(dateText);
+  const typedMinutes = inputTimeToMinutes(timeText);
+  const dateOk = typedYmd !== null;
+  const timeOk = typedMinutes !== null;
   const badDate = dateText.trim() !== '' && !dateOk;
   const badTime = timeText.trim() !== '' && !timeOk;
+  const pastDate = typedYmd !== null && typedYmd < now.ymd;
+  const pastTime = typedMinutes !== null && dateYmd === now.ymd && typedMinutes < now.minutes;
+  const earlierMinutes = Math.max(0, Math.min(1439, minutes - STEP));
+  const canStepEarlier = minutes > 0 && !(dateYmd === now.ymd && earlierMinutes < now.minutes);
 
   const stepTime = (delta: number) => {
-    onChange({ ymd: dateYmd, minutes: Math.max(0, Math.min(1439, minutes + delta)) });
+    const next = Math.max(0, Math.min(1439, minutes + delta));
+    if (isPastDeparture({ ymd: dateYmd, minutes: next }, now)) return;
+    onChange({ ymd: dateYmd, minutes: next });
   };
 
   return (
@@ -187,13 +196,16 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
             autoComplete="off"
             spellCheck={false}
             maxLength={10}
-            aria-invalid={badDate || undefined}
+            aria-invalid={badDate || pastDate || undefined}
             onChange={(e) => {
               setDateText(e.target.value);
               const ymd = inputDateToYmd(e.target.value);
-              if (ymd) onChange({ ymd, minutes });
+              if (!ymd || ymd < now.ymd) return;
+              // Today with a time already gone: start from the current minute.
+              const nextMinutes = ymd === now.ymd && minutes < now.minutes ? now.minutes : minutes;
+              onChange({ ymd, minutes: nextMinutes });
             }}
-            onBlur={() => { if (!dateOk) setDateText(ymdToInputDate(dateYmd)); }}
+            onBlur={() => { if (!dateOk || pastDate) setDateText(ymdToInputDate(dateYmd)); }}
           />
           <button
             ref={dateBtnRef}
@@ -212,7 +224,7 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
             type="button"
             className="leave-picker__icon-btn"
             aria-label="15 minutes earlier"
-            disabled={minutes <= 0}
+            disabled={!canStepEarlier}
             onClick={() => stepTime(-STEP)}
           >
             <MinusIcon />
@@ -226,13 +238,15 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
             autoComplete="off"
             spellCheck={false}
             maxLength={5}
-            aria-invalid={badTime || undefined}
+            aria-invalid={badTime || pastTime || undefined}
             onChange={(e) => {
               setTimeText(e.target.value);
               const m = inputTimeToMinutes(e.target.value);
-              if (m !== null) onChange({ ymd: dateYmd, minutes: m });
+              if (m === null) return;
+              if (dateYmd === now.ymd && m < now.minutes) return;
+              onChange({ ymd: dateYmd, minutes: m });
             }}
-            onBlur={() => { if (!timeOk) setTimeText(formatClock(minutes)); }}
+            onBlur={() => { if (!timeOk || pastTime) setTimeText(formatClock(minutes)); }}
           />
           <button
             type="button"
@@ -256,12 +270,19 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
           todayYmd={now.ymd}
           anchorRef={dateBtnRef}
           pickerRef={pickerRef}
-          onPick={(ymd) => { onChange({ ymd, minutes }); closeCalendar(); }}
+          onPick={(ymd) => {
+            const nextMinutes = ymd === now.ymd && minutes < now.minutes ? now.minutes : minutes;
+            onChange({ ymd, minutes: nextMinutes });
+            closeCalendar();
+          }}
           onClose={closeCalendar}
         />
       )}
       {(badDate || badTime) && (
         <p className="leave-picker__hint t-caption">Use day/month/year and 24-hour time, like 19/12/2026 and 14:30.</p>
+      )}
+      {(pastDate || pastTime) && (
+        <p className="leave-picker__hint t-caption">Choose a date and time from now on.</p>
       )}
     </div>
   );

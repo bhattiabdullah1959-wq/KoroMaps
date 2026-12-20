@@ -72,26 +72,33 @@ export function oauthStartUrl(provider: 'google' | 'facebook', next: string): st
 }
 
 /** Local key that tells other open tabs to read the account again after an account change. */
+/** Other open tabs share the signed-in account through this localStorage key. */
 export const ACCOUNT_SYNC_KEY = 'michi-account-sync';
 
-/** Tells other open tabs of this browser that the account was signed in, signed out or renamed. */
-export function announceAccountChange(): void {
+/** Shares an account change (the user, or null after sign-out) with the other open tabs. */
+export function shareAccountChange(user: AccountUser | null): void {
   try {
-    localStorage.setItem(ACCOUNT_SYNC_KEY, String(Date.now()));
+    localStorage.setItem(ACCOUNT_SYNC_KEY, JSON.stringify({ user }));
   } catch {
-    // Private mode: other tabs pick the change up on their next load.
+    // Private mode: the other tabs pick the change up on their next load.
   }
 }
 
 /**
- * Reads the account again for another tab. `ok` is false only when the relay cannot be
- * reached, so a network drop never signs the person out.
+ * Reads an account change written by another tab. Returns null for a sign-out and
+ * undefined when the stored value is not one of ours, so the caller keeps its state.
  */
-export async function checkMe(): Promise<{ ok: true; user: AccountUser | null } | { ok: false }> {
-  const res = await request<{ user: AccountUser }>('/api/auth/me');
-  if (res.ok) return { ok: true, user: res.data.user };
-  if (res.error === 'not signed in') return { ok: true, user: null };
-  return { ok: false };
+export function readSharedAccount(raw: string | null): AccountUser | null | undefined {
+  if (!raw) return undefined;
+  try {
+    const data = JSON.parse(raw) as { user?: AccountUser | null };
+    if (data.user === null) return null;
+    const u = data.user;
+    if (u && typeof u === 'object' && typeof u.id === 'string' && typeof u.name === 'string' && u.name) return u;
+  } catch {
+    // Not our value.
+  }
+  return undefined;
 }
 
 /**

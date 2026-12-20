@@ -483,14 +483,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     stayed on "Create account" after another tab signed in. Fixed in
     `client/src/data/account.ts` (`ACCOUNT_SYNC_KEY`, `announceAccountChange`,
     `checkMe`) and `MapScreen.tsx`: account changes (register, sign-in, sign-out,
-    rename, group-sheet rename, OAuth return) write `michi-account-sync`; the `storage`
-    listener then re-reads `/api/auth/me` and updates the account when the relay answers
-    (a network error keeps the current state). Browser after (build
-    `michi-shell-ad73346cc2b5`): tab B renamed Tess Two to Tess Three and tab A's open
-    Account sheet changed live to "Tess Three"; tab B signed out and tab A's sheet
-    switched to the signed-out form (button "Account"); tab B signed in again and tab A
-    changed live to "Account: Tess Three" with "Tess Three". No new Node test (React
-    state and storage events); 110 tests pass; contrast 46 pairs, 0 failing.
+    rename, group-sheet rename, OAuth return) wrote `michi-account-sync` and other tabs
+    re-read `/api/auth/me`. Verified on build `michi-shell-ad73346cc2b5`. Fresh-eyes
+    review (20 Dec 2026): the re-read told a signed-out reply from a network error by
+    the relay's error text ("not signed in"); it was cut. `michi-account-sync` now
+    holds the shared account itself (`shareAccountChange` writes `{"user": ...}` or
+    `{"user": null}`; `readSharedAccount` returns `null` for a sign-out and `undefined`
+    for a value that is not ours), so there is no second request and a network error
+    cannot sign another tab out. `AccountSheet.tsx` now also follows a rename made in
+    another tab in its "Name in group drives" field without clearing "Name saved." in
+    the tab that saved. New Node test for the shared value. Browser after (build
+    `michi-shell-c0956dfed453`): tab A's Account sheet open signed out; tab B signed in
+    as Tess Four and tab A changed live to "Account: Tess Four" (head and name field);
+    tab B renamed to Tess Five and tab A's open sheet showed "Tess Five" in the header
+    and the field while tab B kept "Name saved."; tab B signed out and tab A's sheet
+    switched to the signed-out form with `{"user":null}`. 111 tests pass; contrast 46
+    pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

@@ -58,12 +58,17 @@ export function AccountSheet({
       onClose();
     }
   };
-  // Sync the draft only when a different account appears; saving a new name must
-  // not wipe the "Name saved" message that follows it.
+  // A different account (or sign-out) resets the draft and the "Name saved" message.
   useEffect(() => {
     setNameDraft(user?.name ?? '');
     setRenamed(false);
   }, [user?.id]);
+
+  // A rename from another tab shows in the field too, without clearing the message
+  // after this tab's own save.
+  useEffect(() => {
+    if (user?.name) setNameDraft(user.name);
+  }, [user?.name]);
 
   useEffect(() => {
     let alive = true;

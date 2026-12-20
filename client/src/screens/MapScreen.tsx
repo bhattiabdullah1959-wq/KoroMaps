@@ -27,7 +27,7 @@ import {
   applyTheme, loadThemePref, resolveTheme, saveThemePref, systemPrefersDark, THEME_KEY, type ThemePref,
 } from '../data/theme';
 import {
-  ACCOUNT_SYNC_KEY, AUTH_ERRORS, announceAccountChange, checkMe, fetchAuthConfig, fetchMe, renameAccount, takeAuthReturn,
+  ACCOUNT_SYNC_KEY, AUTH_ERRORS, fetchAuthConfig, fetchMe, readSharedAccount, renameAccount, shareAccountChange, takeAuthReturn,
   type AccountUser, type AuthConfig,
 } from '../data/account';
 import { useGroup } from '../useGroup';
@@ -591,7 +591,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       void fetchMe().then((u) => {
         if (u) {
           applyAccount(u);
-          announceAccountChange();
+          shareAccountChange(u);
           setAccountNotice(`Signed in as ${u.name}.`);
         }
       });
@@ -695,11 +695,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
     saveGarage(next);
   }, [garage.activeId]);
 
-  // Other tabs share Home, Work, the garage, the theme and the group name through
-  // localStorage. Follow their changes so an older tab does not overwrite a newer
-  // save with stale data, and a rename shows in every tab in the drive. The session
-  // cookie is shared too, so a sign-in, sign-out or account rename in one tab asks
-  // the other tabs to read the account again.
+  // Other tabs share Home, Work, the garage, the theme, the group name and the account
+  // through localStorage. Follow their changes so an older tab does not overwrite a newer
+  // save with stale data, a rename shows in every tab in the drive, and a sign-in,
+  // sign-out or account rename in one tab shows in the others.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.storageArea !== window.localStorage) return;
@@ -719,7 +718,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
       }
       if (e.key === THEME_KEY || e.key === null) setThemePref(loadThemePref());
       if (e.key === ACCOUNT_SYNC_KEY) {
-        void checkMe().then((res) => { if (res.ok) applyAccount(res.user); });
+        const next = readSharedAccount(e.newValue);
+        if (next !== undefined) applyAccount(next);
       }
     };
     window.addEventListener('storage', onStorage);
@@ -897,7 +897,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       void renameAccount(clean).then((res) => {
         if (res.ok) {
           setAccount(res.data.user);
-          announceAccountChange();
+          shareAccountChange(res.data.user);
         }
       });
     }
@@ -1307,7 +1307,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           themePref={themePref}
           effectiveTheme={mapTheme}
           onTheme={changeThemePref}
-          onUser={(u) => { applyAccount(u); setAccountNotice(null); announceAccountChange(); }}
+          onUser={(u) => { applyAccount(u); setAccountNotice(null); shareAccountChange(u); }}
           onClose={() => { setAccountNotice(null); setPanel(destination ? 'drive' : 'none'); }}
         />
       )}

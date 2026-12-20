@@ -910,10 +910,23 @@ port 3000; account tess7269@example.com, name Tess):
    form ("Create account", no Sign out); tab A's open sheet switched without a reload.
 4. Tab B signed in again: tab A's open sheet changed live to "Account: Tess Three" with
    head "Tess Three" and Sign out.
+5. Fresh-eyes review of the fix (same day): the first version wrote a timestamp to
+   `michi-account-sync` and had other tabs call `/api/auth/me` again, telling a signed-out
+   reply from a network error by the relay's error text. That was cut: the key now holds
+   the shared account (`{"user": ...}` or `{"user": null}`), other tabs read it from the
+   storage event, and a network error cannot sign a tab out. `AccountSheet.tsx` was also
+   fixed so an open "Name in group drives" field follows a rename from another tab
+   without clearing "Name saved." in the tab that saved. On build
+   `michi-shell-c0956dfed453`: tab A's Account sheet open signed out; tab B signed in as
+   Tess Four and tab A changed to "Account: Tess Four" with head and name field "Tess
+   Four"; tab B renamed to Tess Five and tab A's open sheet showed "Tess Five" in the
+   header and the name field while tab B kept "Name saved."; tab B signed out and tab A's
+   open sheet became the signed-out form ("Create account", button "Account") with
+   `michi-account-sync` = `{"user":null}`.
 
-Checks: 110 Node tests pass, 0 fail (no new Node test: React state and storage events);
-`npm run build` passes with service worker cache `michi-shell-ad73346cc2b5`; contrast
-gate 46 pairs, 0 failing AA.
+Checks: 111 Node tests pass, 0 fail (new test: the shared account value is written and
+read back safely); `npm run build` passes with service worker cache
+`michi-shell-c0956dfed453`; contrast gate 46 pairs, 0 failing AA.
 
 ## Not checked
 

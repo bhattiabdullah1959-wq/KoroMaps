@@ -822,28 +822,38 @@ reason.
   account only once at mount (`fetchMe`) and when it changed the account itself. The
   `storage` listener followed saved places, the garage, the theme and the group name,
   not the account.
-- **Fix:** `client/src/data/account.ts` adds `ACCOUNT_SYNC_KEY` (`michi-account-sync`),
-  `announceAccountChange()` (writes a timestamp to localStorage) and `checkMe()` (reads
-  `/api/auth/me` again; `user: null` when the relay answers "not signed in", `ok: false`
-  only when the relay cannot be reached, so a network drop does not sign the person
-  out). `client/src/screens/MapScreen.tsx` announces after register, sign-in, sign-out
-  and rename in the Account sheet, after a group-sheet rename of a signed-in account and
-  after an OAuth return. The `storage` listener reacts to `michi-account-sync` by
-  reading the account again with `checkMe()` and applying the result.
-- **Checked:** Browser at 390 x 844, relay on port 3000. Before the fix (build
-  `michi-shell-c08e91c940ac`): sign-out, rename and sign-in cases above. After the fix
-  (build `michi-shell-ad73346cc2b5`): tab B renamed Tess Two to Tess Three; tab A's open
-  Account sheet changed live to "Tess Three" (button "Account: Tess Three", name field
-  "Tess Three"); tab B signed out and tab A's open sheet switched to the signed-out form
-  (button "Account", no Sign out, "Create account"); tab B signed in again and tab A
-  changed live to "Account: Tess Three" with "Tess Three". No new Node test (React state
-  and storage events); 110 tests pass, 0 fail.
+- **Fix:** `client/src/data/account.ts` keeps `ACCOUNT_SYNC_KEY` (`michi-account-sync`);
+  `shareAccountChange(user)` writes `{"user": <AccountUser>}` or `{"user": null}` after
+  a sign-out, and `readSharedAccount(raw)` reads it back: `null` for a sign-out,
+  `undefined` for a value that is not ours (the caller keeps its state).
+  `client/src/screens/MapScreen.tsx` shares after register, sign-in, sign-out and rename
+  in the Account sheet, after a group-sheet rename of a signed-in account and after an
+  OAuth return; the `storage` listener applies the shared value.
+  `client/src/screens/AccountSheet.tsx` also fills the "Name in group drives" field when
+  the account name changes in another tab, without clearing the "Name saved." message
+  after this tab's own save.
+- **Fresh-eyes review (20 Dec 2026):** the first version wrote a timestamp to
+  `michi-account-sync` and asked the other tabs to call `/api/auth/me` again. It told a
+  signed-out reply from a network error by matching the relay's error text ("not signed
+  in"), which tied the client to one message and made every account change wait on the
+  network. The shared value replaces that: no second request, no message match, and a
+  network error cannot sign another tab out because only an explicit sign-out shares
+  `null`. The stored value is the profile the Account sheet already shows (id, name,
+  email, provider). A Node test for the shared value was added (111 tests).
+- **Checked:** Browser at 390 x 844, relay on port 3000. Before the fixes (build
+  `michi-shell-c08e91c940ac`): sign-out, rename and sign-in cases above. After (build
+  `michi-shell-c0956dfed453`): tab A's Account sheet open signed out; tab B signed in as
+  Tess Four and tab A changed live to "Account: Tess Four" (head and name field "Tess
+  Four"); tab B renamed to Tess Five and tab A's open sheet showed "Tess Five" in the
+  header and the name field, while tab B kept "Name saved."; tab B signed out and tab
+  A's open sheet switched to the signed-out form (button "Account", "Create account")
+  with `michi-account-sync` = `{"user":null}`. 111 Node tests pass, 0 fail.
 
 ## Verification summary
 
-- `cd client && npm test`: **110 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **111 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-ad73346cc2b5`.
+  `michi-shell-c0956dfed453`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`

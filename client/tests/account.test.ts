@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createRelayServer } from '../../relay/server.mjs';
+import { ACCOUNT_SYNC_KEY, readSharedAccount, shareAccountChange, type AccountUser } from '../src/data/account.ts';
 
 async function startRelay(auth: Record<string, unknown> = {}) {
   const server = createRelayServer({ auth });
@@ -274,5 +275,29 @@ test('Facebook sign-in signs in when configured; unconfigured providers bounce b
     assert.equal(guess.status, 401);
   } finally {
     fb.server.close();
+  }
+});
+
+test('the account shared between tabs is written and read back safely', () => {
+  const user: AccountUser = { id: 'u1', name: 'Sam', email: 'sam@example.com', provider: 'local' };
+  const store = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+    },
+  });
+  try {
+    shareAccountChange(user);
+    assert.deepEqual(readSharedAccount(store.get(ACCOUNT_SYNC_KEY) ?? null), user);
+    shareAccountChange(null);
+    assert.equal(readSharedAccount(store.get(ACCOUNT_SYNC_KEY) ?? null), null, 'a sign-out is a real value');
+    assert.equal(readSharedAccount(null), undefined, 'no value: keep the current account');
+    assert.equal(readSharedAccount('{not json'), undefined, 'garbage: keep the current account');
+    assert.equal(readSharedAccount(JSON.stringify({ user: { id: 'u1' } })), undefined, 'incomplete user: keep the current account');
+    assert.equal(readSharedAccount(JSON.stringify({ other: 1 })), undefined, 'someone else\'s key: keep the current account');
+  } finally {
+    delete (globalThis as { localStorage?: unknown }).localStorage;
   }
 });

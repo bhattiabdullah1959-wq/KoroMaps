@@ -499,6 +499,33 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     and the field while tab B kept "Name saved."; tab B signed out and tab A's sheet
     switched to the signed-out form with `{"user":null}`. 111 tests pass; contrast 46
     pairs, 0 failing.
+  - Account sync for the garage, Home and Work (20 Dec 2026): a signed-in account now keeps its
+    garage and saved places on the relay, so a new phone or a cleared browser gets them back.
+    `relay/auth.mjs` adds signed-in `GET /api/auth/sync` and `PUT /api/auth/sync` (one or both
+    sections `{ garage?, places? }`); `relay/sync.mjs` validates the shapes (up to 50 cars, real
+    Destination fields, body cap 64 KB, whole request refused on any bad section). The copy is
+    stored on the account in `accounts.json` and survives a relay restart; another account sees
+    its own copy. `client/src/data/sync.ts` holds the merge plan: first sign-in on a browser with
+    local-only data merges cars by id and fills missing Home/Work (the account's place wins),
+    local ownership is tracked in `michi-sync-owner`, offline changes in `michi-sync-dirty`,
+    and data left by another account is replaced with the new account's copy rather than
+    uploaded. `client/src/data/account.ts` adds `fetchAccountSync`/`pushAccountSync`;
+    `MapScreen.tsx` syncs on sign-in and reconnect, queues sends in order, retries after 10 s,
+    and marks the garage/places dirty after local edits; the Garage footnote and Account sheet
+    say the data is synced. Seven new Node tests in `client/tests/sync.test.ts` and one relay
+    test in `client/tests/account.test.ts` (119 tests pass, 0 fail). Browser after (build
+    `michi-shell-daa81d5b568e`, 390 x 844): fresh browser with local Home (Ballarat), Work
+    (Geelong) and car Daily registered as Sync One and uploaded all three to `/api/auth/sync`
+    (owner set, dirty cleared); clearing `localStorage`/`sessionStorage` and reloading restored
+    both places and the car; adding car Ute while signed in reached the server; sign out,
+    clear storage and sign in on the same account restored Daily and Ute plus Home and Work;
+    registering a second account on the same browser left its server copy null and the local
+    chips "Add Home"/"Add Work" (no data leak), and signing back in as Sync One restored its
+    two cars and both places; one car added while offline stayed in `localStorage` with
+    `michi-sync-dirty` garage true and reached the server when the connection returned. Limit:
+    another already-open device gets changes on its next load, sign-in or reconnect, not live;
+    garage conflicts merge cars but account vs local active car follows the account on first
+    sign-in; no two physical devices were used.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

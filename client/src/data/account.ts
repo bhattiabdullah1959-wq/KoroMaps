@@ -1,3 +1,7 @@
+import type { Garage } from './garage.ts';
+import type { SavedPlaces } from './savedPlaces.ts';
+import type { SyncData } from './sync.ts';
+
 /**
  * Optional account calls. Accounts live on the self-hosted relay: email and
  * password work out of the box, and Google/Facebook sign-in work only when the
@@ -65,6 +69,24 @@ export async function signOutAccount(): Promise<ApiResult<Record<string, never>>
 
 export async function renameAccount(name: string) {
   return request<{ user: AccountUser }>('/api/auth/me', { method: 'PATCH', body: { name } });
+}
+
+function syncFrom(data: { sync?: SyncData } | null | undefined): ApiResult<SyncData> {
+  const sync = data?.sync;
+  if (!sync || typeof sync !== 'object') return { ok: false, error: 'The relay sent an unexpected sync reply.' };
+  return { ok: true, data: { garage: sync.garage ?? null, places: sync.places ?? null } };
+}
+
+/** The garage and saved places kept with the signed-in account. */
+export async function fetchAccountSync(): Promise<ApiResult<SyncData>> {
+  const res = await request<{ sync?: SyncData }>('/api/auth/sync');
+  return res.ok ? syncFrom(res.data) : res;
+}
+
+/** Sends one or both changed sections to the signed-in account. */
+export async function pushAccountSync(patch: { garage?: Garage; places?: SavedPlaces }): Promise<ApiResult<SyncData>> {
+  const res = await request<{ sync?: SyncData }>('/api/auth/sync', { method: 'PUT', body: patch });
+  return res.ok ? syncFrom(res.data) : res;
 }
 
 export function oauthStartUrl(provider: 'google' | 'facebook', next: string): string {

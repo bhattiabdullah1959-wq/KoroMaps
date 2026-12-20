@@ -12,6 +12,8 @@
  *
  *   GET   /api/auth/config
  *   GET   /api/auth/me                  PATCH /api/auth/me { name }
+ *   GET   /api/auth/sync                the account's garage and saved places
+ *   PUT   /api/auth/sync { garage?, places? }
  *   POST  /api/auth/register { name, email, password }
  *   POST  /api/auth/login    { email, password }
  *   POST  /api/auth/logout
@@ -21,12 +23,14 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { cleanSyncPatch } from './sync.mjs';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SESSION_COOKIE = 'michi_session';
 const SESSION_MS = 30 * 24 * 60 * 60_000;
 const STATE_MS = 10 * 60_000;
 const MAX_BODY = 16 * 1024;
+const SYNC_MAX_BODY = 64 * 1024;
 
 const LABEL = { google: 'Google', facebook: 'Facebook' };
 
@@ -185,13 +189,13 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     res.end(JSON.stringify(body));
   }
 
-  function readJson(req) {
+  function readJson(req, maxBody = MAX_BODY) {
     return new Promise((resolve) => {
       let size = 0;
       const chunks = [];
       req.on('data', (chunk) => {
         size += chunk.length;
-        if (size > MAX_BODY) {
+        if (size > maxBody) {
           req.destroy();
           resolve(null);
           return;
@@ -293,6 +297,11 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     });
   }
 
+  function publicSync(account) {
+    const sync = account.sync && typeof account.sync === 'object' ? account.sync : {};
+    return { garage: sync.garage ?? null, places: sync.places ?? null };
+  }
+
   function handleOAuth(req, res, url, sub) {
     const provider = sub[1];
     const step = sub[2];
@@ -346,6 +355,22 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     if (sub.length === 1 && sub[0] === 'config') {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'method not allowed' });
       return sendJson(res, 200, { ok: true, local: true, google: !!providers.google, facebook: !!providers.facebook });
+    }
+
+    if (sub.length === 1 && sub[0] === 'sync') {
+      const account = currentAccount(req);
+      if (!account) return sendJson(res, 401, { error: 'not signed in' });
+      if (req.method === 'GET') return sendJson(res, 200, { ok: true, sync: publicSync(account) });
+      if (req.method !== 'PUT') return sendJson(res, 405, { error: 'method not allowed' });
+      const body = await readJson(req, SYNC_MAX_BODY);
+      if (!body) return sendJson(res, 400, { error: 'bad body' });
+      const patch = cleanSyncPatch(body);
+      if (!patch.ok) return sendJson(res, 400, { error: patch.error });
+      if (!account.sync || typeof account.sync !== 'object') account.sync = { garage: null, places: null };
+      if (patch.hasGarage) account.sync.garage = patch.garage;
+      if (patch.hasPlaces) account.sync.places = patch.places;
+      persist();
+      return sendJson(res, 200, { ok: true, sync: publicSync(account) });
     }
 
     if (sub.length === 1 && sub[0] === 'me') {

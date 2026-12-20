@@ -19,6 +19,9 @@ import { compassAngle, formatDistance, metresBetween, type LngLat } from '../dat
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
+  garageEqual, loadLocalSync, loadSyncDirty, loadSyncOwner, placesEqual, planSync, saveSyncOwner, setSyncDirty, type SyncSection,
+} from '../data/sync';
+import {
   NAME_KEY, STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, isHostedRoom, loadName, makeRoomId,
   rememberedName, rememberHostedRoom, requesterName, requestRefusedText, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
 } from '../data/group';
@@ -27,7 +30,7 @@ import {
   applyTheme, loadThemePref, resolveTheme, saveThemePref, systemPrefersDark, THEME_KEY, type ThemePref,
 } from '../data/theme';
 import {
-  ACCOUNT_SYNC_KEY, AUTH_ERRORS, fetchAuthConfig, fetchMe, readSharedAccount, renameAccount, shareAccountChange, takeAuthReturn,
+  ACCOUNT_SYNC_KEY, AUTH_ERRORS, fetchAccountSync, fetchAuthConfig, fetchMe, pushAccountSync, readSharedAccount, renameAccount, shareAccountChange, takeAuthReturn,
   type AccountUser, type AuthConfig,
 } from '../data/account';
 import { useGroup } from '../useGroup';
@@ -50,6 +53,8 @@ export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne CBD
 /** How much the "Prefer back roads" switch multiplies motorway time in the router. */
 const FREEWAY_PENALTY = 4;
+/** Wait this long before trying a failed account sync again while online. */
+const SYNC_RETRY_MS = 10_000;
 type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account';
 
 export function MapScreen({ state }: { state: ScreenState }) {
@@ -161,6 +166,128 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const fuelRef = useRef<FuelFile | null>(null);
   const vehiclesPromiseRef = useRef<Promise<VehicleFile> | null>(null);
   const alertedKeyRef = useRef<string | null>(null);
+
+  // ---- account data sync: garage, Home and Work --------------------------
+
+  const syncInFlightRef = useRef(false);
+  const syncQueuedRef = useRef(false);
+  const syncRetryRef = useRef<number | null>(null);
+  const syncNowRef = useRef<() => void>(() => {});
+  /** Sends to the account go one at a time in the order they were made. */
+  const pushChainRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  const applyGarageData = useCallback((next: Garage) => {
+    if (next.activeId !== garageActiveRef.current) {
+      setStopsAccepted(false);
+      setAlertOpen(false);
+      alertedKeyRef.current = null;
+    }
+    setGarage(next);
+    saveGarage(next);
+  }, []);
+
+  const applyPlacesData = useCallback((next: SavedPlaces) => {
+    setSavedPlaces(next);
+    savePlaces(next);
+  }, []);
+
+  const scheduleSyncRetry = useCallback(() => {
+    if (offline || syncRetryRef.current !== null) return;
+    syncRetryRef.current = window.setTimeout(() => {
+      syncRetryRef.current = null;
+      syncNowRef.current();
+    }, SYNC_RETRY_MS);
+  }, [offline]);
+
+  /**
+   * Marks a changed section dirty (so it survives a reload or an offline trip)
+   * and sends it to the signed-in account when possible. Calls are chained so
+   * two quick changes reach the relay in order and the last one wins.
+   */
+  const pushSyncSection = useCallback((section: SyncSection, value: Garage | SavedPlaces): Promise<boolean> => {
+    setSyncDirty(section, true);
+    const user = accountRef.current;
+    if (!user || offline) return Promise.resolve(false);
+    const run = async (): Promise<boolean> => {
+      if (accountRef.current?.id !== user.id) return false;
+      const res = section === 'garage'
+        ? await pushAccountSync({ garage: value as Garage })
+        : await pushAccountSync({ places: value as SavedPlaces });
+      if (!res.ok) {
+        scheduleSyncRetry();
+        return false;
+      }
+      if (accountRef.current?.id !== user.id) return true;
+      const stillMatches = section === 'garage'
+        ? garageEqual(loadLocalSync().garage, value as Garage)
+        : placesEqual(loadLocalSync().places, value as SavedPlaces);
+      if (stillMatches) setSyncDirty(section, false);
+      return true;
+    };
+    const next = pushChainRef.current.then(run, run);
+    pushChainRef.current = next.catch(() => undefined);
+    return next;
+  }, [offline, scheduleSyncRetry]);
+
+  /**
+   * Pulls the account's garage and saved places, merges anything this browser
+   * has that the account does not, and sends local changes made offline.
+   */
+  const syncNow = useCallback(async (): Promise<void> => {
+    const user = accountRef.current;
+    if (!user || offline) return;
+    if (syncInFlightRef.current) {
+      syncQueuedRef.current = true;
+      return;
+    }
+    syncInFlightRef.current = true;
+    try {
+      const res = await fetchAccountSync();
+      if (accountRef.current?.id !== user.id) return;
+      if (!res.ok) {
+        scheduleSyncRetry();
+        return;
+      }
+      if (syncRetryRef.current !== null) {
+        window.clearTimeout(syncRetryRef.current);
+        syncRetryRef.current = null;
+      }
+      const plan = planSync({
+        remote: res.data,
+        local: loadLocalSync(),
+        owner: loadSyncOwner(),
+        userId: user.id,
+        dirty: loadSyncDirty(),
+      });
+      saveSyncOwner(user.id);
+      if (plan.resetDirty) {
+        setSyncDirty('garage', false);
+        setSyncDirty('places', false);
+      }
+      applyGarageData(plan.apply.garage);
+      applyPlacesData(plan.apply.places);
+      if (plan.push.garage) await pushSyncSection('garage', plan.push.garage);
+      if (plan.push.places) await pushSyncSection('places', plan.push.places);
+    } finally {
+      syncInFlightRef.current = false;
+      if (syncQueuedRef.current) {
+        syncQueuedRef.current = false;
+        void syncNow();
+      }
+    }
+  }, [offline, applyGarageData, applyPlacesData, pushSyncSection, scheduleSyncRetry]);
+  syncNowRef.current = () => { void syncNow(); };
+
+  useEffect(() => {
+    if (offline && syncRetryRef.current !== null) {
+      window.clearTimeout(syncRetryRef.current);
+      syncRetryRef.current = null;
+    }
+  }, [offline]);
+
+  useEffect(() => () => {
+    if (syncRetryRef.current !== null) window.clearTimeout(syncRetryRef.current);
+  }, []);
 
   // Base data: the CBD road fixture and the Victorian town list.
   useEffect(() => {
@@ -367,6 +494,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       const next = { ...savedPlaces, [savingChip]: dest };
       setSavedPlaces(next);
       savePlaces(next);
+      void pushSyncSection('places', next);
       setSavingChip(null);
     }
     // A new destination is a new drive: leave the live group instead of keeping
@@ -388,7 +516,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setLeaveAt(null);
     setPanel('drive');
     void plan(dest, avoid, act, []);
-  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup]);
+  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, pushSyncSection]);
 
   const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
     const saved = savedPlaces[slot];
@@ -582,6 +710,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => { alive = false; };
   }, [offline, applyAccount]);
 
+  // Signing in (or coming back online) pulls the account's garage, Home and Work.
+  useEffect(() => {
+    if (offline || !account) return;
+    void syncNow();
+  }, [offline, account?.id, syncNow]);
+
   // Back from a Google/Facebook sign-in: the relay returns ?michi_auth=ok or an error code.
   useEffect(() => {
     const ret = takeAuthReturn(window.location.href);
@@ -693,7 +827,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     }
     setGarage(next);
     saveGarage(next);
-  }, [garage.activeId]);
+    void pushSyncSection('garage', next);
+  }, [garage.activeId, pushSyncSection]);
 
   // Other tabs share Home, Work, the garage, the theme, the group name and the account
   // through localStorage. Follow their changes so an older tab does not overwrite a newer
@@ -1282,6 +1417,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           garage={garage}
           vehicles={vehicles}
           vehiclesFailed={vehiclesFailed}
+          synced={!!account}
           onChange={updateGarage}
           onClose={leaveGarage}
         />

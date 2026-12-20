@@ -928,10 +928,47 @@ Checks: 111 Node tests pass, 0 fail (new test: the shared account value is writt
 read back safely); `npm run build` passes with service worker cache
 `michi-shell-c0956dfed453`; contrast gate 46 pairs, 0 failing AA.
 
+## Account sync check (20 Dec 2026)
+
+Garage, Home and Work sync for a signed-in account (390 x 844, built app, relay on
+port 3000 with the current build):
+
+1. Fresh browser, signed out: added Home (Ballarat, 113 km plan), Work (Geelong) and car
+   Daily (2025 Toyota Corolla Cross, 50 L) through the UI. `michi.garage.v1` and
+   `michi.places.v1` held them; garage footnote read "saved in this browser only".
+2. Registered account Sync One (`sync7269a@example.com`): the first sync merged the local
+   data into the account. `GET /api/auth/sync` returned the car and both places;
+   `michi-sync-owner` was the new id and `michi-sync-dirty` was false for both sections.
+   The Account sheet caption and Garage footnote both said the data is synced.
+3. Added a second car, Ute (2026 Toyota HILUX, 80 L), while signed in: the server garage
+   had both cars with Daily still active, and the local dirty flag cleared.
+4. Cleared `localStorage` and `sessionStorage` while the signed-in cookie remained, then
+   reloaded: the sync pulled Daily back and the chips showed Home and Work.
+5. Signed out, cleared storage and reloaded: signed out with "Add Home"/"Add Work" and
+   no garage. Signed in as Sync One from the Account sheet: both cars and both places came
+   back, chips Home and Work, owner set, dirty false.
+6. Registered a second account Sync Two on the same browser without clearing storage:
+   its server sync stayed `{garage:null, places:null}`, local garage/places were empty,
+   chips were "Add Home"/"Add Work", and Sync One's data was not uploaded. Signing out and
+   signing back in as Sync One restored Daily, Ute, Home and Work.
+7. With Sync One signed in, set the browser context offline, added car Offline (Mazda,
+   45 L): local garage had 3 cars and `michi-sync-dirty` garage was true. Back online, the
+   dirty flag cleared and the server garage had all 3 cars within 1 s.
+8. API checks in `client/tests/account.test.ts`: signed-out 401; partial updates keep the
+   other section; another account is isolated; malformed garages/places/too many cars are
+   refused 400 and leave the stored copy unchanged; clearing the garage stores an empty
+   garage; logout ends access; the copy survives a relay restart. Merge cases are in
+   `client/tests/sync.test.ts`.
+
+Checks: 119 Node tests pass, 0 fail (8 new); `npm run build` passes with service worker
+cache `michi-shell-daa81d5b568e`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.
 - Real OS push notification tap on a device.
+- Account sync on two physical devices at the same time (one browser profile with cleared
+  storage and one offline/online emulation was used).
 - IPA build or Swift tests (no Xcode/Swift/Docker in this VM).
 - Live traffic, temporary closures and lane guidance (not in Michi).
 - Icon and workflow helper checks (Pillow/PyYAML absent after VM restore; no icon or workflow

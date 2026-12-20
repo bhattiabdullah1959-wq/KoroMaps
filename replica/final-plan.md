@@ -281,14 +281,15 @@ primary action or active state, no emoji, controls â‰¥ 48 px, stationary text â‰
   30-day HttpOnly SameSite=Lax session cookie) and Google/Facebook OAuth. Accounts and sessions
   live in `relay/.data/accounts.json` (git-ignored; `ACCOUNTS_FILE` changes the path; delete the
   file to reset). Endpoints: `GET /api/auth/config`, `POST /api/auth/register|login|logout`,
-  `GET|PATCH /api/auth/me`, `GET /api/auth/oauth/:provider/start|callback`. The Account sheet
+  `GET|PATCH /api/auth/me`, `GET|PUT /api/auth/sync`, `GET /api/auth/oauth/:provider/start|callback`. The Account sheet
   (person button in the search bar, or your initials when signed in) creates an account, signs
   in and out, renames you, and holds the Appearance control. Google sign-in turns on with
   `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`, Facebook with `FACEBOOK_CLIENT_ID` +
   `FACEBOOK_CLIENT_SECRET`; `PUBLIC_URL` sets the OAuth redirect base when it differs from the
   request host. Without keys the buttons stay visible, disabled, with a note that says what the
-  relay owner must add. An account stores only your name and email; the garage, settings and
-  rides stay on the device. Signing in with Google using the email of an email account links the
+  relay owner must add. An account stores your name, email, garage and saved Home/Work
+  (added 20 Dec 2026); the theme, group rooms and rides stay on the device. Signing in with
+  Google using the email of an email account links the
   two; a password sign-up cannot claim an email that already has an account.
 - **Dark mode.** `client/src/styles/tokens.css` gains a `[data-theme="dark"]` block for the same
   roles, and `replica/design/tokens.json` carries `color-dark` and `pairs-dark`; `contrast.py`
@@ -651,12 +652,16 @@ range. Nothing is invented to fill that gap.
   when a push was injected with Chrome DevTools, and the relay's POST to the cloud browser's
   subscription endpoint returned success, but arrival on a physical phone was not observed, and
   notification tapping/closing was not exercised. The iOS app has no accounts or notifications.
-- Accounts (optional, self-hosted relay): name and email only, stored in `relay/.data/accounts.json`.
-  There is no email verification, password reset or login rate limit yet, and sessions and OAuth
-  states are held by the single relay process. Google/Facebook sign-in was tested with a stubbed
-  provider (no real keys are set on this preview), so the live Google/Facebook consent screens were
-  not exercised here. The Account sheet needs the internet; offline it says so and keeps the theme
-  control working.
+- Accounts (optional, self-hosted relay): name, email, garage and Home/Work are stored per account
+  in `relay/.data/accounts.json`; the garage and saved places are sent by `PUT /api/auth/sync`
+  (validated in `relay/sync.mjs`, up to 50 cars, 64 KB body) and read by `GET /api/auth/sync`.
+  Sync runs on sign-in, on load and when the connection returns; an already-open device does not
+  update live, and first sign-in merges cars by id while preferring the account's Home/Work and
+  active car. There is no email verification, password reset or login rate limit yet, and
+  sessions and OAuth states are held by the single relay process. Google/Facebook sign-in was
+  tested with a stubbed provider (no real keys are set on this preview), so the live
+  Google/Facebook consent screens were not exercised here. The Account sheet needs the internet;
+  offline it says so and keeps the theme control working.
 - Trails are a fixture from a 15 Dec 2026 Victoria OSM extract (~290,000 ways, 7,066 named trails,
   10.1 MB): cycleways, paths, usable footways, steps, bridleways, pedestrian streets, tracks and
   main connector roads, with no residential streets. Rides and walks start with a straight-line
@@ -711,7 +716,8 @@ range. Nothing is invented to fill that gap.
   offline by stopping the preview server in the cloud browser; not tested on a real phone or with
   the OS network fully disconnected.
 - The old voice-search button in the search bar is the Account button. Home and Work are saved in
-  localStorage and can only be changed by clearing site data for now (no edit or remove control).
+  localStorage, sync to a signed-in account, and can only be changed by clearing site data for now
+  (no edit or remove control).
 - Map rotation is mouse right-drag or two-finger twist only (no device heading, no automatic
   rotate); the compass resets north. The scale bar is straight-line ground length at the map
   centre. The offline precache is about 56 MB after the address fixture.

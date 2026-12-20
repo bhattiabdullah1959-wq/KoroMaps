@@ -849,11 +849,38 @@ reason.
   A's open sheet switched to the signed-out form (button "Account", "Create account")
   with `michi-account-sync` = `{"user":null}`. 111 Node tests pass, 0 fail.
 
+## 39. The garage, Home and Work did not follow an account to a new device
+
+- **Symptom (feature gap):** A signed-in account only kept its name and email. Clearing the
+  browser or signing in on a new phone lost the garage, Home and Work.
+- **Cause:** `MapScreen` stored the garage (`michi.garage.v1`) and saved places
+  (`michi.places.v1`) in `localStorage` only, and the relay had no account data endpoint.
+- **Fix:** `relay/auth.mjs` adds signed-in `GET /api/auth/sync` and `PUT /api/auth/sync`
+  (`{ garage?, places? }`, partial updates allowed); `relay/sync.mjs` validates cars, saved
+  destinations and size limits and refuses a bad request whole. The copy lives on the account
+  in `accounts.json` and survives a relay restart. `client/src/data/sync.ts` merges local and
+  account copies (`planSync`, `mergeGarage`, `mergePlaces`, dirty/owner keys
+  `michi-sync-owner` and `michi-sync-dirty`); `client/src/data/account.ts` adds
+  `fetchAccountSync` / `pushAccountSync`; `MapScreen.tsx` syncs on sign-in and reconnect,
+  sends changes in order, retries after 10 s, and sends offline edits when online again. Data
+  left by another account is replaced with the new account's copy, not uploaded.
+- **Checked:** 7 new Node tests in `client/tests/sync.test.ts` and 1 relay test in
+  `client/tests/account.test.ts` (119 tests pass, 0 fail). Browser on build
+  `michi-shell-daa81d5b568e` at 390 x 844: local Home (Ballarat), Work (Geelong) and car Daily
+  uploaded on first account registration; cleared storage while signed in restored them;
+  adding car Ute while signed in reached the server; sign-out, clear storage and sign-in on the
+  same account restored both places and both cars; a second account on the same browser got an
+  empty copy (no leak) and signing back in as the first account restored its data; a car added
+  offline stayed dirty in `localStorage` and reached the server after reconnecting.
+- **Limit:** Another device that stays open does not update live; it pulls on its next load,
+  sign-in or reconnect. First sign-in merges cars by id, prefers the account's Home/Work, and
+  keeps the account's active car. Two physical devices were not used.
+
 ## Verification summary
 
-- `cd client && npm test`: **111 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **119 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-c0956dfed453`.
+  `michi-shell-daa81d5b568e`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`

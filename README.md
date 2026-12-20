@@ -21,7 +21,8 @@ keep working without a network. Group drives and accounts use a small self-hoste
   requests and votes.
 - Send a drive invite notification to a friend's account (Web Push), so it arrives even when
   Michi is closed.
-- Optional email/password accounts on the same relay.
+- Optional email/password accounts on the same relay. A signed-in account syncs the garage and
+  saved Home and Work to other devices, including after clearing browser data.
 
 ## Run it
 
@@ -99,6 +100,8 @@ full Waze or Google Maps replacement. Limits that matter:
   9 Dec 2026 – 14 Mar 2027), with at most one change. No live delays.
 - Fuel prices are a snapshot, about 24 hours behind the pump.
 - Group drives need your own relay running, and live positions stop when the relay restarts.
+- Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another
+  already-open device does not update live. Two devices are not tested here.
 - Drive invite notifications need HTTPS, a relay account for both people, the host signed in to
   enter the friend's account email, and the friend with "Drive notifications" turned on in
   Account. On iPhone and iPad, add Michi to the Home Screen first (iOS 16.4 or newer). Push

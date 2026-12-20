@@ -120,6 +120,13 @@ test('accounts and sessions survive a relay restart when an accounts file is set
   }
 });
 
+const put = (base: string, path: string, body: unknown, cookie?: string) =>
+  fetch(base + path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify(body),
+  });
+
 function fakeProvider(calls: string[], info: Record<string, unknown>, tokenField = 'access_token') {
   return async (url: string | URL) => {
     const href = String(url);
@@ -275,6 +282,107 @@ test('Facebook sign-in signs in when configured; unconfigured providers bounce b
     assert.equal(guess.status, 401);
   } finally {
     fb.server.close();
+  }
+});
+
+test('the garage and saved places sync per account and survive a relay restart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'michi-sync-'));
+  const file = join(dir, 'accounts.json');
+  const car = {
+    id: 'car-1', year: 2021, make: 'Test', model: 'Big', variant: '',
+    fuel: 'U91', l100: 8, hybrid: false, tankL: 60, nickname: 'Daily',
+  };
+  const home = {
+    id: 'address-144.96,-37.81,12', name: '12 Collins Street', kind: 'address',
+    lng: 144.96, lat: -37.81, klass: 'Melbourne 3000', distance: 1234,
+  };
+  const work = {
+    id: 'town-2143', name: 'Geelong', kind: 'town',
+    lng: 144.34, lat: -38.14, klass: 'city',
+  };
+  const first = await startRelay({ file });
+  let firstClosed = false;
+  try {
+    // Signed out: no reading or writing an account sync.
+    assert.equal((await fetch(first.base + '/api/auth/sync')).status, 401);
+    assert.equal((await put(first.base, '/api/auth/sync', { garage: { cars: [car], activeId: 'car-1' } })).status, 401);
+
+    const createdA = await post(first.base, '/api/auth/register', { name: 'Sam', email: 'sync-a@example.com', password: 'longenough' });
+    const cookieA = cookieOf(createdA);
+    const createdB = await post(first.base, '/api/auth/register', { name: 'Other', email: 'sync-b@example.com', password: 'longenough' });
+    const cookieB = cookieOf(createdB);
+
+    const empty = await (await fetch(first.base + '/api/auth/sync', { headers: { Cookie: cookieA } })).json() as { sync: { garage: unknown; places: unknown } };
+    assert.deepEqual(empty.sync, { garage: null, places: null });
+
+    // Save the garage, then Home and Work in a second request: the first section stays.
+    const savedGarage = await put(first.base, '/api/auth/sync', { garage: { cars: [car], activeId: 'car-1' } }, cookieA);
+    assert.equal(savedGarage.status, 200);
+    assert.deepEqual(((await savedGarage.json()) as { sync: { garage: unknown; places: unknown } }).sync.garage, { cars: [car], activeId: 'car-1' });
+    const savedPlaces = await put(first.base, '/api/auth/sync', { places: { home, work } }, cookieA);
+    assert.equal(savedPlaces.status, 200);
+    const afterPlaces = ((await savedPlaces.json()) as { sync: { garage: unknown; places: unknown } }).sync;
+    assert.deepEqual(afterPlaces.garage, { cars: [car], activeId: 'car-1' });
+    assert.deepEqual(afterPlaces.places, { home, work });
+
+    // Another account has its own empty copy.
+    const other = await (await fetch(first.base + '/api/auth/sync', { headers: { Cookie: cookieB } })).json() as { sync: unknown };
+    assert.deepEqual(other.sync, { garage: null, places: null });
+
+    // Malformed sections are refused whole and leave the stored copy alone.
+    const tooMany = Array.from({ length: 51 }, (_, i) => ({ ...car, id: `car-${i}` }));
+    const badBodies = [
+      {},
+      { garage: null },
+      { places: null },
+      { garage: { cars: 'many', activeId: null } },
+      { garage: { cars: [{ ...car, tankL: 0 }], activeId: 'car-1' } },
+      { garage: { cars: [{ ...car, l100: -1 }], activeId: 'car-1' } },
+      { garage: { cars: [{ ...car, id: '' }], activeId: 'car-1' } },
+      { garage: { cars: [{ ...car, year: 'soon' }], activeId: 'car-1' } },
+      { garage: { cars: [{ ...car }, { ...car }], activeId: 'car-1' } },
+      { garage: { cars: tooMany, activeId: 'car-0' } },
+      { places: { home: { ...home, kind: 'moon' }, work: null } },
+      { places: { home: { ...home, lat: -200 }, work: null } },
+      { places: { home: { ...home, name: '' }, work: null } },
+      { places: { home, work: { ...work, lng: 'east' } } },
+      { garage: { cars: [car], activeId: 42 } },
+      { places: { home } },
+      { garage: { cars: [car], activeId: 'car-1' }, places: { home: null, work: { ...work, kind: 'lake' } } },
+    ];
+    for (const body of badBodies) {
+      const res = await put(first.base, '/api/auth/sync', body, cookieA);
+      assert.equal(res.status, 400, `refused ${JSON.stringify(body).slice(0, 80)}`);
+    }
+    const stillThere = ((await (await fetch(first.base + '/api/auth/sync', { headers: { Cookie: cookieA } })).json()) as { sync: { garage: unknown; places: unknown } }).sync;
+    assert.deepEqual(stillThere.garage, { cars: [car], activeId: 'car-1' });
+    assert.deepEqual(stillThere.places, { home, work });
+
+    // Clearing the garage sends an empty garage; Home and Work stay.
+    const cleared = await put(first.base, '/api/auth/sync', { garage: { cars: [], activeId: null } }, cookieA);
+    assert.equal(cleared.status, 200);
+    const afterClear = ((await cleared.json()) as { sync: { garage: unknown; places: unknown } }).sync;
+    assert.deepEqual(afterClear.garage, { cars: [], activeId: null });
+    assert.deepEqual(afterClear.places, { home, work });
+
+    // Signing out ends access to the sync; the stored copy stays with the account.
+    await post(first.base, '/api/auth/logout', {}, cookieA);
+    assert.equal((await fetch(first.base + '/api/auth/sync', { headers: { Cookie: cookieA } })).status, 401);
+
+    await new Promise<void>((resolve) => first.server.close(() => { firstClosed = true; resolve(); }));
+    const second = await startRelay({ file });
+    try {
+      const login = await post(second.base, '/api/auth/login', { email: 'sync-a@example.com', password: 'longenough' });
+      assert.equal(login.status, 200);
+      const persisted = ((await (await fetch(second.base + '/api/auth/sync', { headers: { Cookie: cookieOf(login) } })).json()) as { sync: { garage: unknown; places: unknown } }).sync;
+      assert.deepEqual(persisted.garage, { cars: [], activeId: null });
+      assert.deepEqual(persisted.places, { home, work });
+    } finally {
+      second.server.close();
+    }
+  } finally {
+    if (!firstClosed) first.server.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

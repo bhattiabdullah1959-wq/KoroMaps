@@ -232,6 +232,10 @@ export function AccountSheet({
             </div>
           </div>
 
+          <p className="t-caption">
+            Your garage, Home and Work are saved to this account and come back when you sign in on another device.
+          </p>
+
           <label className="field">
             <span className="field__label">Name in group drives</span>
             <input
@@ -297,7 +301,7 @@ export function AccountSheet({
         <form className="sheet__body account-form" onSubmit={submit}>
           {notice && <p className="info-line info-line--warn" role="status">{notice}</p>}
           <p className="t-caption">
-            An account keeps your name in group drives on every device where you sign in. Michi works without one.
+            An account keeps your garage, Home and Work, and your name in group drives on every device where you sign in. Michi works without one.
           </p>
           <div className="seg" role="tablist" aria-label="Account">
             <button

@@ -9,6 +9,8 @@ type Props = {
   garage: Garage;
   vehicles: VehicleFile | null;
   vehiclesFailed: boolean;
+  /** Signed-in users keep the garage with their account too. */
+  synced: boolean;
   onChange: (garage: Garage) => void;
   onClose: () => void;
 };
@@ -18,7 +20,7 @@ function carSpecLine(car: Car): string {
   return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
 }
 
-export function GarageSheet({ garage, vehicles, vehiclesFailed, onChange, onClose }: Props) {
+export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, onChange, onClose }: Props) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Vehicle | null>(null);
   const [tank, setTank] = useState('');
@@ -239,7 +241,10 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, onChange, onClos
       </div>
 
       <p className="sheet__source">
-        Car data: Australian Government Green Vehicle Guide (CC BY 4.0). Your garage is saved in this browser only.
+        Car data: Australian Government Green Vehicle Guide (CC BY 4.0).{' '}
+        {synced
+          ? 'Your garage is saved in this browser and synced to your account.'
+          : 'Your garage is saved in this browser only.'}
       </p>
     </section>
   );

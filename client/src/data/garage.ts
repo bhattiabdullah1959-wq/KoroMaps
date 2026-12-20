@@ -13,6 +13,11 @@ export function garageIsFull(garage: Garage): boolean {
   return garage.cars.length >= MAX_GARAGE_CARS;
 }
 
+/** True when a legacy or merged garage is over the limit the relay accepts. */
+export function garageOverLimit(garage: Garage): boolean {
+  return garage.cars.length > MAX_GARAGE_CARS;
+}
+
 function isCar(value: unknown): value is Car {
   if (!value || typeof value !== 'object') return false;
   const c = value as Record<string, unknown>;

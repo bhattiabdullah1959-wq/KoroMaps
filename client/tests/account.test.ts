@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createRelayServer } from '../../relay/server.mjs';
-import { ACCOUNT_SYNC_KEY, readSharedAccount, shareAccountChange, type AccountUser } from '../src/data/account.ts';
+import {
+  ACCOUNT_SYNC_KEY, fetchAccountSync, isRetryableStatus, readSharedAccount, shareAccountChange, type AccountUser,
+} from '../src/data/account.ts';
 
 async function startRelay(auth: Record<string, unknown> = {}) {
   const server = createRelayServer({ auth });
@@ -383,6 +385,53 @@ test('the garage and saved places sync per account and survive a relay restart',
   } finally {
     if (!firstClosed) first.server.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('only temporary sync failures may retry; rejected sessions and bad replies do not', async () => {
+  for (const status of [408, 425, 429, 500, 502, 503]) {
+    assert.equal(isRetryableStatus(status), true, `status ${status} may retry`);
+  }
+  for (const status of [400, 401, 403, 404, 405, 409, 413, 422]) {
+    assert.equal(isRetryableStatus(status), false, `status ${status} must not retry`);
+  }
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: 'not signed in' }), {
+      status: 401, headers: { 'Content-Type': 'application/json' },
+    })) as typeof fetch;
+    const expired = await fetchAccountSync();
+    assert.equal(expired.ok, false);
+    if (!expired.ok) {
+      assert.equal(expired.status, 401);
+      assert.equal(expired.retryable, false);
+    }
+
+    globalThis.fetch = (async () => new Response(JSON.stringify({ error: 'down' }), {
+      status: 503, headers: { 'Content-Type': 'application/json' },
+    })) as typeof fetch;
+    const down = await fetchAccountSync();
+    assert.equal(down.ok, false);
+    if (!down.ok) {
+      assert.equal(down.status, 503);
+      assert.equal(down.retryable, true);
+    }
+
+    globalThis.fetch = (async () => { throw new TypeError('offline'); }) as typeof fetch;
+    const offline = await fetchAccountSync();
+    assert.equal(offline.ok, false);
+    if (!offline.ok) {
+      assert.equal(offline.status, undefined);
+      assert.equal(offline.retryable, true);
+    }
+
+    // A 200 reply without the expected sync object is a protocol error, not a reason to loop.
+    globalThis.fetch = (async () => new Response('not json', { status: 200 })) as typeof fetch;
+    const odd = await fetchAccountSync();
+    assert.equal(odd.ok, false);
+    if (!odd.ok) assert.equal(odd.retryable, false);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 

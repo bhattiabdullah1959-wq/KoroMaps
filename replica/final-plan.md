@@ -655,10 +655,14 @@ range. Nothing is invented to fill that gap.
 - Accounts (optional, self-hosted relay): name, email, garage and Home/Work are stored per account
   in `relay/.data/accounts.json`; the garage and saved places are sent by `PUT /api/auth/sync`
   (validated in `relay/sync.mjs`, up to 50 cars, 64 KB body) and read by `GET /api/auth/sync`.
-  The garage holds up to 50 cars; Garage shows a full note and blocks another car at 50.
-  Sync runs on sign-in, on load and when the connection returns; an already-open device does not
-  update live, and first sign-in merges cars by id while preferring the account's Home/Work and
-  active car. There is no email verification, password reset or login rate limit yet, and
+  The garage holds up to 50 cars; Garage shows a full note and blocks another car at 50. A merged
+  garage over 50 stays local and dirty until trimmed to 50. Garage and Home/Work edits wait until
+  the account's copy has loaded; a rejected or expired session stops retrying and signs the
+  browser out with a notice. Sync runs on sign-in, on load and when the connection returns; an
+  already-open device does not update live, and first sign-in merges cars by id while preferring
+  the account's Home/Work and active car. A dirty garage section replaces the account's garage
+  (last write wins), so a car added on another device can be lost. There is no email
+  verification, password reset or login rate limit yet, and
   sessions and OAuth states are held by the single relay process. Google/Facebook sign-in was
   tested with a stubbed provider (no real keys are set on this preview), so the live
   Google/Facebook consent screens were not exercised here. The Account sheet needs the internet;

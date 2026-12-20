@@ -899,11 +899,43 @@ reason.
 - **Limit:** A local garage already over 50 cars from before this fix is not trimmed; the
   full note tells the person to remove cars, and sync resumes once the garage has 50 or fewer.
 
+## 41. Account sync sent or overwrote data before the account copy loaded, and retried rejected sessions
+
+- **Symptom (requested fix; reproduced on build `michi-shell-a57ba9104fa3`):** Signing in as
+  Race A while Race B's local copy was present and the sync GET was slow showed Race B's car in
+  Garage under Race A; pressing Remove sent a PUT for A while A's copy was still loading. A 401
+  or 400 also scheduled a retry every 10 s forever. Fresh-eyes review then found a slow
+  `/api/auth/me` could override a newer sign-in, edits during the initial session check could
+  dirty a stale copy and overwrite remote cars, a merged garage over 50 cars could not sync and
+  showed no useful message, and a non-retryable first load left the spinner up forever.
+- **Fix:** `MapScreen.tsx` gates Garage and Home/Work until the signed-in account copy loads and
+  shows "Checking your account…" during the initial session check; hides synced data and blocks
+  `updateGarage`/Home/Work edits while pending. Pulls and pushes are serialized (`syncPullingRef`,
+  waiters, pre-pull `pushChainRef`, plan pushes queued together before yielding); account epoch
+  and `AbortController` ignore old replies; stale `/api/auth/me` and rename replies are ignored;
+  `AccountSheet.saveName` ignores a reply for an older user. `account.ts` returns `status` and
+  `retryable`: only network errors, 408, 425, 429 and 5xx retry; 401/403 stop retry, sign out and
+  set a session-ended notice. Other rejected replies stop retry and show a load error.
+  `garageOverLimit` keeps a merged garage over 50 local and dirty with an over-limit note until it
+  is trimmed to 50.
+- **Checked:** 123 Node tests pass, 0 fail (new: retryable status/reply test, `syncCopyPending`,
+  `garageOverLimit` with a 30+30 merge). Browser on build `michi-shell-bb0fa9fc3e67`: slow
+  sign-in A over B local showed only loading, no PUT, A's server copy intact; old `/me` for A
+  ignored after B sign-in; reload with StaleA and slow `/me` showed "Checking your account…", no
+  rows/inputs, kept StaleA until load, then applied RemoteA/Home without PUT; remote RemoteB
+  survived slow sign-in; edit DuringPull during a held pull pushed after the pull (local/server
+  3 cars); GET and PUT 401 each sent one request over 11.5 s, signed out with local data kept,
+  and showed the session notice; 30+30 merge made 60 cars, no PUT until trimmed to 50 (then
+  server 50, dirty false); first-load 400 showed the error with one GET over 11 s.
+- **Limit:** When the same account's garage is dirty, the local garage still replaces the
+  account's garage (last write wins), so a car added on another device can be lost. Two physical
+  devices were not used.
+
 ## Verification summary
 
-- `cd client && npm test`: **120 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **123 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-a57ba9104fa3`.
+  `michi-shell-bb0fa9fc3e67`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`

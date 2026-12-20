@@ -12,7 +12,14 @@ export type AccountProvider = 'local' | 'google' | 'facebook';
 export type AccountUser = { id: string; name: string; email: string | null; provider: AccountProvider };
 export type AuthConfig = { local: boolean; google: boolean; facebook: boolean };
 
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; status?: number; retryable: boolean };
+
+/** Only temporary failures should be tried again; rejected sessions and bad data should not. */
+export function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
 
 export const PROVIDER_LABEL: Record<AccountProvider, string> = {
   local: 'email',
@@ -28,19 +35,25 @@ export const AUTH_ERRORS: Record<string, string> = {
   oauth_failed: 'The sign-in provider did not finish signing you in. Try again.',
 };
 
-async function request<T>(path: string, init?: { method?: string; body?: unknown }): Promise<ApiResult<T>> {
+async function request<T>(path: string, init?: { method?: string; body?: unknown; signal?: AbortSignal }): Promise<ApiResult<T>> {
   try {
     const res = await fetch(path, {
       method: init?.method ?? 'GET',
       credentials: 'same-origin',
       headers: init?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
       body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+      signal: init?.signal,
     });
     const data = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (res.ok) return { ok: true, data };
-    return { ok: false, error: typeof data?.error === 'string' ? data.error : 'Something went wrong. Try again.' };
+    return {
+      ok: false,
+      error: typeof data?.error === 'string' ? data.error : 'Something went wrong. Try again.',
+      status: res.status,
+      retryable: isRetryableStatus(res.status),
+    };
   } catch {
-    return { ok: false, error: 'Cannot reach the Michi relay. Check the connection and try again.' };
+    return { ok: false, error: 'Cannot reach the Michi relay. Check the connection and try again.', retryable: true };
   }
 }
 
@@ -73,13 +86,15 @@ export async function renameAccount(name: string) {
 
 function syncFrom(data: { sync?: SyncData } | null | undefined): ApiResult<SyncData> {
   const sync = data?.sync;
-  if (!sync || typeof sync !== 'object') return { ok: false, error: 'The relay sent an unexpected sync reply.' };
+  if (!sync || typeof sync !== 'object') {
+    return { ok: false, error: 'The relay sent an unexpected sync reply.', status: 200, retryable: false };
+  }
   return { ok: true, data: { garage: sync.garage ?? null, places: sync.places ?? null } };
 }
 
 /** The garage and saved places kept with the signed-in account. */
-export async function fetchAccountSync(): Promise<ApiResult<SyncData>> {
-  const res = await request<{ sync?: SyncData }>('/api/auth/sync');
+export async function fetchAccountSync(signal?: AbortSignal): Promise<ApiResult<SyncData>> {
+  const res = await request<{ sync?: SyncData }>('/api/auth/sync', { signal });
   return res.ok ? syncFrom(res.data) : res;
 }
 

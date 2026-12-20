@@ -45,6 +45,11 @@ export function placesIsEmpty(places: SavedPlaces | null | undefined): boolean {
   return !places || (!places.home && !places.work);
 }
 
+/** True while a signed-in account's copy has not loaded yet in this browser. */
+export function syncCopyPending(accountId: string | null | undefined, loadedAccountId: string | null): boolean {
+  return !!accountId && loadedAccountId !== accountId;
+}
+
 function canonCar(car: Garage['cars'][number]) {
   return {
     id: car.id,

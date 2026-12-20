@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Car } from '../src/data/fuel.ts';
 import type { Destination } from '../src/data/streets.ts';
-import { MAX_GARAGE_CARS, garageIsFull, type Garage } from '../src/data/garage.ts';
+import { MAX_GARAGE_CARS, garageIsFull, garageOverLimit, type Garage } from '../src/data/garage.ts';
 import { MAX_SYNC_CARS } from '../../relay/sync.mjs';
 import type { SavedPlaces } from '../src/data/savedPlaces.ts';
 import {
   SYNC_DIRTY_KEY, SYNC_OWNER_KEY, emptyGarage, emptyPlaces, garageEqual, loadLocalSync, loadSyncDirty,
-  loadSyncOwner, mergeGarage, mergePlaces, placesEqual, planSync, saveSyncOwner, setSyncDirty,
+  loadSyncOwner, mergeGarage, mergePlaces, placesEqual, planSync, saveSyncOwner, setSyncDirty, syncCopyPending,
 } from '../src/data/sync.ts';
 
 const car = (id: string, over: Partial<Car> = {}): Car => ({
@@ -184,12 +184,37 @@ test('garages and saved places compare by value, not by key order or blank nickn
   assert.ok(!placesEqual({ home, work: null }, { home: null, work: null }));
 });
 
+test('a signed-in account copy stays pending until that account has loaded', () => {
+  assert.equal(syncCopyPending(null, null), false);
+  assert.equal(syncCopyPending(undefined, 'u1'), false);
+  assert.equal(syncCopyPending('u1', null), true);
+  assert.equal(syncCopyPending('u1', 'u2'), true);
+  assert.equal(syncCopyPending('u1', 'u1'), false);
+});
+
 test('the garage limit matches account sync and blocks adding past it', () => {
   assert.equal(MAX_GARAGE_CARS, MAX_SYNC_CARS);
   const cars = Array.from({ length: MAX_GARAGE_CARS }, (_, i) => car(`limit-${i}`));
   assert.equal(garageIsFull({ cars: cars.slice(0, MAX_GARAGE_CARS - 1), activeId: 'limit-0' }), false);
   assert.equal(garageIsFull({ cars, activeId: 'limit-0' }), true);
   assert.equal(garageIsFull({ cars: [...cars, car('limit-extra')], activeId: 'limit-0' }), true);
+  assert.equal(garageOverLimit({ cars, activeId: 'limit-0' }), false);
+  assert.equal(garageOverLimit({ cars: [...cars, car('limit-extra')], activeId: 'limit-0' }), true);
+});
+
+test('a first sign-in merge keeps every car and flags a merged garage over the sync limit', () => {
+  const remote: Garage = {
+    cars: Array.from({ length: 30 }, (_, i) => car(`remote-${i}`)),
+    activeId: 'remote-0',
+  };
+  const local: Garage = {
+    cars: Array.from({ length: 30 }, (_, i) => car(`local-${i}`)),
+    activeId: 'local-0',
+  };
+  const merged = mergeGarage(remote, local);
+  assert.equal(merged.cars.length, 60);
+  assert.equal(merged.activeId, 'remote-0');
+  assert.equal(garageOverLimit(merged), true);
 });
 
 test('the sync owner and dirty flags are kept safely in localStorage', () => {

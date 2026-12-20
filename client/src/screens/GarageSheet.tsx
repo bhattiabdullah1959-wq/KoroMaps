@@ -11,6 +11,12 @@ type Props = {
   vehiclesFailed: boolean;
   /** Signed-in users keep the garage with their account too. */
   synced: boolean;
+  /** True while the signed-in account's garage is still being loaded. */
+  syncLoading: boolean;
+  /** Words shown while the account copy is loading. */
+  syncLabel: string;
+  /** Why the account copy could not load, if it failed for good. */
+  syncError: string | null;
   onChange: (garage: Garage) => void;
   onClose: () => void;
 };
@@ -20,7 +26,7 @@ function carSpecLine(car: Car): string {
   return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
 }
 
-export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, onChange, onClose }: Props) {
+export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoading, syncLabel, syncError, onChange, onClose }: Props) {
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Vehicle | null>(null);
   const [tank, setTank] = useState('');
@@ -52,7 +58,10 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, onChange
 
   const fuelName = (code: string) => vehicles?.fuelTypes?.[code] ?? FUEL_NAMES[code] ?? code;
   const full = garageIsFull(garage);
-  const fullMessage = `Your garage is full (limit ${MAX_GARAGE_CARS} cars). Remove a car before adding another.`;
+  const overBy = garage.cars.length - MAX_GARAGE_CARS;
+  const fullMessage = overBy > 0
+    ? `Your garage has ${garage.cars.length} cars, over the ${MAX_GARAGE_CARS}-car limit. Remove at least ${overBy} ${overBy === 1 ? 'car' : 'cars'}${synced ? ' so it can sync with your account' : ''}.`
+    : `Your garage is full (limit ${MAX_GARAGE_CARS} cars). Remove a car before adding another.`;
 
   const choose = (vehicle: Vehicle) => {
     setPicked(vehicle);
@@ -113,7 +122,15 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, onChange
       </div>
 
       <div className="sheet__body">
-        {picked ? (
+        {syncLoading ? (
+          syncError ? (
+            <p className="info-line info-line--warn" role="alert">{syncError}</p>
+          ) : (
+            <p className="t-caption garage-wait" role="status">
+              <span className="spinner" aria-hidden="true" /> {syncLabel}
+            </p>
+          )
+        ) : picked ? (
           <div className="addcar" aria-label={`Add ${vehicleTitle(picked)}`}>
             <p className="t-micro faint">Add to garage</p>
             <h3 className="t-body addcar__title">{vehicleTitle(picked)}</h3>

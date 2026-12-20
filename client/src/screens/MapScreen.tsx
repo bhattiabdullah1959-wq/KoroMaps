@@ -13,13 +13,14 @@ import {
 } from '../data/transit';
 import { planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
-import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
+import { GARAGE_KEY, garageOverLimit, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
 import { compassAngle, formatDistance, metresBetween, type LngLat } from '../data/geo';
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
-  garageEqual, loadLocalSync, loadSyncDirty, loadSyncOwner, placesEqual, planSync, saveSyncOwner, setSyncDirty, type SyncSection,
+  garageEqual, loadLocalSync, loadSyncDirty, loadSyncOwner, placesEqual, planSync, saveSyncOwner, setSyncDirty,
+  syncCopyPending, type SyncSection,
 } from '../data/sync';
 import {
   NAME_KEY, STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, isHostedRoom, loadName, makeRoomId,
@@ -113,6 +114,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [account, setAccount] = useState<AccountUser | null>(null);
   const [authConfig, setAuthConfig] = useState<AuthConfig>({ local: true, google: false, facebook: false });
   const [accountNotice, setAccountNotice] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  /** False while an online page load is still checking for an existing session. */
+  const [authChecked, setAuthChecked] = useState(() => state === 'offline');
+  const authCheckedRef = useRef(authChecked);
+  authCheckedRef.current = authChecked;
   const accountRef = useRef<AccountUser | null>(null);
   accountRef.current = account;
 
@@ -171,10 +177,75 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const syncInFlightRef = useRef(false);
   const syncQueuedRef = useRef(false);
+  /** True while the account copy is being read; local pushes wait for it. */
+  const syncPullingRef = useRef(false);
+  const syncWaitersRef = useRef<(() => void)[]>([]);
   const syncRetryRef = useRef<number | null>(null);
   const syncNowRef = useRef<() => void>(() => {});
+  const syncAbortRef = useRef<AbortController | null>(null);
+  /** Bumped on every sign-in, sign-out or account switch so old replies are ignored. */
+  const accountEpochRef = useRef(0);
+  /** Account id whose garage/Home/Work copy has loaded in this browser. */
+  const syncLoadedRef = useRef<string | null>(null);
+  const [syncLoadedId, setSyncLoadedId] = useState<string | null>(null);
+  const [syncLoadError, setSyncLoadError] = useState<string | null>(null);
+  const syncLoading = syncCopyPending(account?.id, syncLoadedId);
+  // Checking for an existing session or loading its copy both lock local edits.
+  const syncPending = syncLoading || (!account && !authChecked);
   /** Sends to the account go one at a time in the order they were made. */
   const pushChainRef = useRef<Promise<unknown>>(Promise.resolve());
+
+  const clearSyncRetry = useCallback(() => {
+    if (syncRetryRef.current !== null) {
+      window.clearTimeout(syncRetryRef.current);
+      syncRetryRef.current = null;
+    }
+  }, []);
+
+  const releaseSyncWaiters = useCallback(() => {
+    const waiters = syncWaitersRef.current;
+    syncWaitersRef.current = [];
+    for (const wake of waiters) wake();
+  }, []);
+
+  const applyAccount = useCallback((user: AccountUser | null) => {
+    const prevId = accountRef.current?.id ?? null;
+    const nextId = user?.id ?? null;
+    if (prevId !== nextId) {
+      // A new account (or signing out) invalidates every load and send still in flight.
+      accountEpochRef.current += 1;
+      syncAbortRef.current?.abort();
+      syncAbortRef.current = null;
+      syncLoadedRef.current = null;
+      setSyncLoadedId(null);
+      setSyncLoadError(null);
+      clearSyncRetry();
+      releaseSyncWaiters();
+    }
+    accountRef.current = user;
+    setAccount(user);
+    if (user) {
+      setSessionNotice(null);
+      // A signed-in account carries its name into every group drive on this browser.
+      setMyName(user.name);
+      saveName(user.name);
+    }
+  }, [clearSyncRetry, releaseSyncWaiters]);
+
+  /** A rejected or expired session stops syncing; the browser keeps its local copy. */
+  const handleSessionExpired = useCallback(() => {
+    clearSyncRetry();
+    applyAccount(null);
+    shareAccountChange(null);
+    setAccountNotice(null);
+    setSessionNotice('Your session ended. Sign in again to sync your garage and saved places.');
+  }, [clearSyncRetry, applyAccount]);
+
+  const syncLockedNow = useCallback(
+    () => syncCopyPending(accountRef.current?.id, syncLoadedRef.current)
+      || (!accountRef.current && !authCheckedRef.current),
+    [],
+  );
 
   const applyGarageData = useCallback((next: Garage) => {
     if (next.activeId !== garageActiveRef.current) {
@@ -193,8 +264,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const scheduleSyncRetry = useCallback(() => {
     if (offline || syncRetryRef.current !== null) return;
+    const epoch = accountEpochRef.current;
     syncRetryRef.current = window.setTimeout(() => {
       syncRetryRef.current = null;
+      if (accountEpochRef.current !== epoch) return;
       syncNowRef.current();
     }, SYNC_RETRY_MS);
   }, [offline]);
@@ -205,19 +278,35 @@ export function MapScreen({ state }: { state: ScreenState }) {
    * two quick changes reach the relay in order and the last one wins.
    */
   const pushSyncSection = useCallback((section: SyncSection, value: Garage | SavedPlaces): Promise<boolean> => {
-    setSyncDirty(section, true);
     const user = accountRef.current;
+    // A slow sign-in must not send stale or another account's data, or mark a
+    // section dirty before the account's own copy is known.
+    if (!user && !authCheckedRef.current) return Promise.resolve(false);
+    if (user && syncCopyPending(user.id, syncLoadedRef.current)) return Promise.resolve(false);
+    setSyncDirty(section, true);
+    // A merged garage over the relay limit stays local (and dirty) until trimmed.
+    if (section === 'garage' && garageOverLimit(value as Garage)) return Promise.resolve(false);
     if (!user || offline) return Promise.resolve(false);
+    const epoch = accountEpochRef.current;
     const run = async (): Promise<boolean> => {
-      if (accountRef.current?.id !== user.id) return false;
+      // Let a pull in progress finish: the plan then sees the dirty flag and
+      // keeps this change instead of replacing it with an older account copy.
+      if (syncPullingRef.current) {
+        await new Promise<void>((resolve) => syncWaitersRef.current.push(resolve));
+      }
+      if (accountEpochRef.current !== epoch || accountRef.current?.id !== user.id) return false;
       const res = section === 'garage'
         ? await pushAccountSync({ garage: value as Garage })
         : await pushAccountSync({ places: value as SavedPlaces });
+      if (accountEpochRef.current !== epoch || accountRef.current?.id !== user.id) return false;
       if (!res.ok) {
-        scheduleSyncRetry();
+        if (res.status === 401 || res.status === 403) {
+          handleSessionExpired();
+        } else if (res.retryable) {
+          scheduleSyncRetry();
+        }
         return false;
       }
-      if (accountRef.current?.id !== user.id) return true;
       const stillMatches = section === 'garage'
         ? garageEqual(loadLocalSync().garage, value as Garage)
         : placesEqual(loadLocalSync().places, value as SavedPlaces);
@@ -227,7 +316,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const next = pushChainRef.current.then(run, run);
     pushChainRef.current = next.catch(() => undefined);
     return next;
-  }, [offline, scheduleSyncRetry]);
+  }, [offline, scheduleSyncRetry, handleSessionExpired]);
 
   /**
    * Pulls the account's garage and saved places, merges anything this browser
@@ -240,18 +329,36 @@ export function MapScreen({ state }: { state: ScreenState }) {
       syncQueuedRef.current = true;
       return;
     }
+    const epoch = accountEpochRef.current;
     syncInFlightRef.current = true;
     try {
-      const res = await fetchAccountSync();
-      if (accountRef.current?.id !== user.id) return;
+      // Edits already on their way must reach the relay before the account copy is read.
+      await pushChainRef.current;
+      if (accountEpochRef.current !== epoch || accountRef.current?.id !== user.id) return;
+      const controller = new AbortController();
+      syncAbortRef.current = controller;
+      setSyncLoadError(null);
+      let res: Awaited<ReturnType<typeof fetchAccountSync>>;
+      syncPullingRef.current = true;
+      try {
+        res = await fetchAccountSync(controller.signal);
+      } finally {
+        syncPullingRef.current = false;
+        releaseSyncWaiters();
+        if (syncAbortRef.current === controller) syncAbortRef.current = null;
+      }
+      if (accountEpochRef.current !== epoch || accountRef.current?.id !== user.id) return;
       if (!res.ok) {
-        scheduleSyncRetry();
+        if (res.status === 401 || res.status === 403) {
+          handleSessionExpired();
+        } else if (res.retryable) {
+          scheduleSyncRetry();
+        } else {
+          setSyncLoadError('Could not load your garage and saved places from your account. Open Account to sign out, or reload to try again.');
+        }
         return;
       }
-      if (syncRetryRef.current !== null) {
-        window.clearTimeout(syncRetryRef.current);
-        syncRetryRef.current = null;
-      }
+      clearSyncRetry();
       const plan = planSync({
         remote: res.data,
         local: loadLocalSync(),
@@ -266,8 +373,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
       }
       applyGarageData(plan.apply.garage);
       applyPlacesData(plan.apply.places);
-      if (plan.push.garage) await pushSyncSection('garage', plan.push.garage);
-      if (plan.push.places) await pushSyncSection('places', plan.push.places);
+      syncLoadedRef.current = user.id;
+      setSyncLoadedId(user.id);
+      // Queue both sections before yielding, so a quick edit cannot slip between
+      // them and get overwritten by the older plan for the other section.
+      const pushes: Promise<boolean>[] = [];
+      if (plan.push.garage) pushes.push(pushSyncSection('garage', plan.push.garage));
+      if (plan.push.places) pushes.push(pushSyncSection('places', plan.push.places));
+      if (pushes.length) await Promise.all(pushes);
     } finally {
       syncInFlightRef.current = false;
       if (syncQueuedRef.current) {
@@ -275,19 +388,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
         void syncNow();
       }
     }
-  }, [offline, applyGarageData, applyPlacesData, pushSyncSection, scheduleSyncRetry]);
+  }, [offline, applyGarageData, applyPlacesData, pushSyncSection, scheduleSyncRetry, clearSyncRetry, handleSessionExpired, releaseSyncWaiters]);
   syncNowRef.current = () => { void syncNow(); };
 
   useEffect(() => {
-    if (offline && syncRetryRef.current !== null) {
-      window.clearTimeout(syncRetryRef.current);
-      syncRetryRef.current = null;
-    }
-  }, [offline]);
+    if (offline) clearSyncRetry();
+  }, [offline, clearSyncRetry]);
 
   useEffect(() => () => {
-    if (syncRetryRef.current !== null) window.clearTimeout(syncRetryRef.current);
-  }, []);
+    clearSyncRetry();
+    syncAbortRef.current?.abort();
+  }, [clearSyncRetry]);
 
   // Base data: the CBD road fixture and the Victorian town list.
   useEffect(() => {
@@ -491,10 +602,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
       return;
     }
     if (savingChip) {
-      const next = { ...savedPlaces, [savingChip]: dest };
-      setSavedPlaces(next);
-      savePlaces(next);
-      void pushSyncSection('places', next);
+      if (!syncLockedNow()) {
+        const next = { ...savedPlaces, [savingChip]: dest };
+        setSavedPlaces(next);
+        savePlaces(next);
+        void pushSyncSection('places', next);
+      }
       setSavingChip(null);
     }
     // A new destination is a new drive: leave the live group instead of keeping
@@ -516,9 +629,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setLeaveAt(null);
     setPanel('drive');
     void plan(dest, avoid, act, []);
-  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, pushSyncSection]);
+  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, pushSyncSection, syncLockedNow]);
 
   const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
+    if (syncLockedNow()) return;
     const saved = savedPlaces[slot];
     if (saved) {
       setSavingChip(null);
@@ -529,7 +643,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setQuery('');
     setFocused(true);
     requestAnimationFrame(() => searchInputRef.current?.focus());
-  }, [savedPlaces, chooseDestination]);
+  }, [savedPlaces, chooseDestination, syncLockedNow]);
 
   const toggleBackRoads = useCallback(() => {
     if (!destination || activity !== 'car') return;
@@ -680,15 +794,6 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   // ---- account and theme ------------------------------------------------
 
-  const applyAccount = useCallback((user: AccountUser | null) => {
-    setAccount(user);
-    if (user) {
-      // A signed-in account carries its name into every group drive on this browser.
-      setMyName(user.name);
-      saveName(user.name);
-    }
-  }, []);
-
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => setSystemDark(mq.matches);
@@ -703,10 +808,26 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [changeThemePref, mapTheme]);
 
   useEffect(() => {
-    if (offline) return;
+    if (offline) {
+      authCheckedRef.current = true;
+      setAuthChecked(true);
+      return;
+    }
     let alive = true;
+    const epoch = accountEpochRef.current;
+    setAuthChecked(false);
+    authCheckedRef.current = false;
     fetchAuthConfig().then((c) => { if (alive) setAuthConfig(c); });
-    fetchMe().then((u) => { if (alive && u) applyAccount(u); });
+    fetchMe()
+      .then((u) => {
+        // A slow session check must not replace an account signed in meanwhile.
+        if (alive && u && accountEpochRef.current === epoch) applyAccount(u);
+      })
+      .finally(() => {
+        if (!alive) return;
+        authCheckedRef.current = true;
+        setAuthChecked(true);
+      });
     return () => { alive = false; };
   }, [offline, applyAccount]);
 
@@ -722,16 +843,20 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (ret.result === null) return;
     setPanel('account');
     if (ret.result === 'ok') {
+      let alive = true;
+      const epoch = accountEpochRef.current;
       void fetchMe().then((u) => {
-        if (u) {
-          applyAccount(u);
-          shareAccountChange(u);
-          setAccountNotice(`Signed in as ${u.name}.`);
-        }
+        if (!alive || !u) return;
+        const current = accountRef.current;
+        if (current && current.id !== u.id) return;
+        if (!current && accountEpochRef.current !== epoch) return;
+        applyAccount(u);
+        shareAccountChange(u);
+        setAccountNotice(`Signed in as ${u.name}.`);
       });
-    } else {
-      setAccountNotice(AUTH_ERRORS[ret.error ?? ''] ?? AUTH_ERRORS.oauth_failed);
+      return () => { alive = false; };
     }
+    setAccountNotice(AUTH_ERRORS[ret.error ?? ''] ?? AUTH_ERRORS.oauth_failed);
   }, [applyAccount]);
 
   // Group drive features cannot be used without the internet; fall back to the drive.
@@ -814,11 +939,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // ---- cars, fuel plan, the popup ---------------------------------------
 
   const activeCar = useMemo(
-    () => garage.cars.find((c) => c.id === garage.activeId) ?? null,
-    [garage],
+    () => (syncPending ? null : (garage.cars.find((c) => c.id === garage.activeId) ?? null)),
+    [garage, syncPending],
   );
 
   const updateGarage = useCallback((next: Garage) => {
+    if (syncLockedNow()) return;
     // A different car is a different fuel plan: ask again before showing stops.
     if (next.activeId !== garage.activeId) {
       setStopsAccepted(false);
@@ -828,7 +954,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setGarage(next);
     saveGarage(next);
     void pushSyncSection('garage', next);
-  }, [garage.activeId, pushSyncSection]);
+  }, [garage.activeId, pushSyncSection, syncLockedNow]);
 
   // Other tabs share Home, Work, the garage, the theme, the group name and the account
   // through localStorage. Follow their changes so an older tab does not overwrite a newer
@@ -1028,15 +1154,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (!clean) return;
     setMyName(clean);
     saveName(clean);
-    if (accountRef.current) {
+    const user = accountRef.current;
+    if (user) {
+      const epoch = accountEpochRef.current;
       void renameAccount(clean).then((res) => {
-        if (res.ok) {
-          setAccount(res.data.user);
-          shareAccountChange(res.data.user);
-        }
+        // A slow rename reply must not rename a different account in this tab.
+        if (!res.ok || accountEpochRef.current !== epoch || accountRef.current?.id !== user.id) return;
+        applyAccount(res.data.user);
+        shareAccountChange(res.data.user);
       });
     }
-  }, []);
+  }, [applyAccount]);
 
   const startPick = useCallback(() => {
     setPickType('lookout');
@@ -1244,28 +1372,41 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
             {!searching && !sheetOpen && (
               <div className="chips-wrap">
-                <div className="chips" role="list">
-                  <button
-                    className={`chip${savedPlaces.home ? '' : ' chip--ghost'}`}
-                    role="listitem"
-                    type="button"
-                    onClick={() => pickSavedPlace('home')}
-                  >
-                    {savedPlaces.home ? <HomeIcon /> : <PlusIcon />} {savedPlaces.home ? 'Home' : 'Add Home'}
-                  </button>
-                  <button
-                    className={`chip${savedPlaces.work ? '' : ' chip--ghost'}`}
-                    role="listitem"
-                    type="button"
-                    onClick={() => pickSavedPlace('work')}
-                  >
-                    {savedPlaces.work ? <WorkIcon /> : <PlusIcon />} {savedPlaces.work ? 'Work' : 'Add Work'}
-                  </button>
-                </div>
-                {!savedPlaces.home && !savedPlaces.work && (
-                  <p className="chips-hint">
-                    No saved places yet. Add Home and Work once and they appear here, on every route.
-                  </p>
+                {syncPending ? (
+                  syncLoadError ? (
+                    <p className="chips-hint" role="alert">{syncLoadError}</p>
+                  ) : (
+                    <p className="chips-hint garage-wait" role="status">
+                      <span className="spinner" aria-hidden="true" />
+                      {account ? 'Loading Home and Work from your account…' : 'Checking your account…'}
+                    </p>
+                  )
+                ) : (
+                  <>
+                    <div className="chips" role="list">
+                      <button
+                        className={`chip${savedPlaces.home ? '' : ' chip--ghost'}`}
+                        role="listitem"
+                        type="button"
+                        onClick={() => pickSavedPlace('home')}
+                      >
+                        {savedPlaces.home ? <HomeIcon /> : <PlusIcon />} {savedPlaces.home ? 'Home' : 'Add Home'}
+                      </button>
+                      <button
+                        className={`chip${savedPlaces.work ? '' : ' chip--ghost'}`}
+                        role="listitem"
+                        type="button"
+                        onClick={() => pickSavedPlace('work')}
+                      >
+                        {savedPlaces.work ? <WorkIcon /> : <PlusIcon />} {savedPlaces.work ? 'Work' : 'Add Work'}
+                      </button>
+                    </div>
+                    {!savedPlaces.home && !savedPlaces.work && (
+                      <p className="chips-hint">
+                        No saved places yet. Add Home and Work once and they appear here, on every route.
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -1418,6 +1559,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
           vehicles={vehicles}
           vehiclesFailed={vehiclesFailed}
           synced={!!account}
+          syncLoading={syncPending}
+          syncLabel={account ? 'Loading your garage from your account…' : 'Checking your account…'}
+          syncError={syncLoadError}
           onChange={updateGarage}
           onClose={leaveGarage}
         />
@@ -1438,7 +1582,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         <AccountSheet
           user={account}
           config={authConfig}
-          notice={accountNotice}
+          notice={accountNotice ?? sessionNotice}
           offline={offline}
           themePref={themePref}
           effectiveTheme={mapTheme}

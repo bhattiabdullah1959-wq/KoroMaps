@@ -101,7 +101,10 @@ full Waze or Google Maps replacement. Limits that matter:
 - Fuel prices are a snapshot, about 24 hours behind the pump.
 - Group drives need your own relay running, and live positions stop when the relay restarts.
 - Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another
-  already-open device does not update live. Two devices are not tested here.
+  already-open device does not update live. Edits wait until the account copy loads. A rejected
+  session stops syncing and signs the browser out. A dirty garage replaces the account's garage
+  (last write wins), so a car added on another device can be lost. A merged garage over 50 cars
+  stays local until trimmed to 50. Two devices are not tested here.
 - Drive invite notifications need HTTPS, a relay account for both people, the host signed in to
   enter the friend's account email, and the friend with "Drive notifications" turned on in
   Account. On iPhone and iPad, add Michi to the Home Screen first (iOS 16.4 or newer). Push

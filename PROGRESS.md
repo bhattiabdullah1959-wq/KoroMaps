@@ -546,6 +546,38 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     showed the invited Ballarat plan (group chip 1); signing in while in an invited room joined
     as Guest changed the member name to Sync One; tank values 4.9, 400.1 and empty showed the
     tank error, and 1e2 was accepted as 100 L. 120 tests pass; contrast 46 pairs, 0 failing.
+  - Account sync race, retry loop and fresh-eyes review (20 Dec 2026): on the build before this
+    fix, signing in as Race A while Race B's local copy was present and the `GET /api/auth/sync`
+    reply was held back showed Race B's LocalB in Garage under Race A; pressing Remove sent a
+    PUT while A's copy was still loading. `MapScreen.tsx` now gates Garage and Home/Work: no
+    local edit is saved as dirty, sent, or shown as synced data until the account's copy loads
+    (`syncCopyPending`, `syncLoadedRef`/`syncLoadedId`); during the initial online session check
+    the chips and Garage say "Checking your account…". Pulls and pushes are serialized: a pull
+    lets edits already sent finish first, waits for an edit made during the pull, queues both
+    plan pushes before yielding, and aborts/ignores old work through an account epoch. The
+    waiting list is released when a pull ends. `account.ts` keeps the HTTP status and marks only
+    network errors, 408, 425, 429 and 5xx as retryable; 401/403 stop the timer, sign the browser
+    out and show "Your session ended. Sign in again to sync your garage and saved places." in
+    Account. A rejected 400 or bad reply stops retrying and shows a load error instead of an
+    endless spinner. A merged garage over 50 cars stays local and dirty with "Your garage has
+    N cars, over the 50-car limit…" until trimmed to 50 (`garageOverLimit`). Slow `/api/auth/me`
+    replies and slow rename replies cannot replace or rename a newer account, and the initial
+    session check locks local edits so a reload cannot dirty a stale copy. Three new Node tests
+    (123 tests pass, 0 fail): retryable statuses and reply flags, pending account copy helper,
+    over-limit helper and 30+30 merge. Browser after (build `michi-shell-bb0fa9fc3e67`, local
+    relay routed to the built app): slow sign-in as A over B local showed only loading text,
+    sent no PUT, kept A's server copy and loaded RemoteA/Home; slow `/api/auth/me` for A
+    arriving after signing in B was ignored (B stayed, A's server copy intact); reload with
+    local StaleA and a slow `/api/auth/me` showed "Checking your account…", no Garage rows or
+    inputs, kept StaleA locally while checking, then applied RemoteA/Home without a PUT; slow
+    sign-in B with remote RemoteB added elsewhere kept both cars; a held refresh pull let a new
+    car DuringPull stay local (dirty) and pushed it after the pull (local and server both 3
+    cars); GET and PUT 401 each sent one request, signed out with local data kept, and showed
+    the session notice; 30 server + 30 local cars merged to 60 with an over-limit note, no PUT
+    until trimmed to 50 (then one PUT 200, server 50, dirty false); a 400 on first sync load
+    showed the load error and sent only one GET over 11 s. Fresh-eyes review also confirmed the
+    remaining limit: when the same account has a dirty garage, the local garage replaces the
+    account's garage (last write wins), so a car added on another device can be lost.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

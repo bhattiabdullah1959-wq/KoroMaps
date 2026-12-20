@@ -995,6 +995,53 @@ Checks: 120 Node tests pass, 0 fail (new test: the garage limit matches account 
 blocks adding past it); `npm run build` passes with service worker cache
 `michi-shell-a57ba9104fa3`; contrast gate 46 pairs, 0 failing AA.
 
+## Account sync race and retry check (20 Dec 2026)
+
+The built app was loaded in the cloud browser with its app and relay requests routed to the
+local relay on port 3000; slow replies were held after the relay snapshot was read.
+
+1. Before the fix (build `michi-shell-a57ba9104fa3`): local copy of Race B (LocalB,
+   Work Geelong), signed out, then signed in as Race A while the GET `/api/auth/sync` reply
+   was held. Garage showed LocalB under "Account: Race A"; pressing Remove sent a PUT while
+   A's GET was still pending.
+2. After the fix (build `michi-shell-bb0fa9fc3e67`), slow sign-in as Race A over Race B:
+   chips showed "Loading Home and Work from your account…" with no chip buttons; Garage showed
+   "Loading your garage from your account…" with 0 rows, 0 inputs and 0 Remove buttons; only a
+   GET was sent. After load: chips Home/Add Work, local and server garage RemoteA, Home
+   Ballarat, work null, owner Race A, dirty false.
+3. Slow `/api/auth/me` returning Race A after signing in Race B: while waiting, chips showed
+   "Checking your account…"; B sign-in loaded LocalB and Work Geelong; the held `/me` reply for
+   Race A arrived 1.7 s later and was ignored (Account still Race B, B copy unchanged, A server
+   copy still RemoteA and Ballarat).
+4. Reload with Race A's cookie, local StaleA (owner A) and `/api/auth/me` held 4.5 s: chips and
+   Garage showed "Checking your account…" with no rows or inputs; local stayed StaleA while
+   checking; after `/me` and sync GET, local and Garage showed RemoteA, Home Ballarat, dirty
+   false, and the server stayed RemoteA/Ballarat (no PUT).
+5. Slow sign-in Race B after another device added RemoteB: Garage showed loading only; after
+   load local and server had LocalB and RemoteB and dirty was false.
+6. Held refresh pull for Race B: the GET snapshot was taken, then a new car DuringPull was
+   added while the reply was held. No PUT was sent before the delayed reply; then two PUTs
+   sent the 3-car garage and local, Garage and server ended with LocalB, RemoteB, DuringPull,
+   dirty false.
+7. Expired session (cookies cleared): offline/online event triggered GET `/api/auth/sync` 401;
+   the browser signed out to "Account", kept local cars and owner B, and made no further sync
+   request in 11.9 s. Signing in again and removing a car with cookies cleared sent one PUT 401,
+   signed out, kept local cars and dirty garage true, and made no further request in 11.5 s.
+   Opening Account after expiry showed "Your session ended. Sign in again to sync your garage
+   and saved places."
+8. First sign-in with 30 server cars (ServerC0–29) and 30 local cars (LocalC0–29): Garage
+   showed 60 cars with "Your garage has 60 cars, over the 50-car limit. Remove at least 10
+   cars so it can sync with your account.", no PUT was sent. Removing 10 cars (to 50) sent one
+   PUT with 50 cars; server and local had 50, dirty false, and the note changed to the normal
+   full-garage message.
+9. First sync GET answered 400: Account stayed Race A, chips and Garage showed "Could not load
+   your garage and saved places from your account. Open Account to sign out, or reload to try
+   again.", Garage had no rows or inputs, and only one GET was sent in 11 s.
+
+Checks: 123 Node tests pass, 0 fail (new: retryable status and reply flags, pending account
+copy helper, over-limit helper and 30+30 merge); `npm run build` passes with service worker
+cache `michi-shell-bb0fa9fc3e67`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

@@ -47,6 +47,8 @@ export function AccountSheet({
   const [notifMsg, setNotifMsg] = useState<string | null>(null);
   const [notifError, setNotifError] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const userRef = useRef(user);
+  userRef.current = user;
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -128,10 +130,13 @@ export function AccountSheet({
     if (!user || busy || offline) return;
     const clean = cleanName(nameDraft);
     if (!clean || clean === user.name) return;
+    const targetId = user.id;
     setBusy(true);
     setRenameError(null);
     const result = await renameAccount(clean);
     setBusy(false);
+    // A slow rename reply must not change (or show an error on) a newer account.
+    if (userRef.current?.id !== targetId) return;
     if (!result.ok) {
       setRenameError(result.error);
       return;

@@ -867,6 +867,29 @@ renamed after the VM restore):
 Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run build` passes
 with service worker cache `michi-shell-8ed27d29e00c`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (20 Dec 2026, host leaves and reopens the invite link)
+
+The host leaves a live group drive and reopens the same invite link (390 x 844, built
+app, relay on port 3000):
+
+1. Before the fix (build `michi-shell-8ed27d29e00c`): fresh storage; host searched
+   Ballarat, opened the Drive plan and Invite friends (link with room code), closed
+   Invite with Escape. Guest tab opened the plain URL, pasted the link as a
+   same-document hash change and joined. Host Group drive rows: "Driver You Host",
+   "Driver"; guest rows: "Driver Host", "Driver You" (chip 2 on both). Host clicked
+   Close drive plan (0 sheets), guest dropped to chip 1 with "Driver You". Host pasted
+   the same link in the same tab: invited Ballarat drive, chip 2, host rows "Driver",
+   "Driver You"; guest rows "Driver You", "Driver". No Host badge anywhere.
+2. After the fix (build `michi-shell-c08e91c940ac`): same steps. Same-tab reopen: host
+   rows "Driver", "Driver You Host"; guest rows "Driver You", "Driver Host".
+3. A new tab of the same browser opened the link while the host was away: that tab
+   showed "Driver You Host" and the guest showed "Driver You", "Driver Host".
+4. After the guest and that tab closed their plans (room empty), the same link made a
+   fresh room and the tab showed "Driver You Host" (chip 1).
+
+Checks: 110 Node tests pass, 0 fail (2 new relay tests); `npm run build` passes with
+service worker cache `michi-shell-c08e91c940ac`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

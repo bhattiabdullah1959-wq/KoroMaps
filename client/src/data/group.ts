@@ -124,6 +124,35 @@ export function saveName(name: string): void {
   }
 }
 
+const HOSTED_KEY = 'michi-hosted-rooms.v1';
+const HOSTED_MAX = 20;
+
+/** Room codes this browser started as host, oldest first. Shared by every tab in this browser. */
+export function loadHostedRooms(): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(HOSTED_KEY) ?? '[]') as unknown;
+    return Array.isArray(list) ? list.filter((r): r is string => typeof r === 'string' && /^[a-z0-9]{6,24}$/.test(r)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Remember a room this browser hosts, so reopening its invite link later keeps the host badge. */
+export function rememberHostedRoom(room: string): void {
+  if (!/^[a-z0-9]{6,24}$/.test(room)) return;
+  const next = [...loadHostedRooms().filter((r) => r !== room), room].slice(-HOSTED_MAX);
+  try {
+    localStorage.setItem(HOSTED_KEY, JSON.stringify(next));
+  } catch {
+    // Private mode: the host role lasts for this tab only.
+  }
+}
+
+/** True when this browser created the room; friends who open the link do not have it. */
+export function isHostedRoom(room: string): boolean {
+  return loadHostedRooms().includes(room);
+}
+
 /**
  * The name to use in a group drive: the one this browser saved before, or the
  * fallback ("Driver" when hosting, "Guest" when joining by link). The fallback

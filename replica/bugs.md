@@ -771,11 +771,49 @@ reason.
   invited drive still cleared the hash, closed the sheet and left the room. No new Node
   test (React state); 108 tests pass, 0 fail.
 
+## 37. The host lost the Host badge after leaving and reopening the invite link
+
+- **Symptom (found in the host-leaves pass):** Host and guest were in a live Ballarat
+  drive (host rows "Driver You Host", "Driver"; guest rows "Driver Host", "Driver
+  You"). The host closed the Drive plan, which left the room (guest chip 1). The host
+  then reopened the same invite link in the same tab: the invited drive opened and the
+  host rejoined (chip 2), but the host rows were "Driver", "Driver You" and the guest
+  rows were "Driver You", "Driver". No member had the Host badge.
+- **Cause:** `relay/server.mjs` took the role from the joining tab's `role` query
+  (`existing?.role === 'host' ? 'host' : askedRole`), and the client always joins an
+  invite link as `member`. Nothing remembered the host of a room after the host left,
+  so reopening the host's own link made them an ordinary member. The same rule also let
+  any joining tab claim `role=host` while the host was present.
+- **Fix:** `relay/server.mjs` keeps `room.hostId`. A joining tab gets the host role
+  when it is the remembered host client or was already host. A `role=host` claim is
+  granted only when no host is currently in the room, and it becomes the remembered
+  host; a claim while a host is present is ignored, so friends stay members.
+  `client/src/data/group.ts` adds `loadHostedRooms`, `rememberHostedRoom` and
+  `isHostedRoom` (localStorage `michi-hosted-rooms.v1`, last 20 room codes, shared by
+  the browser's tabs). `client/src/screens/MapScreen.tsx` remembers the room when
+  Invite friends starts a group drive and asks for the host role when that browser
+  reopens the link, so a new tab or a fresh room made by the same link keeps the
+  badge. Two new Node relay tests: the host keeps the badge after leaving and
+  reopening (and a member claim while the host is present is refused), and a host
+  claim moves the badge only when no host is in the drive.
+- **Checked:** Browser at 390 x 844, relay on port 3000. Before the fix (build
+  `michi-shell-8ed27d29e00c`): same-tab reopen showed no Host badge (rows above).
+  After the fix (build `michi-shell-c08e91c940ac`): same-tab reopen showed host rows
+  "Driver", "Driver You Host" and guest rows "Driver You", "Driver Host"; a new tab
+  of the same browser opened while the host was away took the badge (host rows
+  "Driver", "Driver You Host"; guest rows "Driver You", "Driver Host"); after the
+  guest and that tab left (room empty) the same link made a fresh room and showed
+  "Driver You Host" (chip 1). 110 Node tests pass, 0 fail.
+- **Limit:** The Host badge is a display role, not a permission. It follows the tab
+  that started the room (same client id) or the browser's stored hosted-room list.
+  Another person's browser that opens the link stays a member; without a host in the
+  room a different browser cannot take the badge through the normal UI.
+
 ## Verification summary
 
-- `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **110 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-8ed27d29e00c`.
+  `michi-shell-c08e91c940ac`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`

@@ -110,7 +110,7 @@ function inviteLinkFor(rawUrl, origin) {
 }
 
 export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {} } = {}) {
-  /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, lastActive } */
+  /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, hostId, lastActive } */
   const rooms = new Map();
   /** Optional accounts (email + password, Google, Facebook). Memory-only unless auth.file is set. */
   const accounts = createAuth(auth ?? {});
@@ -245,7 +245,7 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     if (!CLIENT_RE.test(client)) return sendJson(res, 400, { error: 'bad client' });
     let room = rooms.get(roomId);
     if (!room) {
-      room = { id: roomId, members: new Map(), requests: new Map(), lastActive: Date.now() };
+      room = { id: roomId, members: new Map(), requests: new Map(), hostId: null, lastActive: Date.now() };
       rooms.set(roomId, room);
     }
     const existing = room.members.get(client);
@@ -261,8 +261,13 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
 
     const name = cleanText(url.searchParams.get('name'), 20) || existing?.name || 'Guest';
     const askedRole = url.searchParams.get('role') === 'host' ? 'host' : 'member';
-    // The first host stays the host for the life of the room.
-    const role = existing?.role === 'host' ? 'host' : askedRole;
+    // The host is remembered for the life of the room: the same tab that left the
+    // drive gets the host back when it reopens the invite link, and a host's browser
+    // that claims the room while no host is in it takes the badge. A claim made while
+    // a host is present is ignored, so other people who open the link are members.
+    const hostPresent = [...room.members.values()].some((m) => m.role === 'host' && m.id !== client);
+    if (askedRole === 'host' && !hostPresent) room.hostId = client;
+    const role = existing?.role === 'host' || room.hostId === client ? 'host' : 'member';
     const member = existing ?? { id: client, name, role, lng: null, lat: null, at: Date.now(), res: null };
     // A rename or reconnect replaces the old stream with the same member: point the
     // member at the new stream before closing the old one, so the old stream's close

@@ -238,6 +238,79 @@ test('relay: live positions reach the whole group', async () => {
   }
 });
 
+test('relay: the host keeps the host badge after leaving and reopening the invite link', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomhostback1';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  try {
+    const two = await sam.until((s) => s.members.length === 2);
+    assert.equal(two.members.find((m) => m.id === 'host000001')!.role, 'host');
+    // A member who claims the host role while the host is in the drive stays a member.
+    const claimed = await join(base, room, 'alex0000003', 'Alex', 'host');
+    try {
+      const three = await claimed.until((s) => s.members.length === 3);
+      assert.equal(three.members.find((m) => m.id === 'alex0000003')!.role, 'member');
+    } finally {
+      claimed.close();
+    }
+    await host.until((s) => s.members.length === 2);
+    // The host leaves the live drive: the others carry on as members.
+    assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'host000001' })).status, 200);
+    const alone = await sam.until((s) => s.members.length === 1);
+    assert.equal(alone.members[0].role, 'member');
+    // The host reopens the invite link in the same tab (same client id, role member in the link).
+    const back = await join(base, room, 'host000001', 'Driver', 'member');
+    try {
+      const again = await back.until((s) => s.members.length === 2);
+      assert.equal(again.members.find((m) => m.id === 'host000001')!.role, 'host', 'the host badge comes back');
+      assert.equal(again.members.find((m) => m.id === 'sam0000002')!.role, 'member');
+    } finally {
+      back.close();
+    }
+  } finally {
+    host.close();
+    sam.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
+test('relay: a host claim moves the host badge only when no host is in the drive', async () => {
+  const { server, base } = await startRelay();
+  const room = 'roomhostmove1';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  try {
+    await host.until((s) => s.members.length === 2);
+    assert.equal((await post(base, `/api/group/${room}/leave`, { client: 'host000001' })).status, 200);
+    await sam.until((s) => s.members.length === 1);
+    // Another tab of the host's browser reopens the link while the host is away.
+    const hostTab2 = await join(base, room, 'host000009', 'Driver', 'host');
+    try {
+      const moved = await sam.until((s) => s.members.length === 2);
+      assert.equal(moved.members.find((m) => m.id === 'host000009')!.role, 'host');
+      assert.equal(moved.members.find((m) => m.id === 'sam0000002')!.role, 'member');
+      // The old tab returns: it joins as a member so only one host badge shows.
+      const old = await join(base, room, 'host000001', 'Driver', 'host');
+      try {
+        const three = await sam.until((s) => s.members.length === 3);
+        assert.deepEqual(
+          three.members.filter((m) => m.role === 'host').map((m) => m.id),
+          ['host000009'],
+        );
+      } finally {
+        old.close();
+      }
+    } finally {
+      hostTab2.close();
+    }
+  } finally {
+    host.close();
+    sam.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
 test('relay: a stop request passes when more people accept, and lands in the state', async () => {
   const { server, base } = await startRelay();
   const room = 'roomvoteyes1';

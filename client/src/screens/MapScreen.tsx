@@ -19,8 +19,8 @@ import { compassAngle, formatDistance, metresBetween, type LngLat } from '../dat
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
-  NAME_KEY, STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, loadName, makeRoomId,
-  rememberedName, requesterName, requestRefusedText, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
+  NAME_KEY, STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, isHostedRoom, loadName, makeRoomId,
+  rememberedName, rememberHostedRoom, requesterName, requestRefusedText, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
 } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
 import {
@@ -533,7 +533,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
       seenResultsRef.current = new Set();
       seededRoomRef.current = null;
       if (invite.room) {
-        setGroupRole('member');
+        // The host's own browser keeps the host badge when it reopens its link; friends are members.
+        setGroupRole(isHostedRoom(invite.room) ? 'host' : 'member');
         setGroupRoom(invite.room);
         // Keep the name this browser had; the fallback is saved too so a reload keeps it.
         setMyName(accountRef.current?.name ?? rememberedName('Guest'));
@@ -870,7 +871,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (!groupRoom) {
       // The first share starts the live group drive: the room code goes into the link
       // and the host joins it straight away.
-      setGroupRoom(makeRoomId());
+      const room = makeRoomId();
+      rememberHostedRoom(room);
+      setGroupRoom(room);
       setGroupRole('host');
       // The host's name is saved on first use, so a reload or reopening the invite keeps it.
       setMyName(account?.name ?? rememberedName('Driver'));

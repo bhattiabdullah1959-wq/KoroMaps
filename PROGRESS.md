@@ -454,6 +454,26 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     invited Ballarat drive and joined its room (chip 1) while the Geelong host dropped
     from 2 to 1; the Close drive plan button still clears the hash and leaves the room.
     No new Node test (React state); 108 tests pass; contrast 46 pairs, 0 failing.
+  - Follow-up test pass (host leaves and reopens the invite link, 20 Dec 2026): on the
+    old build (cache `michi-shell-8ed27d29e00c`), the host opened Ballarat and Invite
+    friends, a second tab joined by the link (host rows "Driver You Host", "Driver";
+    guest rows "Driver Host", "Driver You"), then the host closed the Drive plan (left
+    the live room; guest chip 1, "Driver You") and reopened the same link in the same
+    tab: chip 2, rows "Driver", "Driver You" and on the guest "Driver You", "Driver" —
+    no Host badge anywhere. Fixed in `relay/server.mjs`: the room remembers `hostId`; the
+    same tab (client id) gets the host role back on rejoin, and a `role=host` claim is
+    granted only when no host is in the room, becoming the remembered host (a claim
+    while a host is present is ignored). `client/src/data/group.ts` adds
+    `rememberHostedRoom`, `isHostedRoom` and `loadHostedRooms` (localStorage
+    `michi-hosted-rooms.v1`, last 20 rooms); `MapScreen.tsx` remembers the room when
+    Invite friends starts a group drive and asks for the host role when that browser
+    reopens the link. Browser after (build `michi-shell-c08e91c940ac`): same-tab reopen
+    showed "Driver You Host" on the host and "Driver Host" on the guest; a new tab of
+    the same browser while the host was away took the Host badge (guest: "Driver You",
+    "Driver Host"); when the room became empty and the same link made a fresh room, the
+    host still showed "Driver You Host" (chip 1). Two new Node relay tests (110 tests
+    pass); contrast 46 pairs, 0 failing. Limit: the Host badge is a display role, not a
+    permission; another person's browser that opens the link stays a member.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

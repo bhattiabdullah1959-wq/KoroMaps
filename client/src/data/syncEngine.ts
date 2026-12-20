@@ -25,11 +25,13 @@ export type SyncStorage = {
   saveGarageBase(garage: Garage): void;
   loadPlacesBase(): SavedPlaces | null;
   savePlacesBase(places: SavedPlaces): void;
+  loadRev(): number | null;
+  saveRev(rev: number | null): void;
 };
 
 export type SyncDeps = {
   fetchSync(signal?: AbortSignal): Promise<ApiResult<SyncData>>;
-  pushSync(patch: { garage?: Garage; places?: SavedPlaces }): Promise<ApiResult<SyncData>>;
+  pushSync(patch: { garage?: Garage; places?: SavedPlaces }, rev: number | null): Promise<ApiResult<SyncData>>;
   storage: SyncStorage;
   applyLocal(local: LocalSync): void;
   onLoaded(accountId: string | null): void;
@@ -56,6 +58,8 @@ export class SyncEngine {
   private retryTimer: unknown = null;
   private abort: AbortController | null = null;
   private pushChain: Promise<unknown> = Promise.resolve();
+  /** Consecutive sends refused because another device saved first. */
+  private pushConflicts = 0;
   private setTimer: (fn: () => void, ms: number) => unknown;
   private clearTimer: (handle: unknown) => void;
   private retryMs: number;
@@ -90,11 +94,13 @@ export class SyncEngine {
     this.setLoadError(null);
     this.clearRetry();
     this.releaseWaiters();
+    this.pushConflicts = 0;
   }
 
   dispose(): void {
     this.epoch += 1;
     this.clearRetry();
+    this.pushConflicts = 0;
     this.abort?.abort();
     this.abort = null;
     this.releaseWaiters();
@@ -114,14 +120,26 @@ export class SyncEngine {
     const run = async (): Promise<boolean> => {
       if (this.pulling) await new Promise<void>((resolve) => this.waiters.push(resolve));
       if (this.epoch !== epoch || this.account?.id !== user.id) return false;
+      const rev = this.deps.storage.loadRev();
       const res = section === 'garage'
-        ? await this.deps.pushSync({ garage: value as Garage })
-        : await this.deps.pushSync({ places: value as SavedPlaces });
+        ? await this.deps.pushSync({ garage: value as Garage }, rev)
+        : await this.deps.pushSync({ places: value as SavedPlaces }, rev);
       if (this.epoch !== epoch || this.account?.id !== user.id) return false;
       if (!res.ok) {
+        if (res.status === 409) {
+          // Another device saved first: pull the account copy and merge against the
+          // base instead of replacing the other device's change. Back off to the
+          // retry timer when writes keep colliding.
+          this.pushConflicts += 1;
+          if (this.pushConflicts <= 2) void this.syncNow();
+          else this.scheduleRetry();
+          return false;
+        }
         this.handleFailure(res, false);
         return false;
       }
+      this.pushConflicts = 0;
+      this.deps.storage.saveRev(typeof res.rev === 'number' ? res.rev : null);
       if (section === 'garage') this.deps.storage.saveGarageBase(res.data.garage ?? emptyGarage());
       else this.deps.storage.savePlacesBase(res.data.places ?? emptyPlaces());
       const local = this.deps.storage.loadLocal();
@@ -168,6 +186,7 @@ export class SyncEngine {
         return;
       }
       this.clearRetry();
+      this.deps.storage.saveRev(typeof res.rev === 'number' ? res.rev : null);
       const dirty = this.deps.storage.loadDirty();
       const plan = planSync({
         remote: res.data,

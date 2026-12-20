@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createRelayServer } from '../../relay/server.mjs';
 import {
-  ACCOUNT_SYNC_KEY, fetchAccountSync, isRetryableStatus, readSharedAccount, shareAccountChange, type AccountUser,
+  ACCOUNT_SYNC_KEY, fetchAccountSync, isRetryableStatus, pushAccountSync, readSharedAccount, shareAccountChange, type AccountUser,
 } from '../src/data/account.ts';
 
 async function startRelay(auth: Record<string, unknown> = {}) {
@@ -376,9 +376,10 @@ test('the garage and saved places sync per account and survive a relay restart',
     try {
       const login = await post(second.base, '/api/auth/login', { email: 'sync-a@example.com', password: 'longenough' });
       assert.equal(login.status, 200);
-      const persisted = ((await (await fetch(second.base + '/api/auth/sync', { headers: { Cookie: cookieOf(login) } })).json()) as { sync: { garage: unknown; places: unknown } }).sync;
-      assert.deepEqual(persisted.garage, { cars: [], activeId: null });
-      assert.deepEqual(persisted.places, { home, work });
+      const persistedBody = (await (await fetch(second.base + '/api/auth/sync', { headers: { Cookie: cookieOf(login) } })).json()) as { sync: { garage: unknown; places: unknown }; rev: number };
+      assert.deepEqual(persistedBody.sync.garage, { cars: [], activeId: null });
+      assert.deepEqual(persistedBody.sync.places, { home, work });
+      assert.equal(persistedBody.rev, 3, 'the revision survives a relay restart');
     } finally {
       second.server.close();
     }
@@ -430,6 +431,84 @@ test('only temporary sync failures may retry; rejected sessions and bad replies 
     const odd = await fetchAccountSync();
     assert.equal(odd.ok, false);
     if (!odd.ok) assert.equal(odd.retryable, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('a sync write with an old revision is refused and leaves the newer copy alone', async () => {
+  const { server, base } = await startRelay();
+  try {
+    const created = await post(base, '/api/auth/register', { name: 'Rev', email: 'rev@example.com', password: 'longenough' });
+    const cookie = cookieOf(created);
+    const first = (await (await fetch(base + '/api/auth/sync', { headers: { Cookie: cookie } })).json()) as { sync: unknown; rev: number };
+    assert.deepEqual(first.sync, { garage: null, places: null });
+    assert.equal(first.rev, 0);
+
+    const baseCar = { id: 'car-a', year: 2021, make: 'Test', model: 'Car', variant: '', fuel: 'U91', l100: 8, hybrid: false, tankL: 50 };
+    const remoteCar = { ...baseCar, id: 'car-b', tankL: 60 };
+    const saved = await put(base, '/api/auth/sync', { garage: { cars: [baseCar], activeId: 'car-a' }, rev: 0 }, cookie);
+    assert.equal(saved.status, 200);
+    assert.equal(((await saved.json()) as { rev: number }).rev, 1);
+    const moved = await put(base, '/api/auth/sync', { garage: { cars: [baseCar, remoteCar], activeId: 'car-a' }, rev: 1 }, cookie);
+    assert.equal(moved.status, 200);
+    assert.equal(((await moved.json()) as { rev: number }).rev, 2);
+
+    // A browser still at revision 1 sends its stale garage: refused, copy kept.
+    const stale = await put(base, '/api/auth/sync', { garage: { cars: [], activeId: null }, rev: 1 }, cookie);
+    assert.equal(stale.status, 409);
+    const staleBody = (await stale.json()) as { error: string; rev: number };
+    assert.equal(staleBody.rev, 2);
+    assert.match(staleBody.error, /another device/i);
+    const now = (await (await fetch(base + '/api/auth/sync', { headers: { Cookie: cookie } })).json()) as { rev: number; sync: { garage: { cars: { id: string }[] } } };
+    assert.equal(now.rev, 2);
+    assert.deepEqual(now.sync.garage.cars.map((c) => c.id), ['car-a', 'car-b']);
+
+    // A write without a revision (older client) is still accepted and moves the revision on.
+    const legacy = await put(base, '/api/auth/sync', { garage: { cars: [baseCar, remoteCar], activeId: 'car-b' } }, cookie);
+    assert.equal(legacy.status, 200);
+    assert.equal(((await legacy.json()) as { rev: number }).rev, 3);
+    const staleAgain = await put(base, '/api/auth/sync', { garage: { cars: [], activeId: null }, rev: 2 }, cookie);
+    assert.equal(staleAgain.status, 409);
+
+    // Malformed revisions are refused as bad input, not as a conflict.
+    for (const rev of [-1, 1.5, '2', null, true]) {
+      const bad = await put(base, '/api/auth/sync', { garage: { cars: [], activeId: null }, rev }, cookie);
+      assert.equal(bad.status, 400, `bad rev ${JSON.stringify(rev)}`);
+    }
+    const afterBad = (await (await fetch(base + '/api/auth/sync', { headers: { Cookie: cookie } })).json()) as { rev: number };
+    assert.equal(afterBad.rev, 3);
+  } finally {
+    server.close();
+  }
+});
+
+test('account sync requests pass the copy revision and read it back', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: { url: string; body?: string }[] = [];
+  const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  try {
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), body: typeof init?.body === 'string' ? init.body : undefined });
+      return reply({ ok: true, sync: { garage: null, places: null }, rev: 4 });
+    }) as typeof fetch;
+    const got = await fetchAccountSync();
+    assert.equal(got.ok, true);
+    if (got.ok) assert.equal(got.rev, 4);
+    const pushed = await pushAccountSync({ places: { home: null, work: null } }, 4);
+    assert.equal(pushed.ok, true);
+    if (pushed.ok) assert.equal(pushed.rev, 4);
+    assert.deepEqual(JSON.parse(calls[1].body ?? '{}'), { places: { home: null, work: null }, rev: 4 });
+    await pushAccountSync({ places: { home: null, work: null } });
+    assert.deepEqual(JSON.parse(calls[2].body ?? '{}'), { places: { home: null, work: null } });
+
+    // An older relay without a revision, or a bad value, leaves rev undefined.
+    globalThis.fetch = (async () => reply({ ok: true, sync: { garage: null, places: null } })) as typeof fetch;
+    const old = await fetchAccountSync();
+    if (old.ok) assert.equal(old.rev, undefined);
+    globalThis.fetch = (async () => reply({ ok: true, sync: { garage: null, places: null }, rev: 'x' })) as typeof fetch;
+    const odd = await fetchAccountSync();
+    if (odd.ok) assert.equal(odd.rev, undefined);
   } finally {
     globalThis.fetch = originalFetch;
   }

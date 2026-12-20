@@ -655,6 +655,8 @@ range. Nothing is invented to fill that gap.
 - Accounts (optional, self-hosted relay): name, email, garage and Home/Work are stored per account
   in `relay/.data/accounts.json`; the garage and saved places are sent by `PUT /api/auth/sync`
   (validated in `relay/sync.mjs`, up to 50 cars, 64 KB body) and read by `GET /api/auth/sync`.
+  Each sync reply carries a copy revision (`rev`); a PUT with an older `rev` gets 409 and leaves
+  the copy alone, and the browser then pulls, merges against its last synced base and retries.
   The garage holds up to 50 cars; Garage shows a full note and blocks another car at 50. A merged
   garage over 50 stays local and dirty until trimmed to 50. Garage and Home/Work edits wait until
   the account's copy has loaded; a rejected or expired session stops retrying and signs the
@@ -665,7 +667,9 @@ range. Nothing is invented to fill that gap.
   edits stay, and cars added on another device stay; without a base both sides are kept. A
   dirty Home or Work merges slot by slot against `michi-sync-places-base`: local changes stay,
   and an unchanged slot takes the account's saved place; without a base the account's place
-  wins when both have one. There is no email verification, password reset or login rate limit
+  wins when both have one. If the relay does not send a revision, pushes carry none and
+  concurrent online writes are last-write-wins. There is no email verification, password
+  reset or login rate limit
   yet, and
   sessions and OAuth states are held by the single relay process. Google/Facebook sign-in was
   tested with a stubbed provider (no real keys are set on this preview), so the live

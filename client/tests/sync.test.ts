@@ -6,10 +6,10 @@ import { MAX_GARAGE_CARS, garageIsFull, garageOverLimit, type Garage } from '../
 import { MAX_SYNC_CARS } from '../../relay/sync.mjs';
 import type { SavedPlaces } from '../src/data/savedPlaces.ts';
 import {
-  SYNC_DIRTY_KEY, SYNC_GARAGE_BASE_KEY, SYNC_OWNER_KEY, SYNC_PLACES_BASE_KEY, emptyGarage, emptyPlaces,
-  garageEqual, loadLocalSync, loadSyncDirty, loadSyncGarageBase, loadSyncOwner, loadSyncPlacesBase,
+  SYNC_DIRTY_KEY, SYNC_GARAGE_BASE_KEY, SYNC_OWNER_KEY, SYNC_PLACES_BASE_KEY, SYNC_REV_KEY, emptyGarage, emptyPlaces,
+  garageEqual, loadLocalSync, loadSyncDirty, loadSyncGarageBase, loadSyncOwner, loadSyncPlacesBase, loadSyncRev,
   mergeGarage, mergeGarageChanges, mergePlaces, mergePlacesChanges, placesEqual, planSync,
-  saveSyncGarageBase, saveSyncOwner, saveSyncPlacesBase, setSyncDirty, syncCopyPending,
+  saveSyncGarageBase, saveSyncOwner, saveSyncPlacesBase, saveSyncRev, setSyncDirty, syncCopyPending,
 } from '../src/data/sync.ts';
 
 const car = (id: string, over: Partial<Car> = {}): Car => ({
@@ -344,6 +344,7 @@ test('the sync owner, dirty flags and merge bases are kept safely in localStorag
     value: {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => { store.set(key, value); },
+      removeItem: (key: string) => { store.delete(key); },
     },
   });
   try {
@@ -379,6 +380,19 @@ test('the sync owner, dirty flags and merge bases are kept safely in localStorag
     assert.equal(loadSyncPlacesBase(), null);
     store.set(SYNC_PLACES_BASE_KEY, JSON.stringify({ home: { id: 'bad' }, work: null }));
     assert.equal(loadSyncPlacesBase(), null);
+    assert.equal(loadSyncRev(), null);
+    saveSyncRev(7);
+    assert.equal(store.get(SYNC_REV_KEY), '7');
+    assert.equal(loadSyncRev(), 7);
+    store.set(SYNC_REV_KEY, '0');
+    assert.equal(loadSyncRev(), 0);
+    for (const bad of ['-1', '1.5', 'abc', '']) {
+      store.set(SYNC_REV_KEY, bad);
+      assert.equal(loadSyncRev(), null, `bad rev ${JSON.stringify(bad)}`);
+    }
+    saveSyncRev(null);
+    assert.equal(store.has(SYNC_REV_KEY), false);
+    assert.equal(loadSyncRev(), null);
   } finally {
     delete (globalThis as { localStorage?: unknown }).localStorage;
   }

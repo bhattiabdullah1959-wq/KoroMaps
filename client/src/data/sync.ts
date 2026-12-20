@@ -17,6 +17,7 @@ export const SYNC_OWNER_KEY = 'michi-sync-owner';
 export const SYNC_DIRTY_KEY = 'michi-sync-dirty';
 export const SYNC_GARAGE_BASE_KEY = 'michi-sync-garage-base';
 export const SYNC_PLACES_BASE_KEY = 'michi-sync-places-base';
+export const SYNC_REV_KEY = 'michi-sync-rev';
 
 export type SyncSection = 'garage' | 'places';
 export type SyncData = { garage: Garage | null; places: SavedPlaces | null };
@@ -366,6 +367,31 @@ export function saveSyncPlacesBase(places: SavedPlaces): void {
     s.setItem(SYNC_PLACES_BASE_KEY, JSON.stringify({ home: places.home, work: places.work }));
   } catch {
     // Private mode: the merge falls back to the account's places when both have one.
+  }
+}
+
+/** The account copy revision this browser last loaded or saved, used to spot a stale send. */
+export function loadSyncRev(): number | null {
+  const s = store();
+  if (!s) return null;
+  try {
+    const raw = s.getItem(SYNC_REV_KEY);
+    if (!raw || !/^\d+$/.test(raw)) return null;
+    const rev = Number(raw);
+    return Number.isSafeInteger(rev) ? rev : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSyncRev(rev: number | null): void {
+  const s = store();
+  if (!s) return;
+  try {
+    if (typeof rev === 'number' && Number.isSafeInteger(rev) && rev >= 0) s.setItem(SYNC_REV_KEY, String(rev));
+    else if (typeof s.removeItem === 'function') s.removeItem(SYNC_REV_KEY);
+  } catch {
+    // Private mode: sends carry no revision and the relay accepts them as before.
   }
 }
 

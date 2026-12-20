@@ -106,7 +106,9 @@ full Waze or Google Maps replacement. Limits that matter:
   against the last synced copy: local removals apply and cars added on another device stay.
   Without that base (older data), every car from both sides is kept. A dirty Home or Work
   merges slot by slot: local changes stay, and an unchanged slot takes the account's saved
-  place. Without a base, the account's place wins when both have one. A merged garage over 50
+  place. Without a base, the account's place wins when both have one. The relay keeps a
+  revision for each account copy; a send based on an older revision is refused (409), and the
+  browser pulls, merges against the last synced copy and sends again. A merged garage over 50
   cars stays local until trimmed to 50. Two devices are not tested here.
 - Drive invite notifications need HTTPS, a relay account for both people, the host signed in to
   enter the friend's account email, and the friend with "Drive notifications" turned on in

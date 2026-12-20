@@ -1092,12 +1092,43 @@ local removal, same-slot local win, no-base fallback and places base storage); `
 passes with service worker cache `michi-shell-849b6aefd3c4`; contrast gate 46 pairs, 0 failing
 AA.
 
+## Extra test pass (20 Dec 2026, user command `d` again)
+
+An online edit from an older copy while a second device changed the same account (390 x 844,
+built app, relay on port 3000; the second device was a separate relay session sending direct
+PUTs):
+
+1. Before the fix (build `michi-shell-849b6aefd3c4`, old relay): Race A's browser loaded
+   RemoteA (base RemoteA, signed in). A direct PUT added RemoteAdd. Garage showed one row,
+   RemoteA. Pressing Remove sent PUT 200 with an empty garage; the server garage became empty,
+   so RemoteAdd added on the other device was deleted.
+2. After the fix (build `michi-shell-54dbee00ac0e`): Race A baseline was RemoteA, Home Ballarat,
+   work null; the browser loaded at revision 8. A direct PUT with rev 8 added RemoteAdd and
+   made revision 9. Garage showed RemoteA only. Remove sent PUT 409 rev=8 [garage], then
+   GET 200, then PUT 200 rev=9 [garage]. Garage showed RemoteAdd (2023 Test Car) Active; local
+   garage, garage base and server ended with RemoteAdd, dirty false, revision 10.
+3. Home/Work: the tab loaded at revision 5 (Home Ballarat, work null, base Ballarat). A direct
+   PUT with rev 5 set Home Bendigo (revision 6). In the stale tab, Add Work searched Geelong
+   and picked Geelong City · Victoria (65.0 km). Network: PUT 409 rev=5 [places], GET 200,
+   PUT 200 rev=6 [places]. Local places, places base and server ended with Home Bendigo and
+   Work Geelong, dirty places false, revision 7.
+4. Cleanup: signed out, storage cleared, Race A reset to RemoteA + Home Ballarat and work
+   null, relay health ok.
+
+Checks: 139 Node tests pass, 0 fail (new: syncEngine stale garage and places conflict, pull,
+merge and retry, and repeated-conflict backoff; relay old revision refused, newer copy kept,
+legacy write without `rev` accepted, bad `rev` refused; account revision wire parsing;
+revision storage); `npm run build` passes with service worker cache
+`michi-shell-54dbee00ac0e`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.
 - Real OS push notification tap on a device.
 - Account sync on two physical devices at the same time (one browser profile with cleared
-  storage and one offline/online emulation was used).
+  storage and one offline/online emulation were used; another device was a direct relay PUT).
+- Concurrent online sync against a relay that sends no revision (the browser then sends no
+  revision and the last write wins).
 - IPA build or Swift tests (no Xcode/Swift/Docker in this VM).
 - Live traffic, temporary closures and lane guidance (not in Michi).
 - Icon and workflow helper checks (Pillow/PyYAML absent after VM restore; no icon or workflow

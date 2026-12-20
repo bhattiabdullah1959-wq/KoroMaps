@@ -12,8 +12,8 @@
  *
  *   GET   /api/auth/config
  *   GET   /api/auth/me                  PATCH /api/auth/me { name }
- *   GET   /api/auth/sync                the account's garage and saved places
- *   PUT   /api/auth/sync { garage?, places? }
+ *   GET   /api/auth/sync                the account's garage and saved places, with rev
+ *   PUT   /api/auth/sync { garage?, places?, rev? }  409 when rev is not the current copy
  *   POST  /api/auth/register { name, email, password }
  *   POST  /api/auth/login    { email, password }
  *   POST  /api/auth/logout
@@ -302,6 +302,12 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     return { garage: sync.garage ?? null, places: sync.places ?? null };
   }
 
+  /** Revision of the account's sync copy; older stored copies without one start at 0. */
+  function syncRev(account) {
+    const rev = account.sync && typeof account.sync === 'object' ? account.sync.rev : 0;
+    return Number.isInteger(rev) && rev >= 0 ? rev : 0;
+  }
+
   function handleOAuth(req, res, url, sub) {
     const provider = sub[1];
     const step = sub[2];
@@ -360,17 +366,22 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     if (sub.length === 1 && sub[0] === 'sync') {
       const account = currentAccount(req);
       if (!account) return sendJson(res, 401, { error: 'not signed in' });
-      if (req.method === 'GET') return sendJson(res, 200, { ok: true, sync: publicSync(account) });
+      if (req.method === 'GET') return sendJson(res, 200, { ok: true, sync: publicSync(account), rev: syncRev(account) });
       if (req.method !== 'PUT') return sendJson(res, 405, { error: 'method not allowed' });
       const body = await readJson(req, SYNC_MAX_BODY);
       if (!body) return sendJson(res, 400, { error: 'bad body' });
       const patch = cleanSyncPatch(body);
       if (!patch.ok) return sendJson(res, 400, { error: patch.error });
+      const currentRev = syncRev(account);
+      if (patch.rev !== undefined && patch.rev !== currentRev) {
+        return sendJson(res, 409, { error: 'the account copy changed on another device', rev: currentRev });
+      }
       if (!account.sync || typeof account.sync !== 'object') account.sync = { garage: null, places: null };
       if (patch.hasGarage) account.sync.garage = patch.garage;
       if (patch.hasPlaces) account.sync.places = patch.places;
+      account.sync.rev = currentRev + 1;
       persist();
-      return sendJson(res, 200, { ok: true, sync: publicSync(account) });
+      return sendJson(res, 200, { ok: true, sync: publicSync(account), rev: account.sync.rev });
     }
 
     if (sub.length === 1 && sub[0] === 'me') {

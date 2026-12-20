@@ -617,6 +617,36 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     same-slot local win, no-base fallback and places base storage. Browser after (build
     `michi-shell-849b6aefd3c4`): same steps ended with local, base and server Home Bendigo and
     Work Geelong, one GET 200 and one PUT 200, dirty places false, chips Home and Work.
+  - Extra test pass (20 Dec 2026, user command `d` again): an online edit from an older copy.
+    Repro on build `michi-shell-849b6aefd3c4` (old relay): Race A's browser loaded RemoteA
+    (base RemoteA); a second device added RemoteAdd through the relay API; the browser was
+    still online and had not pulled, opened Garage (one row RemoteA) and pressed Remove. One
+    PUT 200 sent an empty garage and the server's RemoteAdd was deleted. Cause: same-account
+    dirty sections merged against the base only on a pull; an online edit sent the whole
+    section straight to the relay, which replaced the stored section without checking for a
+    newer write. Fixed: `relay/auth.mjs` keeps a revision with each account's sync copy
+    (`rev`, persisted; older stored copies start at 0) and returns it on GET and PUT; `PUT`
+    accepts optional `rev` in the body (`relay/sync.mjs` validates it), returns 409 with the
+    current `rev` and leaves the copy alone when it differs, and still accepts a write without
+    `rev` (older client) while moving the revision on. `account.ts` reads `rev` and
+    `pushAccountSync(patch, rev)` sends it; `sync.ts` stores it in `michi-sync-rev`
+    (`loadSyncRev`/`saveSyncRev`, cleared when a relay sends none). `SyncEngine` sends the
+    saved revision with each push; on 409 it keeps the section dirty and runs a pull, merge
+    and push, at most two immediate times, then waits for the 10 s retry timer; account change
+    or dispose resets the conflict count. New tests (139 Node tests pass, 0 fail): stale online
+    garage and places sends conflict, pull the other device's change, merge and retry;
+    repeated conflicts back off to the timer; relay refuses an old revision, keeps the newer
+    copy, accepts a legacy write without `rev` and refuses a bad `rev`; client revision wire
+    parsing; revision storage. Browser after (build `michi-shell-54dbee00ac0e`): baseline
+    RemoteA, Home Ballarat, work null loaded at revision 8; a direct PUT with rev 8 added
+    RemoteAdd (revision 9); Remove sent PUT 409 rev=8 [garage], then GET 200, then PUT 200
+    rev=9 [garage]; Garage, local base and server ended with RemoteAdd (Active), dirty false,
+    revision 10. Places: loaded at revision 5 (Home Ballarat); a direct PUT with rev 5 set Home
+    Bendigo (revision 6); Add Work Geelong sent PUT 409 rev=5 [places], GET 200, PUT 200 rev=6
+    [places]; local places, places base and server ended Home Bendigo and Work Geelong, dirty
+    false, revision 7. Limit: two physical devices were not used (second device was a direct
+    relay PUT); against a relay without revisions, pushes carry none and concurrent online
+    writes are still last-write-wins.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

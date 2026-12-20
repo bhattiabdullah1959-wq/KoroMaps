@@ -13,6 +13,10 @@ const car = (id: string): Car => ({
   id, year: 2021, make: 'Test', model: 'Car', variant: '', fuel: 'U91', l100: 8, hybrid: false, tankL: 50,
 });
 
+const place = (id: string, name: string): SavedPlaces['home'] => ({
+  id, name, kind: 'town', lng: 144.96, lat: -37.81, klass: 'city',
+});
+
 type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void };
 function deferred<T>(): Deferred<T> {
   let resolve!: (value: T) => void;
@@ -24,14 +28,16 @@ const tick = async (rounds = 4) => {
   for (let i = 0; i < rounds; i++) await new Promise<void>((resolve) => setImmediate(resolve));
 };
 
-function createHarness(options: { local?: LocalSync; owner?: string | null; dirty?: SyncDirty; base?: Garage | null; placesBase?: SavedPlaces | null } = {}) {
+function createHarness(options: { local?: LocalSync; owner?: string | null; dirty?: SyncDirty; base?: Garage | null; placesBase?: SavedPlaces | null; rev?: number | null } = {}) {
   const cloneGarage = (garage: Garage): Garage => JSON.parse(JSON.stringify(garage)) as Garage;
   const clonePlaces = (places: SavedPlaces): SavedPlaces => JSON.parse(JSON.stringify(places)) as SavedPlaces;
   const cloneLocal = (local: LocalSync): LocalSync => ({
     garage: cloneGarage(local.garage),
     places: clonePlaces(local.places),
   });
-  const okSync = (data: SyncData = { garage: null, places: null }): ApiResult<SyncData> => ({ ok: true, data });
+  const okSync = (data: SyncData = { garage: null, places: null }, rev?: number): ApiResult<SyncData> => (
+    rev === undefined ? { ok: true, data } : { ok: true, data, rev }
+  );
   const fail = (status: number, retryable: boolean): ApiResult<SyncData> => ({ ok: false, error: `HTTP ${status}`, status, retryable });
 
   let local = cloneLocal(options.local ?? { garage: emptyGarage(), places: emptyPlaces() });
@@ -39,22 +45,26 @@ function createHarness(options: { local?: LocalSync; owner?: string | null; dirt
   let dirty: SyncDirty = { ...(options.dirty ?? { garage: false, places: false }) };
   let base: Garage | null = options.base ? cloneGarage(options.base) : null;
   let placesBase: SavedPlaces | null = options.placesBase ? clonePlaces(options.placesBase) : null;
+  let rev: number | null = options.rev ?? null;
   const timers = new Map<number, { fn: () => void; ms: number }>();
   let nextTimer = 1;
   const timerDelays: number[] = [];
   const clearedTimers: number[] = [];
   const fetchCalls: { signal?: AbortSignal }[] = [];
-  const pushCalls: { patch: { garage?: Garage; places?: SavedPlaces } }[] = [];
+  const pushCalls: { patch: { garage?: Garage; places?: SavedPlaces }; rev: number | null }[] = [];
   const applied: LocalSync[] = [];
   const loaded: (string | null)[] = [];
   const errors: (string | null)[] = [];
   let expired = 0;
 
   let fetchImpl: SyncDeps['fetchSync'] = async () => okSync();
-  let pushImpl: SyncDeps['pushSync'] = async (patch) => okSync({
-    garage: patch.garage ?? base ?? emptyGarage(),
-    places: patch.places ?? placesBase ?? null,
-  });
+  let pushImpl: SyncDeps['pushSync'] = async (patch) => {
+    rev = (rev ?? 0) + 1;
+    return okSync({
+      garage: patch.garage ?? base ?? emptyGarage(),
+      places: patch.places ?? placesBase ?? null,
+    }, rev);
+  };
   const storage: SyncStorage = {
     loadLocal: () => cloneLocal(local),
     loadOwner: () => owner,
@@ -65,17 +75,20 @@ function createHarness(options: { local?: LocalSync; owner?: string | null; dirt
     saveGarageBase: (garage) => { base = cloneGarage(garage); },
     loadPlacesBase: () => (placesBase ? clonePlaces(placesBase) : null),
     savePlacesBase: (places) => { placesBase = clonePlaces(places); },
+    loadRev: () => rev,
+    saveRev: (next) => { rev = next; },
   };
   const engine = new SyncEngine({
     fetchSync: (signal) => { fetchCalls.push({ signal }); return fetchImpl(signal); },
-    pushSync: (patch) => {
+    pushSync: (patch, sentRev) => {
       pushCalls.push({
         patch: {
           ...(patch.garage ? { garage: cloneGarage(patch.garage) } : {}),
           ...(patch.places ? { places: JSON.parse(JSON.stringify(patch.places)) as SavedPlaces } : {}),
         },
+        rev: sentRev,
       });
-      return pushImpl(patch);
+      return pushImpl(patch, sentRev);
     },
     storage,
     applyLocal: (next) => {
@@ -105,6 +118,8 @@ function createHarness(options: { local?: LocalSync; owner?: string | null; dirt
     get owner() { return owner; },
     get dirty() { return dirty; },
     get base() { return base; },
+    get rev() { return rev; },
+    set rev(next: number | null) { rev = next; },
     get expired() { return expired; },
     setFetch(fn: SyncDeps['fetchSync']) { fetchImpl = fn; },
     setPush(fn: SyncDeps['pushSync']) { pushImpl = fn; },
@@ -447,4 +462,97 @@ test('an over-limit garage stays local and dirty without a send', async () => {
   assert.equal(h.dirty.garage, true);
   assert.equal(h.pushCalls.length, 0);
   assert.equal(h.timerCount(), 0);
+});
+
+test('a stale online garage send conflicts, pulls the other device change, merges and retries', async () => {
+  const base: Garage = { cars: [car('a')], activeId: 'a' };
+  const remote: Garage = { cars: [car('a'), car('remote-add')], activeId: 'a' };
+  const h = createHarness({ owner: 'u1', base, local: { garage: base, places: emptyPlaces() } });
+  // First load: this browser sees revision 4.
+  h.setFetch(async () => h.okSync({ garage: base, places: null }, 4));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  assert.equal(h.rev, 4);
+  assert.equal(h.pushCalls.length, 0);
+
+  // Another device adds a car (server revision 5). This browser edits while
+  // still at revision 4, so its send is refused.
+  h.setFetch(async () => h.okSync({ garage: remote, places: null }, 5));
+  h.setPush(async (patch, sentRev) => {
+    if (sentRev !== 5) return h.fail(409, false);
+    return h.okSync({ garage: patch.garage ?? emptyGarage(), places: null }, 6);
+  });
+  const removed: Garage = { cars: [], activeId: null };
+  h.local = { garage: removed, places: emptyPlaces() };
+  assert.equal(await h.engine.pushSection('garage', removed), false);
+  await tick(10);
+
+  const merged: Garage = { cars: [car('remote-add')], activeId: 'remote-add' };
+  assert.deepEqual(h.pushCalls.map((c) => c.rev), [4, 5]);
+  assert.deepEqual(h.pushCalls.at(-1)?.patch.garage, merged);
+  assert.equal(h.fetchCalls.length, 2);
+  assert.deepEqual(h.local.garage, merged);
+  assert.deepEqual(h.applied.at(-1)?.garage, merged);
+  assert.equal(h.dirty.garage, false);
+  assert.deepEqual(h.base, merged);
+  assert.equal(h.rev, 6);
+});
+
+test('a stale online places send conflicts, pulls the other device change, merges and retries', async () => {
+  const home = place('home', 'Ballarat');
+  const placesBase: SavedPlaces = { home, work: null };
+  const remote: SavedPlaces = { home: place('bendigo', 'Bendigo'), work: null };
+  const h = createHarness({
+    owner: 'u1', placesBase, local: { garage: emptyGarage(), places: placesBase },
+  });
+  h.setFetch(async () => h.okSync({ garage: null, places: placesBase }, 10));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  assert.equal(h.rev, 10);
+
+  h.setFetch(async () => h.okSync({ garage: null, places: remote }, 11));
+  h.setPush(async (patch, sentRev) => {
+    if (sentRev !== 11) return h.fail(409, false);
+    return h.okSync({ garage: null, places: patch.places ?? emptyPlaces() }, 12);
+  });
+  const local: SavedPlaces = { home, work: place('geelong', 'Geelong') };
+  h.local = { garage: emptyGarage(), places: local };
+  assert.equal(await h.engine.pushSection('places', local), false);
+  await tick(10);
+
+  const merged: SavedPlaces = { home: place('bendigo', 'Bendigo'), work: place('geelong', 'Geelong') };
+  assert.deepEqual(h.pushCalls.map((c) => c.rev), [10, 11]);
+  assert.deepEqual(h.pushCalls.at(-1)?.patch.places, merged);
+  assert.equal(h.fetchCalls.length, 2);
+  assert.deepEqual(h.local.places, merged);
+  assert.deepEqual(h.applied.at(-1)?.places, merged);
+  assert.equal(h.dirty.places, false);
+  assert.equal(h.rev, 12);
+});
+
+test('when writes keep colliding with another device, the engine backs off to the retry timer', async () => {
+  const base: Garage = { cars: [car('a')], activeId: 'a' };
+  const h = createHarness({ owner: 'u1', base, local: { garage: base, places: emptyPlaces() } });
+  h.setFetch(async () => h.okSync({ garage: base, places: null }, 1));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  h.setFetch(async () => h.okSync({ garage: base, places: null }, 2));
+  h.setPush(async () => h.fail(409, false));
+  const added: Garage = { cars: [car('a'), car('b')], activeId: 'a' };
+  h.local = { garage: added, places: emptyPlaces() };
+  assert.equal(await h.engine.pushSection('garage', added), false);
+  await tick(12);
+
+  assert.equal(h.pushCalls.length, 3);
+  assert.equal(h.fetchCalls.length, 3);
+  assert.equal(h.timerCount(), 1);
+  assert.equal(h.timerDelays.at(-1), SYNC_RETRY_MS);
+  assert.equal(h.dirty.garage, true);
+
+  h.fireTimers();
+  await tick(12);
+  assert.equal(h.pushCalls.length, 4);
+  assert.equal(h.fetchCalls.length, 4);
+  assert.equal(h.timerCount(), 1);
+  assert.equal(h.dirty.garage, true);
 });

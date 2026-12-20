@@ -103,15 +103,20 @@ export function cleanPlaces(value) {
 }
 
 /**
- * Reads a sync write body: `{ garage? }`, `{ places? }` or both.
- * Returns the clean sections to store, or a short reason why it was refused.
+ * Reads a sync write body: `{ garage?, places?, rev? }`.
+ * `rev`, when present, is the account copy revision the browser last saw. Returns the
+ * clean sections to store, or a short reason why it was refused.
  */
 export function cleanSyncPatch(body) {
   if (!isObject(body)) return { ok: false, error: 'bad body' };
   const hasGarage = Object.prototype.hasOwnProperty.call(body, 'garage');
   const hasPlaces = Object.prototype.hasOwnProperty.call(body, 'places');
   if (!hasGarage && !hasPlaces) return { ok: false, error: 'nothing to sync' };
-  const out = { ok: true, hasGarage, hasPlaces };
+  const out = { ok: true, hasGarage, hasPlaces, rev: undefined };
+  if (Object.prototype.hasOwnProperty.call(body, 'rev')) {
+    if (!Number.isInteger(body.rev) || body.rev < 0) return { ok: false, error: 'bad rev' };
+    out.rev = body.rev;
+  }
   if (hasGarage) {
     const garage = cleanGarage(body.garage);
     if (!garage) return { ok: false, error: 'bad garage' };

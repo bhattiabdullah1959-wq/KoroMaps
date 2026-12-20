@@ -13,7 +13,7 @@ export type AccountUser = { id: string; name: string; email: string | null; prov
 export type AuthConfig = { local: boolean; google: boolean; facebook: boolean };
 
 export type ApiResult<T> =
-  | { ok: true; data: T }
+  | { ok: true; data: T; rev?: number }
   | { ok: false; error: string; status?: number; retryable: boolean };
 
 /** Only temporary failures should be tried again; rejected sessions and bad data should not. */
@@ -84,23 +84,32 @@ export async function renameAccount(name: string) {
   return request<{ user: AccountUser }>('/api/auth/me', { method: 'PATCH', body: { name } });
 }
 
-function syncFrom(data: { sync?: SyncData } | null | undefined): ApiResult<SyncData> {
+function syncFrom(data: { sync?: SyncData; rev?: unknown } | null | undefined): ApiResult<SyncData> {
   const sync = data?.sync;
   if (!sync || typeof sync !== 'object') {
     return { ok: false, error: 'The relay sent an unexpected sync reply.', status: 200, retryable: false };
   }
-  return { ok: true, data: { garage: sync.garage ?? null, places: sync.places ?? null } };
+  const rev = typeof data?.rev === 'number' && Number.isInteger(data.rev) && data.rev >= 0 ? data.rev : undefined;
+  return {
+    ok: true,
+    data: { garage: sync.garage ?? null, places: sync.places ?? null },
+    ...(rev !== undefined ? { rev } : {}),
+  };
 }
 
 /** The garage and saved places kept with the signed-in account. */
 export async function fetchAccountSync(signal?: AbortSignal): Promise<ApiResult<SyncData>> {
-  const res = await request<{ sync?: SyncData }>('/api/auth/sync', { signal });
+  const res = await request<{ sync?: SyncData; rev?: unknown }>('/api/auth/sync', { signal });
   return res.ok ? syncFrom(res.data) : res;
 }
 
-/** Sends one or both changed sections to the signed-in account. */
-export async function pushAccountSync(patch: { garage?: Garage; places?: SavedPlaces }): Promise<ApiResult<SyncData>> {
-  const res = await request<{ sync?: SyncData }>('/api/auth/sync', { method: 'PUT', body: patch });
+/** Sends one or both changed sections to the signed-in account, with the copy revision seen. */
+export async function pushAccountSync(
+  patch: { garage?: Garage; places?: SavedPlaces },
+  rev?: number | null,
+): Promise<ApiResult<SyncData>> {
+  const body = typeof rev === 'number' ? { ...patch, rev } : patch;
+  const res = await request<{ sync?: SyncData; rev?: unknown }>('/api/auth/sync', { method: 'PUT', body });
   return res.ok ? syncFrom(res.data) : res;
 }
 

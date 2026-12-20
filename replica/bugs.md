@@ -986,15 +986,50 @@ reason.
   older dirty places copy without a base keeps the account's place where both have one and
   fills missing slots from local.
 
+## 44. An online edit from an older copy could delete a change made on another device
+
+- **Symptom (found in the `d` pass):** Browser A loaded Race A's garage (RemoteA, base
+  RemoteA). A second device added RemoteAdd through the relay API. Browser A was still online
+  and had not loaded the new copy; pressing Remove on RemoteA sent an empty garage and the
+  server deleted RemoteAdd as well.
+- **Cause:** Same-account dirty sections merged against the base only on a pull. An online
+  edit sent the whole section directly to `PUT /api/auth/sync`, and the relay replaced the
+  stored section without checking whether another device had written since the browser loaded
+  it. The same applied to Home and Work.
+- **Fix:** `relay/auth.mjs` keeps a revision with each account's sync copy (`rev`, persisted in
+  the accounts file; older stored copies start at 0) and returns it on GET and PUT. `PUT`
+  accepts an optional `rev` (`relay/sync.mjs` validates it); a different value gets 409 with
+  the current `rev` and leaves the stored copy alone. A write without `rev` (older client) is
+  still accepted and moves the revision on. `account.ts` reads `rev` and sends it from
+  `pushAccountSync(patch, rev)`; `sync.ts` stores the last seen revision in `michi-sync-rev`
+  (`loadSyncRev`/`saveSyncRev`; cleared when a relay sends no revision). `SyncEngine` sends the
+  stored revision with every push; on 409 it keeps the section dirty and runs a pull, merge and
+  push. Two immediate retries are allowed, then it uses the 10 s retry timer; an account change
+  or dispose resets the conflict count.
+- **Checked:** 139 Node tests pass, 0 fail (new: stale online garage and places sends conflict,
+  pull the other device's change, merge and retry; repeated conflicts back off to the timer;
+  relay refuses an old revision and keeps the newer copy, accepts a legacy write without `rev`
+  and refuses a bad `rev`; client revision wire parsing; revision storage). Browser build
+  `michi-shell-54dbee00ac0e`: baseline RemoteA, Home Ballarat, work null loaded at revision 8;
+  a direct PUT with rev 8 added RemoteAdd (revision 9); Remove sent PUT 409 rev=8 [garage],
+  GET 200, PUT 200 rev=9 [garage]; Garage showed RemoteAdd (Active) and local base and server
+  ended with RemoteAdd, dirty false, revision 10. Places: loaded at revision 5 (Home Ballarat);
+  a direct PUT with rev 5 set Home Bendigo (revision 6); Add Work Geelong sent PUT 409 rev=5
+  [places], GET 200, PUT 200 rev=6 [places]; local places, places base and server ended Home
+  Bendigo and Work Geelong, dirty places false, revision 7.
+- **Limit:** Two physical devices were not used; the second device was a direct relay PUT.
+  Against a relay without revisions, pushes carry none and concurrent online writes are still
+  last-write-wins.
+
 ## Verification summary
 
-- `cd client && npm test`: **134 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **139 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-849b6aefd3c4`.
+  `michi-shell-54dbee00ac0e`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
-  `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`
-  (the preview hostname changed after the 20 Dec 2026 VM restore).
+  `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://a93lgdqlbh-3000.agent37.app node relay/server.mjs`
+  (the preview hostname changed again after the 20 Dec 2026 VM restore).
 - Not checked here: a physical Android or iOS device; a real OS push-notification tap; Swift
   compilation or an IPA (Linux VM, no Xcode/Swift/Docker); live traffic and road closures
   (not implemented); icon and workflow scripts after this VM restore because Pillow/PyYAML are

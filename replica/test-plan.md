@@ -1042,6 +1042,34 @@ Checks: 123 Node tests pass, 0 fail (new: retryable status and reply flags, pend
 copy helper, over-limit helper and 30+30 merge); `npm run build` passes with service worker
 cache `michi-shell-bb0fa9fc3e67`; contrast gate 46 pairs, 0 failing AA.
 
+## Same-account dirty garage merge and sync refactor check (20 Dec 2026)
+
+The built app (build `michi-shell-0077c65bbdaa`) ran in the cloud browser with app and relay
+requests routed to the local relay on port 3000; a second device was a direct PUT to the relay
+with a separate session for the same account.
+
+1. Race A had BaseA and RemoveA with active BaseA; after sign-in the garage base key held both
+   cars, dirty false. Went offline, opened Garage and pressed Remove on RemoveA: local had
+   BaseA only, dirty garage true, no PUT was sent. A direct relay PUT added RemoteAdd (server
+   BaseA, RemoveA, RemoteAdd). Back online: one GET 200 and one PUT 200 sent BaseA+RemoteAdd
+   active BaseA; Garage, local base and server ended BaseA+RemoteAdd, dirty false, RemoveA gone.
+2. After the refactor, slow sign-in as Race A while Race B's local copy (LocalB, owner B) was
+   present and the sync GET was held 1.6 s: Account Race A, Garage "Loading your garage from
+   your account…", 0 rows, 0 inputs; only one GET was sent, no PUT. After load, Garage showed
+   BaseA and RemoteAdd, no LocalB, owner A, base BaseA+RemoteAdd, dirty false; Race B's server
+   still had LocalB.
+3. Session expiry: cleared cookies and fired offline/online; one GET 401 in 11 s, signed out
+   to "Account", Account notice "Your session ended. Sign in again to sync your garage and
+   saved places."
+4. First load 400: Account stayed Race A, chips showed "Could not load your garage and saved
+   places from your account. Open Account to sign out, or reload to try again.", one GET 400 in
+   11 s, no retry.
+
+Checks: 133 Node tests pass, 0 fail (new: 9 direct `syncEngine` tests for gates, account
+switch races, pull/push order, retries, session expiry, retry cancellation and the garage
+limit; same-account garage conflict and base storage tests); `npm run build` passes with
+service worker cache `michi-shell-0077c65bbdaa`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

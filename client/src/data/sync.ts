@@ -10,11 +10,12 @@
  * not copied into the next account.
  */
 import type { Garage } from './garage.ts';
-import { loadGarage } from './garage.ts';
+import { loadGarage, parseGarage } from './garage.ts';
 import { loadPlaces, type SavedPlaces } from './savedPlaces.ts';
 
 export const SYNC_OWNER_KEY = 'michi-sync-owner';
 export const SYNC_DIRTY_KEY = 'michi-sync-dirty';
+export const SYNC_GARAGE_BASE_KEY = 'michi-sync-garage-base';
 
 export type SyncSection = 'garage' | 'places';
 export type SyncData = { garage: Garage | null; places: SavedPlaces | null };
@@ -82,6 +83,10 @@ function canonPlace(place: SavedPlaces['home']) {
   };
 }
 
+function carEqual(a: Garage['cars'][number], b: Garage['cars'][number]): boolean {
+  return JSON.stringify(canonCar(a)) === JSON.stringify(canonCar(b));
+}
+
 export function garageEqual(a: Garage | null | undefined, b: Garage | null | undefined): boolean {
   if (!a || !b) return a === b;
   return JSON.stringify(canonGarage(a)) === JSON.stringify(canonGarage(b));
@@ -120,6 +125,49 @@ export function mergeGarage(remote: Garage | null, local: Garage | null): Garage
   return { cars, activeId };
 }
 
+/**
+ * Three-way garage merge for the same signed-in account. Cars added by another
+ * device since the base stay, cars removed here are removed, local additions
+ * and edits stay, and the active car follows a local switch when it is present.
+ * Without a base (older data), every car from both sides is kept.
+ */
+export function mergeGarageChanges(remote: Garage | null, local: Garage | null, base: Garage | null): Garage {
+  const localGarage = local ?? emptyGarage();
+  if (remote === null) return localGarage;
+  if (base === null) return mergeGarage(remote, localGarage);
+  const baseById = new Map(base.cars.map((car) => [car.id, car]));
+  const localById = new Map(localGarage.cars.map((car) => [car.id, car]));
+  const remoteIds = new Set(remote.cars.map((car) => car.id));
+  const cars: Garage['cars'] = [];
+  for (const remoteCar of remote.cars) {
+    const baseCar = baseById.get(remoteCar.id);
+    const localCar = localById.get(remoteCar.id);
+    if (!baseCar) {
+      // Added on another device: keep it, unless this browser knows the same id.
+      cars.push(localCar ?? remoteCar);
+    } else if (localCar) {
+      // A local change wins; otherwise the account copy (with remote changes) stays.
+      cars.push(carEqual(baseCar, localCar) ? remoteCar : localCar);
+    }
+    // Present in the base and gone here: removed locally.
+  }
+  for (const localCar of localGarage.cars) {
+    if (remoteIds.has(localCar.id)) continue;
+    const baseCar = baseById.get(localCar.id);
+    // Keep local additions, and local edits whose car was removed on the account.
+    if (!baseCar || !carEqual(baseCar, localCar)) cars.push(localCar);
+  }
+  const ids = new Set(cars.map((car) => car.id));
+  const pick = (id: string | null | undefined): string | null => (id && ids.has(id) ? id : null);
+  const localActiveChanged = localGarage.activeId !== base.activeId;
+  const activeId = (localActiveChanged ? pick(localGarage.activeId) : null)
+    ?? pick(remote.activeId)
+    ?? pick(localGarage.activeId)
+    ?? cars[0]?.id
+    ?? null;
+  return { cars, activeId };
+}
+
 /** Joins Home and Work: the account's saved place wins when both have one. */
 export function mergePlaces(remote: SavedPlaces | null, local: SavedPlaces | null): SavedPlaces {
   return {
@@ -134,8 +182,9 @@ export function planSync(input: {
   owner: string | null;
   userId: string;
   dirty: SyncDirty;
+  garageBase?: Garage | null;
 }): SyncPlan {
-  const { remote, local, owner, userId, dirty } = input;
+  const { remote, local, owner, userId, dirty, garageBase = null } = input;
   const remoteGarage = remote.garage;
   const remotePlaces = remote.places;
 
@@ -163,14 +212,19 @@ export function planSync(input: {
     return { apply: { garage, places }, push, resetDirty: true };
   }
 
-  // Same account: online changes in this browser win, other sections follow
-  // the account copy, and a missing account section is uploaded when this
-  // browser has data for it.
+  // Same account: a dirty garage merges with the account copy against the last
+  // synced base so a car added on another device is not deleted. Home/Work
+  // follow the dirty rule as a whole, and a missing account section uploads.
   const push: SyncPlan['push'] = {};
   let garage: Garage;
   if (dirty.garage) {
-    garage = local.garage;
-    push.garage = local.garage;
+    if (remoteGarage !== null) {
+      garage = mergeGarageChanges(remoteGarage, local.garage, garageBase);
+      if (!garageEqual(remoteGarage, garage)) push.garage = garage;
+    } else {
+      garage = local.garage;
+      if (!garageIsEmpty(garage)) push.garage = garage;
+    }
   } else if (remoteGarage !== null) {
     garage = remoteGarage;
   } else {
@@ -242,6 +296,28 @@ export function setSyncDirty(section: SyncSection, dirty: boolean): void {
     s.setItem(SYNC_DIRTY_KEY, JSON.stringify(next));
   } catch {
     // Storage blocked: the next sync round still sees the browser data.
+  }
+}
+
+/** The account copy this browser last synced, used as the garage merge base. */
+export function loadSyncGarageBase(): Garage | null {
+  const s = store();
+  if (!s) return null;
+  try {
+    const raw = s.getItem(SYNC_GARAGE_BASE_KEY);
+    return raw ? parseGarage(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSyncGarageBase(garage: Garage): void {
+  const s = store();
+  if (!s) return;
+  try {
+    s.setItem(SYNC_GARAGE_BASE_KEY, JSON.stringify(garage));
+  } catch {
+    // Private mode: the merge falls back to keeping every car from both sides.
   }
 }
 

@@ -578,6 +578,30 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     showed the load error and sent only one GET over 11 s. Fresh-eyes review also confirmed the
     remaining limit: when the same account has a dirty garage, the local garage replaces the
     account's garage (last write wins), so a car added on another device can be lost.
+  - Same-account dirty garage merge and sync refactor (20 Dec 2026): a same-account dirty
+    garage now uses a three-way merge (`mergeGarageChanges` in `sync.ts`) against the last
+    synced account copy, stored in `michi-sync-garage-base` and saved after each pull and each
+    successful garage push. Local removals apply, local additions and edits stay, cars added
+    on another device stay, and the active car follows a local switch when present. Without a
+    base (older data), every car from both sides is kept. `planSync` uses this for dirty
+    garages; dirty Home/Work still replaces the saved places. Sync coordination moved from
+    `MapScreen.tsx` to `client/src/data/syncEngine.ts` (`SyncEngine`) with injected storage,
+    API, timers and callbacks; the screen keeps account and notice state plus wiring. Direct
+    Node tests (`client/tests/syncEngine.test.ts`, 9 tests) cover the pending copy gate, old
+    sign-in load and send ignored after an account switch, pull waits for send, edit during a
+    held pull kept, a second pull runs once after the first, send order and dirty clearing,
+    10 s retry after temporary load/push failures, 400 load error and 401/403/400 push no retry,
+    account change and offline cancel a retry, and an over-limit garage not sent.
+    `sync.test.ts` adds the same-account garage conflict test and base storage test. 133 Node
+    tests pass, 0 fail. Browser after (build `michi-shell-0077c65bbdaa`): Race A baseline
+    BaseA+RemoveA loaded; offline RemoveA was removed locally (dirty true, 0 PUT); another
+    device added RemoteAdd through the relay API; reconnect sent one GET 200 and one PUT 200
+    with BaseA+RemoteAdd, Garage, local base and server ended BaseA+RemoteAdd, dirty false.
+    Rechecked after the refactor: slow sign-in as A over B's local copy showed loading only
+    (0 rows/inputs, 1 GET, no PUT), then loaded BaseA+RemoteAdd with B's server still LocalB;
+    GET 401 sent one request over 11 s, signed out and showed the session notice; GET 400 sent
+    one request over 11 s and showed the load error. Two physical devices were not used; the
+    second device was a direct relay PUT. A dirty Home/Work still replaces the account places.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

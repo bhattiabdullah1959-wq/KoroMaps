@@ -1,0 +1,446 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { ApiResult } from '../src/data/account.ts';
+import type { Car } from '../src/data/fuel.ts';
+import type { Garage } from '../src/data/garage.ts';
+import type { SavedPlaces } from '../src/data/savedPlaces.ts';
+import {
+  emptyGarage, emptyPlaces, type LocalSync, type SyncData, type SyncDirty,
+} from '../src/data/sync.ts';
+import { SYNC_LOAD_ERROR, SYNC_RETRY_MS, SyncEngine, type SyncDeps, type SyncStorage } from '../src/data/syncEngine.ts';
+
+const car = (id: string): Car => ({
+  id, year: 2021, make: 'Test', model: 'Car', variant: '', fuel: 'U91', l100: 8, hybrid: false, tankL: 50,
+});
+
+type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void };
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => { resolve = r; });
+  return { promise, resolve };
+}
+
+const tick = async (rounds = 4) => {
+  for (let i = 0; i < rounds; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+};
+
+function createHarness(options: { local?: LocalSync; owner?: string | null; dirty?: SyncDirty; base?: Garage | null } = {}) {
+  const cloneGarage = (garage: Garage): Garage => JSON.parse(JSON.stringify(garage)) as Garage;
+  const cloneLocal = (local: LocalSync): LocalSync => ({
+    garage: cloneGarage(local.garage),
+    places: JSON.parse(JSON.stringify(local.places)) as SavedPlaces,
+  });
+  const okSync = (data: SyncData = { garage: null, places: null }): ApiResult<SyncData> => ({ ok: true, data });
+  const fail = (status: number, retryable: boolean): ApiResult<SyncData> => ({ ok: false, error: `HTTP ${status}`, status, retryable });
+
+  let local = cloneLocal(options.local ?? { garage: emptyGarage(), places: emptyPlaces() });
+  let owner = options.owner ?? null;
+  let dirty: SyncDirty = { ...(options.dirty ?? { garage: false, places: false }) };
+  let base: Garage | null = options.base ? cloneGarage(options.base) : null;
+  const timers = new Map<number, { fn: () => void; ms: number }>();
+  let nextTimer = 1;
+  const timerDelays: number[] = [];
+  const clearedTimers: number[] = [];
+  const fetchCalls: { signal?: AbortSignal }[] = [];
+  const pushCalls: { patch: { garage?: Garage; places?: SavedPlaces } }[] = [];
+  const applied: LocalSync[] = [];
+  const loaded: (string | null)[] = [];
+  const errors: (string | null)[] = [];
+  let expired = 0;
+
+  let fetchImpl: SyncDeps['fetchSync'] = async () => okSync();
+  let pushImpl: SyncDeps['pushSync'] = async (patch) => okSync({
+    garage: patch.garage ?? base ?? emptyGarage(),
+    places: patch.places ?? null,
+  });
+  const storage: SyncStorage = {
+    loadLocal: () => cloneLocal(local),
+    loadOwner: () => owner,
+    saveOwner: (id) => { owner = id; },
+    loadDirty: () => ({ ...dirty }),
+    setDirty: (section, value) => { dirty = { ...dirty, [section]: value }; },
+    loadGarageBase: () => (base ? cloneGarage(base) : null),
+    saveGarageBase: (garage) => { base = cloneGarage(garage); },
+  };
+  const engine = new SyncEngine({
+    fetchSync: (signal) => { fetchCalls.push({ signal }); return fetchImpl(signal); },
+    pushSync: (patch) => {
+      pushCalls.push({
+        patch: {
+          ...(patch.garage ? { garage: cloneGarage(patch.garage) } : {}),
+          ...(patch.places ? { places: JSON.parse(JSON.stringify(patch.places)) as SavedPlaces } : {}),
+        },
+      });
+      return pushImpl(patch);
+    },
+    storage,
+    applyLocal: (next) => {
+      local = cloneLocal(next);
+      applied.push(cloneLocal(next));
+    },
+    onLoaded: (id) => loaded.push(id),
+    onLoadError: (message) => errors.push(message),
+    onSessionExpired: () => { expired += 1; },
+    setTimer: (fn, ms) => {
+      const id = nextTimer++;
+      timers.set(id, { fn, ms });
+      timerDelays.push(ms);
+      return id;
+    },
+    clearTimer: (handle) => {
+      const id = handle as number;
+      clearedTimers.push(id);
+      timers.delete(id);
+    },
+  });
+
+  return {
+    engine, storage, okSync, fail, fetchCalls, pushCalls, applied, loaded, errors, timerDelays, clearedTimers,
+    get local() { return local; },
+    set local(next: LocalSync) { local = cloneLocal(next); },
+    get owner() { return owner; },
+    get dirty() { return dirty; },
+    get base() { return base; },
+    get expired() { return expired; },
+    setFetch(fn: SyncDeps['fetchSync']) { fetchImpl = fn; },
+    setPush(fn: SyncDeps['pushSync']) { pushImpl = fn; },
+    timerCount: () => timers.size,
+    fireTimers() {
+      for (const [id, timer] of [...timers]) {
+        timers.delete(id);
+        timer.fn();
+      }
+    },
+  };
+}
+
+test('edits wait until the signed-in account copy loads, and signed-out edits stay local', async () => {
+  const h = createHarness({ owner: 'u1' });
+  const remote: Garage = { cars: [car('remote')], activeId: 'remote' };
+  h.setFetch(async () => h.okSync({ garage: remote, places: null }));
+  h.engine.setAccount({ id: 'u1' });
+  assert.equal(h.engine.isLocked(), true);
+
+  const early: Garage = { cars: [car('early')], activeId: 'early' };
+  h.local = { garage: early, places: emptyPlaces() };
+  assert.equal(await h.engine.pushSection('garage', early), false);
+  assert.equal(h.dirty.garage, false);
+  assert.equal(h.pushCalls.length, 0);
+
+  await h.engine.syncNow();
+  assert.equal(h.engine.isLocked(), false);
+  assert.deepEqual(h.loaded, ['u1']);
+  assert.deepEqual(h.local.garage, remote);
+  assert.deepEqual(h.base, remote);
+
+  const next: Garage = { cars: [car('remote'), car('added')], activeId: 'added' };
+  h.local = { garage: next, places: emptyPlaces() };
+  assert.equal(await h.engine.pushSection('garage', next), true);
+  assert.equal(h.pushCalls.length, 1);
+  assert.equal(h.dirty.garage, false);
+  assert.deepEqual(h.base, next);
+
+  const signedOut = createHarness();
+  const localOnly: Garage = { cars: [car('local')], activeId: 'local' };
+  assert.equal(await signedOut.engine.pushSection('garage', localOnly), false);
+  assert.equal(signedOut.dirty.garage, true);
+  assert.equal(signedOut.pushCalls.length, 0);
+});
+
+test('a slow load or send from an older sign-in is ignored after an account switch', async () => {
+  const h = createHarness({ owner: 'uA' });
+  const oldPull = deferred<ApiResult<SyncData>>();
+  let fetchCount = 0;
+  h.setFetch(() => {
+    fetchCount += 1;
+    return fetchCount === 1
+      ? oldPull.promise
+      : Promise.resolve(h.okSync({ garage: { cars: [car('b')], activeId: 'b' }, places: null }));
+  });
+  h.engine.setAccount({ id: 'uA' });
+  const oldSync = h.engine.syncNow();
+  await tick();
+  assert.equal(h.fetchCalls.length, 1);
+  assert.equal(h.fetchCalls[0].signal?.aborted, false);
+
+  h.engine.setAccount({ id: 'uB' });
+  assert.equal(h.fetchCalls[0].signal?.aborted, true);
+  assert.equal(h.engine.isLocked(), true);
+  await h.engine.syncNow();
+  await tick();
+  // B waits for A's held load to finish, then loads its own copy.
+  assert.equal(h.fetchCalls.length, 1);
+  oldPull.resolve(h.okSync({ garage: { cars: [car('a')], activeId: 'a' }, places: null }));
+  await oldSync;
+  await tick(6);
+  assert.equal(h.fetchCalls.length, 2);
+  assert.deepEqual(h.applied.at(-1)?.garage, { cars: [car('b')], activeId: 'b' });
+  assert.equal(h.owner, 'uB');
+  assert.deepEqual(h.loaded, ['uB']);
+
+  const send = createHarness({
+    owner: 'uA',
+    base: { cars: [car('a')], activeId: 'a' },
+    local: { garage: { cars: [car('a')], activeId: 'a' }, places: emptyPlaces() },
+  });
+  let sendFetch = 0;
+  send.setFetch(async () => {
+    sendFetch += 1;
+    return send.okSync({
+      garage: sendFetch === 1 ? { cars: [car('a')], activeId: 'a' } : { cars: [car('b')], activeId: 'b' },
+      places: null,
+    });
+  });
+  send.engine.setAccount({ id: 'uA' });
+  await send.engine.syncNow();
+  const oldPush = deferred<ApiResult<SyncData>>();
+  send.setPush(() => oldPush.promise);
+  const edited: Garage = { cars: [car('a'), car('x')], activeId: 'x' };
+  send.local = { garage: edited, places: emptyPlaces() };
+  const stale = send.engine.pushSection('garage', edited);
+  await tick();
+  assert.equal(send.pushCalls.length, 1);
+
+  send.engine.setAccount({ id: 'uB' });
+  const bLoad = send.engine.syncNow();
+  await tick();
+  // B waits for A's held send; the stale reply is ignored, then B loads its copy.
+  assert.equal(send.fetchCalls.length, 1);
+  oldPush.resolve(send.okSync({ garage: edited, places: null }));
+  assert.equal(await stale, false);
+  await bLoad;
+  assert.equal(send.owner, 'uB');
+  assert.deepEqual(send.base, { cars: [car('b')], activeId: 'b' });
+  assert.deepEqual(send.local.garage, { cars: [car('b')], activeId: 'b' });
+  assert.equal(send.dirty.garage, false);
+});
+
+test('a pull waits for an earlier send, and an edit made during a pull waits and is kept', async () => {
+  const a: Garage = { cars: [car('a')], activeId: 'a' };
+  const h = createHarness({ owner: 'u1', base: a, local: { garage: a, places: emptyPlaces() } });
+  h.setFetch(async () => h.okSync({ garage: a, places: null }));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  assert.equal(h.fetchCalls.length, 1);
+
+  const pushGate = deferred<ApiResult<SyncData>>();
+  h.setPush(() => pushGate.promise);
+  const added: Garage = { cars: [car('a'), car('b')], activeId: 'a' };
+  h.local = { garage: added, places: emptyPlaces() };
+  const push = h.engine.pushSection('garage', added);
+  await tick();
+  assert.equal(h.pushCalls.length, 1);
+  const afterPush = h.engine.syncNow();
+  await tick();
+  assert.equal(h.fetchCalls.length, 1);
+  pushGate.resolve(h.okSync({ garage: added, places: null }));
+  assert.equal(await push, true);
+  await tick();
+  assert.equal(h.fetchCalls.length, 2);
+  await afterPush;
+
+  const pullGate = deferred<ApiResult<SyncData>>();
+  h.setFetch(() => pullGate.promise);
+  h.setPush(async (patch) => h.okSync({ garage: patch.garage ?? emptyGarage(), places: null }));
+  const refresh = h.engine.syncNow();
+  await tick();
+  assert.equal(h.fetchCalls.length, 3);
+  const during: Garage = { cars: [car('a'), car('b'), car('c')], activeId: 'c' };
+  h.local = { garage: during, places: emptyPlaces() };
+  const edit = h.engine.pushSection('garage', during);
+  await tick();
+  assert.equal(h.pushCalls.length, 1);
+  assert.equal(h.dirty.garage, true);
+  pullGate.resolve(h.okSync({ garage: added, places: null }));
+  await refresh;
+  await edit;
+  await tick();
+  assert.deepEqual(h.local.garage, during);
+  assert.deepEqual(h.pushCalls.at(-1)?.patch.garage, during);
+  assert.equal(h.dirty.garage, false);
+});
+
+test('a second pull requested during a pull runs once after the first', async () => {
+  const a: Garage = { cars: [car('a')], activeId: 'a' };
+  const h = createHarness({ owner: 'u1', base: a, local: { garage: a, places: emptyPlaces() } });
+  const first = deferred<ApiResult<SyncData>>();
+  let fetchCount = 0;
+  h.setFetch(() => {
+    fetchCount += 1;
+    if (fetchCount === 1) return Promise.resolve(h.okSync({ garage: a, places: null }));
+    if (fetchCount === 2) return first.promise;
+    return Promise.resolve(h.okSync({ garage: a, places: null }));
+  });
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  assert.equal(h.fetchCalls.length, 1);
+  const one = h.engine.syncNow();
+  await tick();
+  assert.equal(h.fetchCalls.length, 2);
+  await h.engine.syncNow();
+  await tick();
+  assert.equal(h.fetchCalls.length, 2);
+  first.resolve(h.okSync({ garage: a, places: null }));
+  await one;
+  await tick(6);
+  assert.equal(h.fetchCalls.length, 3);
+});
+
+test('sends run in order and clear dirty only when the latest local copy was sent', async () => {
+  const a: Garage = { cars: [car('a')], activeId: 'a' };
+  const h = createHarness({ owner: 'u1', base: a, local: { garage: a, places: emptyPlaces() } });
+  h.setFetch(async () => h.okSync({ garage: a, places: null }));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+
+  const first = deferred<ApiResult<SyncData>>();
+  const sent: string[][] = [];
+  h.setPush((patch) => {
+    sent.push((patch.garage?.cars ?? []).map((c) => c.id));
+    if (sent.length === 1) return first.promise;
+    return Promise.resolve(h.okSync({ garage: patch.garage ?? emptyGarage(), places: null }));
+  });
+  const v1: Garage = { cars: [car('a'), car('b')], activeId: 'a' };
+  h.local = { garage: v1, places: emptyPlaces() };
+  const p1 = h.engine.pushSection('garage', v1);
+  const v2: Garage = { cars: [car('a'), car('b'), car('c')], activeId: 'c' };
+  h.local = { garage: v2, places: emptyPlaces() };
+  const p2 = h.engine.pushSection('garage', v2);
+  await tick();
+  assert.deepEqual(sent, [['a', 'b']]);
+  first.resolve(h.okSync({ garage: v1, places: null }));
+  assert.equal(await p1, true);
+  assert.equal(await p2, true);
+  assert.deepEqual(sent, [['a', 'b'], ['a', 'b', 'c']]);
+  assert.equal(h.dirty.garage, false);
+  assert.deepEqual(h.base, v2);
+});
+
+test('temporary load and push failures retry on the 10 s timer and a later success clears it', async () => {
+  const a: Garage = { cars: [car('a')], activeId: 'a' };
+  const h = createHarness({ owner: 'u1', base: a, local: { garage: a, places: emptyPlaces() } });
+  let loads = 0;
+  h.setFetch(async () => {
+    loads += 1;
+    if (loads === 1) return h.fail(503, true);
+    return h.okSync({ garage: a, places: null });
+  });
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  assert.equal(h.fetchCalls.length, 1);
+  assert.deepEqual(h.timerDelays, [SYNC_RETRY_MS]);
+  assert.equal(h.timerCount(), 1);
+  assert.deepEqual(h.errors, []);
+  assert.equal(h.engine.isLocked(), true);
+
+  h.fireTimers();
+  await tick();
+  assert.equal(h.fetchCalls.length, 2);
+  assert.equal(h.engine.isLocked(), false);
+  assert.equal(h.timerCount(), 0);
+
+  h.setFetch(async () => h.okSync({ garage: a, places: null }));
+  let sends = 0;
+  h.setPush(async (patch) => {
+    sends += 1;
+    if (sends === 1) return h.fail(429, true);
+    return h.okSync({ garage: patch.garage ?? emptyGarage(), places: null });
+  });
+  const added: Garage = { cars: [car('a'), car('b')], activeId: 'b' };
+  h.local = { garage: added, places: emptyPlaces() };
+  assert.equal(await h.engine.pushSection('garage', added), false);
+  assert.equal(h.dirty.garage, true);
+  assert.equal(h.timerCount(), 1);
+  assert.equal(h.timerDelays.at(-1), SYNC_RETRY_MS);
+  const fetchesBefore = h.fetchCalls.length;
+  h.fireTimers();
+  await tick(6);
+  assert.equal(h.fetchCalls.length, fetchesBefore + 1);
+  assert.equal(h.pushCalls.length, 2);
+  assert.equal(h.dirty.garage, false);
+  assert.equal(h.timerCount(), 0);
+});
+
+test('rejected sessions and bad sync failures stop without retrying or a load spinner', async () => {
+  const bad = createHarness({ owner: 'u1' });
+  bad.setFetch(async () => bad.fail(400, false));
+  bad.engine.setAccount({ id: 'u1' });
+  await bad.engine.syncNow();
+  assert.equal(bad.errors.at(-1), SYNC_LOAD_ERROR);
+  assert.equal(bad.timerCount(), 0);
+  assert.equal(bad.expired, 0);
+  assert.equal(bad.engine.isLocked(), true);
+
+  const expired = createHarness({ owner: 'u1' });
+  expired.setFetch(async () => expired.fail(401, false));
+  expired.engine.setAccount({ id: 'u1' });
+  await expired.engine.syncNow();
+  assert.equal(expired.expired, 1);
+  assert.equal(expired.timerCount(), 0);
+  assert.deepEqual(expired.errors, []);
+
+  const a: Garage = { cars: [car('a')], activeId: 'a' };
+  const pushBad = createHarness({ owner: 'u1', base: a, local: { garage: a, places: emptyPlaces() } });
+  pushBad.setFetch(async () => pushBad.okSync({ garage: a, places: null }));
+  pushBad.engine.setAccount({ id: 'u1' });
+  await pushBad.engine.syncNow();
+  pushBad.setPush(async () => pushBad.fail(400, false));
+  const added: Garage = { cars: [car('a'), car('b')], activeId: 'b' };
+  pushBad.local = { garage: added, places: emptyPlaces() };
+  assert.equal(await pushBad.engine.pushSection('garage', added), false);
+  assert.equal(pushBad.dirty.garage, true);
+  assert.equal(pushBad.expired, 0);
+  assert.equal(pushBad.timerCount(), 0);
+  assert.deepEqual(pushBad.errors, []);
+
+  pushBad.setPush(async () => pushBad.fail(403, false));
+  const cleared: Garage = { cars: [car('a')], activeId: 'a' };
+  pushBad.local = { garage: cleared, places: emptyPlaces() };
+  assert.equal(await pushBad.engine.pushSection('garage', cleared), false);
+  assert.equal(pushBad.expired, 1);
+  assert.equal(pushBad.timerCount(), 0);
+  assert.equal(pushBad.dirty.garage, true);
+});
+
+test('an account change or going offline cancels a scheduled retry', async () => {
+  const h = createHarness({ owner: 'u1' });
+  h.setFetch(async () => h.fail(503, true));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  assert.equal(h.timerCount(), 1);
+  h.engine.setAccount({ id: 'u2' });
+  assert.equal(h.timerCount(), 0);
+  assert.equal(h.clearedTimers.length, 1);
+
+  const a: Garage = { cars: [car('a')], activeId: 'a' };
+  const other = createHarness({ owner: 'u1', base: a, local: { garage: a, places: emptyPlaces() } });
+  other.setFetch(async () => other.okSync({ garage: a, places: null }));
+  other.engine.setAccount({ id: 'u1' });
+  await other.engine.syncNow();
+  other.setPush(async () => other.fail(503, true));
+  const added: Garage = { cars: [car('a'), car('b')], activeId: 'b' };
+  other.local = { garage: added, places: emptyPlaces() };
+  assert.equal(await other.engine.pushSection('garage', added), false);
+  assert.equal(other.timerCount(), 1);
+  other.engine.setOnline(false);
+  assert.equal(other.timerCount(), 0);
+  assert.equal(other.clearedTimers.length, 1);
+  const newer: Garage = { cars: [car('a'), car('b'), car('c')], activeId: 'c' };
+  other.local = { garage: newer, places: emptyPlaces() };
+  assert.equal(await other.engine.pushSection('garage', newer), false);
+  assert.equal(other.pushCalls.length, 1);
+  assert.equal(other.timerCount(), 0);
+});
+
+test('an over-limit garage stays local and dirty without a send', async () => {
+  const h = createHarness({ owner: 'u1', base: emptyGarage(), local: { garage: emptyGarage(), places: emptyPlaces() } });
+  h.setFetch(async () => h.okSync({ garage: emptyGarage(), places: null }));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  const big: Garage = { cars: Array.from({ length: 51 }, (_, i) => car(`limit-${i}`)), activeId: 'limit-0' };
+  h.local = { garage: big, places: emptyPlaces() };
+  assert.equal(await h.engine.pushSection('garage', big), false);
+  assert.equal(h.dirty.garage, true);
+  assert.equal(h.pushCalls.length, 0);
+  assert.equal(h.timerCount(), 0);
+});

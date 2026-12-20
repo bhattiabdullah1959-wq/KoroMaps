@@ -18,6 +18,16 @@ export function garageOverLimit(garage: Garage): boolean {
   return garage.cars.length > MAX_GARAGE_CARS;
 }
 
+/** Reads a stored garage strictly; returns null when any part is malformed. */
+export function parseGarage(value: unknown): Garage | null {
+  if (!value || typeof value !== 'object') return null;
+  const parsed = value as { cars?: unknown; activeId?: unknown };
+  if (!Array.isArray(parsed.cars) || !parsed.cars.every(isCar)) return null;
+  const cars = parsed.cars as Car[];
+  const activeId = cars.some((c) => c.id === parsed.activeId) ? (parsed.activeId as string) : (cars[0]?.id ?? null);
+  return { cars, activeId };
+}
+
 function isCar(value: unknown): value is Car {
   if (!value || typeof value !== 'object') return false;
   const c = value as Record<string, unknown>;

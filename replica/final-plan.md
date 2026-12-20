@@ -660,8 +660,10 @@ range. Nothing is invented to fill that gap.
   the account's copy has loaded; a rejected or expired session stops retrying and signs the
   browser out with a notice. Sync runs on sign-in, on load and when the connection returns; an
   already-open device does not update live, and first sign-in merges cars by id while preferring
-  the account's Home/Work and active car. A dirty garage section replaces the account's garage
-  (last write wins), so a car added on another device can be lost. There is no email
+  the account's Home/Work and active car. A dirty garage merges with the account copy against
+  the last synced copy (`michi-sync-garage-base`): local removals apply, local additions and
+  edits stay, and cars added on another device stay; without a base both sides are kept. A
+  dirty Home or Work still replaces the account's saved place. There is no email
   verification, password reset or login rate limit yet, and
   sessions and OAuth states are held by the single relay process. Google/Facebook sign-in was
   tested with a stubbed provider (no real keys are set on this preview), so the live

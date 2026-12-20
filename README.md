@@ -102,9 +102,11 @@ full Waze or Google Maps replacement. Limits that matter:
 - Group drives need your own relay running, and live positions stop when the relay restarts.
 - Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another
   already-open device does not update live. Edits wait until the account copy loads. A rejected
-  session stops syncing and signs the browser out. A dirty garage replaces the account's garage
-  (last write wins), so a car added on another device can be lost. A merged garage over 50 cars
-  stays local until trimmed to 50. Two devices are not tested here.
+  session stops syncing and signs the browser out. A dirty garage merges with the account copy
+  against the last synced copy: local removals apply and cars added on another device stay.
+  Without that base (older data), every car from both sides is kept. A dirty Home or Work still
+  replaces the account's saved place. A merged garage over 50 cars stays local until trimmed to
+  50. Two devices are not tested here.
 - Drive invite notifications need HTTPS, a relay account for both people, the host signed in to
   enter the friend's account email, and the friend with "Drive notifications" turned on in
   Account. On iPhone and iPad, add Michi to the Home Screen first (iOS 16.4 or newer). Push

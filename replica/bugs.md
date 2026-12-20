@@ -927,15 +927,44 @@ reason.
   3 cars); GET and PUT 401 each sent one request over 11.5 s, signed out with local data kept,
   and showed the session notice; 30+30 merge made 60 cars, no PUT until trimmed to 50 (then
   server 50, dirty false); first-load 400 showed the error with one GET over 11 s.
-- **Limit:** When the same account's garage is dirty, the local garage still replaces the
-  account's garage (last write wins), so a car added on another device can be lost. Two physical
-  devices were not used.
+- **Limit (fixed in 42):** The same-account dirty garage replaced the account's garage (last
+  write wins), so a car added on another device could be lost. Two physical devices were not
+  used.
+
+## 42. A same-account dirty garage could delete cars added on another device
+
+- **Symptom (requested fix; the limit noted in bug 41):** A browser changed its garage offline,
+  another device added a car to the same account, then the offline browser synced. The dirty
+  local garage replaced the account garage, deleting the car added elsewhere.
+- **Fix:** `sync.ts` adds `SYNC_GARAGE_BASE_KEY` (`michi-sync-garage-base`) with
+  `loadSyncGarageBase`/`saveSyncGarageBase`, and `mergeGarageChanges` for same-account dirty
+  garages. The three-way merge against the last synced base keeps cars added on another device,
+  applies local removals, keeps local additions and edits, and follows a local active-car switch
+  when present. Without a base (older data), both garages merge by id so no car is deleted.
+  `planSync` uses this for dirty garages; dirty Home/Work still replaces the saved places.
+  `parseGarage` strictly validates the stored base. Sync coordination is extracted from
+  `MapScreen.tsx` to `client/src/data/syncEngine.ts` (`SyncEngine`) with injectable storage,
+  API, timers and callbacks; the screen keeps account and notice state plus wiring. New
+  `client/tests/syncEngine.test.ts` directly tests the pending copy gate, account-switch races,
+  pull/push ordering, queued pulls, send order and dirty clearing, 10 s retries, non-retryable
+  failures, session expiry, retry cancellation and the over-limit gate. `sync.test.ts` adds the
+  garage conflict test and base storage test.
+- **Checked:** 133 Node tests pass, 0 fail. Browser build `michi-shell-0077c65bbdaa`: Race A
+  had BaseA+RemoveA and the base was saved; offline RemoveA was removed locally (dirty true,
+  0 PUT); a direct relay PUT added RemoteAdd from a second device; reconnect sent one GET 200
+  and one PUT 200 with BaseA+RemoteAdd; Garage, base and server ended BaseA+RemoteAdd, dirty
+  false. Rechecked slow sign-in A over B local (loading only, 1 GET, no PUT, loaded
+  BaseA+RemoteAdd, B server LocalB), GET 401 (one request in 11 s, signed out, notice) and GET
+  400 (one request in 11 s, load error).
+- **Limit:** Two physical devices were not used; the second device was a direct relay PUT. A
+  dirty Home/Work still replaces the account places. An older dirty garage without a base keeps
+  cars from both sides once, so a local removal is not applied until a base exists.
 
 ## Verification summary
 
-- `cd client && npm test`: **123 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **133 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-bb0fa9fc3e67`.
+  `michi-shell-0077c65bbdaa`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`

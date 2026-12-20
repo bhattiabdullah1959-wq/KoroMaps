@@ -13,15 +13,16 @@ import {
 } from '../data/transit';
 import { planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
-import { GARAGE_KEY, garageOverLimit, loadGarage, saveGarage, type Garage } from '../data/garage';
+import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
 import { compassAngle, formatDistance, metresBetween, type LngLat } from '../data/geo';
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
-  garageEqual, loadLocalSync, loadSyncDirty, loadSyncOwner, placesEqual, planSync, saveSyncOwner, setSyncDirty,
+  loadLocalSync, loadSyncDirty, loadSyncGarageBase, loadSyncOwner, saveSyncGarageBase, saveSyncOwner, setSyncDirty,
   syncCopyPending, type SyncSection,
 } from '../data/sync';
+import { SyncEngine } from '../data/syncEngine';
 import {
   NAME_KEY, STOP_TYPES, alongRoute, avatarIndex, cleanName, getClientId, initials, isHostedRoom, loadName, makeRoomId,
   rememberedName, rememberHostedRoom, requesterName, requestRefusedText, saveName, stopLabel, takeNewResults, type Role, type StopRequest, type StopType,
@@ -54,8 +55,6 @@ export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne CBD
 /** How much the "Prefer back roads" switch multiplies motorway time in the router. */
 const FREEWAY_PENALTY = 4;
-/** Wait this long before trying a failed account sync again while online. */
-const SYNC_RETRY_MS = 10_000;
 type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account';
 
 export function MapScreen({ state }: { state: ScreenState }) {
@@ -175,77 +174,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   // ---- account data sync: garage, Home and Work --------------------------
 
-  const syncInFlightRef = useRef(false);
-  const syncQueuedRef = useRef(false);
-  /** True while the account copy is being read; local pushes wait for it. */
-  const syncPullingRef = useRef(false);
-  const syncWaitersRef = useRef<(() => void)[]>([]);
-  const syncRetryRef = useRef<number | null>(null);
-  const syncNowRef = useRef<() => void>(() => {});
-  const syncAbortRef = useRef<AbortController | null>(null);
+  const engineRef = useRef<SyncEngine | null>(null);
   /** Bumped on every sign-in, sign-out or account switch so old replies are ignored. */
   const accountEpochRef = useRef(0);
-  /** Account id whose garage/Home/Work copy has loaded in this browser. */
-  const syncLoadedRef = useRef<string | null>(null);
   const [syncLoadedId, setSyncLoadedId] = useState<string | null>(null);
   const [syncLoadError, setSyncLoadError] = useState<string | null>(null);
   const syncLoading = syncCopyPending(account?.id, syncLoadedId);
   // Checking for an existing session or loading its copy both lock local edits.
   const syncPending = syncLoading || (!account && !authChecked);
-  /** Sends to the account go one at a time in the order they were made. */
-  const pushChainRef = useRef<Promise<unknown>>(Promise.resolve());
-
-  const clearSyncRetry = useCallback(() => {
-    if (syncRetryRef.current !== null) {
-      window.clearTimeout(syncRetryRef.current);
-      syncRetryRef.current = null;
-    }
-  }, []);
-
-  const releaseSyncWaiters = useCallback(() => {
-    const waiters = syncWaitersRef.current;
-    syncWaitersRef.current = [];
-    for (const wake of waiters) wake();
-  }, []);
-
-  const applyAccount = useCallback((user: AccountUser | null) => {
-    const prevId = accountRef.current?.id ?? null;
-    const nextId = user?.id ?? null;
-    if (prevId !== nextId) {
-      // A new account (or signing out) invalidates every load and send still in flight.
-      accountEpochRef.current += 1;
-      syncAbortRef.current?.abort();
-      syncAbortRef.current = null;
-      syncLoadedRef.current = null;
-      setSyncLoadedId(null);
-      setSyncLoadError(null);
-      clearSyncRetry();
-      releaseSyncWaiters();
-    }
-    accountRef.current = user;
-    setAccount(user);
-    if (user) {
-      setSessionNotice(null);
-      // A signed-in account carries its name into every group drive on this browser.
-      setMyName(user.name);
-      saveName(user.name);
-    }
-  }, [clearSyncRetry, releaseSyncWaiters]);
-
-  /** A rejected or expired session stops syncing; the browser keeps its local copy. */
-  const handleSessionExpired = useCallback(() => {
-    clearSyncRetry();
-    applyAccount(null);
-    shareAccountChange(null);
-    setAccountNotice(null);
-    setSessionNotice('Your session ended. Sign in again to sync your garage and saved places.');
-  }, [clearSyncRetry, applyAccount]);
-
-  const syncLockedNow = useCallback(
-    () => syncCopyPending(accountRef.current?.id, syncLoadedRef.current)
-      || (!accountRef.current && !authCheckedRef.current),
-    [],
-  );
 
   const applyGarageData = useCallback((next: Garage) => {
     if (next.activeId !== garageActiveRef.current) {
@@ -262,143 +198,66 @@ export function MapScreen({ state }: { state: ScreenState }) {
     savePlaces(next);
   }, []);
 
-  const scheduleSyncRetry = useCallback(() => {
-    if (offline || syncRetryRef.current !== null) return;
-    const epoch = accountEpochRef.current;
-    syncRetryRef.current = window.setTimeout(() => {
-      syncRetryRef.current = null;
-      if (accountEpochRef.current !== epoch) return;
-      syncNowRef.current();
-    }, SYNC_RETRY_MS);
-  }, [offline]);
+  const applyAccount = useCallback((user: AccountUser | null) => {
+    const prevId = accountRef.current?.id ?? null;
+    const nextId = user?.id ?? null;
+    if (prevId !== nextId) accountEpochRef.current += 1;
+    engineRef.current?.setAccount(user);
+    accountRef.current = user;
+    setAccount(user);
+    if (user) {
+      setSessionNotice(null);
+      // A signed-in account carries its name into every group drive on this browser.
+      setMyName(user.name);
+      saveName(user.name);
+    }
+  }, []);
 
-  /**
-   * Marks a changed section dirty (so it survives a reload or an offline trip)
-   * and sends it to the signed-in account when possible. Calls are chained so
-   * two quick changes reach the relay in order and the last one wins.
-   */
+  /** A rejected or expired session stops syncing; the browser keeps its local copy. */
+  const handleSessionExpired = useCallback(() => {
+    applyAccount(null);
+    shareAccountChange(null);
+    setAccountNotice(null);
+    setSessionNotice('Your session ended. Sign in again to sync your garage and saved places.');
+  }, [applyAccount]);
+
+  const engine = useMemo(() => new SyncEngine({
+    fetchSync: fetchAccountSync,
+    pushSync: pushAccountSync,
+    storage: {
+      loadLocal: loadLocalSync,
+      loadOwner: loadSyncOwner,
+      saveOwner: saveSyncOwner,
+      loadDirty: loadSyncDirty,
+      setDirty: setSyncDirty,
+      loadGarageBase: loadSyncGarageBase,
+      saveGarageBase: saveSyncGarageBase,
+    },
+    applyLocal: ({ garage, places }) => {
+      applyGarageData(garage);
+      applyPlacesData(places);
+    },
+    onLoaded: setSyncLoadedId,
+    onLoadError: setSyncLoadError,
+    onSessionExpired: handleSessionExpired,
+  }), [applyGarageData, applyPlacesData, handleSessionExpired]);
+  engineRef.current = engine;
+
+  /** Marks a changed section dirty and sends it once the account copy is loaded. */
   const pushSyncSection = useCallback((section: SyncSection, value: Garage | SavedPlaces): Promise<boolean> => {
-    const user = accountRef.current;
-    // A slow sign-in must not send stale or another account's data, or mark a
-    // section dirty before the account's own copy is known.
-    if (!user && !authCheckedRef.current) return Promise.resolve(false);
-    if (user && syncCopyPending(user.id, syncLoadedRef.current)) return Promise.resolve(false);
-    setSyncDirty(section, true);
-    // A merged garage over the relay limit stays local (and dirty) until trimmed.
-    if (section === 'garage' && garageOverLimit(value as Garage)) return Promise.resolve(false);
-    if (!user || offline) return Promise.resolve(false);
-    const epoch = accountEpochRef.current;
-    const run = async (): Promise<boolean> => {
-      // Let a pull in progress finish: the plan then sees the dirty flag and
-      // keeps this change instead of replacing it with an older account copy.
-      if (syncPullingRef.current) {
-        await new Promise<void>((resolve) => syncWaitersRef.current.push(resolve));
-      }
-      if (accountEpochRef.current !== epoch || accountRef.current?.id !== user.id) return false;
-      const res = section === 'garage'
-        ? await pushAccountSync({ garage: value as Garage })
-        : await pushAccountSync({ places: value as SavedPlaces });
-      if (accountEpochRef.current !== epoch || accountRef.current?.id !== user.id) return false;
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          handleSessionExpired();
-        } else if (res.retryable) {
-          scheduleSyncRetry();
-        }
-        return false;
-      }
-      const stillMatches = section === 'garage'
-        ? garageEqual(loadLocalSync().garage, value as Garage)
-        : placesEqual(loadLocalSync().places, value as SavedPlaces);
-      if (stillMatches) setSyncDirty(section, false);
-      return true;
-    };
-    const next = pushChainRef.current.then(run, run);
-    pushChainRef.current = next.catch(() => undefined);
-    return next;
-  }, [offline, scheduleSyncRetry, handleSessionExpired]);
+    if (!accountRef.current && !authCheckedRef.current) return Promise.resolve(false);
+    return engine.pushSection(section, value);
+  }, [engine]);
 
-  /**
-   * Pulls the account's garage and saved places, merges anything this browser
-   * has that the account does not, and sends local changes made offline.
-   */
-  const syncNow = useCallback(async (): Promise<void> => {
-    const user = accountRef.current;
-    if (!user || offline) return;
-    if (syncInFlightRef.current) {
-      syncQueuedRef.current = true;
-      return;
-    }
-    const epoch = accountEpochRef.current;
-    syncInFlightRef.current = true;
-    try {
-      // Edits already on their way must reach the relay before the account copy is read.
-      await pushChainRef.current;
-      if (accountEpochRef.current !== epoch || accountRef.current?.id !== user.id) return;
-      const controller = new AbortController();
-      syncAbortRef.current = controller;
-      setSyncLoadError(null);
-      let res: Awaited<ReturnType<typeof fetchAccountSync>>;
-      syncPullingRef.current = true;
-      try {
-        res = await fetchAccountSync(controller.signal);
-      } finally {
-        syncPullingRef.current = false;
-        releaseSyncWaiters();
-        if (syncAbortRef.current === controller) syncAbortRef.current = null;
-      }
-      if (accountEpochRef.current !== epoch || accountRef.current?.id !== user.id) return;
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          handleSessionExpired();
-        } else if (res.retryable) {
-          scheduleSyncRetry();
-        } else {
-          setSyncLoadError('Could not load your garage and saved places from your account. Open Account to sign out, or reload to try again.');
-        }
-        return;
-      }
-      clearSyncRetry();
-      const plan = planSync({
-        remote: res.data,
-        local: loadLocalSync(),
-        owner: loadSyncOwner(),
-        userId: user.id,
-        dirty: loadSyncDirty(),
-      });
-      saveSyncOwner(user.id);
-      if (plan.resetDirty) {
-        setSyncDirty('garage', false);
-        setSyncDirty('places', false);
-      }
-      applyGarageData(plan.apply.garage);
-      applyPlacesData(plan.apply.places);
-      syncLoadedRef.current = user.id;
-      setSyncLoadedId(user.id);
-      // Queue both sections before yielding, so a quick edit cannot slip between
-      // them and get overwritten by the older plan for the other section.
-      const pushes: Promise<boolean>[] = [];
-      if (plan.push.garage) pushes.push(pushSyncSection('garage', plan.push.garage));
-      if (plan.push.places) pushes.push(pushSyncSection('places', plan.push.places));
-      if (pushes.length) await Promise.all(pushes);
-    } finally {
-      syncInFlightRef.current = false;
-      if (syncQueuedRef.current) {
-        syncQueuedRef.current = false;
-        void syncNow();
-      }
-    }
-  }, [offline, applyGarageData, applyPlacesData, pushSyncSection, scheduleSyncRetry, clearSyncRetry, handleSessionExpired, releaseSyncWaiters]);
-  syncNowRef.current = () => { void syncNow(); };
+  const syncLockedNow = useCallback(
+    () => engine.isLocked() || (!accountRef.current && !authCheckedRef.current),
+    [engine],
+  );
 
-  useEffect(() => {
-    if (offline) clearSyncRetry();
-  }, [offline, clearSyncRetry]);
+  const syncNow = useCallback(() => engine.syncNow(), [engine]);
 
-  useEffect(() => () => {
-    clearSyncRetry();
-    syncAbortRef.current?.abort();
-  }, [clearSyncRetry]);
+  useEffect(() => { engine.setOnline(!offline); }, [offline, engine]);
+  useEffect(() => () => engine.dispose(), [engine]);
 
   // Base data: the CBD road fixture and the Victorian town list.
   useEffect(() => {

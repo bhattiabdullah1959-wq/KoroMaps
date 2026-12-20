@@ -718,6 +718,30 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     Ballarat gave 113 km with the switch off. Observed, not changed: a new destination chosen
     from the search bar while a plan stays open keeps the travel mode and switch (both
     visible on the sheet).
+  - Extra test pass (20 Dec 2026, user command `d` again, address invite links): an address in
+    a long-named suburb lost the last digit of its postcode in an invite link. Reproduced on
+    build `michi-shell-a05cb279c97f`: searching "1337 Burwood Highway Upper Ferntree Gully"
+    showed "1337 Burwood Highway | Address · Upper Ferntree Gully 3156"; picking it gave
+    37.4 km / about 28 min and the caption "Address, Upper Ferntree Gully 3156 · 31.8 km from
+    you"; Invite made a link with klass "Upper Ferntree Gully 315", and opened cold the sheet
+    said "Address, Upper Ferntree Gully 315 · 31.8 km from you". A stop at "6 Main Street"
+    (Bridgewater on Loddon 3516) was encoded as "Bridgewater on Loddon 35". Cause:
+    `client/src/data/invite.ts` cut klass (the sheet's heading text) to 24 characters; the two
+    longest address locality + postcode strings in the fixture are "Upper Ferntree Gully
+    3156" (25) and "Bridgewater on Loddon 3516" (26). Fixed: `MAX_KLASS = 40` in `invite.ts`
+    (destination and stop encoding, decode checks) and `INVITE_KLASS_MAX = 40` in
+    `relay/server.mjs` invite link validation for notifications. New Node test: a long-locality
+    address round-trips as destination and as a stop; the reject test now uses a 41-character
+    klass; the relay push test sends a notification with the 26-character address link (143
+    tests pass, 0 fail). Browser after (build `michi-shell-49ecc4c574ce`): the link carried
+    "Upper Ferntree Gully 3156" and stop "Bridgewater on Loddon 3516"; cold open showed
+    "Address, Upper Ferntree Gully 3156 · 31.8 km from you", stop "6 Main Street", 397 km /
+    about 4 h 4 min; the old truncated v3 link still opened (37.4 km). The relay was restarted
+    with the new code. Also checked on build `michi-shell-a05cb279c97f`: address search, an
+    address as a stop, Add Home with an address (saved full klass "Upper Ferntree Gully
+    3156", chip "Home"), and a Public transport plan to the address (about 1 h 29 min, arrive
+    22:58). Observed, not changed: the stops list shows an address stop as "6 Main Street"
+    only, without the suburb and postcode.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

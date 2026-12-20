@@ -37,6 +37,8 @@ export type DriveInvite = {
 
 export const INVITE_HASH_KEY = 'drive';
 export const ROOM_RE = /^[a-z0-9]{6,24}$/;
+/** Longest heading text kept in a link. An address keeps its locality and postcode ("Bridgewater on Loddon 3516"). */
+const MAX_KLASS = 40;
 
 const KIND_CODE: Record<InviteKind, string> = { street: 's', town: 't', trail: 'r', address: 'a' };
 
@@ -65,7 +67,7 @@ function encodeStops(stops: InviteStop[]): (string | number)[][] {
     KIND_CODE[stop.kind],
     Number(stop.lng.toFixed(5)),
     Number(stop.lat.toFixed(5)),
-    (stop.klass ?? '').slice(0, 24),
+    (stop.klass ?? '').slice(0, MAX_KLASS),
   ]);
 }
 
@@ -94,10 +96,10 @@ export function encodeInvite(invite: DriveInvite): string {
   // for the newer shape by passing activity 'car' explicitly.
   const v3 = room !== '' || invite.activity !== undefined;
   const payload: (string | number | (string | number)[][])[] = v4
-    ? [4, ...base, (invite.klass ?? '').slice(0, 24), room, activity, encodeStops(stops)]
+    ? [4, ...base, (invite.klass ?? '').slice(0, MAX_KLASS), room, activity, encodeStops(stops)]
     : v3
-      ? [3, ...base, (invite.klass ?? '').slice(0, 24), room, activity]
-      : [1, ...base, ...(invite.klass ? [invite.klass.slice(0, 24)] : [])];
+      ? [3, ...base, (invite.klass ?? '').slice(0, MAX_KLASS), room, activity]
+      : [1, ...base, ...(invite.klass ? [invite.klass.slice(0, MAX_KLASS)] : [])];
   return toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
 }
 
@@ -125,7 +127,7 @@ export function decodeInvite(payload: string): DriveInvite | null {
   if (typeof lat !== 'number' || !Number.isFinite(lat) || Math.abs(lat) > 90) return null;
   let cleanKlass: string | undefined;
   if (klass !== undefined) {
-    if (typeof klass !== 'string' || klass.length > 24) return null;
+    if (typeof klass !== 'string' || klass.length > MAX_KLASS) return null;
     if (klass.length > 0) cleanKlass = klass;
   }
   let cleanRoom: string | undefined;
@@ -157,7 +159,7 @@ export function decodeInvite(payload: string): DriveInvite | null {
       if (stopKind !== 't' && stopKind !== 's' && stopKind !== 'r' && stopKind !== 'a') return null;
       if (typeof stopLng !== 'number' || !Number.isFinite(stopLng) || Math.abs(stopLng) > 180) return null;
       if (typeof stopLat !== 'number' || !Number.isFinite(stopLat) || Math.abs(stopLat) > 90) return null;
-      if (typeof stopKlass !== 'string' || stopKlass.length > 24) return null;
+      if (typeof stopKlass !== 'string' || stopKlass.length > MAX_KLASS) return null;
       cleanStops.push({
         name: stopName,
         kind: stopKind === 't' ? 'town' : stopKind === 'r' ? 'trail' : stopKind === 'a' ? 'address' : 'street',

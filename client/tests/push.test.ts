@@ -258,6 +258,17 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
     assert.equal(deliveries.length, 3);
     assert.equal(decryptPush(deliveries[2].body, receiver, authSecret).url, stopsLink);
 
+    const addressInvite = {
+      name: '1337 Burwood Highway', kind: 'address' as const, lng: 145.3176, lat: -37.8955, avoidFreeways: false,
+      klass: 'Upper Ferntree Gully 3156',
+      stops: [{ name: '6 Main Street', kind: 'address' as const, lng: 143.9411, lat: -36.6011, klass: 'Bridgewater on Loddon 3516' }],
+    };
+    const addressLink = buildInviteLink('https://michi.test/', addressInvite);
+    const withAddress = await notify('jo@example.com', hostCookie, addressLink, '1337 Burwood Highway');
+    assert.equal(withAddress.status, 200, 'an address invite keeps a locality and postcode over 24 characters');
+    assert.equal(deliveries.length, 4);
+    assert.equal(decryptPush(deliveries[3].body, receiver, authSecret).url, addressLink);
+
     // A dead subscription (410 Gone) is removed, and the next attempt says so plainly.
     pushStatus = 410;
     const gone = await notify('jo@example.com', hostCookie);
@@ -267,7 +278,7 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
     const noneLeft = await notify('jo@example.com', hostCookie);
     assert.equal(noneLeft.status, 409);
     assert.match(((await noneLeft.json()) as { error: string }).error, /no drive notifications/i);
-    assert.equal(deliveries.length, 4, 'a removed subscription is not called again');
+    assert.equal(deliveries.length, 5, 'a removed subscription is not called again');
   } finally {
     await new Promise<void>((resolve) => running.server.close(() => resolve()));
     rmSync(dir, { recursive: true, force: true });

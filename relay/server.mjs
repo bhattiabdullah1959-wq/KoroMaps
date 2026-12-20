@@ -61,6 +61,9 @@ const MIME = {
 const cleanText = (value, max) =>
   typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
+/** Heading text in an invite link: an address keeps its locality and postcode (up to "Bridgewater on Loddon 3516"). */
+const INVITE_KLASS_MAX = 40;
+
 /**
  * Accepts only an invite link for this site and returns its canonical form.
  * The link must carry a decodable v1/v2/v3/v4 invite payload on the app path.
@@ -92,7 +95,7 @@ function inviteLinkFor(rawUrl, origin) {
           : true) return null;
   if (version === 4) {
     const [, , , , , , klass, room, activity, stops] = invite;
-    if (typeof klass !== 'string' || klass.length > 24) return null;
+    if (typeof klass !== 'string' || klass.length > INVITE_KLASS_MAX) return null;
     if (typeof room !== 'string' || (room !== '' && !/^[a-z0-9]{6,24}$/.test(room))) return null;
     if (typeof activity !== 'string' || (activity !== '' && !['car', 'mtb', 'roadbike', 'walk', 'pt'].includes(activity))) return null;
     if (!Array.isArray(stops) || stops.length > 20) return null;
@@ -103,7 +106,7 @@ function inviteLinkFor(rawUrl, origin) {
       if (!['s', 't', 'r', 'a'].includes(stopKind)) return null;
       if (typeof stopLng !== 'number' || !Number.isFinite(stopLng) || Math.abs(stopLng) > 180) return null;
       if (typeof stopLat !== 'number' || !Number.isFinite(stopLat) || Math.abs(stopLat) > 90) return null;
-      if (typeof stopKlass !== 'string' || stopKlass.length > 24) return null;
+      if (typeof stopKlass !== 'string' || stopKlass.length > INVITE_KLASS_MAX) return null;
     }
   }
   return `${origin}/#drive=${match[1]}`;

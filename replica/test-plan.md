@@ -1227,6 +1227,50 @@ Observed, not changed: a new destination chosen from the search bar while a plan
 keeps the current travel mode and back-roads switch (both are visible on the sheet); closing
 the plan starts the next drive fresh.
 
+## Extra test pass (20 Dec 2026, user command `d` again, address invite links)
+
+An address in a long-named suburb in an invite link (390 x 844, built app, relay on port
+3000, viewport 390 x 844):
+
+1. Before the fix (build `michi-shell-a05cb279c97f`, storage and caches cleared): searched
+   "1337 Burwood Highway Upper Ferntree Gully"; the result read "1337 Burwood Highway |
+   Address · Upper Ferntree Gully 3156 | 31.8 km". Picking it opened the 37.4 km / about
+   28 min drive with the caption "Address, Upper Ferntree Gully 3156 · 31.8 km from you" and
+   the title "1337 Burwood Highway". Invite friends made a 170-character v3 link with payload
+   klass "Upper Ferntree Gully 315". Opened cold, the link showed "Address, Upper Ferntree
+   Gully 315 · 31.8 km from you". Add stop searched "6 Main Street Bridgewater on Loddon"
+   (result "Address · Bridgewater on Loddon 3516"); the plan became 397 km / about 4 h 4 min
+   with stop 1 "6 Main Street"; the v4 invite link carried stop klass "Bridgewater on
+   Loddon 35". Both postcodes were cut at 24 characters (the fixture's two longest address
+   locality + postcode strings are "Upper Ferntree Gully 3156" at 25 and "Bridgewater on
+   Loddon 3516" at 26).
+2. Other address checks on the same build: Add Home with "12 Mount View Road Upper Ferntree
+   Gully 3156" saved the full klass "Upper Ferntree Gully 3156" in `michi.places.v1` and
+   changed the chip to "Home"; Public transport for 1337 Burwood Highway planned about 1 h
+   29 min, arrive 22:58; search, pick and an address stop all worked.
+3. After the fix (build `michi-shell-49ecc4c574ce`, storage and caches cleared): the same
+   search and pick gave "Address, Upper Ferntree Gully 3156 · 31.8 km from you" and 37.4 km /
+   about 28 min. The v3 invite link carried klass "Upper Ferntree Gully 3156" (171
+   characters). Adding the stop gave stop 1 "6 Main Street" and 397 km / about 4 h 4 min; the
+   v4 link carried destination klass "Upper Ferntree Gully 3156" and stop klass "Bridgewater
+   on Loddon 3516" (266 characters).
+4. Cold open of the new v4 link: title "1337 Burwood Highway", caption "Address, Upper
+   Ferntree Gully 3156 · 31.8 km from you", stop 1 "6 Main Street", 397 km / about 4 h 4 min,
+   the invited note, and no offline note. The old truncated v3 link still opened and showed
+   its 37.4 km drive.
+5. Cleanup: storage cleared, home screen with 0 sheets, placeholder "Where to?", chips
+   "Add Home" / "Add Work", cache `michi-shell-49ecc4c574ce`; relay restarted with the new
+   `relay/server.mjs` (health ok).
+
+Observed, not changed: the stops list shows an address stop as "6 Main Street" only; the
+suburb and postcode appear in the search result and on the destination heading, not on the
+stop row.
+
+Checks: 143 Node tests pass, 0 fail (new: long-locality address destination and stop round
+trip in `invite.test.ts`; the reject test now uses a 41-character klass; `push.test.ts` sends
+an invite notification with the 26-character address link); `npm run build` passes with
+service worker cache `michi-shell-49ecc4c574ce`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

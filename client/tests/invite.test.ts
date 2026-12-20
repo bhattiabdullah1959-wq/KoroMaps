@@ -51,7 +51,7 @@ test('a broken or foreign link is ignored, not half-applied', () => {
   // Version 2 needs a well-formed room code, and klass is still length-checked.
   assert.equal(decodeInvite(bad([2, 'X', 't', 144, -37, 0, '', 'short'])), null);
   assert.equal(decodeInvite(bad([2, 'X', 't', 144, -37, 0, '', 'HAS-CAPS'])), null);
-  assert.equal(decodeInvite(bad([2, 'X', 't', 144, -37, 0, 'x'.repeat(25), 'room12345'])), null);
+  assert.equal(decodeInvite(bad([2, 'X', 't', 144, -37, 0, 'x'.repeat(41), 'room12345'])), null);
   assert.equal(decodeInvite(bad([2, 'X', 't', 144, -37, 0, '', 'room12345', 'extra'])), null);
   assert.deepEqual(decodeInvite(bad([2, 'X', 's', 144, -37, 0, '', 'room12345'])), {
     name: 'X', kind: 'street', lng: 144, lat: -37, avoidFreeways: false, room: 'room12345',
@@ -97,6 +97,22 @@ test('an address destination survives the round trip and keeps its locality', ()
   const back = decodeInvite(encodeInvite(address));
   assert.deepEqual(back, address);
   assert.equal(back?.kind, 'address');
+});
+
+test('an address in a long-named locality keeps its full postcode in the link', () => {
+  const address: DriveInvite = {
+    name: '1337 Burwood Highway', kind: 'address', lng: 145.3176, lat: -37.8955, avoidFreeways: false,
+    klass: 'Upper Ferntree Gully 3156',
+  };
+  assert.deepEqual(decodeInvite(encodeInvite(address)), address);
+  const withStop: DriveInvite = {
+    ...address,
+    stops: [{ name: '6 Main Street', kind: 'address', lng: 143.9411, lat: -36.6011, klass: 'Bridgewater on Loddon 3516' }],
+  };
+  const back = decodeInvite(encodeInvite(withStop));
+  assert.deepEqual(back, withStop);
+  assert.equal(back?.klass, 'Upper Ferntree Gully 3156');
+  assert.equal(back?.stops?.[0].klass, 'Bridgewater on Loddon 3516');
 });
 
 test('a trail destination and public transport survive the round trip', () => {

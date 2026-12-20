@@ -1070,18 +1070,48 @@ reason.
   it (0 sheets, empty hash, "Where to?") and planning Ballarat gave 113 km with the switch
   off.
 
+## 47. An address invite link cut the last digit of the postcode
+
+- **Symptom (found in the `d` pass, 20 Dec 2026):** Searching "1337 Burwood Highway Upper
+  Ferntree Gully" showed "Address · Upper Ferntree Gully 3156" and the plan caption showed
+  the same. The Invite friends link carried klass "Upper Ferntree Gully 315", and opened
+  cold the sheet said "Address, Upper Ferntree Gully 315 · 31.8 km from you". A stop at
+  "6 Main Street" (Bridgewater on Loddon 3516) was carried as "Bridgewater on Loddon 35".
+  The two longest address locality + postcode strings in the saved address list are
+  "Upper Ferntree Gully 3156" (25) and "Bridgewater on Loddon 3516" (26).
+- **Cause:** `client/src/data/invite.ts` cut the heading text (`klass`) to 24 characters for
+  the destination and for each stop, and refused links with a longer klass. The 24-character
+  cap fits street, town and trail labels but not an address locality with a postcode.
+- **Fix:** `MAX_KLASS = 40` in `client/src/data/invite.ts` is used for the destination and
+  stop encoding and both decode checks. `INVITE_KLASS_MAX = 40` in `relay/server.mjs` is used
+  by the invite-link check for notification links. Existing links (klass 24 or less) still
+  decode.
+- **Checked:** 143 Node tests pass, 0 fail (new: an address in a long-named locality keeps
+  its full postcode as destination and as stop; the reject test now uses a 41-character
+  klass; the relay push test sends a notification with the 26-character address link).
+  Browser build `michi-shell-49ecc4c574ce`: the v3 link carried "Upper Ferntree Gully 3156",
+  the v4 link with the stop carried "Bridgewater on Loddon 3516"; the v4 link opened cold
+  showed "Address, Upper Ferntree Gully 3156 · 31.8 km from you", stop 1 "6 Main Street" and
+  397 km / about 4 h 4 min; the old truncated v3 link still opened its 37.4 km drive.
+- **Limit:** links made with the new build (only for these two localities) need a relay with
+  the new check for notifications; the relay here was restarted. A browser still running an
+  older cached build would refuse a link with a klass longer than 24 characters.
+- **Observed, not changed:** the stops list shows an address stop as "6 Main Street" only,
+  without the suburb and postcode.
+
 ## Verification summary
 
 No app bug was found in the `s` pass (20 Dec 2026): an offline reload while signed in with
 offline garage edits merged correctly on reconnect, and a signed-out edit merged when the
 same account signed back in. Two direct tests were added for those paths. The `z` pass (20
 Dec 2026) found and fixed bug 45 (a past public transport departure). The `a` pass (20 Dec
-2026) found and fixed bug 46 ("Prefer back roads" stayed on for the next drive); see
-`replica/test-plan.md`.
+2026) found and fixed bug 46 ("Prefer back roads" stayed on for the next drive). The `d` pass
+(20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of the
+postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **142 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **143 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-a05cb279c97f`.
+  `michi-shell-49ecc4c574ce`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://a93lgdqlbh-3000.agent37.app node relay/server.mjs`

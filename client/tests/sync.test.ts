@@ -6,9 +6,10 @@ import { MAX_GARAGE_CARS, garageIsFull, garageOverLimit, type Garage } from '../
 import { MAX_SYNC_CARS } from '../../relay/sync.mjs';
 import type { SavedPlaces } from '../src/data/savedPlaces.ts';
 import {
-  SYNC_DIRTY_KEY, SYNC_GARAGE_BASE_KEY, SYNC_OWNER_KEY, emptyGarage, emptyPlaces, garageEqual, loadLocalSync,
-  loadSyncDirty, loadSyncGarageBase, loadSyncOwner, mergeGarage, mergeGarageChanges, mergePlaces, placesEqual,
-  planSync, saveSyncGarageBase, saveSyncOwner, setSyncDirty, syncCopyPending,
+  SYNC_DIRTY_KEY, SYNC_GARAGE_BASE_KEY, SYNC_OWNER_KEY, SYNC_PLACES_BASE_KEY, emptyGarage, emptyPlaces,
+  garageEqual, loadLocalSync, loadSyncDirty, loadSyncGarageBase, loadSyncOwner, loadSyncPlacesBase,
+  mergeGarage, mergeGarageChanges, mergePlaces, mergePlacesChanges, placesEqual, planSync,
+  saveSyncGarageBase, saveSyncOwner, saveSyncPlacesBase, setSyncDirty, syncCopyPending,
 } from '../src/data/sync.ts';
 
 const car = (id: string, over: Partial<Car> = {}): Car => ({
@@ -147,6 +148,7 @@ test('the same account pulls remote changes and pushes only its dirty sections',
     userId: 'u1',
     dirty: { garage: true, places: true },
     garageBase: { cars: [a], activeId: 'a' },
+    placesBase: { home, work },
   });
   assert.deepEqual(cleared.apply, { garage: emptyGarage(), places: emptyPlaces() });
   assert.deepEqual(cleared.push, { garage: emptyGarage(), places: emptyPlaces() });
@@ -227,6 +229,68 @@ test('a dirty garage keeps cars added on another device while applying local cha
   );
 });
 
+test('a dirty Home or Work change keeps a change made on another device', () => {
+  const home = place('h1', 'Ballarat');
+  const work = place('w1', 'Geelong');
+  const remoteHome = place('h2', 'Bendigo');
+  const localHome = place('h3', 'Ballarat North');
+  const remoteWork = place('w2', 'Werribee');
+  // Offline here added Work; another device changed Home meanwhile.
+  const plan = planSync({
+    remote: { garage: null, places: { home: remoteHome, work: null } },
+    local: { garage: emptyGarage(), places: { home, work } },
+    owner: 'u1',
+    userId: 'u1',
+    dirty: { garage: false, places: true },
+    placesBase: { home, work: null },
+  });
+  assert.deepEqual(plan.apply.places, { home: remoteHome, work });
+  assert.deepEqual(plan.push.places, { home: remoteHome, work });
+  assert.equal(plan.resetDirty, false);
+
+  // A remote Work addition and removal of Home are kept when not changed here.
+  assert.deepEqual(
+    mergePlacesChanges(
+      { home: null, work: remoteWork },
+      { home, work: null },
+      { home, work: null },
+    ),
+    { home: null, work: remoteWork },
+  );
+
+  // A local removal still applies when the account slot did not change.
+  assert.deepEqual(
+    mergePlacesChanges(
+      { home, work: null },
+      { home: null, work: null },
+      { home, work: null },
+    ),
+    { home: null, work: null },
+  );
+
+  // Both changed the same slot: the local change wins.
+  assert.deepEqual(
+    mergePlacesChanges(
+      { home: remoteHome, work: null },
+      { home: localHome, work },
+      { home, work: null },
+    ),
+    { home: localHome, work },
+  );
+
+  // Older dirty data without a base keeps the account's Home and local Work.
+  assert.deepEqual(
+    planSync({
+      remote: { garage: null, places: { home: remoteHome, work: null } },
+      local: { garage: emptyGarage(), places: { home, work } },
+      owner: 'u1',
+      userId: 'u1',
+      dirty: { garage: false, places: true },
+    }).apply.places,
+    { home: remoteHome, work },
+  );
+});
+
 test('garages and saved places compare by value, not by key order or blank nicknames', () => {
   const a = car('a');
   assert.ok(garageEqual({ cars: [a], activeId: 'a' }, { activeId: 'a', cars: [{ ...a }] }));
@@ -273,7 +337,7 @@ test('a first sign-in merge keeps every car and flags a merged garage over the s
   assert.equal(garageOverLimit(merged), true);
 });
 
-test('the sync owner, dirty flags and garage merge base are kept safely in localStorage', () => {
+test('the sync owner, dirty flags and merge bases are kept safely in localStorage', () => {
   const store = new Map<string, string>();
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
@@ -306,6 +370,15 @@ test('the sync owner, dirty flags and garage merge base are kept safely in local
     assert.equal(loadSyncGarageBase(), null);
     store.set(SYNC_GARAGE_BASE_KEY, JSON.stringify({ cars: [{ id: 'bad' }], activeId: 'bad' }));
     assert.equal(loadSyncGarageBase(), null);
+    assert.equal(loadSyncPlacesBase(), null);
+    const placesBase = { home: place('h1', 'Home'), work: null };
+    saveSyncPlacesBase(placesBase);
+    assert.equal(store.get(SYNC_PLACES_BASE_KEY), JSON.stringify(placesBase));
+    assert.deepEqual(loadSyncPlacesBase(), placesBase);
+    store.set(SYNC_PLACES_BASE_KEY, '{not json');
+    assert.equal(loadSyncPlacesBase(), null);
+    store.set(SYNC_PLACES_BASE_KEY, JSON.stringify({ home: { id: 'bad' }, work: null }));
+    assert.equal(loadSyncPlacesBase(), null);
   } finally {
     delete (globalThis as { localStorage?: unknown }).localStorage;
   }

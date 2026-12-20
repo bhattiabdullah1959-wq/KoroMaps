@@ -663,8 +663,10 @@ range. Nothing is invented to fill that gap.
   the account's Home/Work and active car. A dirty garage merges with the account copy against
   the last synced copy (`michi-sync-garage-base`): local removals apply, local additions and
   edits stay, and cars added on another device stay; without a base both sides are kept. A
-  dirty Home or Work still replaces the account's saved place. There is no email
-  verification, password reset or login rate limit yet, and
+  dirty Home or Work merges slot by slot against `michi-sync-places-base`: local changes stay,
+  and an unchanged slot takes the account's saved place; without a base the account's place
+  wins when both have one. There is no email verification, password reset or login rate limit
+  yet, and
   sessions and OAuth states are held by the single relay process. Google/Facebook sign-in was
   tested with a stubbed provider (no real keys are set on this preview), so the live
   Google/Facebook consent screens were not exercised here. The Account sheet needs the internet;

@@ -602,6 +602,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     GET 401 sent one request over 11 s, signed out and showed the session notice; GET 400 sent
     one request over 11 s and showed the load error. Two physical devices were not used; the
     second device was a direct relay PUT. A dirty Home/Work still replaces the account places.
+  - Extra test pass (20 Dec 2026, user command `i`): dirty Home/Work conflict. Repro on build
+    `michi-shell-0077c65bbdaa`: Race A loaded Home Ballarat; offline Add Work picked Geelong
+    (`michi-sync-dirty` places true, 0 PUT); a direct relay PUT set Home Bendigo from a second
+    device; reconnect sent GET 200 then PUT 200 with Ballarat/Geelong, deleting Bendigo on the
+    server. `sync.ts` now stores the last synced places in `michi-sync-places-base` and merges a
+    dirty places section per slot (`mergePlacesChanges`): local changes stay, an unchanged slot
+    takes the account's place, both changing one slot keeps the local value, and a local
+    removal applies when the account slot did not change. Without a base, the account's place
+    wins when both have one. `parsePlacesValue` validates the stored base. `SyncEngine` saves
+    the places base after each pull and successful places push, and clears dirty places when
+    the merged copy equals the account copy. New test in `sync.test.ts` (134 Node tests pass,
+    0 fail): dirty Work keeps remote Home, remote slot additions/removals, local removal,
+    same-slot local win, no-base fallback and places base storage. Browser after (build
+    `michi-shell-849b6aefd3c4`): same steps ended with local, base and server Home Bendigo and
+    Work Geelong, one GET 200 and one PUT 200, dirty places false, chips Home and Work.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

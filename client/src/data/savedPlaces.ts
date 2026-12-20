@@ -33,6 +33,19 @@ function emptyPlaces(): SavedPlaces {
   return { home: null, work: null };
 }
 
+/** Reads a stored saved-places object strictly; returns null when any part is malformed. */
+export function parsePlacesValue(value: unknown): SavedPlaces | null {
+  if (!value || typeof value !== 'object') return null;
+  const parsed = value as { home?: unknown; work?: unknown };
+  if (!('home' in parsed) || !('work' in parsed)) return null;
+  if (parsed.home !== null && !isDestination(parsed.home)) return null;
+  if (parsed.work !== null && !isDestination(parsed.work)) return null;
+  return {
+    home: parsed.home === null ? null : (parsed.home as SavedPlaces['home']),
+    work: parsed.work === null ? null : (parsed.work as SavedPlaces['work']),
+  };
+}
+
 /** Reads saved Home and Work from stored JSON; anything malformed is dropped. */
 export function parsePlaces(json: string | null): SavedPlaces {
   if (!json) return emptyPlaces();

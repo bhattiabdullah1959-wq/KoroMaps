@@ -1070,6 +1070,28 @@ switch races, pull/push order, retries, session expiry, retry cancellation and t
 limit; same-account garage conflict and base storage tests); `npm run build` passes with
 service worker cache `michi-shell-0077c65bbdaa`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (20 Dec 2026, user command `i` again)
+
+Dirty Home/Work conflict with a change from another device (390 x 844, built app, relay on
+port 3000, requests routed to the local relay):
+
+1. Before the fix (build `michi-shell-0077c65bbdaa`): Race A had Home Ballarat and Work
+   null, garage RemoteA. Signed in and base places held Home Ballarat. Went offline and used
+   Add Work to pick Geelong: local places were Ballarat/Geelong, dirty places true, 0 PUT.
+   A direct relay PUT from a second session set Home Bendigo (work null). Back online: one
+   GET 200 and one PUT 200 carried Ballarat/Geelong; local and server ended Home Ballarat,
+   Work Geelong, so Bendigo was deleted.
+2. After the fix (build `michi-shell-849b6aefd3c4`): fresh storage and cache; baseline Home
+   Ballarat, work null, places base Home Ballarat. Same offline Add Work Geelong (dirty
+   places true, 0 PUT), same direct relay PUT Home Bendigo. Back online: one GET 200 and one
+   PUT 200 with Home Bendigo and Work Geelong; local places, places base and server ended
+   Home Bendigo, Work Geelong, dirty places false, chips "Home" and "Work".
+
+Checks: 134 Node tests pass, 0 fail (new test: dirty Home/Work merge, remote slot changes,
+local removal, same-slot local win, no-base fallback and places base storage); `npm run build`
+passes with service worker cache `michi-shell-849b6aefd3c4`; contrast gate 46 pairs, 0 failing
+AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

@@ -8,7 +8,7 @@ import type { ApiResult } from './account.ts';
 import { garageOverLimit, type Garage } from './garage.ts';
 import type { SavedPlaces } from './savedPlaces.ts';
 import {
-  emptyGarage, garageEqual, planSync, placesEqual, syncCopyPending,
+  emptyGarage, emptyPlaces, garageEqual, planSync, placesEqual, syncCopyPending,
   type LocalSync, type SyncData, type SyncDirty, type SyncSection,
 } from './sync.ts';
 
@@ -23,6 +23,8 @@ export type SyncStorage = {
   setDirty(section: SyncSection, dirty: boolean): void;
   loadGarageBase(): Garage | null;
   saveGarageBase(garage: Garage): void;
+  loadPlacesBase(): SavedPlaces | null;
+  savePlacesBase(places: SavedPlaces): void;
 };
 
 export type SyncDeps = {
@@ -121,6 +123,7 @@ export class SyncEngine {
         return false;
       }
       if (section === 'garage') this.deps.storage.saveGarageBase(res.data.garage ?? emptyGarage());
+      else this.deps.storage.savePlacesBase(res.data.places ?? emptyPlaces());
       const local = this.deps.storage.loadLocal();
       const stillMatches = section === 'garage'
         ? garageEqual(local.garage, value as Garage)
@@ -173,9 +176,11 @@ export class SyncEngine {
         userId: user.id,
         dirty,
         garageBase: this.deps.storage.loadGarageBase(),
+        placesBase: this.deps.storage.loadPlacesBase(),
       });
       this.deps.storage.saveOwner(user.id);
       this.deps.storage.saveGarageBase(res.data.garage ?? emptyGarage());
+      this.deps.storage.savePlacesBase(res.data.places ?? emptyPlaces());
       if (plan.resetDirty) {
         this.deps.storage.setDirty('garage', false);
         this.deps.storage.setDirty('places', false);

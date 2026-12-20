@@ -19,8 +19,8 @@ import { compassAngle, formatDistance, metresBetween, type LngLat } from '../dat
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
-  loadLocalSync, loadSyncDirty, loadSyncGarageBase, loadSyncOwner, saveSyncGarageBase, saveSyncOwner, setSyncDirty,
-  syncCopyPending, type SyncSection,
+  loadLocalSync, loadSyncDirty, loadSyncGarageBase, loadSyncOwner, loadSyncPlacesBase, saveSyncGarageBase,
+  saveSyncOwner, saveSyncPlacesBase, setSyncDirty, syncCopyPending, type SyncSection,
 } from '../data/sync';
 import { SyncEngine } from '../data/syncEngine';
 import {
@@ -232,6 +232,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
       setDirty: setSyncDirty,
       loadGarageBase: loadSyncGarageBase,
       saveGarageBase: saveSyncGarageBase,
+      loadPlacesBase: loadSyncPlacesBase,
+      savePlacesBase: saveSyncPlacesBase,
     },
     applyLocal: ({ garage, places }) => {
       applyGarageData(garage);

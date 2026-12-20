@@ -956,15 +956,41 @@ reason.
   false. Rechecked slow sign-in A over B local (loading only, 1 GET, no PUT, loaded
   BaseA+RemoteAdd, B server LocalB), GET 401 (one request in 11 s, signed out, notice) and GET
   400 (one request in 11 s, load error).
-- **Limit:** Two physical devices were not used; the second device was a direct relay PUT. A
-  dirty Home/Work still replaces the account places. An older dirty garage without a base keeps
-  cars from both sides once, so a local removal is not applied until a base exists.
+- **Limit:** Two physical devices were not used; the second device was a direct relay PUT. The
+  dirty Home/Work limit at this point is fixed in bug 43. An older dirty garage without a base
+  keeps cars from both sides once, so a local removal is not applied until a base exists.
+
+## 43. A dirty Home or Work change could delete a change made on another device
+
+- **Symptom (found in the `i` pass):** Browser A loaded Race A's Home Ballarat. Offline, it
+  added Work Geelong (`michi-sync-dirty` places true, 0 PUT). A second device changed Home to
+  Bendigo. On reconnect A received the account copy with Home Bendigo, applied Ballarat/Geelong
+  and pushed that, so the server lost Bendigo.
+- **Cause:** `planSync` treated same-account dirty places as one whole object and pushed the
+  local places unchanged, replacing remote Home and Work.
+- **Fix:** `sync.ts` adds `SYNC_PLACES_BASE_KEY` (`michi-sync-places-base`) with
+  `loadSyncPlacesBase`/`saveSyncPlacesBase` and `mergePlacesChanges`, a three-way merge per
+  slot. A local change stays; an unchanged slot takes the account's saved place; both changing
+  the same slot keeps the local value; a local removal applies when the account slot did not
+  change. Without a base, `mergePlaces` keeps the account place when both have one.
+  `parsePlacesValue` strictly validates the stored base. `SyncEngine` saves the places base
+  after each pull and successful places push, and clears dirty places when the merged copy
+  equals the account copy.
+- **Checked:** 134 Node tests pass, 0 fail (new test: dirty Work keeps remote Home, remote
+  additions/removals, local removal, same-slot local win, no-base fallback and places base
+  storage). Browser build `michi-shell-849b6aefd3c4`: baseline Home Ballarat and base Ballarat;
+  offline Add Work Geelong (dirty places true, 0 PUT); direct relay PUT set Home Bendigo;
+  reconnect sent one GET 200 and one PUT 200 with Bendigo+Geelong; local, base and server ended
+  Bendigo+Geelong, dirty false, chips Home and Work.
+- **Limit:** Two physical devices were not used; the second device was a direct relay PUT. An
+  older dirty places copy without a base keeps the account's place where both have one and
+  fills missing slots from local.
 
 ## Verification summary
 
-- `cd client && npm test`: **133 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **134 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-0077c65bbdaa`.
+  `michi-shell-849b6aefd3c4`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`

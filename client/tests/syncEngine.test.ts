@@ -24,11 +24,12 @@ const tick = async (rounds = 4) => {
   for (let i = 0; i < rounds; i++) await new Promise<void>((resolve) => setImmediate(resolve));
 };
 
-function createHarness(options: { local?: LocalSync; owner?: string | null; dirty?: SyncDirty; base?: Garage | null } = {}) {
+function createHarness(options: { local?: LocalSync; owner?: string | null; dirty?: SyncDirty; base?: Garage | null; placesBase?: SavedPlaces | null } = {}) {
   const cloneGarage = (garage: Garage): Garage => JSON.parse(JSON.stringify(garage)) as Garage;
+  const clonePlaces = (places: SavedPlaces): SavedPlaces => JSON.parse(JSON.stringify(places)) as SavedPlaces;
   const cloneLocal = (local: LocalSync): LocalSync => ({
     garage: cloneGarage(local.garage),
-    places: JSON.parse(JSON.stringify(local.places)) as SavedPlaces,
+    places: clonePlaces(local.places),
   });
   const okSync = (data: SyncData = { garage: null, places: null }): ApiResult<SyncData> => ({ ok: true, data });
   const fail = (status: number, retryable: boolean): ApiResult<SyncData> => ({ ok: false, error: `HTTP ${status}`, status, retryable });
@@ -37,6 +38,7 @@ function createHarness(options: { local?: LocalSync; owner?: string | null; dirt
   let owner = options.owner ?? null;
   let dirty: SyncDirty = { ...(options.dirty ?? { garage: false, places: false }) };
   let base: Garage | null = options.base ? cloneGarage(options.base) : null;
+  let placesBase: SavedPlaces | null = options.placesBase ? clonePlaces(options.placesBase) : null;
   const timers = new Map<number, { fn: () => void; ms: number }>();
   let nextTimer = 1;
   const timerDelays: number[] = [];
@@ -51,7 +53,7 @@ function createHarness(options: { local?: LocalSync; owner?: string | null; dirt
   let fetchImpl: SyncDeps['fetchSync'] = async () => okSync();
   let pushImpl: SyncDeps['pushSync'] = async (patch) => okSync({
     garage: patch.garage ?? base ?? emptyGarage(),
-    places: patch.places ?? null,
+    places: patch.places ?? placesBase ?? null,
   });
   const storage: SyncStorage = {
     loadLocal: () => cloneLocal(local),
@@ -61,6 +63,8 @@ function createHarness(options: { local?: LocalSync; owner?: string | null; dirt
     setDirty: (section, value) => { dirty = { ...dirty, [section]: value }; },
     loadGarageBase: () => (base ? cloneGarage(base) : null),
     saveGarageBase: (garage) => { base = cloneGarage(garage); },
+    loadPlacesBase: () => (placesBase ? clonePlaces(placesBase) : null),
+    savePlacesBase: (places) => { placesBase = clonePlaces(places); },
   };
   const engine = new SyncEngine({
     fetchSync: (signal) => { fetchCalls.push({ signal }); return fetchImpl(signal); },

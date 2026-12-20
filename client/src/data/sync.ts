@@ -11,11 +11,12 @@
  */
 import type { Garage } from './garage.ts';
 import { loadGarage, parseGarage } from './garage.ts';
-import { loadPlaces, type SavedPlaces } from './savedPlaces.ts';
+import { loadPlaces, parsePlacesValue, type SavedPlaces } from './savedPlaces.ts';
 
 export const SYNC_OWNER_KEY = 'michi-sync-owner';
 export const SYNC_DIRTY_KEY = 'michi-sync-dirty';
 export const SYNC_GARAGE_BASE_KEY = 'michi-sync-garage-base';
+export const SYNC_PLACES_BASE_KEY = 'michi-sync-places-base';
 
 export type SyncSection = 'garage' | 'places';
 export type SyncData = { garage: Garage | null; places: SavedPlaces | null };
@@ -92,10 +93,13 @@ export function garageEqual(a: Garage | null | undefined, b: Garage | null | und
   return JSON.stringify(canonGarage(a)) === JSON.stringify(canonGarage(b));
 }
 
+function placeEqual(a: SavedPlaces['home'], b: SavedPlaces['home']): boolean {
+  return JSON.stringify(canonPlace(a)) === JSON.stringify(canonPlace(b));
+}
+
 export function placesEqual(a: SavedPlaces | null | undefined, b: SavedPlaces | null | undefined): boolean {
   if (!a || !b) return a === b;
-  return JSON.stringify({ home: canonPlace(a.home), work: canonPlace(a.work) })
-    === JSON.stringify({ home: canonPlace(b.home), work: canonPlace(b.work) });
+  return placeEqual(a.home, b.home) && placeEqual(a.work, b.work);
 }
 
 function needsPushGarage(remote: Garage | null, merged: Garage): boolean {
@@ -176,6 +180,22 @@ export function mergePlaces(remote: SavedPlaces | null, local: SavedPlaces | nul
   };
 }
 
+/**
+ * Three-way merge for Home and Work. Each slot keeps a local change and takes
+ * an unchanged slot from the account copy, so changing Work offline does not
+ * delete a Home change made on another device. Without a base, the account's
+ * places win when both have one.
+ */
+export function mergePlacesChanges(remote: SavedPlaces | null, local: SavedPlaces | null, base: SavedPlaces | null): SavedPlaces {
+  const localPlaces = local ?? emptyPlaces();
+  if (remote === null) return localPlaces;
+  if (base === null) return mergePlaces(remote, localPlaces);
+  return {
+    home: placeEqual(base.home, localPlaces.home) ? remote.home : localPlaces.home,
+    work: placeEqual(base.work, localPlaces.work) ? remote.work : localPlaces.work,
+  };
+}
+
 export function planSync(input: {
   remote: SyncData;
   local: LocalSync;
@@ -183,8 +203,9 @@ export function planSync(input: {
   userId: string;
   dirty: SyncDirty;
   garageBase?: Garage | null;
+  placesBase?: SavedPlaces | null;
 }): SyncPlan {
-  const { remote, local, owner, userId, dirty, garageBase = null } = input;
+  const { remote, local, owner, userId, dirty, garageBase = null, placesBase = null } = input;
   const remoteGarage = remote.garage;
   const remotePlaces = remote.places;
 
@@ -212,9 +233,9 @@ export function planSync(input: {
     return { apply: { garage, places }, push, resetDirty: true };
   }
 
-  // Same account: a dirty garage merges with the account copy against the last
-  // synced base so a car added on another device is not deleted. Home/Work
-  // follow the dirty rule as a whole, and a missing account section uploads.
+  // Same account: dirty sections merge with the account copy against the last
+  // synced base so a change made on another device is not deleted; a missing
+  // account section uploads this browser's copy.
   const push: SyncPlan['push'] = {};
   let garage: Garage;
   if (dirty.garage) {
@@ -234,8 +255,13 @@ export function planSync(input: {
 
   let places: SavedPlaces;
   if (dirty.places) {
-    places = local.places;
-    push.places = local.places;
+    if (remotePlaces !== null) {
+      places = mergePlacesChanges(remotePlaces, local.places, placesBase);
+      if (!placesEqual(remotePlaces, places)) push.places = places;
+    } else {
+      places = local.places;
+      if (!placesIsEmpty(places)) push.places = places;
+    }
   } else if (remotePlaces !== null) {
     places = remotePlaces;
   } else {
@@ -318,6 +344,28 @@ export function saveSyncGarageBase(garage: Garage): void {
     s.setItem(SYNC_GARAGE_BASE_KEY, JSON.stringify(garage));
   } catch {
     // Private mode: the merge falls back to keeping every car from both sides.
+  }
+}
+
+/** The account saved places this browser last synced, used as the merge base. */
+export function loadSyncPlacesBase(): SavedPlaces | null {
+  const s = store();
+  if (!s) return null;
+  try {
+    const raw = s.getItem(SYNC_PLACES_BASE_KEY);
+    return raw ? parsePlacesValue(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSyncPlacesBase(places: SavedPlaces): void {
+  const s = store();
+  if (!s) return;
+  try {
+    s.setItem(SYNC_PLACES_BASE_KEY, JSON.stringify({ home: places.home, work: places.work }));
+  } catch {
+    // Private mode: the merge falls back to the account's places when both have one.
   }
 }
 

@@ -474,6 +474,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     host still showed "Driver You Host" (chip 1). Two new Node relay tests (110 tests
     pass); contrast 46 pairs, 0 failing. Limit: the Host badge is a display role, not a
     permission; another person's browser that opens the link stays a member.
+  - Follow-up test pass (`t` again, 20 Dec 2026): an account change in one tab left other
+    open tabs stale. On the old build (cache `michi-shell-c08e91c940ac`): after tab B
+    signed out (Tess), tab A still showed "Account: Tess", the Account sheet with Tess
+    and Sign out, and saving a new name from it failed with "not signed in". After tab B
+    renamed the account to "Tess Two", tab A still showed "Account: Tess" and the sheet
+    name "Tess" (while `michi-group-name` was "Tess Two"). A tab opened while signed out
+    stayed on "Create account" after another tab signed in. Fixed in
+    `client/src/data/account.ts` (`ACCOUNT_SYNC_KEY`, `announceAccountChange`,
+    `checkMe`) and `MapScreen.tsx`: account changes (register, sign-in, sign-out,
+    rename, group-sheet rename, OAuth return) write `michi-account-sync`; the `storage`
+    listener then re-reads `/api/auth/me` and updates the account when the relay answers
+    (a network error keeps the current state). Browser after (build
+    `michi-shell-ad73346cc2b5`): tab B renamed Tess Two to Tess Three and tab A's open
+    Account sheet changed live to "Tess Three"; tab B signed out and tab A's sheet
+    switched to the signed-out form (button "Account"); tab B signed in again and tab A
+    changed live to "Account: Tess Three" with "Tess Three". No new Node test (React
+    state and storage events); 110 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

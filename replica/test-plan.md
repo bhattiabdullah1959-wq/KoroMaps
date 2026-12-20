@@ -890,6 +890,31 @@ app, relay on port 3000):
 Checks: 110 Node tests pass, 0 fail (2 new relay tests); `npm run build` passes with
 service worker cache `michi-shell-c08e91c940ac`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (20 Dec 2026, user command `t` again)
+
+An account change in one tab with a second tab open (390 x 844, built app, relay on
+port 3000; account tess7269@example.com, name Tess):
+
+1. Before the fix (build `michi-shell-c08e91c940ac`): tab B signed out; tab A still
+   showed "Account: Tess", the Account sheet with "Tess" and Sign out, and Save name
+   with "Tess X" returned "not signed in". Tab B renamed the account to "Tess Two":
+   tab B showed "Account: Tess Two" and `michi-group-name` was "Tess Two", while tab A
+   still showed "Account: Tess" and "Tess" in its open sheet. A tab C opened while
+   signed out, then tab A signed in as "Tess Two": tab C stayed on "Account" with
+   "Create account".
+2. After the fix (build `michi-shell-ad73346cc2b5`): fresh storage; tab A and tab B both
+   loaded signed in as "Tess Two". Tab B renamed to "Tess Three": tab B showed "Tess
+   Three" and tab A's open Account sheet changed live to button "Account: Tess Three",
+   head "Tess Three", name field "Tess Three".
+3. Tab B signed out: tab B and tab A both showed button "Account" and the signed-out
+   form ("Create account", no Sign out); tab A's open sheet switched without a reload.
+4. Tab B signed in again: tab A's open sheet changed live to "Account: Tess Three" with
+   head "Tess Three" and Sign out.
+
+Checks: 110 Node tests pass, 0 fail (no new Node test: React state and storage events);
+`npm run build` passes with service worker cache `michi-shell-ad73346cc2b5`; contrast
+gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

@@ -71,6 +71,29 @@ export function oauthStartUrl(provider: 'google' | 'facebook', next: string): st
   return `/api/auth/oauth/${provider}/start?next=${encodeURIComponent(next)}`;
 }
 
+/** Local key that tells other open tabs to read the account again after an account change. */
+export const ACCOUNT_SYNC_KEY = 'michi-account-sync';
+
+/** Tells other open tabs of this browser that the account was signed in, signed out or renamed. */
+export function announceAccountChange(): void {
+  try {
+    localStorage.setItem(ACCOUNT_SYNC_KEY, String(Date.now()));
+  } catch {
+    // Private mode: other tabs pick the change up on their next load.
+  }
+}
+
+/**
+ * Reads the account again for another tab. `ok` is false only when the relay cannot be
+ * reached, so a network drop never signs the person out.
+ */
+export async function checkMe(): Promise<{ ok: true; user: AccountUser | null } | { ok: false }> {
+  const res = await request<{ user: AccountUser }>('/api/auth/me');
+  if (res.ok) return { ok: true, user: res.data.user };
+  if (res.error === 'not signed in') return { ok: true, user: null };
+  return { ok: false };
+}
+
 /**
  * Reads and strips the `?michi_auth=ok` or `?michi_auth_error=…` markers that
  * an OAuth return leaves in the address bar, keeping the path and any invite hash.

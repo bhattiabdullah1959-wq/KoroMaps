@@ -809,11 +809,41 @@ reason.
   Another person's browser that opens the link stays a member; without a host in the
   room a different browser cannot take the badge through the normal UI.
 
+## 38. An account change in one tab left other open tabs stale
+
+- **Symptom (found in the `t` again pass):** With Michi open in two tabs, tab B signed
+  out (Tess): tab A still showed "Account: Tess" in the search bar, its Account sheet
+  still showed Tess with a Sign out button, and saving a new name from that sheet failed
+  with "not signed in". After tab B renamed the account to "Tess Two", tab B and
+  `michi-group-name` changed, but tab A still showed "Account: Tess" and "Tess" in its
+  sheet. A tab opened while signed out and then a sign-in in another tab left the first
+  tab on the "Create account" form.
+- **Cause:** The session is an HttpOnly cookie shared by all tabs, but each tab read the
+  account only once at mount (`fetchMe`) and when it changed the account itself. The
+  `storage` listener followed saved places, the garage, the theme and the group name,
+  not the account.
+- **Fix:** `client/src/data/account.ts` adds `ACCOUNT_SYNC_KEY` (`michi-account-sync`),
+  `announceAccountChange()` (writes a timestamp to localStorage) and `checkMe()` (reads
+  `/api/auth/me` again; `user: null` when the relay answers "not signed in", `ok: false`
+  only when the relay cannot be reached, so a network drop does not sign the person
+  out). `client/src/screens/MapScreen.tsx` announces after register, sign-in, sign-out
+  and rename in the Account sheet, after a group-sheet rename of a signed-in account and
+  after an OAuth return. The `storage` listener reacts to `michi-account-sync` by
+  reading the account again with `checkMe()` and applying the result.
+- **Checked:** Browser at 390 x 844, relay on port 3000. Before the fix (build
+  `michi-shell-c08e91c940ac`): sign-out, rename and sign-in cases above. After the fix
+  (build `michi-shell-ad73346cc2b5`): tab B renamed Tess Two to Tess Three; tab A's open
+  Account sheet changed live to "Tess Three" (button "Account: Tess Three", name field
+  "Tess Three"); tab B signed out and tab A's open sheet switched to the signed-out form
+  (button "Account", no Sign out, "Create account"); tab B signed in again and tab A
+  changed live to "Account: Tess Three" with "Tess Three". No new Node test (React state
+  and storage events); 110 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **110 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-c08e91c940ac`.
+  `michi-shell-ad73346cc2b5`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`

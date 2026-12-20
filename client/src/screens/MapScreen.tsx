@@ -27,7 +27,8 @@ import {
   applyTheme, loadThemePref, resolveTheme, saveThemePref, systemPrefersDark, THEME_KEY, type ThemePref,
 } from '../data/theme';
 import {
-  AUTH_ERRORS, fetchAuthConfig, fetchMe, renameAccount, takeAuthReturn, type AccountUser, type AuthConfig,
+  ACCOUNT_SYNC_KEY, AUTH_ERRORS, announceAccountChange, checkMe, fetchAuthConfig, fetchMe, renameAccount, takeAuthReturn,
+  type AccountUser, type AuthConfig,
 } from '../data/account';
 import { useGroup } from '../useGroup';
 import {
@@ -590,6 +591,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       void fetchMe().then((u) => {
         if (u) {
           applyAccount(u);
+          announceAccountChange();
           setAccountNotice(`Signed in as ${u.name}.`);
         }
       });
@@ -695,7 +697,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   // Other tabs share Home, Work, the garage, the theme and the group name through
   // localStorage. Follow their changes so an older tab does not overwrite a newer
-  // save with stale data, and a rename shows in every tab in the drive.
+  // save with stale data, and a rename shows in every tab in the drive. The session
+  // cookie is shared too, so a sign-in, sign-out or account rename in one tab asks
+  // the other tabs to read the account again.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.storageArea !== window.localStorage) return;
@@ -714,10 +718,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
         setGarage(next);
       }
       if (e.key === THEME_KEY || e.key === null) setThemePref(loadThemePref());
+      if (e.key === ACCOUNT_SYNC_KEY) {
+        void checkMe().then((res) => { if (res.ok) applyAccount(res.user); });
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [applyAccount]);
 
   const fuelPlan = useMemo<FuelPlan | null>(() => {
     if (!routeResult || !activeCar || !fuelFile || activity !== 'car') return null;
@@ -887,7 +894,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setMyName(clean);
     saveName(clean);
     if (accountRef.current) {
-      void renameAccount(clean).then((res) => { if (res.ok) setAccount(res.data.user); });
+      void renameAccount(clean).then((res) => {
+        if (res.ok) {
+          setAccount(res.data.user);
+          announceAccountChange();
+        }
+      });
     }
   }, []);
 
@@ -1295,7 +1307,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           themePref={themePref}
           effectiveTheme={mapTheme}
           onTheme={changeThemePref}
-          onUser={(u) => { applyAccount(u); setAccountNotice(null); }}
+          onUser={(u) => { applyAccount(u); setAccountNotice(null); announceAccountChange(); }}
           onClose={() => { setAccountNotice(null); setPanel(destination ? 'drive' : 'none'); }}
         />
       )}

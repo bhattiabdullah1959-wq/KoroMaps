@@ -1023,7 +1023,12 @@ reason.
 
 ## Verification summary
 
-- `cd client && npm test`: **139 tests pass, 0 fail** (Node test runner).
+No app bug was found in the `s` pass (20 Dec 2026): an offline reload while signed in with
+offline garage edits merged correctly on reconnect, and a signed-out edit merged when the
+same account signed back in. Two direct tests were added for those paths; see
+`replica/test-plan.md`.
+
+- `cd client && npm test`: **141 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
   `michi-shell-54dbee00ac0e`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.

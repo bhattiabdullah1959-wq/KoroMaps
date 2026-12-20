@@ -1121,6 +1121,38 @@ legacy write without `rev` accepted, bad `rev` refused; account revision wire pa
 revision storage); `npm run build` passes with service worker cache
 `michi-shell-54dbee00ac0e`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (20 Dec 2026, user command `s` again)
+
+Two account-sync edge cases on build `michi-shell-54dbee00ac0e` (390 x 844, relay on port
+3000; the service worker was installed through the request proxy with 24 files saved; offline
+was simulated by failing relay requests, and the second device was a direct relay PUT):
+
+1. Offline reload while signed in. Race A loaded RemoteA, Home Ballarat and work null at
+   revision 14 (`Account: Race A`, controller on). The tab went offline and reloaded from the
+   saved copy: Offline note shown, Account label `Account`, chips Home and Add Work and
+   RemoteA restored, Garage footnote "saved in this browser only". Adding Corolla Cross
+   "OfflineCar" (50 L) saved two cars, `michi-sync-dirty` garage true, revision still 14 and
+   0 PUT. A direct PUT with rev 14 added RemoteAdd (revision 15). On reconnect the app sent
+   GET config 200, GET me 200, GET sync 200 and PUT sync 200 rev=15 [garage]. Garage, local
+   base and server ended with RemoteA, RemoteAdd and OfflineCar (active RemoteA), dirty
+   false, revision 16; the account label returned to `Account: Race A` and the footnote to
+   "synced to your account".
+2. Signed-out edit then sign-in to the same account. Baseline RemoteA at revision 17 loaded.
+   Sign out through Account: local garage stayed RemoteA and the owner stayed Race A.
+   Removing RemoteA while signed out left an empty garage, dirty garage true, revision 17 and
+   0 PUT. A direct PUT with rev 17 added RemoteAdd (revision 18). Signing in through the
+   Account sheet signed-in tab sent POST login 200, GET sync 200 and PUT sync 200 rev=18
+   [garage]. Local garage, base and server ended with RemoteAdd (active RemoteAdd), dirty
+   false, revision 19.
+3. No app bug was found and no app code was changed. Observed, not changed: after an
+   offline reload the signed-in account is not checked until the connection returns, so the
+   Garage footnote says "saved in this browser only" during that time.
+
+Checks: 141 Node tests pass, 0 fail (2 new in `syncEngine.test.ts`: two dirty sections push in
+order and the second uses the first push's revision; an edit made while signed out stays
+dirty and merges when the same account signs back in); `npm run build` passes with service
+worker cache `michi-shell-54dbee00ac0e`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

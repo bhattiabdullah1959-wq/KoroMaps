@@ -647,6 +647,35 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     false, revision 7. Limit: two physical devices were not used (second device was a direct
     relay PUT); against a relay without revisions, pushes carry none and concurrent online
     writes are still last-write-wins.
+  - Extra test pass (20 Dec 2026, user command `s` again): two untried account-sync edge
+    cases, with no app bug found and no app code changed. Browser on build
+    `michi-shell-54dbee00ac0e` (390 x 844, relay on port 3000; service worker installed through
+    the request proxy so the saved copy had 24 files; offline simulated by failing relay
+    requests):
+    1. Offline reload while signed in. Race A loaded RemoteA, Home Ballarat, work null at
+    revision 14 (`Account: Race A`, controller on). The tab went offline and reloaded from
+    the saved copy: Offline note shown, Account label `Account`, chips Home and Add Work and
+    RemoteA restored; Garage footnote said "saved in this browser only". Adding Corolla Cross
+    "OfflineCar" (50 L) saved two cars, `michi-sync-dirty` garage true, revision still 14, no
+    PUT. A direct relay PUT with rev 14 added RemoteAdd (revision 15). On reconnect the app
+    sent GET config 200, GET me 200, GET sync 200 and PUT sync 200 rev=15 [garage]. Garage,
+    local base and server ended with RemoteA, RemoteAdd and OfflineCar (active RemoteA), dirty
+    false, revision 16; the account label returned to `Account: Race A` and the footnote to
+    "synced to your account".
+    2. Signed-out edit then sign-in to the same account. Fresh baseline RemoteA at revision
+    17 loaded. Sign out through Account: local garage stayed RemoteA, owner stayed Race A.
+    Removing RemoteA while signed out left an empty garage, dirty garage true, revision 17,
+    0 PUT. A direct PUT with rev 17 added RemoteAdd (revision 18). Signing in through the
+    Account sheet (Sign in tab) sent POST login 200, GET sync 200 and PUT sync 200 rev=18
+    [garage]; local garage, base and server ended with RemoteAdd (active RemoteAdd), dirty
+    false, revision 19.
+    Two new direct tests in `client/tests/syncEngine.test.ts` cover both paths: two dirty
+    sections push in order and the second uses the revision from the first push reply (revs 4
+    then 5); an edit made while signed out stays dirty and merges when the same account signs
+    back in. 141 Node tests pass, 0 fail. Observed, not changed: after an offline reload the
+    signed-in account is not checked until the connection returns, so the sheet footnote says
+    "saved in this browser only" in that time. Limit: the offline reload and the second
+    device were simulated in one browser profile with request routing and a direct relay PUT.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

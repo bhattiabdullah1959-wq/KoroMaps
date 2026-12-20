@@ -556,3 +556,80 @@ test('when writes keep colliding with another device, the engine backs off to th
   assert.equal(h.timerCount(), 1);
   assert.equal(h.dirty.garage, true);
 });
+
+test('two dirty sections push in order, each with the latest copy revision', async () => {
+  const a = car('a');
+  const home = place('home', 'Ballarat');
+  const base: Garage = { cars: [a], activeId: 'a' };
+  const placesBase: SavedPlaces = { home, work: null };
+  const h = createHarness({ owner: 'u1', base, placesBase, local: { garage: base, places: placesBase } });
+  h.setFetch(async () => h.okSync({ garage: base, places: placesBase }, 3));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  assert.equal(h.rev, 3);
+
+  // Both sections change while offline.
+  h.engine.setOnline(false);
+  const localGarage: Garage = { cars: [a, car('local-add')], activeId: 'a' };
+  const localPlaces: SavedPlaces = { home, work: place('geelong', 'Geelong') };
+  h.local = { garage: localGarage, places: localPlaces };
+  assert.equal(await h.engine.pushSection('garage', localGarage), false);
+  assert.equal(await h.engine.pushSection('places', localPlaces), false);
+  assert.deepEqual(h.dirty, { garage: true, places: true });
+  assert.equal(h.pushCalls.length, 0);
+  h.engine.setOnline(true);
+
+  // The account copy moved on: another device added a car and changed Home.
+  const remoteGarage: Garage = { cars: [a, car('remote-add')], activeId: 'a' };
+  const remotePlaces: SavedPlaces = { home: place('bendigo', 'Bendigo'), work: null };
+  h.setFetch(async () => h.okSync({ garage: remoteGarage, places: remotePlaces }, 4));
+  const sent: { rev: number | null; cars: string[] | null; home: string | null }[] = [];
+  h.setPush(async (patch, sentRev) => {
+    sent.push({
+      rev: sentRev,
+      cars: patch.garage ? patch.garage.cars.map((c) => c.id) : null,
+      home: patch.places?.home?.name ?? null,
+    });
+    const nextRev = (sentRev ?? 0) + 1;
+    if (patch.garage) return h.okSync({ garage: patch.garage, places: remotePlaces }, nextRev);
+    return h.okSync({ garage: remoteGarage, places: patch.places ?? emptyPlaces() }, nextRev);
+  });
+  await h.engine.syncNow();
+
+  assert.deepEqual(sent, [
+    { rev: 4, cars: ['a', 'remote-add', 'local-add'], home: null },
+    { rev: 5, cars: null, home: 'Bendigo' },
+  ]);
+  assert.deepEqual(h.local.garage, { cars: [a, car('remote-add'), car('local-add')], activeId: 'a' });
+  assert.deepEqual(h.local.places, { home: place('bendigo', 'Bendigo'), work: place('geelong', 'Geelong') });
+  assert.deepEqual(h.dirty, { garage: false, places: false });
+  assert.equal(h.rev, 6);
+});
+
+test('an edit made while signed out stays dirty and merges when the same account signs back in', async () => {
+  const a = car('a');
+  const base: Garage = { cars: [a], activeId: 'a' };
+  // Signed out, with data from an earlier session of account u1.
+  const h = createHarness({ owner: 'u1', base, local: { garage: base, places: emptyPlaces() } });
+  const removed: Garage = { cars: [], activeId: null };
+  h.local = { garage: removed, places: emptyPlaces() };
+  assert.equal(await h.engine.pushSection('garage', removed), false);
+  assert.equal(h.dirty.garage, true);
+  assert.equal(h.pushCalls.length, 0);
+
+  // Signing back in merges the signed-out edit with the account copy.
+  const remote: Garage = { cars: [a, car('remote-add')], activeId: 'a' };
+  h.setFetch(async () => h.okSync({ garage: remote, places: null }, 2));
+  h.setPush(async (patch, sentRev) => h.okSync({ garage: patch.garage ?? emptyGarage(), places: null }, (sentRev ?? 0) + 1));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+
+  const merged: Garage = { cars: [car('remote-add')], activeId: 'remote-add' };
+  assert.equal(h.pushCalls.length, 1);
+  assert.equal(h.pushCalls[0].rev, 2);
+  assert.deepEqual(h.pushCalls[0].patch.garage, merged);
+  assert.deepEqual(h.local.garage, merged);
+  assert.deepEqual(h.base, merged);
+  assert.equal(h.dirty.garage, false);
+  assert.equal(h.rev, 3);
+});

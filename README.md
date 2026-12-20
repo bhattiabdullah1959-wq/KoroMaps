@@ -104,7 +104,8 @@ full Waze or Google Maps replacement. Limits that matter:
   already-open device does not update live. Edits wait until the account copy loads. A rejected
   session stops syncing and signs the browser out. A dirty garage merges with the account copy
   against the last synced copy: local removals apply and cars added on another device stay.
-  Without that base (older data), every car from both sides is kept. A dirty Home or Work
+  This also works for edits made after an offline reload; the account signs in again when the
+  connection returns. Without that base (older data), every car from both sides is kept. A dirty Home or Work
   merges slot by slot: local changes stay, and an unchanged slot takes the account's saved
   place. Without a base, the account's place wins when both have one. The relay keeps a
   revision for each account copy; a send based on an older revision is refused (409), and the

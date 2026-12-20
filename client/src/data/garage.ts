@@ -1,11 +1,17 @@
 import type { Car } from './fuel';
 
 export const GARAGE_KEY = 'michi.garage.v1';
+/** Must match MAX_SYNC_CARS in relay/sync.mjs: the relay refuses larger garages. */
+export const MAX_GARAGE_CARS = 50;
 
 export type Garage = {
   cars: Car[];
   activeId: string | null;
 };
+
+export function garageIsFull(garage: Garage): boolean {
+  return garage.cars.length >= MAX_GARAGE_CARS;
+}
 
 function isCar(value: unknown): value is Car {
   if (!value || typeof value !== 'object') return false;

@@ -526,6 +526,26 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     another already-open device gets changes on its next load, sign-in or reconnect, not live;
     garage conflicts merge cars but account vs local active car follows the account on first
     sign-in; no two physical devices were used.
+  - Follow-up test pass (`z` again, 20 Dec 2026): a 51st car was added in Garage, saved in
+    `localStorage`, then account sync refused it. On the old build (cache
+    `michi-shell-daa81d5b568e`), with 50 cars on account Limit Test and car "Overflow" added as
+    the 51st: local garage had 51 cars, `PUT /api/auth/sync` returned 400, no message appeared,
+    `michi-sync-dirty` garage stayed true and the server kept 50 cars; every later garage
+    change would fail the same way until a car was removed. Fixed in `client/src/data/garage.ts`
+    (`MAX_GARAGE_CARS = 50`, `garageIsFull`) and `GarageSheet.tsx` (a full-garage note in the
+    list and an error from Add to garage using the same limit); `client/tests/sync.test.ts`
+    checks that `MAX_GARAGE_CARS === MAX_SYNC_CARS` and the 49/50/51 boundary. Browser after
+    (build `michi-shell-a57ba9104fa3`): the existing 51-car local copy showed the full note;
+    removing Overflow left 50 cars and synced (PUT 200, dirty false, server 50); at 50 cars
+    trying to add Corolla "Extra" showed "Your garage is full (limit 50 cars). Remove a car
+    before adding another.", stayed at 50 cars with no PUT and server 50; removing one car to 49
+    synced, then adding Hilux "Fiftieth" back to 50 synced with the server. Also checked with no
+    problem in this pass: pasting an invite link while Account or Garage is open opened the
+    invited drive with Close drive plan focused; an OAuth-style return
+    (`?michi_auth=ok#drive=...`) opened Account with "Signed in as Sync One." and closing it
+    showed the invited Ballarat plan (group chip 1); signing in while in an invited room joined
+    as Guest changed the member name to Sync One; tank values 4.9, 400.1 and empty showed the
+    tank error, and 1e2 was accepted as 100 L. 120 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

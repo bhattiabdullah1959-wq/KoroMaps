@@ -876,11 +876,34 @@ reason.
   sign-in or reconnect. First sign-in merges cars by id, prefers the account's Home/Work, and
   keeps the account's active car. Two physical devices were not used.
 
+## 40. A 51st car broke garage sync silently
+
+- **Symptom (found in the `z` again pass):** With 50 cars already in the garage on the signed-in
+  account, adding a 51st car saved it in `localStorage` but `PUT /api/auth/sync` returned 400.
+  No message appeared, `michi-sync-dirty` garage stayed true, the server kept 50 cars, and
+  later garage changes would also fail until a car was removed.
+- **Cause:** `GarageSheet.addCar` had no car limit, while `relay/sync.mjs` refuses a garage over
+  `MAX_SYNC_CARS = 50`.
+- **Fix:** `client/src/data/garage.ts` adds `MAX_GARAGE_CARS = 50` and `garageIsFull(garage)`.
+  `GarageSheet.tsx` shows a full-garage note in the list, and `addCar` refuses another car with
+  the message "Your garage is full (limit 50 cars). Remove a car before adding another."
+  A Node test in `client/tests/sync.test.ts` asserts `MAX_GARAGE_CARS === MAX_SYNC_CARS` and the
+  49/50/51 boundary.
+- **Checked:** Old build `michi-shell-daa81d5b568e`: seeded 50 cars on account Limit Test, added
+  car Overflow: local 51, one PUT 400, no message, dirty garage true, server 50. After the fix
+  (build `michi-shell-a57ba9104fa3`): existing 51-car local copy showed the full note; removing
+  Overflow left 50 and synced (PUT 200, dirty false, server 50); at 50 cars adding Corolla
+  "Extra" showed the error and made no PUT, local and server stayed 50; removing one to 49
+  synced, and adding Hilux "Fiftieth" back to 50 synced to the server. 120 Node tests pass,
+  0 fail.
+- **Limit:** A local garage already over 50 cars from before this fix is not trimmed; the
+  full note tells the person to remove cars, and sync resumes once the garage has 50 or fewer.
+
 ## Verification summary
 
-- `cd client && npm test`: **119 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **120 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-daa81d5b568e`.
+  `michi-shell-a57ba9104fa3`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`

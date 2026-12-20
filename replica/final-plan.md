@@ -655,6 +655,7 @@ range. Nothing is invented to fill that gap.
 - Accounts (optional, self-hosted relay): name, email, garage and Home/Work are stored per account
   in `relay/.data/accounts.json`; the garage and saved places are sent by `PUT /api/auth/sync`
   (validated in `relay/sync.mjs`, up to 50 cars, 64 KB body) and read by `GET /api/auth/sync`.
+  The garage holds up to 50 cars; Garage shows a full note and blocks another car at 50.
   Sync runs on sign-in, on load and when the connection returns; an already-open device does not
   update live, and first sign-in merges cars by id while preferring the account's Home/Work and
   active car. There is no email verification, password reset or login rate limit yet, and

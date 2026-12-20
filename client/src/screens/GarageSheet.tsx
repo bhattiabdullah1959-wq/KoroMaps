@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
 import { carTitle, fuelLabel, fullTankRangeM, FUEL_NAMES, type Car } from '../data/fuel';
 import { formatDistance } from '../data/geo';
-import type { Garage } from '../data/garage';
+import { garageIsFull, MAX_GARAGE_CARS, type Garage } from '../data/garage';
 import { CarIcon, CloseIcon } from '../components/icons';
 
 type Props = {
@@ -51,6 +51,8 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, onChange
   const searching = query.trim().length >= 2;
 
   const fuelName = (code: string) => vehicles?.fuelTypes?.[code] ?? FUEL_NAMES[code] ?? code;
+  const full = garageIsFull(garage);
+  const fullMessage = `Your garage is full (limit ${MAX_GARAGE_CARS} cars). Remove a car before adding another.`;
 
   const choose = (vehicle: Vehicle) => {
     setPicked(vehicle);
@@ -66,6 +68,10 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, onChange
 
   const addCar = () => {
     if (!picked) return;
+    if (full) {
+      setError(fullMessage);
+      return;
+    }
     const litres = Number(tank.replace(',', '.'));
     if (!Number.isFinite(litres) || litres < 5 || litres > 400) {
       setError('Enter the tank size in litres, from 5 to 400.');
@@ -182,6 +188,12 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, onChange
                   );
                 })}
               </div>
+            )}
+
+            {full && (
+              <p className="info-line info-line--warn" role="status">
+                {fullMessage}
+              </p>
             )}
 
             <div className="garage-search">

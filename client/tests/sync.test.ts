@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Car } from '../src/data/fuel.ts';
 import type { Destination } from '../src/data/streets.ts';
-import type { Garage } from '../src/data/garage.ts';
+import { MAX_GARAGE_CARS, garageIsFull, type Garage } from '../src/data/garage.ts';
+import { MAX_SYNC_CARS } from '../../relay/sync.mjs';
 import type { SavedPlaces } from '../src/data/savedPlaces.ts';
 import {
   SYNC_DIRTY_KEY, SYNC_OWNER_KEY, emptyGarage, emptyPlaces, garageEqual, loadLocalSync, loadSyncDirty,
@@ -181,6 +182,14 @@ test('garages and saved places compare by value, not by key order or blank nickn
     { work: null, home: { distance: 1200, klass: 'Melbourne 3000', lat: -37.81, lng: 144.96, kind: 'address', name: 'Home', id: 'h1' } },
   ));
   assert.ok(!placesEqual({ home, work: null }, { home: null, work: null }));
+});
+
+test('the garage limit matches account sync and blocks adding past it', () => {
+  assert.equal(MAX_GARAGE_CARS, MAX_SYNC_CARS);
+  const cars = Array.from({ length: MAX_GARAGE_CARS }, (_, i) => car(`limit-${i}`));
+  assert.equal(garageIsFull({ cars: cars.slice(0, MAX_GARAGE_CARS - 1), activeId: 'limit-0' }), false);
+  assert.equal(garageIsFull({ cars, activeId: 'limit-0' }), true);
+  assert.equal(garageIsFull({ cars: [...cars, car('limit-extra')], activeId: 'limit-0' }), true);
 });
 
 test('the sync owner and dirty flags are kept safely in localStorage', () => {

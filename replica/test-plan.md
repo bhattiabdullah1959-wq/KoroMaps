@@ -963,6 +963,38 @@ port 3000 with the current build):
 Checks: 119 Node tests pass, 0 fail (8 new); `npm run build` passes with service worker
 cache `michi-shell-daa81d5b568e`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (20 Dec 2026, user command `z` again)
+
+Garage limit and account sync at 50 cars (390 x 844, built app, relay on port 3000):
+
+1. Reproduced on build `michi-shell-daa81d5b568e`: account Limit Test had 50 cars on the
+   server (ids `limit-car-0` to `limit-car-49`). Opened Ballarat and Garage (50 rows),
+   searched Corolla, added nickname "Overflow" with tank 50: local garage had 51 cars,
+   `PUT /api/auth/sync` returned 400, no error showed, `michi-sync-dirty` garage was true,
+   and the server garage still had 50 cars.
+2. After the fix (build `michi-shell-a57ba9104fa3`): the same 51-car local copy opened in
+   Garage showed 51 rows and the note "Your garage is full (limit 50 cars). Remove a car
+   before adding another." Remove on Overflow synced 50 cars (PUT 200, dirty false, server
+   50).
+3. At 50 cars, searched Corolla, chose the first result, tank 50, nickname "Extra", pressed
+   Add to garage: the same message showed in the add-car form, the form stayed open, local
+   and server stayed at 50 cars and no sync PUT was sent.
+4. Back, Remove on the last row left 49 cars and synced; searching Hilux, tank 60,
+   nickname "Fiftieth" added and synced 50 cars to the server (local and server last car
+   "Fiftieth", dirty false).
+5. Edges checked with no problem in this pass: pasting the Ballarat invite link while
+   Account was open opened Drive plan (invited note, focus "Close drive plan", Account
+   closed); doing the same with Garage open closed Garage and opened the invited plan;
+   opening `?v=z_oauth&michi_auth=ok#drive=...` while signed in opened Account with "Signed
+   in as Sync One." and closing it showed the invited Ballarat plan with group chip 1;
+   joining the invite room as Guest then signing in from the Account sheet changed the
+   member to "Sync One You" and the saved name to "Sync One"; in Garage, tank 4.9, 400.1
+   and empty showed the tank error, and 1e2 was accepted as 100 L.
+
+Checks: 120 Node tests pass, 0 fail (new test: the garage limit matches account sync and
+blocks adding past it); `npm run build` passes with service worker cache
+`michi-shell-a57ba9104fa3`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

@@ -741,16 +741,48 @@ reason.
   renamed to Sam: tab B's open sheet input and list changed to "Sam" ("Sam Host", "Sam
   You") and storage was "Sam". No new Node test (React state); 108 tests pass, 0 fail.
 
+## 36. Back from a pasted invite link left the drive open and the tab in the group
+
+- **Symptom (found in the `d` again pass):** A second tab pasted an invite link for the
+  host's Ballarat drive as a same-document hash change and joined (chip 2). Pressing Back
+  removed `#drive=` from the address bar, but the invited Ballarat Drive plan stayed open
+  with the invited note and chip 2, and the host's Group drive sheet still listed two
+  live members. A reload then showed a fresh home screen, so the browser state and the
+  address did not match.
+- **Cause:** `MapScreen`'s invite effect returned early when the location hash held no
+  valid invite. It did not close the drive that an earlier invite had opened, so the
+  plan and the room stayed after the browser went Back to the plain URL.
+- **Fix:** `client/src/screens/MapScreen.tsx` adds `invitedRef` (kept in step with the
+  `invited` state). On a hash change with no valid invite, the effect calls `closePlan()`
+  when the open drive came from an invite, which closes the sheet and leaves the room
+  through `leaveGroup()`. Back or Forward between two invite hashes opens the invite in
+  that hash and joins its room.
+- **Checked:** Browser at 390 x 844, relay on port 3000. Before the fix (build
+  `michi-shell-cdafe855ae59`): host Driver on Ballarat (Invite friends link with room
+  code); second tab pasted the link and joined (Drive plan, invited note, chip 2); after
+  Back the hash was empty but the Drive plan, invited note and chip 2 stayed, and the
+  host's Group drive sheet listed "Driver You Host" and "Driver", both Live. After the
+  fix (build `michi-shell-8ed27d29e00c`): after Back there were 0 sheets, no invited note,
+  placeholder "Where to?", the home screen with "Add Home" / "Add Work", the host chip
+  was 1 and the host listed only "Driver You Host". Forward reopened the invited
+  Ballarat drive (invited note, chip 2) and the host listed two members again. With two
+  pasted invites, Back from the Geelong link opened the invited Ballarat drive (title
+  Ballarat, chip 1) and the Geelong host dropped from chip 2 to 1. Close drive plan on an
+  invited drive still cleared the hash, closed the sheet and left the room. No new Node
+  test (React state); 108 tests pass, 0 fail.
+
 ## Verification summary
 
 - `cd client && npm test`: **108 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-cdafe855ae59`.
+  `michi-shell-8ed27d29e00c`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
-  `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-7c6ab7d2-d8a0-44be-a4d2-d1021ad59ccf.freebuff.site node relay/server.mjs`.
+  `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://pv-7269a5f75c1f-agent37-a230b2d6-5c6d-40b6-92c1-39944ddcd237.freebuff.site node relay/server.mjs`
+  (the preview hostname changed after the 20 Dec 2026 VM restore).
 - Not checked here: a physical Android or iOS device; a real OS push-notification tap; Swift
   compilation or an IPA (Linux VM, no Xcode/Swift/Docker); live traffic and road closures
   (not implemented); icon and workflow scripts after this VM restore because Pillow/PyYAML are
   not installed and no icon or workflow file changed. The `/tmp/geovenv` helper from earlier
-  passes is gone after the restore.
+  passes is gone after the restore; the preview hostname and `/tmp/relay_env.txt` also
+  changed after the restore and the relay was restarted with the new `PUBLIC_URL`.

@@ -439,6 +439,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     Sam: tab B's open sheet input and list changed to "Sam" ("Sam Host", "Sam You") and
     storage was Sam. No new Node test (React state); 108 tests pass; contrast 46 pairs, 0
     failing.
+  - Follow-up test pass (`d` again, 20 Dec 2026): Back from a pasted invite link. On the
+    old build (cache `michi-shell-cdafe855ae59`), the host opened Ballarat and Invite
+    friends (room code in the link), and a second tab pasted the link as a same-document
+    hash change and joined (group chip 2). Then the second tab went Back: the address bar
+    lost `#drive=`, but the invited Ballarat Drive plan stayed open with the chip 2 and
+    the host still listed two live members in the room. Fixed in `MapScreen.tsx`: the
+    invite effect now closes the drive (`closePlan`) when the hash no longer holds an
+    invite and the open drive came from an invite (`invitedRef`). Browser after (build
+    `michi-shell-8ed27d29e00c`): Back closed the plan (0 sheets, home screen, no invited
+    note) and the host dropped to one member ("Driver You Host", chip 1); Forward
+    reopened the invited Ballarat drive, rejoined (chip 2) and the host listed two members
+    again. With two pasted invites (Ballarat A, then Geelong B), Back from B opened the
+    invited Ballarat drive and joined its room (chip 1) while the Geelong host dropped
+    from 2 to 1; the Close drive plan button still clears the hash and leaves the room.
+    No new Node test (React state); 108 tests pass; contrast 46 pairs, 0 failing.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

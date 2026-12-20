@@ -66,6 +66,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [planning, setPlanning] = useState(false);
   const [panel, setPanel] = useState<Panel>('none');
   const [invited, setInvited] = useState(false);
+  /** True while the open drive came from an invite link; going Back then closes it. */
+  const invitedRef = useRef(false);
+  invitedRef.current = invited;
   const [stopsAccepted, setStopsAccepted] = useState(false);
   const [alertOpen, setAlertOpen] = useState(false);
   const [sheetH, setSheetH] = useState(0);
@@ -481,7 +484,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   useEffect(() => {
     const applyInvite = () => {
       const invite = readInviteFromHash(window.location.hash);
-      if (!invite) return;
+      if (!invite) {
+        // Back from a pasted invite link: the address no longer holds the invite, so
+        // close that drive and leave its group instead of staying in the room.
+        if (invitedRef.current) closePlan();
+        return;
+      }
       // A pasted invite link opens a new drive: drop the stop picker, its chosen point
       // and any group popups from the old drive.
       leaveGroup();
@@ -538,7 +546,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     applyInvite();
     window.addEventListener('hashchange', applyInvite);
     return () => window.removeEventListener('hashchange', applyInvite);
-  }, [plan, leaveGroup]);
+  }, [plan, leaveGroup, closePlan]);
 
   // ---- account and theme ------------------------------------------------
 

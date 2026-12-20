@@ -841,6 +841,32 @@ The group name shared by two tabs in one live drive (390 x 844, built app, relay
 Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run build` passes
 with service worker cache `michi-shell-cdafe855ae59`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (20 Dec 2026, user command `d` again)
+
+Back from a pasted invite link (390 x 844, built app, relay on port 3000; preview host
+renamed after the VM restore):
+
+1. Before the fix (build `michi-shell-cdafe855ae59`): fresh storage; tab A (host Driver)
+   searched Ballarat, opened the Drive plan and Invite friends (link with room code),
+   then closed Invite with Escape (chip 1). Tab B opened the plain app URL and pasted the
+   link as a same-document hash change into `location.hash`: invited Ballarat Drive plan,
+   "You were invited to this drive.", chip 2. After `history.back()` the address bar had
+   no hash, but the invited Drive plan, the invited note and chip 2 stayed open; the
+   host's Group drive sheet listed "Driver You Host" and "Driver", both Live.
+2. After the fix (build `michi-shell-8ed27d29e00c`): same steps. After Back: 0 sheets, no
+   invited note, placeholder "Where to?", the home screen ("Add Home" / "Add Work"), and
+   the host chip dropped to 1 with only "Driver You Host" in the Group drive sheet.
+   `history.forward()` reopened the invited Ballarat drive (invited note, chip 2) and the
+   host chip returned to 2 with two members ("Driver You Host", "Driver").
+3. Two pasted invites: tab A closed the Ballarat plan, searched Geelong and opened Invite
+   friends (new room code); tab B pasted the Geelong link (title Geelong, chip 2, host
+   chip 2). Back opened the invited Ballarat drive (chip 1) and the Geelong host chip
+   dropped to 1. Close drive plan on the invited Ballarat drive cleared the hash, closed
+   the sheet and left the home screen.
+
+Checks: 108 Node tests pass, 0 fail (no new Node test: React state); `npm run build` passes
+with service worker cache `michi-shell-8ed27d29e00c`; contrast gate 46 pairs, 0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

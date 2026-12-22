@@ -2332,6 +2332,77 @@ contrast gate 46 pairs, 0 failing AA. Bug 61 fixed in `client/src/data/streets.t
 apostrophe (live group drives cannot be browser-tested here); the car list has no
 apostrophe names.
 
+## Extra test pass (22 Dec 2026, user command `'` again, no-route trail sheet)
+
+Test a named trail that has no driving route: search "great dividing range track",
+switch travel modes, add and remove a stop on the no-route sheet, and check focus,
+Escape and the travel-mode chip row. Before the fixes (build
+`michi-shell-87cfcb3d7c81`, 390 x 844):
+
+1. "great dividing range track" gave 1 result: "Great Dividing Range Track | Track ·
+   Victoria | 191 km". Picking it opened the drive sheet with focus on "Close drive
+   plan" and the Car no-route error: "No driving route to Great Dividing Range Track
+   on this map. The dev road network has Melbourne's city streets and Victoria's main
+   highways and connecting roads only."
+2. Road bike gave "No road bike route to Great Dividing Range Track on the saved map.
+   Road bikes stay on roads and sealed paths, and rough tracks, steps and
+   motorway-only links are left out." Walk gave a route: "282 km | about 56 h 29 min"
+   with "Time assumes a 5 km/h walking pace. Uses footpaths, shared paths, hiking
+   tracks and roads, and leaves out motorways. Tracks and paths are preferred to main
+   roads." Mountain bike gave "303 km | about 18 h 54 min" with "Time assumes a 16 km/h
+   average. Uses cycleways, shared paths, named tracks and trails, and leaves out
+   motorways and footways where bikes are not allowed. Trails are preferred to main
+   roads." Public transport gave "No train, tram, coach or bus stop within 2.5 km of
+   Great Dividing Range Track on the saved timetable."
+3. From the Car error sheet, "Add stop" opened the "Add a stop" search over the sheet
+   (results panel top 432, sheet top 437); "ballarat" gave 5 results (Ballarat
+   first); picking Ballarat added stop "Ballarat" and changed the error to "No
+   driving route to Great Dividing Range Track through Ballarat on this map. ...".
+   Removing the stop restored the error without "through Ballarat".
+4. Bug 62 (before fix): after picking Ballarat, focus was `BODY`; Escape left the sheet
+   open (1 sheet); Tab went to "Compass: north is up" outside the sheet. After removing
+   the stop, focus was `BODY`; Escape left the sheet open; Tab went to the activity
+   chip row (not the close button).
+5. Bug 63 (before fix): the chip row (scrollWidth 618, clientWidth 362, viewport x
+   14–376) was scrolled to its right end (`scrollLeft` 256) to click Walk. The new walk
+   sheet opened with `scrollLeft` 0; its selected "Walk" chip was at x 378–465 (outside
+   the row), so no chip appeared selected in the screenshot.
+
+Bugs 62 and 63 fixed in `client/src/screens/MapScreen.tsx` and
+`client/src/components/TravelControls.tsx`. After the fixes (cache
+`michi-shell-ef4713763934`, CSS `index-Lk95AX_X.css`, JS `index-Br9MoktA.js`, 390 x
+844):
+
+1. After adding Ballarat on the no-route sheet: error with "through Ballarat", stop
+   "Ballarat", focus "Close drive plan" inside the sheet; Escape closed the sheet (0
+   sheets; placeholder "Where to?"; chips "Add Home" / "Add Work").
+2. After removing the stop: error without "through Ballarat", stops empty, focus
+   "Close drive plan"; Escape closed the sheet.
+3. After scrolling the error chip row to the right end and choosing Walk: walk sheet
+   "282 km | about 56 h 29 min" with focus "Close drive plan"; chip row `scrollLeft` 89
+   and "Walk" at x 289–376 inside the row (14–376), fully visible; screenshot checked.
+4. Public transport from the walk sheet gave the "within 2.5 km" error with the
+   departure picker and focus "Close drive plan"; chip row `scrollLeft` 256 and
+   "Public transport" at x 217–376, fully visible; screenshot checked.
+5. Switching from the public transport error sheet to Walk gave the walk route with
+   "Walk" at x 289–376, fully visible. Tab from the Walk chip went Car, Mountain bike,
+   Road bike, Walk, Public transport, Add stop, all in the sheet. Escape closed the
+   sheet (0 sheets).
+6. 0 px sideways overflow in each sheet state; no page errors. Cleanup: CDP override
+   cleared, storage and caches cleared, worker unregistered and home reloaded; cache
+   `michi-shell-ef4713763934` (CSS `index-Lk95AX_X.css`, JS `index-Br9MoktA.js`),
+   worker active and controlling, 0 sheets/dialogs, light theme, meta `#F2EFE7`,
+   online, hash empty, localStorage empty.
+7. Observed, not changed: on the public transport error sheet the caption under the
+   title still says "Drive plan".
+
+Checks: `cd client && npm test` 153 pass, 0 fail; `npm run build` passes with cache
+`michi-shell-ef4713763934`; contrast gate 46 pairs, 0 failing AA. No new Node tests:
+both fixes are React focus and layout behaviour that need a browser page. Not checked:
+a physical phone or keyboard; a second stop on the no-route sheet; adding a stop on the
+public transport error sheet; an invite link opened in Walk or Public transport mode;
+sheets narrower than 390 px.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

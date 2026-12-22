@@ -1087,6 +1087,38 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     sideways overflow; closing left the clean home screen. No page errors; storage and
     caches cleared; home clean on `michi-shell-87cfcb3d7c81` with the worker active and
     controlling.
+  - Extra test pass (22 Dec 2026, user command `'` again, no-route trail sheet): tested
+    "Great Dividing Range Track" (a named trail with no driving route). Search found it
+    ("Track · Victoria | 191 km"); Car gave "No driving route to Great Dividing Range
+    Track on this map. The dev road network has Melbourne's city streets and Victoria's
+    main highways and connecting roads only."; Road bike gave "No road bike route ...";
+    Public transport gave "No train, tram, coach or bus stop within 2.5 km of Great
+    Dividing Range Track on the saved timetable."; Walk gave "282 km | about 56 h
+    29 min"; Mountain bike gave "303 km | about 18 h 54 min". "Add stop" on the error
+    sheet opened the "Add a stop" search over the sheet; picking Ballarat added stop
+    "Ballarat" and changed the error to "... through Ballarat ..."; removing the stop
+    restored the error without "through Ballarat". Found and fixed bug 62: after adding
+    or removing a stop on the no-route sheet, focus fell to BODY, Escape left the sheet
+    open and Tab went to page controls outside the sheet. Fix: `viaStops` added to the
+    focus effect in `MapScreen.tsx`. Found and fixed bug 63: after scrolling the mode
+    chips to Walk and choosing Walk on the error sheet, the new walk sheet's chip row
+    started at the left and the selected "Walk" chip was off-screen (x 378–465, row
+    14–376), so no chip looked selected. Fix: `ActivityRow` in `TravelControls.tsx`
+    scrolls its own row to show the selected chip. Checks: 153 Node tests pass, 0 fail
+    (no new Node tests: React focus and layout behaviour); build cache
+    `michi-shell-ef4713763934` (CSS `index-Lk95AX_X.css`, JS `index-Br9MoktA.js`);
+    contrast gate 46 pairs, 0 failing AA. Browser on the new build (390 x 844): after
+    adding Ballarat, focus was "Close drive plan" inside the sheet and Escape closed it
+    (0 sheets, "Where to?", chips "Add Home" / "Add Work"); after removing the stop,
+    focus was "Close drive plan" and Escape closed it; Walk sheet showed "Walk" at x
+    289–376 inside the row (14–376), `scrollLeft` 89, fully visible (screenshot
+    checked); Public transport error sheet showed "Public transport" at x 217–376 with
+    the departure picker and focus "Close drive plan" (screenshot checked); switching
+    from there to Walk again showed "Walk" fully visible; Tab from the Walk chip went
+    Car, Mountain bike, Road bike, Walk, Public transport, Add stop (all in the sheet);
+    0 px sideways overflow; no page errors. Storage and caches cleared; home clean on
+    `michi-shell-ef4713763934` with the worker active and controlling. Observed, not
+    changed: the caption under the title of the PT error sheet still says "Drive plan".
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

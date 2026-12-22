@@ -1484,9 +1484,72 @@ reason.
   cleared. Not checked: a physical phone; group names with an apostrophe (live group
   drives cannot be browser-tested here); the car list has no apostrophe names.
 
+## 62. Escape stopped closing the no-route sheet after adding or removing a stop
+
+- **Symptom (found in the sixth `'` pass, 22 Dec 2026):** on the no-route sheet for
+  "Great Dividing Range Track" (Car), focus was on "Close drive plan" when the sheet
+  opened. After picking "Ballarat" from "Add stop", focus fell to the page body
+  (`BODY`); Escape left the sheet open (1 sheet), and Tab went to "Compass: north is
+  up", outside the sheet. After removing the stop, focus was `BODY` again; Escape left
+  the sheet open, and Tab went to the first travel-mode chip instead of the sheet's
+  close button.
+- **Cause:** the loading/no-route sheet's focus effect ran only when the sheet opened,
+  the destination changed or `routeResult` changed. Adding or removing a stop kept
+  `routeResult` as null, so the effect did not run again. Picking a stop blurs the
+  search field and removing a stop unmounts the focused remove button, so focus fell to
+  `BODY`. Escape is handled by `onKeyDown` on the sheet, so it did nothing while focus
+  was outside the sheet.
+- **Fix:** `viaStops` is now in the focus effect's dependencies in
+  `client/src/screens/MapScreen.tsx`, so adding or removing a stop puts focus back on
+  "Close drive plan".
+- **Checked:** 153 Node tests pass, 0 fail (no new Node test: the handler is in the
+  React screen); build cache `michi-shell-ef4713763934` (CSS `index-Lk95AX_X.css`, JS
+  `index-Br9MoktA.js`); contrast gate 46 pairs, 0 failing AA. Browser at 390 x 844 on
+  the new build: after adding Ballarat the sheet showed the error with "through
+  Ballarat", stop "Ballarat", and focus "Close drive plan" inside the sheet; Escape
+  closed the sheet (0 sheets, "Where to?", chips "Add Home" / "Add Work"). After
+  removing the stop the error no longer said "through Ballarat", stops were empty,
+  focus was "Close drive plan", and Escape closed the sheet. No page errors; 0 px
+  sideways overflow.
+- **Not checked:** a physical phone or keyboard; a second stop; adding a stop on the
+  public transport error sheet.
+
+## 63. The chosen travel mode chip was off-screen on a newly opened sheet
+
+- **Symptom (found in the sixth `'` pass, 22 Dec 2026):** the travel-mode chips sit in a
+  horizontal row (Car, Mountain bike, Road bike, Walk, Public transport). At 390 x 844
+  on the no-route sheet the row started at the left. After scrolling it to the right
+  end (`scrollLeft` 256) and choosing Walk, the walk sheet opened with its chip row at
+  the left edge again. Its selected "Walk" chip sat at x 378–465 while the row spans x
+  14–376, so no chip appeared selected (Car, Mountain bike and Road bike were visible,
+  none highlighted) even though the plan was a 282 km walk. A route sheet opened in
+  another mode has the same starting state.
+- **Cause:** the no-route sheet and the route sheet each mount their own
+  `ActivityRow`; the new row opened with `scrollLeft` 0 and never moved the selected
+  chip into view.
+- **Fix:** `ActivityRow` in `client/src/components/TravelControls.tsx` now has a layout
+  effect that moves its own row left or right just enough to show the selected chip,
+  without scrolling the page or the sheet.
+- **Checked:** 153 Node tests pass, 0 fail (no new Node test: the effect needs a laid-out
+  browser page); build cache `michi-shell-ef4713763934`; contrast gate 46 pairs, 0
+  failing AA. Browser at 390 x 844 on the new build: after scrolling the error chip row
+  to its right end (`scrollLeft` 256) and choosing Walk, the walk sheet had
+  `scrollLeft` 89 and "Walk" at x 289–376 inside the row (14–376), fully visible
+  (screenshot checked). The Public transport error sheet showed its selected "Public
+  transport" chip at x 217–376 with the departure picker; switching from there to
+  Walk again showed "Walk" at x 289–376. Tab from the Walk chip went Car, Mountain
+  bike, Road bike, Walk, Public transport, Add stop, all inside the sheet.
+- **Not checked:** a physical phone; an invite link opened in Walk or Public transport
+  mode; sheets narrower than 390 px.
+
 ## Verification summary
 
-The fifth `'` pass (22 Dec 2026) tested search for names with an apostrophe and found and
+The sixth `'` pass (22 Dec 2026) tested a named trail with no driving route ("Great
+Dividing Range Track"): mode switching worked (Walk 282 km, Mountain bike 303 km; Car,
+Road bike and Public transport gave their reasons), and it found and fixed bug 62
+(focus left the no-route sheet after adding or removing a stop, so Escape did not close
+it and Tab went to page controls) and bug 63 (the chosen travel mode chip was
+off-screen on a newly opened sheet); see `replica/test-plan.md`. The fifth `'` pass (22 Dec 2026) tested search for names with an apostrophe and found and
 fixed bug 61 (search missed names with an apostrophe when the apostrophe was left out);
 see `replica/test-plan.md`. The fourth `'` pass (22 Dec 2026) found no app bug: it tested fuel stops with an ordered
 stop, changing stops, back roads and a long station gap, and the fuel popup at 568 x 320
@@ -1535,7 +1598,7 @@ the postcode); see `replica/test-plan.md`.
 
 - `cd client && npm test`: **153 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-87cfcb3d7c81` (CSS `index-Lk95AX_X.css`, asset `index-EHvLwXpK.js`).
+  `michi-shell-ef4713763934` (CSS `index-Lk95AX_X.css`, asset `index-Br9MoktA.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

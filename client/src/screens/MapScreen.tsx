@@ -1109,9 +1109,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const driveSheetVisible = panel === 'drive' && !picking;
 
   // The loading and no-route drive sheet follows the same keyboard rules as the full one.
+  // Stops are in the list because adding or removing one on the no-route sheet leaves that
+  // sheet in place while the picked result or the removed button loses focus.
   useEffect(() => {
     if (driveSheetVisible && destination && !routeResult) fallbackCloseRef.current?.focus();
-  }, [driveSheetVisible, destination, routeResult]);
+  }, [driveSheetVisible, destination, routeResult, viaStops]);
 
   return (
     <main className="screen">

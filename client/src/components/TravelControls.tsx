@@ -9,8 +9,21 @@ import { useDialogKeys } from '../useDialogKeys';
 
 /** The travel-mode chips, shared by the plan sheet and the no-route sheet. */
 export function ActivityRow({ activity, onChange }: { activity: Activity; onChange: (activity: Activity) => void }) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  // A sheet can open with the chip row at its left edge even when Walk or Public transport
+  // is the chosen mode (a new sheet after a route or error, or an invite link). Move the
+  // row so the selected chip is in view; do not scroll the page or the sheet.
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const on = row?.querySelector<HTMLElement>('.activity-chip--on');
+    if (!row || !on) return;
+    const rr = row.getBoundingClientRect();
+    const cr = on.getBoundingClientRect();
+    if (cr.left < rr.left) row.scrollLeft -= rr.left - cr.left;
+    else if (cr.right > rr.right) row.scrollLeft += cr.right - rr.right;
+  }, [activity]);
   return (
-    <div className="activity-row" role="group" aria-label="Travel by">
+    <div ref={rowRef} className="activity-row" role="group" aria-label="Travel by">
       {ACTIVITIES.map((a) => (
         <button
           key={a.id}

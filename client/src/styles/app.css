@@ -265,6 +265,10 @@ body { overflow: hidden; }
 }
 /* The drive plan keeps the top of the map visible; its body scrolls instead. */
 .sheet--drive { max-height: 60%; }
+/* A phone on its side is short: keep enough height for the plan body to scroll. */
+@media (max-height: 480px) {
+  .sheet--drive { max-height: calc(100% - 80px); }
+}
 .sheet__head {
   display: flex; align-items: flex-start; gap: 12px;
   padding: 22px 16px 6px;
@@ -782,6 +786,9 @@ body { overflow: hidden; }
 .leave-picker__calendar {
   position: fixed; z-index: 40; box-sizing: border-box;
   width: 352px; max-width: calc(100vw - 8px); padding: 4px;
+  /* On a short screen the weeks scroll inside the popup instead of leaving the viewport. */
+  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px);
+  overflow-y: auto; overscroll-behavior: contain;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
   box-shadow: var(--shadow-dialog);
 }

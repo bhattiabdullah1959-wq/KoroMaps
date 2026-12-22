@@ -76,7 +76,11 @@ function CalendarPopup({ dateYmd, todayYmd, anchorRef, pickerRef, onPick, onClos
     const onDown = (e: PointerEvent) => {
       if (!pickerRef.current?.contains(e.target as Node)) onClose();
     };
-    const onMove = () => onClose();
+    const onMove = (e: Event) => {
+      // The calendar scrolls its own weeks on a short screen; that is not the page moving.
+      if (e.target instanceof Node && popRef.current?.contains(e.target)) return;
+      onClose();
+    };
     document.addEventListener('pointerdown', onDown, true);
     window.addEventListener('scroll', onMove, true);
     window.addEventListener('resize', onMove);

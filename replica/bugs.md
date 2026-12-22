@@ -1445,7 +1445,9 @@ reason.
 
 ## Verification summary
 
-The third `'` pass (22 Dec 2026) tested short landscape screens and found and fixed bug 59
+The fourth `'` pass (22 Dec 2026) found no app bug: it tested fuel stops with an ordered
+stop, changing stops, back roads and a long station gap, and the fuel popup at 568 x 320
+(see `replica/test-plan.md`). The third `'` pass (22 Dec 2026) tested short landscape screens and found and fixed bug 59
 (the departure date calendar could not show its last week on a short screen) and bug 60
 (the drive plan body shrank to 12 px on a short landscape screen); see
 `replica/test-plan.md`. The second `'` pass (22 Dec 2026) found no app bug: it tested two tabs sharing a

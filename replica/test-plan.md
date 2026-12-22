@@ -2207,6 +2207,80 @@ Checks: `cd client && npm test` 151 pass, 0 fail; `npm run build` passes with ca
 a physical phone or a real touch drag inside the scrolled calendar; the 6-week month in
 a viewport shorter than 320 px; safe-area cutouts in landscape.
 
+## Extra test pass (22 Dec 2026, user command `'` again, fuel stops with an ordered stop and the fuel popup on a short screen)
+
+Fuel planning on a drive with an ordered stop, changing stops, back roads and a long
+station gap, plus the fuel popup at 568 x 320. Built app through the relay on port 3000
+(cache `michi-shell-f2a1bbef87da`, CSS `index-Lk95AX_X.css`, JS `index-Ngqmo1sG.js`),
+390 x 844 then 568 x 320, storage and caches empty at the start and cleared at the end.
+Garage: searched "falcon", picked the first row "2015 Ford Falcon XR6 Sprint | Unleaded
+91 · 12.8 L/100 km", tank 5 L, no nickname, "Add to garage"; the garage row was Active
+"Unleaded 91 · 12.8 L/100 km · 5 L tank · about 39.1 km on a full tank".
+
+1. Ballarat, Car (113 km, about 1 h 10 min, uses 14.5 L of Unleaded 91): the popup read
+   "One tank is not enough" / "Your 2015 Ford Falcon XR6 Sprint holds 5 L and uses about
+   12.8 L/100 km, so a full tank goes about 39.1 km. The drive to Ballarat is 113 km and
+   uses 14.5 L of Unleaded 91." / "Michi found 3 stations selling Unleaded 91 along the
+   way, each within reach on the fuel left. It picks the cheapest option at each stop
+   and tops up there." with "Not now" and "Plan the stops" (focused). "Plan the stops"
+   listed 3 fuel stops: Burk Kingsville, 88-94 Williamstown Road, Kingsville, 3012,
+   Unleaded 91 179.3 c/L, 8.4 km along, 1976 m off route, Put in 1.1 L for $1.92;
+   7-Eleven Melton South, 10 Coburns Road, Melton South, 3338, 183.9 c/L, 43.9 km along,
+   1357 m off route, Put in 4.5 L for $8.35; mobil ballan westbound, 6511 western fwy,
+   Ballan, 3342, 198.9 c/L, 77.9 km along, 69 m off route, Put in 4.4 L for $8.66.
+   Total "Fuel bought on the way: $18.94."; the sheet warning showed "This drive uses
+   14.5 L of Unleaded 91; the tank holds 5 L." and no "Show the fuel stop plan" button.
+2. Add stop Geelong (160 km, about 1 h 52 min, 20.5 L): the sheet behind showed the
+   warning with "Show the fuel stop plan", and the popup opened again: "...The drive to
+   Ballarat is 160 km and uses 20.5 L of Unleaded 91." / "Michi found 6 stations...".
+   "Plan the stops" listed 6 stops in order along the 160 km route: 1 Burk Kingsville
+   8.4 km (1976 m off route, 1.1 L, $1.92); 2 APCO Hoppers Crossing, 178 Morris Road,
+   Hoppers Crossing, 3030, 181.9 c/L, 26.1 km, 1491 m off route, 2.3 L, $4.13;
+   3 metro petroleum corio, 446-450 Princes Highway, CORIO, 3214, 181.9 c/L, 62.9 km,
+   25 m off route, 4.7 L, $8.55; 4 METRO-AMPOL, 1735 Midland Highway, BANNOCKBURN,
+   3331, 182.9 c/L, 93.0 km, 29 m off route, 3.9 L, $7.06; 5 Meredith Roadhouse,
+   26 Wallace Street, Meredith, 3333, 183.9 c/L, 119 km, 24 m off route, 3.3 L, $6.06;
+   6 APCO Main Rd - Ballarat, 523 Main Road, Ballarat, 3350, 181.3 c/L, 157 km, 28 m
+   off route, 0.4 L, $0.67. Total "Fuel bought on the way: $28.40."; stop 1 Geelong
+   stayed; summary 160 km / about 1 h 52 min.
+3. Remove Geelong: the direct-route popup opened again with the 113 km text and
+   "Michi found 3 stations..."; "Plan the stops" restored the same 3 stops and $18.94,
+   with 0 stops and 113 km.
+4. Add Geelong again and accept: the same 6 stops and $28.40 as step 2.
+5. "Prefer back roads" on with Geelong (189 km, about 2 h 22 min, uses 24.2 L): the
+   popup opened with only "Close" (focused) and the failure text "No station selling
+   Unleaded 91 with a published price is within reach of the fuel left (about 39 km),
+   so Michi cannot plan fuel stops for this drive."; the sheet behind showed the same
+   failure in the warning, no "Show the fuel stop plan" button, 0 fuel stops, and stop 1
+   Geelong stayed. A Node check with the same fixture data gave the route 189.2 km with
+   111 U91 stations within 2 km of the route; the planner filled to 5 L at 9.1 km,
+   29.0 km and 40.8 km, 7-Eleven Wyndham Vale at 40.79 km was the last station before
+   the gap and BP Geelong Ring Road Southbound at 92.07 km the next (a 51.3 km gap),
+   longer than the 39.1 km tank, so no plan can cross it and the failure is correct.
+6. Back roads off: the 160 km popup opened again ("Michi found 6 stations..."); "Plan
+   the stops" restored the same 6 stops, $28.40, stop 1 Geelong and 160 km.
+7. Fuel popup at 568 x 320: the sheet was 240 px tall (top 80; head 100, body 60 with
+   scrollHeight 1566, footer 66; max-height `calc(100% - 80px)`). Removing Geelong
+   opened the direct-route popup: 280 px tall (top 20, bottom 300; max-height 100%,
+   overflow-y auto, scrollHeight 359, clientHeight 280); initial focus on "Plan the
+   stops" had already scrolled it to scrollTop 79, so the top icon was out of view and
+   "Not now" and "Plan the stops" sat at 234–282 inside the viewport, both hit-testing
+   as buttons; more wheel scrolling did not move scrollTop. Clicking "Plan the stops"
+   closed the popup to the 3-stop direct plan (113 km, about 1 h 10 min, 0 stops, 0 px
+   sideways overflow). A 568 x 320 screenshot showed the popup with the title, both
+   paragraphs and both buttons.
+8. Cleanup: CDP override cleared, storage and caches cleared, worker unregistered and
+   home reloaded; cache `michi-shell-f2a1bbef87da` (CSS `index-Lk95AX_X.css`, JS
+   `index-Ngqmo1sG.js`), worker active and controlling, 0 sheets/dialogs, placeholder
+   "Where to?", chips "Add Home" / "Add Work", signed out, light theme, meta `#F2EFE7`,
+   online, hash empty, localStorage empty. No page errors.
+
+Checks: no app file changed, so the 151 Node tests, the build
+(`michi-shell-f2a1bbef87da`) and the contrast gate (46 pairs, 0 failing AA) are unchanged
+from the short-screen pass and were not rerun. No app bug found. Observed, not changed:
+the displayed stop costs add up to 1 cent less than the total (direct $18.93 vs $18.94;
+via Geelong $28.39 vs $28.40) because each cost is rounded for display.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

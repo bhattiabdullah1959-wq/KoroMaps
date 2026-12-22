@@ -1030,6 +1030,37 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     screenshot showed the scrolled calendar with the sheet behind it. No page errors;
     storage and caches cleared; clean home on `michi-shell-f2a1bbef87da` with the worker
     active and controlling.
+  - Extra test pass (22 Dec 2026, user command `'` again, fuel stops with an ordered stop):
+    Garage, 390 x 844, clean storage. Added "2015 Ford Falcon XR6 Sprint", Unleaded 91,
+    12.8 L/100 km, 5 L tank (about 39.1 km on a full tank; first row in the Garage search
+    for "falcon"). Ballarat (113 km, 14.5 L): the fuel popup said "One tank is not enough"
+    and "Michi found 3 stations selling Unleaded 91 along the way..."; "Plan the stops"
+    listed 3 fuel stops (Burk Kingsville 8.4 km along / 1976 m off route / 1.1 L $1.92;
+    7-Eleven Melton South 43.9 km / 1357 m / 4.5 L $8.35; mobil ballan westbound 77.9 km
+    / 69 m / 4.4 L $8.66) and "Fuel bought on the way: $18.94." With stop Geelong (160 km,
+    about 1 h 52 min, 20.5 L) the popup returned with "Michi found 6 stations..." and the
+    plan listed 6 stops along the 160 km route (Burk Kingsville 8.4 km; APCO Hoppers
+    Crossing 26.1 km / 1491 m / 2.3 L $4.13; metro petroleum corio 62.9 km / 25 m / 4.7 L
+    $8.55; METRO-AMPOL Bannockburn 93.0 km / 29 m / 3.9 L $7.06; Meredith Roadhouse
+    119 km / 24 m / 3.3 L $6.06; APCO Main Rd - Ballarat 157 km / 28 m / 0.4 L $0.67),
+    total $28.40, stop 1 Geelong kept. Removing Geelong reopened the direct popup and
+    restored the same 3 stops and $18.94 (113 km, 0 stops). "Prefer back roads" with
+    Geelong (189 km, about 2 h 22 min, 24.2 L) gave the popup with only "Close": "No
+    station selling Unleaded 91 with a published price is within reach of the fuel left
+    (about 39 km), so Michi cannot plan fuel stops for this drive."; the sheet showed the
+    same warning and no "Show the fuel stop plan" button. A Node check showed the
+    back-road route has a 51.3 km station gap (7-Eleven Wyndham Vale at 40.79 km, next BP
+    Geelong Ring Road Southbound at 92.07 km), longer than the 39.1 km tank, so the
+    failure is correct. Back roads off reopened the 160 km popup and restored the same 6
+    stops. At 568 x 320 the sheet was 240 px (body 60) and the direct-route fuel popup
+    was 280 px tall (top 20, bottom 300, scrollHeight 359, scrollTop 79 from initial
+    focus), with both buttons at 234–282 and hit-testable after wheel scrolling; clicking
+    "Plan the stops" closed it to the 3-stop plan with 0 px sideways overflow and a clear
+    568 x 320 screenshot. Observed, not changed: summed displayed stop costs are 1 cent
+    below the total (direct $18.93 vs $18.94; via Geelong $28.39 vs $28.40) because each
+    cost is rounded for display. No app bug found and no app file changed; 151 Node tests,
+    build `michi-shell-f2a1bbef87da` and the contrast gate are unchanged from the
+    short-screen pass and were not rerun. No page errors. Storage and caches cleared.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

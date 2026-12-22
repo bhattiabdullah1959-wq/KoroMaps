@@ -948,6 +948,42 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     2 markers; typing cleared the message; Escape cancelled and reopened "Add stop" with
     no message; Warrnambool stop 3 723 km; message box x 16 width 400 at 432 px; no page
     errors. Storage and caches cleared at the end.
+  - Extra test pass (22 Dec 2026, user command `;`, chosen departure with stops, 20 long
+    stop names, back roads fuel stops, LPG failure and duplicate account email):
+    public transport with a chosen departure kept it while editing stops. Ballarat
+    Public transport left now at 20:26 (about 1 h 46 min, arrive 22:12); typing date
+    24/12/2026 and time 09:15 gave "Leaves at 09:15 on Thu 24 Dec 2026", arrive 11:20,
+    about 2 h 5 min; "+15" gave 09:30 and arrive 11:20. Adding Geelong as stop 1 (about
+    4 h 18 min, arrive 13:48), switching to Car (160 km, 1 h 52 min) and back to Public
+    transport kept leaves 09:30 on Thu 24 Dec 2026 and the stop; "+15" gave 09:45 with
+    the stop; removing the stop kept 09:45 (about 2 h 3 min, arrive 11:48); adding Port
+    Campbell showed the no-route sheet with the picker still 24/12/2026 09:45, and
+    removing it restored the 09:45 plan; a new destination Geelong reset the departure to
+    "Leaves now at 20:27" with the picker at 22/12/2026 20:27. Observed, not changed:
+    the Geelong town stop walks 850 m from Geelong Station to the town point and 850 m
+    back to the station between trains. A crafted invite link with 20 stops and
+    80-character names (2,838 characters) at 360 x 740 gave 593 km / about 7 h 47 min,
+    20 stop rows wrapped to 3 lines, 20 markers, Add stop disabled with the cap message,
+    0 px sideways overflow and the footer stayed visible while the sheet body scrolled.
+    Fuel with "Prefer back roads": a 5 L U91 car on Ballarat gave the popup (3 stations)
+    and 113 km; back roads on gave 167 km / about 2 h 8 min, popup 6 stations, "Plan the
+    stops" listed 6 stops (22.1–126 km, $24.01) with 6 markers; back roads off reopened
+    the popup and listed the 3 direct stops ($14.80) with 3 markers. A 6 L LPG car (2012
+    Test LPG Wagon seeded, and a 2014 Ford Falcon 11.7 L/100 km with a 6 L tank added
+    through Garage) succeeded direct (LPG stops at 13.2, 56.7 and 77.9 km) and failed
+    on back roads with "No station selling Liquefied Petroleum Gas with a published
+    price is within reach of the fuel left (about 51 km), so Michi cannot plan fuel
+    stops for this drive." in the popup (Close only) and in the drive sheet (no Show
+    button, 0 stops, 0 markers). Creating an account with the existing email
+    race7269a@example.com showed "An account with that email already exists. Sign in
+    instead." (role alert), kept the fields, stayed signed out; the Sign in tab cleared
+    the error and kept the email. Not checked: the service worker update path, because
+    worker update fetches bypass the local proxy and the preview host answers them with
+    401 (with a temporary bump of the built sw.js cache name, a page fetch of /sw.js gave
+    the new file but registration.update() rejected with 401; the built sw.js was
+    restored and rebuilt). No app bug found and no app file changed: 151 Node tests,
+    build `michi-shell-16b2f38c7beb` and the contrast gate are unchanged. No page errors.
+    Storage and caches cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

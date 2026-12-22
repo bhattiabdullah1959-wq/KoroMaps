@@ -1965,6 +1965,109 @@ with another id); `npm run build` passes with service worker cache
 `michi-shell-16b2f38c7beb`; contrast gate 46 pairs, 0 failing AA. Not checked: a physical
 phone or an invite drive with duplicate stops.
 
+## Extra test pass (22 Dec 2026, user command `;`, chosen departure with stops, 20 long stop names, back roads fuel stops, LPG failure and duplicate account email)
+
+Public transport chosen departure while editing stops, a 20-stop long-name invite at
+360 px, fuel stops with "Prefer back roads", LPG cars that can or cannot plan fuel stops,
+and creating an account with an existing email, on the built app (relay on port 3000;
+build `michi-shell-16b2f38c7beb`, CSS `index-fwEPDvEk.css`, JS `index-CdmOXDxk.js`; cloud
+browser 390 x 844 for the departure and back-road fuel checks, 360 x 740 for the 20-stop
+sheet, and the session's default width for the Garage and Account checks; storage and
+caches cleared at the start and end):
+
+1. Public transport departure with stops: Ballarat Car 113 km / about 1 h 10 min; Public
+   transport left now at 20:26, "about 1 h 46 min | arrive 22:12", picker 22/12/2026
+   20:26, no Now, minus disabled. Typed date 24/12/2026: caption "Leaves at 20:26 on Thu
+   24 Dec 2026", Now appeared, minus enabled, same arrive 22:12. Typed time 09:15:
+   "Leaves at 09:15 on Thu 24 Dec 2026", about 2 h 5 min, arrive 11:20, leg "Walk 250 m
+   to Town Hall Station | 09:15–09:18"; "15 minutes later" gave 09:30, about 1 h 50 min,
+   arrive 11:20, train "Sunbury towards Sunbury Station" boarded 09:34.
+2. Add stop Geelong: stop 1 Geelong, "about 4 h 18 min | arrive 13:48", caption still
+   "Leaves at 09:30 on Thu 24 Dec 2026", picker 24/12/2026 09:30, Now present, 9 legs
+   starting "Walk 250 m to Town Hall Station | 09:30–09:33". Switch to Car: 160 km /
+   about 1 h 52 min, stop kept, "Uses 59.9 km of freeway." and no picker; back to Public
+   transport: same "about 4 h 18 min | arrive 13:48", "Leaves at 09:30 on Thu 24 Dec
+   2026", stop kept. "15 minutes later": 09:45, "about 4 h 3 min | arrive 13:48", legs
+   now start "Walk 380 m to Flinders Street Station | 09:45–09:50". Remove stop: 0
+   stops, "about 2 h 3 min | arrive 11:48", caption still "Leaves at 09:45 on Thu 24 Dec
+   2026", picker 24/12/2026 09:45. Observed, not changed: on the Geelong stop the
+   itinerary walks 850 m "to Geelong" (10:45–10:56) and then 850 m "to Geelong Station"
+   (10:56–11:06) before the next train, because the stop is the town point.
+3. Add stop Port Campbell: the no-route sheet showed with the picker still 24/12/2026
+   09:45 and Now; removing Port Campbell restored the plan "Leaves at 09:45 on Thu 24
+   Dec 2026", about 2 h 3 min, arrive 11:48. New destination Geelong picked in the search
+   bar: reset to "Leaves now at 20:27", picker 22/12/2026 20:27, no Now, minus disabled,
+   about 1 h 56 min, arrive 22:23, 0 stops.
+4. 20-stop invite with long names: link of 2,838 characters, 20 stops with 80-character
+   names (ten with spaces, ten without), Ballarat destination. Drive 593 km / about 7 h
+   47 min, 20 stop rows, 20 waypoint markers, "This route has the most stops it can hold
+   (20).", Add stop disabled. Stop names wrapped to 3 lines (218 px wide, 60 px tall),
+   page scrollWidth 360 = window width, sheet 360 px wide, footer "Invite friends to
+   this drive" at 660–726 px stayed visible while the sheet body scrolled (scrollHeight
+   2232, client 264). The travel-mode chips extend past 360 px inside their own
+   horizontal scroll row (as designed). No page errors.
+5. Fuel stops with "Prefer back roads": seeded small car 5 L tank, 10.0 L/100 km,
+   Unleaded 91. Ballarat popup: "One tank is not enough", full tank about 50.0 km, 113
+   km uses 11.3 L, "Michi found 3 stations selling Unleaded 91..."; "Not now" left the
+   warning and "Show the fuel stop plan", footer "Invite" / "Plan the fuel stops", 0
+   markers. Back roads switch on: 167 km / about 2 h 8 min, "Uses 2.4 km of freeway.",
+   popup reopened: 167 km uses 16.7 L, "Michi found 6 stations selling Unleaded 91...";
+   "Plan the stops" listed 6 stops: 22.1 km 24Xpress Taylors Lakes (2.2 L, $3.97), 28.0
+   km United Hillside (0.6 L, $1.08), 40.7 km SHELL REDDY EXPRESS THOROUGHBRED (1.3 L,
+   $2.33), 48.4 km Toolernvale General Store (0.8 L, $1.49), 93.0 km Tylden General
+   Store (4.5 L, $8.69), 126 km Metro petroleum Daylesford (3.3 L, $6.46); "Fuel bought
+   on the way: $24.01"; 6 markers; no Show button. Back roads off: popup reopened with
+   3 stations; "Plan the stops" listed the 3 direct stops: 8.4 km Burk Kingsville (0.8
+   L, $1.50), 43.9 km 7-Eleven Melton South (3.5 L, $6.53), 77.9 km mobil ballan
+   westbound (3.4 L, $6.77), total $14.80, 3 markers; caption "Uses 102 km of freeway."
+6. LPG failure and Garage: a seeded 6 L, 12.0 L/100 km LPG car had 3 LPG stops on the
+   direct route ($9.29) and failed on back roads with "No station selling Liquefied
+   Petroleum Gas with a published price is within reach of the fuel left (about 50 km),
+   so Michi cannot plan fuel stops for this drive." in the popup (only "Close") and in
+   the drive sheet (no Show button, 0 stops, 0 markers, footer only "Invite friends to
+   this drive"). Then a real catalogue car was added through Garage: searched "Falcon",
+   picked "2014 Ford Falcon | LPG · 11.7 L/100 km", tank 6 L, "Add to garage"; the row
+   read "2014 Ford Falcon Active | LPG · 11.7 L/100 km · 6 L tank · about 51.3 km on a
+   full tank" and storage held fuel LPG. Ballarat direct popup: about 51.3 km, 113 km
+   uses 13.3 L of Liquefied Petroleum Gas, 3 stations; stops: 13.2 km Astron Brooklyn
+   South (1.5 L, $1.52), 56.7 km APCO Bacchus Marsh (5.1 L, $5.09), 77.9 km mobil
+   ballan westbound (2.5 L, $2.45), 3 markers. Back roads: 167 km / about 2 h 8 min,
+   popup failure "No station selling Liquefied Petroleum Gas with a published price is
+   within reach of the fuel left (about 51 km), so Michi cannot plan fuel stops for this
+   drive.", only "Close"; after Close the sheet showed the same failure in the warning,
+   no Show button, 0 stops, 0 markers. No sideways overflow; no page errors.
+7. Service worker update (not checked): with the old worker active and controlling
+   (cache `michi-shell-16b2f38c7beb`) and saved state (Home Carlton by Add Home, dark
+   theme, a garage car), the built `client/dist/sw.js` cache name was temporarily
+   changed to `michi-shell-testnew1` and the page reloaded. The page kept dark theme,
+   Home and garage on reload, and a page `fetch('/sw.js')` returned the new file (200),
+   but the worker did not update: `registration.update()` rejected with "TypeError:
+   Failed to update a ServiceWorker for scope ('https://lkuwu9td5l-3000.agent37.app/')
+   with script ('https://lkuwu9td5l-3000.agent37.app/sw.js'): A bad HTTP response code
+   (401) was received when fetching the script." Worker update requests bypass the
+   local request proxy and reach the preview host directly, which answers 401
+   `invalid_api_key` (known preview limit). No controllerchange and no self-reload
+   happened; the cache stayed `michi-shell-16b2f38c7beb`. The built sw.js was restored
+   from a backup and rebuilt (`michi-shell-16b2f38c7beb`, 24 files). Not checked: the
+   new-build worker update path in a browser.
+8. Account with an existing email: Account → Create account, name "Dup Tester", email
+   `race7269a@example.com`, password `michi-pass-7269`; submit showed the field error
+   (role alert) "An account with that email already exists. Sign in instead.", the
+   button returned to "Create account" (enabled), the three field values stayed, and
+   the Account button still read "Account" (signed out). Switching to Sign in cleared
+   the error and kept the email; the name field disappeared. Observed, not changed:
+   focus was on the page body after the failed submit. No page errors.
+9. Cleanup: storage and caches cleared, service worker unregistered and home reloaded
+   (cache `michi-shell-16b2f38c7beb`, SW active and controlling), 0 sheets and 0
+   dialogs, placeholder "Where to?", chips "Add Home" / "Add Work", signed out, light
+   theme, meta `#F2EFE7`, online, hash empty, localStorage empty; relay health ok.
+
+Checks: no app file changed (the built `client/dist/sw.js` was edited for the update
+check, then restored from a backup and rebuilt with the same cache
+`michi-shell-16b2f38c7beb`), so the 151 Node tests, the build and the contrast gate
+(46 pairs, 0 failing AA) are unchanged from the duplicate-stop pass; the build was rerun
+after restoring and gave the same cache. No app bug found.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

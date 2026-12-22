@@ -1391,7 +1391,12 @@ reason.
 
 ## Verification summary
 
-The duplicate-stop request (22 Dec 2026) found and fixed bug 58 (the destination or an
+The `;` pass (22 Dec 2026) found no app bug: it tested a chosen public transport
+departure while adding, removing and switching stops or travel mode, a 20-stop long-name
+invite at 360 px, fuel stops with "Prefer back roads", LPG fuel stop failures and
+creating an account with an existing email. The service worker update path could not be
+re-checked in the browser because worker update requests bypass the local proxy and the
+preview host answers them with 401 (see `replica/test-plan.md`). The duplicate-stop request (22 Dec 2026) found and fixed bug 58 (the destination or an
 existing stop could be added again as a stop); see `replica/test-plan.md`. A second `'` pass (22 Dec 2026) found no app bug: it tested address search through the UI
 (house number with suburb, street plus postcode, range numbers), address stops, and a
 walk-only public transport trip with a chosen future date and time. The `j` pass (22 Dec 2026) tested the dark theme (colours, map repaint, Auto following

@@ -172,14 +172,31 @@ export function placeKindLabel(place: string): string {
   return 'Town';
 }
 
-/** Case, accents and punctuation folded, so "st kilda" finds "St. Kilda Rd". */
+/** Case, accents, apostrophes and punctuation folded, so "st kilda" finds "St. Kilda Rd"
+ * and "ashbys" finds "Ashby's Track". */
 export function fold(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/['\u2018\u2019]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+/** Words joined up, so a query with a space for an apostrophe ("o connors") still matches. */
+const compactFolded = (folded: string) => folded.replace(/ /g, '');
+
+/** Where `needle` sits in a folded name, and whether the whole name matches. Tries the
+ * spaces as typed first, then with all spaces joined ("abeckett" finds "A'Beckett"). */
+function foldedMatch(folded: string, needle: string): { at: number; exact: boolean } | null {
+  const at = folded.indexOf(needle);
+  if (at >= 0) return { at, exact: folded === needle };
+  const compactName = compactFolded(folded);
+  const compactNeedle = compactFolded(needle);
+  if (!compactNeedle) return null;
+  const cAt = compactName.indexOf(compactNeedle);
+  return cAt >= 0 ? { at: cAt, exact: compactName === compactNeedle } : null;
 }
 
 /** True when a destination search has at least two letters or digits after folding. */
@@ -236,10 +253,9 @@ export function rankDestinations(
 
   const ranked: { destination: Destination; offset: number; exact: boolean; order: number }[] = [];
   const consider = (name: string, make: () => Destination) => {
-    const folded = fold(name);
-    const at = folded.indexOf(needle);
-    if (at < 0) return;
-    ranked.push({ destination: make(), offset: at, exact: folded === needle, order: ranked.length });
+    const hit = foldedMatch(fold(name), needle);
+    if (!hit) return;
+    ranked.push({ destination: make(), offset: hit.at, exact: hit.exact, order: ranked.length });
   };
 
   for (const s of streets) {
@@ -292,7 +308,7 @@ export function rankDestinations(
           distance: hit.distance,
         },
         offset: hit.exactWords ? 0 : 1,
-        exact: fold(name) === needle,
+        exact: foldedMatch(fold(name), needle)?.exact ?? false,
         order: ranked.length,
       });
     }

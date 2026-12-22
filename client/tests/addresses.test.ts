@@ -106,6 +106,31 @@ test('address results mix into destination search only when the query has a numb
   assert.ok(noNumber.every((d) => d.kind !== 'address'), 'a name without a number does not list addresses');
 });
 
+test('address search finds street names with an apostrophe typed without it or with a space', () => {
+  for (const q of ['12 abeckett street coburg', "12 a'beckett street coburg", '12 a\u2019beckett street coburg', '12 a beckett street coburg']) {
+    const hits = searchAddresses(index, q, origin);
+    assert.ok(hits.length > 0, `"${q}" finds an address`);
+    assert.equal(hits[0].house, '12');
+    assert.equal(hits[0].street, "A'Beckett Street");
+    assert.equal(hits[0].locality, 'Coburg');
+  }
+  const oConnor = searchAddresses(index, '12 oconnor street', origin);
+  assert.ok(oConnor.length > 0, '"12 oconnor street" finds an address');
+  assert.equal(oConnor[0].house, '12');
+  assert.equal(oConnor[0].street, "O'Connor Street");
+  const cross = searchAddresses(index, '12 crosss road traralgon', origin);
+  assert.ok(cross.some((h) => h.street === "Cross's Road" && h.locality === 'Traralgon'));
+  assert.ok(foldWords("O'Brien Road").join(' ') === 'obrien road');
+  assert.ok(foldWords('Flat Track\u2019n').join(' ') === 'flat trackn');
+
+  // House-number suggestions in destination search also find the address without the apostrophe.
+  const streets = toStreets(fixture('melbourne.geojson'));
+  const dest = rankDestinations(streets, [], '12 abeckett street coburg', origin, 7, [], index);
+  assert.equal(dest[0]?.kind, 'address');
+  assert.equal(dest[0]?.name, "12 A'Beckett Street");
+  assert.equal(dest[0]?.klass, 'Coburg');
+});
+
 test('a place already on the drive cannot be added as a stop again', () => {
   const place = (id: string, name: string, lng: number, lat: number): Destination => ({
     id, name, kind: 'town', lng, lat, klass: 'city',

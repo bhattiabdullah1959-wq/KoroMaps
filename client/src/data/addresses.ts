@@ -58,15 +58,30 @@ function foldText(text: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/['\u2018\u2019]/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
 
-/** Folded words with street abbreviations expanded. */
+/** Folded words with street abbreviations expanded. Apostrophes are left out, so
+ * "O'Brien Road" gives "obrien", "road" and "Ashby's" gives "ashbys". */
 export function foldWords(text: string): string[] {
   const folded = foldText(text);
   if (!folded) return [];
   return folded.split(' ').map((w) => ABBREV[w] ?? w);
+}
+
+/** Words for a name in the index: the folded words, and for a name with an apostrophe also
+ * its spaced words ("o", "brien", "road"), so a query that writes a space for the
+ * apostrophe still matches. */
+function foldWordVariants(text: string): string[] {
+  const words = foldWords(text);
+  if (!/['\u2018\u2019]/.test(text)) return words;
+  const out = [...words];
+  for (const w of foldWords(text.replace(/['\u2018\u2019]/g, ' '))) {
+    if (!out.includes(w)) out.push(w);
+  }
+  return out;
 }
 
 /** House numbers keep their hyphen or slash as a hyphen, so 27-31 and 12A stay distinct. */
@@ -132,12 +147,12 @@ export function parseAddressIndex(raw: Uint8Array): AddressIndex {
     attribution: String(meta.attribution ?? ''),
     streets: meta.streets,
     // Guards against imported values that list several streets in one field.
-    streetWords: meta.streets.map((name) => (name.includes(';') || name.length > 60 ? [] : foldWords(name))),
+    streetWords: meta.streets.map((name) => (name.includes(';') || name.length > 60 ? [] : foldWordVariants(name))),
     places: meta.locs.map((code) => {
       const tab = code.indexOf('\t');
       const name = tab < 0 ? code : code.slice(0, tab);
       const postcode = tab < 0 ? '' : code.slice(tab + 1);
-      return { name, postcode, words: [...foldWords(name), ...(postcode ? [postcode] : [])] };
+      return { name, postcode, words: [...foldWordVariants(name), ...(postcode ? [postcode] : [])] };
     }),
     starts: Int32Array.from(meta.starts),
     body,

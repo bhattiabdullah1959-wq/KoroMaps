@@ -135,3 +135,28 @@ test('an exact place name ranks above longer names that start with it', () => {
   }
   assert.deepEqual(missed, [], 'no place loses first place to another result with the same prefix');
 });
+
+test('destination search finds names with an apostrophe typed without it or with a space', () => {
+  const streets = toStreets(fixture('melbourne.geojson'));
+  const trailHeads = fixture('victoria-trail-heads.json').features.map(
+    (f: { geometry: { coordinates: [number, number] }; properties: { name: string; kind: string; lengthM: number } }): TrailHead => ({
+      name: f.properties.name, kind: f.properties.kind, lengthM: f.properties.lengthM,
+      lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
+    }),
+  );
+  const origin: [number, number] = [144.969, -37.8165];
+  for (const q of ['abeckett', "a'beckett", 'a\u2019beckett', 'a beckett']) {
+    assert.equal(rankDestinations(streets, [], q, origin)[0]?.name, "A'Beckett Street", `"${q}" finds A'Beckett Street`);
+  }
+  for (const q of ['ashbys', "ashby's", 'ashby\u2019s']) {
+    assert.equal(rankDestinations(streets, [], q, origin, 7, trailHeads)[0]?.name, "Ashby's Track", `"${q}" finds Ashby's Track`);
+  }
+  for (const q of ['flat trackn', "flat track'n", 'flat track\u2019n', 'flat track n']) {
+    assert.equal(rankDestinations(streets, [], q, origin, 7, trailHeads)[0]?.name, 'Flat Track\u2019n', `"${q}" finds Flat Track\u2019n`);
+  }
+  for (const q of ['oconnors', "o'connors", 'o connors', 'oconnors road']) {
+    assert.equal(rankDestinations(streets, [], q, origin, 7, trailHeads)[0]?.name, "O'Connors Road", `"${q}" finds O'Connors Road`);
+  }
+  // A full stop is still folded to a space.
+  assert.ok(rankDestinations(streets, [], 'st kilda', origin).some((d) => d.name.toLowerCase().includes('st kilda road')));
+});

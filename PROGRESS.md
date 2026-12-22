@@ -1119,6 +1119,30 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     0 px sideways overflow; no page errors. Storage and caches cleared; home clean on
     `michi-shell-ef4713763934` with the worker active and controlling. Observed, not
     changed: the caption under the title of the PT error sheet still says "Drive plan".
+  - Extra test pass (22 Dec 2026, user command `f`, Garage focus after car changes):
+    tested Garage through the UI. Before the fix, after "Add to garage", after "Back"
+    from the add form, after "Use" on another car, after removing the active car (two
+    cars to one) and after removing the last car, focus fell to BODY and Escape left
+    Garage open. Found and fixed bug 64: `focusAfterChange` in `GarageSheet.tsx` puts
+    focus back on "Close garage" after those actions, unless a fuel popup has opened
+    over the sheet. Checks: 153 Node tests pass, 0 fail (no new Node test: React focus
+    handling); build cache `michi-shell-7caae6f94887` (CSS `index-Lk95AX_X.css`, JS
+    `index-DbR_-r52.js`); contrast gate 46 pairs, 0 failing AA. Browser on the new build
+    (390 x 844): after add, Back, Use, removing the active car and removing the last
+    car, focus was "Close garage" inside Garage and Escape closed it to the home screen
+    (0 sheets, "Where to?", chips "Add Home" / "Add Work"). Ballarat drive with no car
+    showed "No car in your garage yet."; "Add your car" opened Garage focused on
+    "Close garage"; adding the 50 L Corolla focused "Close garage"; Escape returned to
+    the drive with "One full tank covers this drive, arriving with about 45.2 L." and 0
+    fuel stops. Adding the 5 L "2015 Ford Falcon XR6 Sprint" from the drive's Garage
+    focused "Close garage"; "Use" opened "One tank is not enough" over Garage with
+    focus on "Plan the stops"; "Plan the stops" closed Garage and showed 3 fuel stops
+    (Burk Kingsville 8.4 km, 7-Eleven Melton South 43.9 km, mobil ballan westbound 77.9
+    km). Removing the active Falcon from Garage while the drive was open made the
+    Corolla active with no popup and focus "Close garage"; Escape returned to the drive
+    with the Corolla, no fuel stops and "One full tank covers this drive, arriving with
+    about 45.2 L.". 0 px sideways overflow; no page errors; storage and caches cleared;
+    home clean on `michi-shell-7caae6f94887` with the worker active and controlling.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

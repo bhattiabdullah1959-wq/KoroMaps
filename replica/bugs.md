@@ -1542,9 +1542,48 @@ reason.
 - **Not checked:** a physical phone; an invite link opened in Walk or Public transport
   mode; sheets narrower than 390 px.
 
+## 64. Escape stopped closing Garage after adding, switching or removing a car
+
+- **Symptom (found in the `f` pass, 22 Dec 2026):** Garage opened with focus on
+  "Close garage". After "Add to garage", after "Back" from the add form, after "Use"
+  on another car, and after removing a car (with two cars or the last car), focus fell
+  to the page body (`BODY`). Escape then left Garage open (1 sheet) in all five cases.
+- **Cause:** each of those actions unmounts the button or form that had focus (the
+  "Add to garage" or "Back" button, the "Use" button, the "Remove" button). The
+  Garage sheet focused its close button only on mount, and Escape is handled by
+  `onKeyDown` on the sheet, so it did nothing while focus was on `BODY`.
+- **Fix:** `focusAfterChange` in `client/src/screens/GarageSheet.tsx` runs after
+  `addCar`, `cancelPick`, `setActive` and `removeCar`. It puts focus back on "Close
+  garage" when focus was lost to the body, and does nothing when a fuel popup has
+  opened over the sheet (the popup keeps focus).
+- **Checked:** 153 Node tests pass, 0 fail (no new Node test: the focus handling is in
+  the React screen); build cache `michi-shell-7caae6f94887` (CSS `index-Lk95AX_X.css`,
+  JS `index-DbR_-r52.js`); contrast gate 46 pairs, 0 failing AA. Browser at 390 x 844
+  on the new build: after adding a car ("2025 Toyota Corolla Cross 2.0L Hybrid 2WD",
+  50 L), after "Back", after "Use" on the "2026 Toyota HILUX Rugged X", after removing
+  the active car and after removing the last car, focus was "Close garage" inside
+  Garage, and Escape closed Garage to the home screen (0 sheets, "Where to?", chips
+  "Add Home" / "Add Work"). On a 113 km Ballarat drive with no car, "Add your car"
+  opened Garage, adding the Corolla put focus on "Close garage", and Escape returned
+  to the drive ("One full tank covers this drive, arriving with about 45.2 L.").
+  Adding a 5 L "2015 Ford Falcon XR6 Sprint" and pressing "Use" opened "One tank is
+  not enough" over Garage with focus on "Plan the stops" (the Garage focus helper did
+  not take it); "Plan the stops" closed Garage and showed 3 fuel stops. Removing the
+  active Falcon from Garage while the drive was open made the Corolla active again;
+  Escape returned to the drive with no fuel stops and "One full tank covers this drive,
+  arriving with about 45.2 L.". 0 px sideways overflow; no page errors; storage and
+  caches cleared.
+- **Not checked:** a physical phone or keyboard; removing a non-active car while a
+  different car is active; the fuel list failing while the add form is open; account
+  sync while Garage is open.
+
 ## Verification summary
 
-The sixth `'` pass (22 Dec 2026) tested a named trail with no driving route ("Great
+The `f` pass (22 Dec 2026) tested the Garage sheet (adding, backing out, switching and
+removing cars, adding a car from an open drive, the fuel popup over Garage, and
+removing the active car from an open drive) and found and fixed bug 64 (focus left
+Garage after adding, switching or removing a car, so Escape did not close it); see
+`replica/test-plan.md`. The sixth `'` pass (22 Dec 2026) tested a named trail with no driving route ("Great
 Dividing Range Track"): mode switching worked (Walk 282 km, Mountain bike 303 km; Car,
 Road bike and Public transport gave their reasons), and it found and fixed bug 62
 (focus left the no-route sheet after adding or removing a stop, so Escape did not close
@@ -1598,7 +1637,7 @@ the postcode); see `replica/test-plan.md`.
 
 - `cd client && npm test`: **153 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-ef4713763934` (CSS `index-Lk95AX_X.css`, asset `index-Br9MoktA.js`).
+  `michi-shell-7caae6f94887` (CSS `index-Lk95AX_X.css`, asset `index-DbR_-r52.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

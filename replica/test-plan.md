@@ -2403,6 +2403,60 @@ a physical phone or keyboard; a second stop on the no-route sheet; adding a stop
 public transport error sheet; an invite link opened in Walk or Public transport mode;
 sheets narrower than 390 px.
 
+## Extra test pass (22 Dec 2026, user command `f`, Garage focus after car changes)
+
+Test the Garage sheet through the UI and with an open drive: adding a car, "Back" from
+the add form, "Use", removing the active car with two cars, removing the last car, and
+opening Garage from the drive sheet. Before the fix (build
+`michi-shell-ef4713763934`, 390 x 844):
+
+1. Garage opened focused on "Close garage". After adding "2025 Toyota Corolla Cross
+   2.0L Hybrid 2WD" (50 L) with "Add to garage", focus was `BODY`; Escape left Garage
+   open (1 sheet); Tab went to the row's "Remove" button.
+2. After "Back" from the add form (a Hilux picked, no tank typed), focus was `BODY`;
+   Escape left Garage open.
+3. After adding "2026 Toyota HILUX Rugged X" (60 L) and pressing "Use" on it, the
+   active row moved to the Hilux, focus was `BODY`, and Escape left Garage open.
+4. After removing the active car (two cars to one), focus was `BODY`; Escape left
+   Garage open. After removing the last car (`{"cars":[],"activeId":null}`), focus
+   was `BODY`; Escape left Garage open.
+
+Bug 64 fixed in `client/src/screens/GarageSheet.tsx`. After the fix (cache
+`michi-shell-7caae6f94887`, CSS `index-Lk95AX_X.css`, JS `index-DbR_-r52.js`, 390 x
+844):
+
+1. After "Add to garage", "Back", "Use", removing the active car (two to one) and
+   removing the last car: focus was "Close garage" inside Garage each time, and Escape
+   closed Garage to the home screen (0 sheets, placeholder "Where to?", chips "Add
+   Home" / "Add Work").
+2. Ballarat drive with no car: the drive sheet said "No car in your garage yet." and
+   showed "Add your car" (113 km, about 1 h 10 min). "Add your car" opened Garage
+   focused on "Close garage"; adding the Corolla (50 L) focused "Close garage";
+   Escape returned to the drive with "One full tank covers this drive, arriving with
+   about 45.2 L." and 0 fuel stops.
+3. Opened Garage from the drive and added "2015 Ford Falcon XR6 Sprint" (5 L, Unleaded
+   91 · 12.8 L/100 km); focus was "Close garage" and no popup opened. Pressing "Use"
+   on the Falcon opened "One tank is not enough" over Garage ("holds 5 L and uses
+   about 12.8 L/100 km, so a full tank goes about 39.1 km...") with focus on "Plan
+   the stops". "Plan the stops" closed Garage and showed the drive with the Falcon and
+   3 fuel stops: "Burk Kingsville ... 8.4 km along", "7-Eleven Melton South ... 43.9
+   km along", "mobil ballan westbound ... 77.9 km along".
+4. Opened Garage from the drive and removed the active Falcon: the Corolla became
+   active, no popup opened, and focus was "Close garage". Escape closed Garage to the
+   drive with the Corolla, no fuel stops, and "One full tank covers this drive,
+   arriving with about 45.2 L."; Escape closed the drive (0 sheets).
+5. 0 px sideways overflow in each state; no page errors. Cleanup: CDP override cleared,
+   storage and caches cleared, worker unregistered and home reloaded; cache
+   `michi-shell-7caae6f94887` (CSS `index-Lk95AX_X.css`, JS `index-DbR_-r52.js`),
+   worker active and controlling, 0 sheets/dialogs, light theme, meta `#F2EFE7`,
+   online, hash empty, localStorage empty.
+
+Checks: `cd client && npm test` 153 pass, 0 fail; `npm run build` passes with cache
+`michi-shell-7caae6f94887`; contrast gate 46 pairs, 0 failing AA. No new Node test: the
+fix is React focus handling in GarageSheet. Not checked: a physical phone or keyboard;
+removing a non-active car while another car is active; the fuel list failing while the
+add form is open; account sync while Garage is open.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

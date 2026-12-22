@@ -41,10 +41,29 @@ export function isCarSearch(query: string): boolean {
   return fold(query).length >= 2;
 }
 
+/** Fuel words a garage search can match, keyed by the price-feed fuel code. */
+const FUEL_SEARCH_WORDS: Record<string, string> = {
+  U91: 'unleaded 91 petrol',
+  P95: 'premium 95 petrol',
+  P98: 'premium 98 petrol',
+  PDSL: 'premium diesel',
+  DSL: 'diesel',
+  LPG: 'lpg',
+  E10: 'e10 petrol',
+  E85: 'e85 petrol',
+};
+
+/** The fuel words a car is listed under, so "diesel" finds a diesel car by its fuel. */
+function fuelSearchWords(vehicle: Vehicle): string {
+  const fuel = FUEL_SEARCH_WORDS[vehicle.fuel] ?? vehicle.fuel.toLowerCase();
+  return vehicle.hybrid ? `${fuel} hybrid` : fuel;
+}
+
 /**
- * Finds a car by make, model, trim, year or fuel. Every word typed must appear
- * somewhere in the car's description; a match on the make and model ranks
- * above a match that only hits the trim, then newer model years come first.
+ * Finds a car by make, model, trim, year or fuel (petrol, diesel, LPG, hybrid,
+ * unleaded, premium). Every word typed must appear somewhere in the car's
+ * description or its fuel type; a match on the make and model ranks above a
+ * match that only hits the trim or the fuel, then newer model years come first.
  */
 export function searchVehicles(vehicles: Vehicle[], query: string, limit = 30): Vehicle[] {
   const folded = fold(query);
@@ -56,7 +75,7 @@ export function searchVehicles(vehicles: Vehicle[], query: string, limit = 30): 
   for (let order = 0; order < vehicles.length; order++) {
     const vehicle = vehicles[order];
     const makeModel = fold(`${vehicle.make} ${vehicle.model}`);
-    const haystack = fold(`${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.variant}`);
+    const haystack = fold(`${vehicle.year} ${vehicle.make} ${vehicle.model} ${vehicle.variant} ${fuelSearchWords(vehicle)}`);
     let ok = true;
     let firstIndex = 0;
     for (const token of tokens) {

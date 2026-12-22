@@ -10,14 +10,32 @@ const fixture = (name: string) =>
 const catalogue = fixture('vehicles.json') as VehicleFile;
 
 test('the car catalogue has real Australian models and fuel figures', () => {
-  assert.ok(catalogue.vehicles.length > 10_000);
+  assert.ok(catalogue.vehicles.length > 22_000);
   assert.ok(catalogue.licence.includes('CC BY'));
-  assert.ok(catalogue.vehicles.every((v) => v.l100 > 0 && v.year >= 2004 && v.year <= 2026));
+  assert.ok(catalogue.vehicles.every((v) => v.l100 > 0 && v.year >= 1990 && v.year <= 2026));
   assert.ok(catalogue.vehicles.every((v) => ['U91', 'P95', 'P98', 'DSL', 'LPG'].includes(v.fuel)));
   assert.ok(catalogue.vehicles.some((v) => v.make === 'Toyota' && v.model.toLowerCase().includes('hilux')));
   assert.ok(catalogue.vehicles.some((v) => v.make === 'Ford' && v.model.toLowerCase().includes('falcon')));
   // The guide does not carry tank capacity; the garage asks the driver.
   assert.ok(!('tankL' in catalogue.vehicles[0]));
+  // Every car has its own id. Cars from 1990 to 2003 come from the older Fuel
+  // Consumption Guide database; 2004 to 2026 come from the Green Vehicle Guide API.
+  assert.equal(new Set(catalogue.vehicles.map((v) => v.id)).size, catalogue.vehicles.length);
+  const older = catalogue.vehicles.filter((v) => v.year <= 2003);
+  assert.ok(older.length > 8_000);
+  assert.ok(older.every((v) => /^fcg-\d+$/.test(v.id)));
+  assert.ok(catalogue.vehicles.filter((v) => v.year >= 2004).every((v) => /^\d+$/.test(v.id)));
+  assert.ok(older.some((v) => v.make === 'Holden' && v.year === 1990 && v.model.includes('VN Commodore')));
+  assert.ok(older.some((v) => v.fuel === 'LPG') && older.some((v) => v.fuel === 'DSL'));
+  // 1990 Holden VN Commodore Berlina wagon: 12 L/100 km city, 8 highway.
+  // Older combined figure = 55% city + 45% highway = 10.2 L/100 km.
+  const vn = older.find((v) => v.id === 'fcg-1475');
+  assert.ok(vn);
+  assert.equal(vn.l100, 10.2);
+  assert.equal(vehicleTitle(vn), '1990 Holden VN Commodore Berlina Man. Wagon 4dr');
+  // 1998 Toyota Hilux with no highway figure uses its published city figure.
+  const hilux = older.find((v) => v.id === 'fcg-5809');
+  assert.ok(hilux && hilux.year === 1998 && hilux.l100 === 10.5);
 });
 
 test('search finds a model by make, model, year or trim', () => {
@@ -41,6 +59,58 @@ test('search finds a model by make, model, year or trim', () => {
   assert.equal(searchVehicles(catalogue.vehicles, 'zzzznotacar').length, 0);
   assert.ok(searchVehicles(catalogue.vehicles, 'toyota').length <= 30);
   assert.ok(vehicleTitle(hilux[0]).includes('Toyota'));
+});
+
+test('garage search finds cars by fuel type as well as make, model and year', () => {
+  const diesel = searchVehicles(catalogue.vehicles, 'diesel');
+  assert.equal(diesel.length, 30);
+  assert.ok(diesel.every((v) => v.fuel === 'DSL'));
+  const dieselCar = catalogue.vehicles.find(
+    (v) => v.fuel === 'DSL' && !fold(`${v.year} ${v.make} ${v.model} ${v.variant}`).includes('diesel'),
+  );
+  assert.ok(dieselCar, 'some diesel cars do not have Diesel in their name');
+  const foundDiesel = searchVehicles(catalogue.vehicles, `${dieselCar.year} ${dieselCar.make} ${dieselCar.model} diesel`, 500);
+  assert.ok(foundDiesel.some((v) => v.id === dieselCar.id), 'a diesel car without Diesel in its name is found by fuel');
+
+  const hybrid = searchVehicles(catalogue.vehicles, 'hybrid');
+  assert.ok(hybrid.some((v) => v.hybrid), 'hybrids are found');
+  const hybridCar = catalogue.vehicles.find(
+    (v) => v.hybrid && !fold(`${v.year} ${v.make} ${v.model} ${v.variant}`).includes('hybrid'),
+  );
+  assert.ok(hybridCar, 'some hybrids do not have Hybrid in their name');
+  const foundHybrid = searchVehicles(catalogue.vehicles, `${hybridCar.year} ${hybridCar.make} ${hybridCar.model} hybrid`, 500);
+  assert.ok(foundHybrid.some((v) => v.id === hybridCar.id));
+
+  const petrol = searchVehicles(catalogue.vehicles, 'petrol');
+  assert.equal(petrol.length, 30);
+  assert.ok(petrol.every((v) => ['U91', 'P95', 'P98'].includes(v.fuel)));
+  const lpg = searchVehicles(catalogue.vehicles, 'lpg');
+  assert.ok(lpg.length > 0 && lpg.every((v) => v.fuel === 'LPG'));
+  const unleaded = searchVehicles(catalogue.vehicles, 'unleaded');
+  assert.ok(unleaded.length > 0 && unleaded.every((v) => v.fuel === 'U91'));
+});
+
+test('garage search finds 1990s and 2000s cars by year and model', () => {
+  const falcon95 = searchVehicles(catalogue.vehicles, '1995 falcon');
+  assert.ok(falcon95.length > 0);
+  assert.ok(falcon95.every((v) => v.year === 1995 && fold(`${v.make} ${v.model}`).includes('falcon')));
+  assert.ok(falcon95.some((v) => v.id.startsWith('fcg-')));
+
+  const commodore90 = searchVehicles(catalogue.vehicles, '1990 vn commodore berlina', 50);
+  assert.ok(commodore90.length > 0);
+  assert.ok(commodore90.every((v) => v.year === 1990 && v.model.toLowerCase().includes('commodore')));
+  assert.ok(commodore90.some((v) => v.id === 'fcg-1475'));
+
+  const hilux98 = searchVehicles(catalogue.vehicles, 'hilux 1998');
+  assert.ok(hilux98.length > 0);
+  assert.ok(hilux98.every((v) => v.year === 1998 && v.model.toLowerCase().includes('hilux')));
+
+  const lpg03 = searchVehicles(catalogue.vehicles, '2003 falcon lpg');
+  assert.ok(lpg03.length > 0);
+  assert.ok(lpg03.every((v) => v.year === 2003 && v.fuel === 'LPG'));
+
+  // The older source has no 1991 model year rows; such a search finds nothing.
+  assert.equal(searchVehicles(catalogue.vehicles, '1991 falcon').length, 0);
 });
 
 test('destination search folds case, accents and punctuation and mixes streets with towns', () => {

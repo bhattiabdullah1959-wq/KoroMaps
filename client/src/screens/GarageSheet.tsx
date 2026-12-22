@@ -23,7 +23,8 @@ type Props = {
 
 /** "60 L tank · about 810 km on a full tank" — the numbers the drive is planned around. */
 function carSpecLine(car: Car): string {
-  return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
+  const test = car.year < 2004 ? ' (older test)' : '';
+  return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km${test} · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
 }
 
 export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoading, syncLabel, syncError, onChange, onClose }: Props) {
@@ -153,7 +154,8 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
             <p className="t-micro faint">Add to garage</p>
             <h3 className="t-body addcar__title">{vehicleTitle(picked)}</h3>
             <p className="t-caption">
-              {fuelName(picked.fuel)} · {picked.l100.toFixed(1)} L/100 km combined (official figure)
+              {fuelName(picked.fuel)} · {picked.l100.toFixed(1)} L/100 km combined{' '}
+              {picked.year < 2004 ? '(older Fuel Consumption Guide test)' : '(official figure)'}
             </p>
             <label className="field">
               <span className="field__label">Tank size in litres</span>
@@ -172,7 +174,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
               />
             </label>
             <p id="tank-hint" className="t-caption">
-              The Green Vehicle Guide does not list tank size. Your owner's manual or the compliance plate has it.
+              The government car data does not list tank size. Your owner's manual or the compliance plate has it.
             </p>
             <label className="field">
               <span className="field__label">Name it (optional)</span>
@@ -245,7 +247,8 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
                 />
               </label>
               <p className="t-caption">
-                The official Australian car list: model years 2004 to 2026, petrol, diesel, hybrid and LPG cars.
+                The official Australian car list: model years 1990 to 2026, petrol, diesel, hybrid and LPG cars.
+                Cars from 1990 to 2003 use the older Fuel Consumption Guide test; compare them with other cars of that era.
               </p>
             </div>
 
@@ -261,7 +264,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
               <p className="t-caption">Type at least two letters to search {vehicles.vehicles.length.toLocaleString('en-AU')} cars.</p>
             )}
             {vehicles && searching && results.length === 0 && (
-              <p className="t-caption">No car called “{query.trim()}” in the 2004–2026 list.</p>
+              <p className="t-caption">No car called “{query.trim()}” in the 1990–2026 list.</p>
             )}
             {results.length > 0 && (
               <ul className="carlist" aria-label="Car search results">
@@ -271,7 +274,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
                       <span className="carlist__main">
                         <span className="carlist__title">{vehicleTitle(v)}</span>
                         <span className="carlist__sub">
-                          {fuelName(v.fuel)} · {v.l100.toFixed(1)} L/100 km
+                          {fuelName(v.fuel)} · {v.l100.toFixed(1)} L/100 km{v.year < 2004 ? ' · older test' : ''}
                         </span>
                       </span>
                       <span className="carlist__add">Add</span>
@@ -288,7 +291,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
       </div>
 
       <p className="sheet__source">
-        Car data: Australian Government Green Vehicle Guide (CC BY 4.0).{' '}
+        Car data: Australian Government Green Vehicle Guide (2004–2026) and Fuel Consumption Guide (1990–2003) (CC BY 4.0).{' '}
         {synced
           ? 'Your garage is saved in this browser and synced to your account.'
           : 'Your garage is saved in this browser only.'}

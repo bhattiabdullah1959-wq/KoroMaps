@@ -882,6 +882,26 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     0 failing AA. An 81-character name link is ignored by `decodeInvite` (open invited
     drive closes and the hash clears, as designed). Storage and caches cleared at the
     end.
+  - Extra test pass (22 Dec 2026, user command `'`, walk-only public transport and drive
+    notifications): a short Public transport trip (Collins Street, 360 m from you) gave
+    the walk-only plan: "about 5 min / arrive 19:20", "Walking is quicker than waiting
+    for a train, tram, bus or coach for this short trip…", one leg "Walk 440 m to Collins
+    Street / 19:15–19:20", Walking 440 m, On board 0 m, no page errors. The drive
+    notifications flow was tested end to end in the cloud browser (build
+    `michi-shell-4dab5d810355`): signed in as Race A, "Turn on notifications" with
+    browser permission granted made `GET /api/push/key` 200 and `POST /api/push/subscribe`
+    200, the button changed to "Turn off notifications" with "Drive notifications are on
+    for this account…", and `push.json` gained one subscription for Race A. Host Race B
+    (Ballarat) and host Race C (Geelong) each sent a notification to Race A in a separate
+    browser context: `POST /api/invites/notify` 200 and the form showed "Notification
+    sent." with the email field cleared. "Turn off notifications" made
+    `POST /api/push/unsubscribe` 200, showed "Drive notifications are off on this
+    device." and removed the subscription from `push.json` and the browser; sign out
+    worked. Observed: with permission `default` the headless browser never settles
+    `Notification.requestPermission()` so the button stays "Please wait…" (real browsers
+    show a prompt); the OS notification and the service worker's push event were not seen
+    in the headless browser (the push service accepted both messages). No app bug found,
+    no app file changed. Storage and caches cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

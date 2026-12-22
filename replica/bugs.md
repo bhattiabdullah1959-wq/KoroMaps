@@ -1323,7 +1323,9 @@ reason.
 
 ## Verification summary
 
-The `k` pass (22 Dec 2026) tested crafted invite links with long destination names in
+The `'` pass (22 Dec 2026) found no app bug: it tested a walk-only public transport plan
+and the drive notifications flow end to end (turn on, invite notification sent by two
+hosts, turn off). The `k` pass (22 Dec 2026) tested crafted invite links with long destination names in
 the drive sheet, the fuel popup, the Invite sheet and the no-route sheet, and found and
 fixed bug 56 (a long destination name did not wrap). The `j` pass (22 Dec 2026) tested destination search queries that fold to fewer than two
 letters, short drives under 1 km and a short drive with a car and a stop, and found and

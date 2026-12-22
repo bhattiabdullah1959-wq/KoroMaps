@@ -1751,6 +1751,67 @@ Checks: `npm run build` passes with service worker cache `michi-shell-4dab5d8103
 (CSS `index-DxYhmleQ.css`, JS `index-6wcHB2-E.js`); contrast gate 46 pairs, 0 failing AA;
 149 Node tests unchanged from the `j` pass (CSS only; no Node test covers layout).
 
+## Extra test pass (22 Dec 2026, user command `'`, walk-only public transport and drive notifications)
+
+A walk-only public transport plan and the drive notifications flow end to end on the
+built app (relay on port 3000; build `michi-shell-4dab5d810355`, CSS `index-DxYhmleQ.css`,
+JS `index-6wcHB2-E.js`; cloud browser at 432 x 796; Melbourne time about 19:15, Tuesday
+22 Dec 2026; signed in as Race A `race7269a@example.com`, with hosts Race B
+`race7269b@example.com` and Race C `race7269c@example.com` each signed in in a separate
+browser context; storage and caches cleared at the start and end):
+
+1. Short public transport trip: search "Collins Street" gave 2 results (Collins Street,
+   Road · Melbourne, 360 m; Little Collins Street, Street · Melbourne, 350 m). Picked
+   Collins Street and chose Public transport: the sheet showed "about 5 min / arrive
+   19:20", the caption "Walking is quicker than waiting for a train, tram, bus or coach
+   for this short trip. About 5 min at 4.8 km/h; a straight-line estimate, not a footpath
+   route.", the Leave picker, "Public transport plan: Walk 440 m to Collins Street /
+   19:15–19:20 · about 5 min / Walking 440 m / On board 0 m" and the footer "Invite
+   friends to this trip". No page errors. (The plan uses the chosen departure time:
+   `startMin` is the selected minute, so the chosen date and time show in the leg and
+   arrival times.)
+2. Account notification toggle, browser permission `default`: Race A signed in ("Account:
+   Race A", "race7269a@example.com · signed in with email"), button "Turn on
+   notifications". A click changed the button to "Please wait…" (disabled). After 5 s no
+   `/api/push` request had been sent and the permission was still `default`: the headless
+   cloud browser never settles `Notification.requestPermission()` because there is no
+   prompt to answer. Closing and reopening the Account sheet resets the button.
+3. With notification permission granted first (Playwright grant for the origin), the
+   button read "Turn on notifications". A click made `GET /api/push/key` 200 and
+   `POST /api/push/subscribe` 200, and the sheet changed to "Turn off notifications" with
+   "Drive notifications are on for this account. Friends can send you a drive invite even
+   when Michi is closed." The relay's `push.json` gained one subscription for Race A
+   (`u5a1a6aa4841f`).
+4. Invite notification success path: Race B in a second browser context signed in
+   ("Account: Race B"), chose Ballarat, opened "Invite friends to this drive" (live group
+   room link, 113 km), typed `race7269a@example.com` and pressed "Send notification".
+   `POST /api/invites/notify` returned 200; the form showed "Notification sent.", cleared
+   the email field and disabled the button. A second send from Race C (Geelong) also
+   showed "Notification sent." with 200. The relay kept Race A's subscription after both
+   sends.
+5. Turn off: reopening Account as Race A with permission granted showed "Turn off
+   notifications". A click made `POST /api/push/unsubscribe` 200, the button returned to
+   "Turn on notifications" with "Drive notifications are off on this device."; `push.json`
+   no longer lists Race A and the browser has no push subscription. "Sign out" returned
+   the "Create account" / "Sign in" tabs and the plain "Account" button.
+6. Cleanup: storage and caches cleared, service worker unregistered and home reloaded
+   (cache `michi-shell-4dab5d810355` rebuilt, service worker active, no push subscription),
+   0 sheets and 0 dialogs, placeholder "Where to?", chips "Add Home" / "Add Work",
+   signed out (account button "Account"), light theme, online, hash empty; relay health
+   `{"ok":true,"rooms":0}`; the test accounts' names, sync data and the older
+   subscription were unchanged.
+
+Observed, not verified: the push event and the OS notification itself. An extra `push`
+listener added to the first service worker in the cloud browser's worker list saw no
+event within 6 s after the Race C send, and a headless browser cannot show an OS
+notification. The relay's 200 replies mean the push service accepted both messages. The
+browser permission `default` case above is a headless-browser limit, not an app fault:
+real browsers show a permission prompt.
+
+Checks: no app file changed, so the 149 Node tests, the build
+(`michi-shell-4dab5d810355`) and the contrast gate (46 pairs, 0 failing AA) are unchanged
+from the `k` pass and were not rerun.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

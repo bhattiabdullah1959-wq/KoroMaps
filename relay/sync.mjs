@@ -37,6 +37,10 @@ function cleanCar(value) {
   if (value.nickname !== undefined) {
     if (typeof value.nickname !== 'string' || value.nickname.length > MAX_STR.nickname) return null;
   }
+  if (value.custom !== undefined && typeof value.custom !== 'boolean') return null;
+  if (value.officialL100 !== undefined) {
+    if (!isFiniteNumber(value.officialL100) || value.officialL100 <= 0 || value.officialL100 > 200) return null;
+  }
   const car = {
     id: value.id,
     year: value.year,
@@ -48,6 +52,8 @@ function cleanCar(value) {
     hybrid: value.hybrid,
     tankL: value.tankL,
   };
+  if (value.custom === true) car.custom = true;
+  if (isFiniteNumber(value.officialL100)) car.officialL100 = value.officialL100;
   if (typeof value.nickname === 'string' && value.nickname.trim()) car.nickname = value.nickname;
   return car;
 }

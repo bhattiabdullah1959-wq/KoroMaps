@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  fuelAlertToOpen, fullTankRangeM, isOlderTest, litresFor, OLDER_TEST_LAST_YEAR, planFuel, stationsOnRoute, type Car, type FuelFile, type Station,
+  carFigureNote, fuelAlertToOpen, fullTankRangeM, isOlderTest, l100IsUser, litresFor, OLDER_TEST_LAST_YEAR, planFuel, stationsOnRoute, type Car, type FuelFile, type Station,
 } from '../src/data/fuel.ts';
 import { buildGraph, route, type RoadFeature } from '../src/data/network.ts';
 import { metresBetween, type LngLat } from '../src/data/geo.ts';
@@ -45,6 +45,17 @@ test('cars up to 2003 use the older test label and 2004 and newer do not', () =>
   assert.equal(isOlderTest(2003), true);
   assert.equal(isOlderTest(2004), false);
   assert.equal(isOlderTest(2026), false);
+});
+
+test('a car figure is marked older test, your figure, or neither', () => {
+  assert.equal(carFigureNote({ year: 2003, l100: 10.2 }), ' (older test)');
+  assert.equal(carFigureNote({ year: 2004, l100: 8 }), '');
+  assert.equal(carFigureNote({ year: 2003, l100: 10.2, officialL100: 10.2 }), ' (older test)');
+  assert.equal(carFigureNote({ year: 2003, l100: 12, officialL100: 10.2 }), ' (your figure)');
+  assert.equal(carFigureNote({ year: 2006, l100: 9.5, officialL100: 8 }), ' (your figure)');
+  assert.equal(carFigureNote({ year: 2020, l100: 6.5, custom: true }), ' (your figure)');
+  assert.equal(l100IsUser({ l100: 8, officialL100: 8.04 }), false);
+  assert.equal(l100IsUser({ l100: 8.1, officialL100: 8 }), true);
 });
 
 test('a full tank goes tank / (L/100 km) * 100 km', () => {

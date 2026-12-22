@@ -296,6 +296,8 @@ test('garages and saved places compare by value, not by key order or blank nickn
   assert.ok(garageEqual({ cars: [a], activeId: 'a' }, { activeId: 'a', cars: [{ ...a }] }));
   assert.ok(!garageEqual({ cars: [a], activeId: 'a' }, { cars: [{ ...a, tankL: 55 }], activeId: 'a' }));
   assert.ok(garageEqual({ cars: [a], activeId: 'a' }, { cars: [{ ...a, nickname: '  ' }], activeId: 'a' }));
+  assert.ok(!garageEqual({ cars: [{ ...a, custom: true }], activeId: 'a' }, { cars: [a], activeId: 'a' }));
+  assert.ok(!garageEqual({ cars: [{ ...a, officialL100: 8.1 }], activeId: 'a' }, { cars: [a], activeId: 'a' }));
   const home = place('h1', 'Home');
   assert.ok(placesEqual(
     { home: { ...home, distance: 1200 }, work: null },

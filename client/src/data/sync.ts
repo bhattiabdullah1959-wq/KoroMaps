@@ -64,6 +64,8 @@ function canonCar(car: Garage['cars'][number]) {
     l100: car.l100,
     hybrid: car.hybrid,
     tankL: car.tankL,
+    ...(car.custom ? { custom: true } : {}),
+    ...(car.officialL100 !== undefined ? { officialL100: car.officialL100 } : {}),
     ...(car.nickname && car.nickname.trim() ? { nickname: car.nickname } : {}),
   };
 }

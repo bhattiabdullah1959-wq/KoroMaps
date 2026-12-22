@@ -1,8 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { isCarSearch, searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
-import { carTitle, fuelLabel, fullTankRangeM, isOlderTest, FUEL_NAMES, type Car } from '../data/fuel';
+import { carFigureNote, carTitle, fuelLabel, fullTankRangeM, isOlderTest, FUEL_NAMES, type Car } from '../data/fuel';
 import { formatDistance } from '../data/geo';
 import { garageIsFull, MAX_GARAGE_CARS, type Garage } from '../data/garage';
+import {
+  blankCarForm, buildCar, carFormFromCar, carFormFromVehicle,
+  CAR_FUELS, CAR_L100_MAX, CAR_L100_MIN, CAR_MAKE_MAX, CAR_MODEL_MAX, CAR_NICKNAME_MAX,
+  CAR_TANK_MAX, CAR_TANK_MIN, CAR_VARIANT_MAX, type CarFormValues,
+} from '../data/carForm';
+import {
+  deleteCarPhotos, loadCarPhotos, MAX_CAR_PHOTOS, pruneCarPhotos, saveCarPhotos, shrinkPhoto, type CarPhoto,
+} from '../data/photos';
 import { CarIcon, CloseIcon } from '../components/icons';
 
 type Props = {
@@ -23,9 +31,23 @@ type Props = {
 
 /** "60 L tank · about 810 km on a full tank" — the numbers the drive is planned around. */
 function carSpecLine(car: Car): string {
-  const test = isOlderTest(car.year) ? ' (older test)' : '';
-  return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km${test} · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
+  return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km${carFigureNote(car)} · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
 }
+
+type EditMode = 'custom' | 'vehicle' | 'edit';
+
+type Editing = {
+  mode: EditMode;
+  carId?: string;
+  picked?: Vehicle;
+  title: string;
+  draft: CarFormValues;
+  photos: CarPhoto[];
+  /** The official combined figure for a catalogue car; undefined for a custom car. */
+  officialL100?: number;
+  /** Model year the official figure belongs to (before any edit). */
+  officialYear?: number;
+};
 
 export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoading, syncLabel, syncError, onChange, onClose }: Props) {
   const [query, setQuery] = useState('');
@@ -33,8 +55,12 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
   const [tank, setTank] = useState('');
   const [nickname, setNickname] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [photosByCar, setPhotosByCar] = useState<Record<string, CarPhoto[]>>({});
+  const [photoBusy, setPhotoBusy] = useState(false);
   const tankRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const yearRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -43,6 +69,37 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
   useEffect(() => {
     if (picked) tankRef.current?.focus();
   }, [picked]);
+
+  const editingKey = editing ? `${editing.mode}:${editing.carId ?? ''}` : '';
+  useEffect(() => {
+    if (editingKey) yearRef.current?.focus();
+  }, [editingKey]);
+
+  // Photos live on this device in IndexedDB, separate from the synced garage.
+  useEffect(() => {
+    let alive = true;
+    loadCarPhotos()
+      .then((map) => { if (alive) setPhotosByCar(map); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // Drop stored photos for cars that are no longer in the garage once the account copy is known.
+  const carIdsKey = garage.cars.map((c) => c.id).join('|');
+  useEffect(() => {
+    if (syncLoading || syncError) return;
+    const ids = new Set(garage.cars.map((c) => c.id));
+    pruneCarPhotos(ids).catch(() => {});
+    setPhotosByCar((prev) => {
+      let changed = false;
+      const next: Record<string, CarPhoto[]> = {};
+      for (const [id, list] of Object.entries(prev)) {
+        if (ids.has(id)) next[id] = list;
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [carIdsKey, syncLoading, syncError]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
@@ -110,9 +167,167 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
       l100: picked.l100,
       hybrid: picked.hybrid,
       tankL: Math.round(litres * 10) / 10,
+      officialL100: picked.l100,
       ...(nickname.trim() ? { nickname: nickname.trim().slice(0, 24) } : {}),
     };
     onChange({ cars: [...garage.cars, car], activeId: garage.activeId ?? car.id });
+    setPicked(null);
+    setQuery('');
+    setTank('');
+    setNickname('');
+    setError(null);
+    focusAfterChange();
+  };
+
+  const startCustom = (seed = '') => {
+    setPicked(null);
+    setQuery('');
+    setError(null);
+    setEditing({
+      mode: 'custom',
+      title: 'Your own car',
+      draft: blankCarForm(seed.trim()),
+      photos: [],
+    });
+  };
+
+  const startVehicleEdit = (vehicle: Vehicle) => {
+    setError(null);
+    setEditing({
+      mode: 'vehicle',
+      picked: vehicle,
+      title: vehicleTitle(vehicle),
+      draft: carFormFromVehicle(vehicle),
+      photos: [],
+      officialL100: vehicle.l100,
+      officialYear: vehicle.year,
+    });
+  };
+
+  const startEditCar = (car: Car) => {
+    setError(null);
+    setQuery('');
+    setPicked(null);
+    const official = car.custom ? undefined : (car.officialL100 ?? car.l100);
+    setEditing({
+      mode: 'edit',
+      carId: car.id,
+      title: carTitle(car),
+      draft: carFormFromCar(car),
+      photos: photosByCar[car.id] ?? [],
+      officialL100: official,
+      officialYear: official !== undefined ? car.year : undefined,
+    });
+  };
+
+  const cancelEdit = () => {
+    const backToPick = editing?.mode === 'vehicle';
+    setEditing(null);
+    setError(null);
+    requestAnimationFrame(() => {
+      if (backToPick) tankRef.current?.focus();
+      else if (!document.querySelector('[role="alertdialog"]')) closeRef.current?.focus();
+    });
+  };
+
+  const setDraft = (patch: Partial<CarFormValues>) => {
+    setEditing((prev) => (prev ? { ...prev, draft: { ...prev.draft, ...patch } } : prev));
+  };
+
+  const onPhotoFiles = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (!editing || files.length === 0) return;
+    const room = MAX_CAR_PHOTOS - editing.photos.length;
+    if (room <= 0) {
+      setError(`You can add up to ${MAX_CAR_PHOTOS} photos per car.`);
+      return;
+    }
+    const chosen = files.slice(0, room);
+    setPhotoBusy(true);
+    setError(null);
+    const added: CarPhoto[] = [];
+    let failed = 0;
+    for (const file of chosen) {
+      try {
+        added.push(await shrinkPhoto(file));
+      } catch {
+        failed += 1;
+      }
+    }
+    setEditing((prev) => (prev ? { ...prev, photos: [...prev.photos, ...added].slice(0, MAX_CAR_PHOTOS) } : prev));
+    setPhotoBusy(false);
+    if (failed > 0) {
+      setError(
+        `${failed === 1 ? 'One photo' : `${failed} photos`} could not be read. Use a JPEG or PNG image under 25 MB.`
+        + (files.length > room ? ` You can add up to ${MAX_CAR_PHOTOS} photos per car.` : ''),
+      );
+    } else if (files.length > room) {
+      setError(`You can add up to ${MAX_CAR_PHOTOS} photos per car. Only the first ${room} ${room === 1 ? 'photo was' : 'photos were'} added.`);
+    }
+  };
+
+  const removePhoto = (id: string) => {
+    setError(null);
+    setEditing((prev) => (prev ? { ...prev, photos: prev.photos.filter((p) => p.id !== id) } : prev));
+  };
+
+  const saveEdit = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!editing || photoBusy) return;
+    const existing = editing.mode === 'edit' ? garage.cars.find((c) => c.id === editing.carId) : undefined;
+    if (editing.mode === 'edit' && !existing) {
+      // The car was removed elsewhere (another tab or the account copy).
+      setEditing(null);
+      setError(null);
+      focusAfterChange();
+      return;
+    }
+    const adding = editing.mode !== 'edit';
+    if (adding && full) {
+      setError(fullMessage);
+      return;
+    }
+    const custom = editing.mode === 'custom' ? true : editing.mode === 'edit' ? existing!.custom === true : false;
+    const id = editing.mode === 'edit'
+      ? existing!.id
+      : editing.mode === 'vehicle'
+        ? `${editing.picked!.id}-${Date.now()}`
+        : `own-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const officialL100 = custom
+      ? undefined
+      : editing.mode === 'edit'
+        ? (existing!.officialL100 ?? existing!.l100)
+        : editing.picked?.l100;
+    const built = buildCar(editing.draft, { id, custom, officialL100 });
+    if (!built.ok) {
+      setError(built.error);
+      return;
+    }
+    const car = built.car;
+    const photos = editing.photos;
+    if (photos.length > 0) {
+      try {
+        await saveCarPhotos(id, photos);
+      } catch {
+        setError('The photos could not be saved in this browser. Remove a photo and try again, or add the car without photos.');
+        return;
+      }
+    } else if (editing.mode === 'edit') {
+      await deleteCarPhotos(id).catch(() => {});
+    }
+    setPhotosByCar((prev) => {
+      const next = { ...prev };
+      if (photos.length > 0) next[id] = photos;
+      else delete next[id];
+      return next;
+    });
+    if (editing.mode === 'edit') {
+      onChange({ ...garage, cars: garage.cars.map((c) => (c.id === id ? car : c)) });
+    } else {
+      onChange({ cars: [...garage.cars, car], activeId: garage.activeId ?? car.id });
+    }
+    setEditing(null);
     setPicked(null);
     setQuery('');
     setTank('');
@@ -128,8 +343,18 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
   const removeCar = (id: string) => {
     const cars = garage.cars.filter((c) => c.id !== id);
     onChange({ cars, activeId: garage.activeId === id ? (cars[0]?.id ?? null) : garage.activeId });
+    setPhotosByCar((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    void deleteCarPhotos(id).catch(() => {});
     focusAfterChange();
   };
+
+  const photosFull = editing ? editing.photos.length >= MAX_CAR_PHOTOS : false;
+  const photoDisabled = photoBusy || photosFull;
 
   return (
     <section className="sheet" aria-label="Garage" onKeyDown={onKeyDown}>
@@ -149,6 +374,197 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
               <span className="spinner" aria-hidden="true" /> {syncLabel}
             </p>
           )
+        ) : editing ? (
+          <form className="caredit" noValidate onSubmit={(e) => { void saveEdit(e); }}>
+            <div>
+              <p className="t-micro faint">{editing.mode === 'edit' ? 'Edit car' : 'Add to garage'}</p>
+              <h3 className="t-body caredit__title">{editing.title}</h3>
+            </div>
+            {editing.mode === 'custom' ? (
+              <p className="t-caption">
+                Add the details from your car's manual or dashboard. Fuel use and tank size plan your fuel stops.
+              </p>
+            ) : editing.officialL100 !== undefined ? (
+              <p className="t-caption">
+                Official combined figure: {editing.officialL100.toFixed(1)} L/100 km
+                {editing.officialYear !== undefined && isOlderTest(editing.officialYear) ? ' (older Fuel Consumption Guide test)' : ''}.
+                {' '}Change any detail that is wrong.
+              </p>
+            ) : (
+              <p className="t-caption">Your own car. Change any detail that is wrong.</p>
+            )}
+
+            <div className="caredit__row">
+              <label className="field">
+                <span className="field__label">Year</span>
+                <input
+                  ref={yearRef}
+                  className="field__input"
+                  type="number"
+                  inputMode="numeric"
+                  min={1900}
+                  max={2100}
+                  step={1}
+                  placeholder="e.g. 2006"
+                  value={editing.draft.year}
+                  onChange={(e) => setDraft({ year: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                <span className="field__label">Make</span>
+                <input
+                  className="field__input"
+                  type="text"
+                  maxLength={CAR_MAKE_MAX}
+                  placeholder="e.g. Porsche"
+                  autoComplete="off"
+                  value={editing.draft.make}
+                  onChange={(e) => setDraft({ make: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="caredit__row">
+              <label className="field">
+                <span className="field__label">Model</span>
+                <input
+                  className="field__input"
+                  type="text"
+                  maxLength={CAR_MODEL_MAX}
+                  placeholder="e.g. Boxster"
+                  autoComplete="off"
+                  value={editing.draft.model}
+                  onChange={(e) => setDraft({ model: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                <span className="field__label">Variant (optional)</span>
+                <input
+                  className="field__input"
+                  type="text"
+                  maxLength={CAR_VARIANT_MAX}
+                  placeholder="e.g. S 2.7"
+                  autoComplete="off"
+                  value={editing.draft.variant}
+                  onChange={(e) => setDraft({ variant: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="caredit__row">
+              <label className="field">
+                <span className="field__label">Fuel type</span>
+                <select
+                  className="field__input"
+                  value={editing.draft.fuel}
+                  onChange={(e) => setDraft({ fuel: e.target.value })}
+                >
+                  {CAR_FUELS.map((code) => (
+                    <option key={code} value={code}>{fuelName(code)}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span className="field__label">Fuel use (L/100 km)</span>
+                <input
+                  className="field__input"
+                  type="number"
+                  inputMode="decimal"
+                  min={CAR_L100_MIN}
+                  max={CAR_L100_MAX}
+                  step={0.1}
+                  placeholder="e.g. 9.8"
+                  value={editing.draft.l100}
+                  onChange={(e) => setDraft({ l100: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="caredit__row">
+              <label className="field">
+                <span className="field__label">Tank size (litres)</span>
+                <input
+                  className="field__input"
+                  type="number"
+                  inputMode="decimal"
+                  min={CAR_TANK_MIN}
+                  max={CAR_TANK_MAX}
+                  step={0.5}
+                  placeholder="e.g. 55"
+                  value={editing.draft.tank}
+                  onChange={(e) => setDraft({ tank: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                <span className="field__label">Name it (optional)</span>
+                <input
+                  className="field__input"
+                  type="text"
+                  maxLength={CAR_NICKNAME_MAX}
+                  placeholder="e.g. Daily"
+                  value={editing.draft.nickname}
+                  onChange={(e) => setDraft({ nickname: e.target.value })}
+                />
+              </label>
+            </div>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={editing.draft.hybrid}
+                onChange={(e) => setDraft({ hybrid: e.target.checked })}
+              />
+              <span>Hybrid (engine plus electric motor)</span>
+            </label>
+
+            <div className="photo-field">
+              <span className="field__label">Photos</span>
+              {editing.photos.length > 0 && (
+                <ul className="photo-list" aria-label="Photos of this car">
+                  {editing.photos.map((p, i) => (
+                    <li key={p.id} className="photo-item">
+                      <img className="photo-item__img" src={p.dataUrl} alt={`Photo ${i + 1} of this car`} />
+                      <button
+                        className="btn btn--ghost btn--sm photo-item__remove"
+                        type="button"
+                        onClick={() => removePhoto(p.id)}
+                        aria-label={`Remove photo ${i + 1}`}
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="photo-add">
+                <input
+                  id="car-photo-input"
+                  className="photo-add__input"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={photoDisabled}
+                  onChange={(e) => { void onPhotoFiles(e); }}
+                />
+                <label
+                  htmlFor="car-photo-input"
+                  className={`btn btn--secondary photo-add__btn${photoDisabled ? ' photo-add__btn--off' : ''}`}
+                  aria-disabled={photoDisabled}
+                >
+                  {photoBusy ? 'Adding photos…' : photosFull ? `Photos full (${MAX_CAR_PHOTOS})` : 'Add photos'}
+                </label>
+              </div>
+              <p className="t-caption">
+                Up to {MAX_CAR_PHOTOS} photos. Photos stay on this device and do not sync to your account.
+              </p>
+            </div>
+
+            {error && <p className="field__error" role="alert">{error}</p>}
+            <div className="sheet__actions">
+              <button className="btn btn--secondary" type="button" onClick={cancelEdit}>
+                {editing.mode === 'vehicle' ? 'Back' : 'Cancel'}
+              </button>
+              <button className="btn btn--primary" type="submit" disabled={photoBusy}>
+                {photoBusy ? 'Adding photos…' : editing.mode === 'edit' ? 'Save changes' : 'Add to garage'}
+              </button>
+            </div>
+          </form>
         ) : picked ? (
           <div className="addcar" aria-label={`Add ${vehicleTitle(picked)}`}>
             <p className="t-micro faint">Add to garage</p>
@@ -187,6 +603,9 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
                 onChange={(e) => setNickname(e.target.value)}
               />
             </label>
+            <button className="btn btn--secondary addcar__more" type="button" onClick={() => startVehicleEdit(picked)}>
+              Edit details or add photos
+            </button>
             {error && (
               <p className="field__error" role="alert">{error}</p>
             )}
@@ -201,17 +620,41 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
               <div className="garage-list" aria-label="Cars in your garage">
                 {garage.cars.map((car) => {
                   const active = car.id === garage.activeId;
+                  const photos = photosByCar[car.id] ?? [];
                   return (
                     <div key={car.id} className={`garage-row ${active ? 'garage-row--active' : ''}`}>
-                      <CarIcon className="garage-row__icon" />
+                      {photos.length > 0 ? (
+                        <button
+                          className="garage-row__photo-btn"
+                          type="button"
+                          onClick={() => startEditCar(car)}
+                          aria-label={`Edit ${carTitle(car)} and its photos`}
+                        >
+                          <img className="garage-row__photo" src={photos[0].dataUrl} alt="" />
+                          {photos.length > 1 && (
+                            <span className="garage-row__photo-count" aria-hidden="true">+{photos.length - 1}</span>
+                          )}
+                        </button>
+                      ) : (
+                        <CarIcon className="garage-row__icon" />
+                      )}
                       <div className="garage-row__main">
                         <span className="garage-row__title">
                           {carTitle(car)}
                           {active && <span className="badge">Active</span>}
+                          {car.custom === true && <span className="badge badge--quiet">Your car</span>}
                         </span>
                         <span className="garage-row__sub">{carSpecLine(car)}</span>
                       </div>
                       <div className="garage-row__actions">
+                        <button
+                          className="btn btn--ghost btn--sm garage-row__edit"
+                          type="button"
+                          onClick={() => startEditCar(car)}
+                          aria-label={`Edit ${carTitle(car)}`}
+                        >
+                          Edit
+                        </button>
                         {!active && (
                           <button className="btn btn--secondary btn--sm" type="button" onClick={() => setActive(car.id)}>
                             Use
@@ -264,7 +707,12 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
               <p className="t-caption">Type at least two letters to search {vehicles.vehicles.length.toLocaleString('en-AU')} cars.</p>
             )}
             {vehicles && searching && results.length === 0 && (
-              <p className="t-caption">No car called “{query.trim()}” in the 1990–2026 list.</p>
+              <div className="garage-own">
+                <p className="t-caption">No car called “{query.trim()}” in the 1990–2026 list.</p>
+                <button className="btn btn--secondary garage-own__btn" type="button" onClick={() => startCustom(query)}>
+                  Add your own car
+                </button>
+              </div>
             )}
             {results.length > 0 && (
               <ul className="carlist" aria-label="Car search results">
@@ -285,6 +733,11 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
             )}
             {vehicles && searching && results.length >= 30 && (
               <p className="t-caption">Showing the 30 closest matches. Add a year or trim to narrow it down.</p>
+            )}
+            {!(vehicles && searching && results.length === 0) && (
+              <button className="btn btn--secondary garage-own__btn" type="button" onClick={() => startCustom('')}>
+                Add your own car
+              </button>
             )}
           </>
         )}

@@ -14,6 +14,10 @@ export type Car = {
   /** Litres in a full tank, entered by the driver. */
   tankL: number;
   nickname?: string;
+  /** True when the driver added this car themselves; it is not from the official list. */
+  custom?: boolean;
+  /** Official combined figure for a catalogue car, kept so an edited figure can be marked "your figure". */
+  officialL100?: number;
 };
 
 export type Station = {
@@ -96,6 +100,21 @@ export const OLDER_TEST_LAST_YEAR = 2003;
 /** True when a car's fuel figure comes from the older (pre-2004) test, not ADR 81/02. */
 export function isOlderTest(year: number): boolean {
   return year <= OLDER_TEST_LAST_YEAR;
+}
+
+/** True when the fuel figure shown belongs to the driver, not to an official guide. */
+export function l100IsUser(car: Pick<Car, 'custom' | 'officialL100' | 'l100'>): boolean {
+  if (car.custom) return true;
+  return car.officialL100 !== undefined && Math.abs(car.l100 - car.officialL100) >= 0.05;
+}
+
+/**
+ * Note shown after a car's "L/100 km" figure: " (your figure)" for a car the driver added
+ * or a figure the driver changed, " (older test)" for a 1990-2003 official figure, else "".
+ */
+export function carFigureNote(car: Pick<Car, 'year' | 'custom' | 'officialL100' | 'l100'>): string {
+  if (l100IsUser(car)) return ' (your figure)';
+  return isOlderTest(car.year) ? ' (older test)' : '';
 }
 
 /** Distance on a full tank: tank litres / (litres per 100 km) * 100. */

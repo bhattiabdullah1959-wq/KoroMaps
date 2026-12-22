@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { carTitle, isOlderTest, type Car, type FuelPlan } from '../data/fuel';
+import { carFigureNote, carTitle, type Car, type FuelPlan } from '../data/fuel';
 import { formatDistance } from '../data/geo';
 import { FuelIcon } from '../components/icons';
 import { useDialogKeys } from '../useDialogKeys';
@@ -42,7 +42,7 @@ export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onD
         <h2 id="fuel-alert-title" className="t-title">One tank is not enough</h2>
         <p id="fuel-alert-body" className="t-body">
           Your {carTitle(car)} holds {car.tankL} L and uses about {car.l100.toFixed(1)} L/100 km
-          {isOlderTest(car.year) ? ' (older test)' : ''}, so a full tank goes
+          {carFigureNote(car)}, so a full tank goes
           about {formatDistance(plan.rangeM)}. The drive to {destinationName} is {formatDistance(distanceM)} and uses{' '}
           {plan.tripFuelL.toFixed(1)} L of {plan.fuelLabel}.
         </p>

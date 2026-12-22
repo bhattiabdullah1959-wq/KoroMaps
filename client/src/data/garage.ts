@@ -42,7 +42,11 @@ function isCar(value: unknown): value is Car {
     c.l100 > 0 &&
     typeof c.tankL === 'number' &&
     c.tankL > 0 &&
-    typeof c.hybrid === 'boolean'
+    typeof c.hybrid === 'boolean' &&
+    (c.nickname === undefined || typeof c.nickname === 'string') &&
+    (c.custom === undefined || typeof c.custom === 'boolean') &&
+    (c.officialL100 === undefined ||
+      (typeof c.officialL100 === 'number' && Number.isFinite(c.officialL100) && c.officialL100 > 0 && c.officialL100 <= 200))
   );
 }
 

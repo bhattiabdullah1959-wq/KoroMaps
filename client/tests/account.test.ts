@@ -342,6 +342,9 @@ test('the garage and saved places sync per account and survive a relay restart',
       { garage: { cars: [{ ...car, l100: -1 }], activeId: 'car-1' } },
       { garage: { cars: [{ ...car, id: '' }], activeId: 'car-1' } },
       { garage: { cars: [{ ...car, year: 'soon' }], activeId: 'car-1' } },
+      { garage: { cars: [{ ...car, custom: 'yes' }], activeId: 'car-1' } },
+      { garage: { cars: [{ ...car, officialL100: 0 }], activeId: 'car-1' } },
+      { garage: { cars: [{ ...car, officialL100: 'many' }], activeId: 'car-1' } },
       { garage: { cars: [{ ...car }, { ...car }], activeId: 'car-1' } },
       { garage: { cars: tooMany, activeId: 'car-0' } },
       { places: { home: { ...home, kind: 'moon' }, work: null } },
@@ -359,6 +362,17 @@ test('the garage and saved places sync per account and survive a relay restart',
     const stillThere = ((await (await fetch(first.base + '/api/auth/sync', { headers: { Cookie: cookieA } })).json()) as { sync: { garage: unknown; places: unknown } }).sync;
     assert.deepEqual(stillThere.garage, { cars: [car], activeId: 'car-1' });
     assert.deepEqual(stillThere.places, { home, work });
+
+    // A car the driver added and a catalogue car with an edited figure sync with their flags.
+    const ownCar = {
+      id: 'own-1', year: 2005, make: 'Porsche', model: 'Boxster', variant: 'S 2.7',
+      fuel: 'P95', l100: 9.8, hybrid: false, tankL: 55, custom: true, nickname: 'Boxster',
+    };
+    const editedCar = { ...car, id: 'car-2', l100: 9.5, officialL100: 8 };
+    const ownSaved = await put(first.base, '/api/auth/sync', { garage: { cars: [car, ownCar, editedCar], activeId: 'car-1' } }, cookieA);
+    assert.equal(ownSaved.status, 200);
+    const ownSync = ((await ownSaved.json()) as { sync: { garage: unknown } }).sync;
+    assert.deepEqual(ownSync.garage, { cars: [car, ownCar, editedCar], activeId: 'car-1' });
 
     // Clearing the garage sends an empty garage; Home and Work stay.
     const cleared = await put(first.base, '/api/auth/sync', { garage: { cars: [], activeId: null } }, cookieA);
@@ -379,7 +393,7 @@ test('the garage and saved places sync per account and survive a relay restart',
       const persistedBody = (await (await fetch(second.base + '/api/auth/sync', { headers: { Cookie: cookieOf(login) } })).json()) as { sync: { garage: unknown; places: unknown }; rev: number };
       assert.deepEqual(persistedBody.sync.garage, { cars: [], activeId: null });
       assert.deepEqual(persistedBody.sync.places, { home, work });
-      assert.equal(persistedBody.rev, 3, 'the revision survives a relay restart');
+      assert.equal(persistedBody.rev, 4, 'the revision survives a relay restart');
     } finally {
       second.server.close();
     }

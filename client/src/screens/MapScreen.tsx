@@ -821,8 +821,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const updateGarage = useCallback((next: Garage) => {
     if (syncLockedNow()) return;
-    // A different car is a different fuel plan: ask again before showing stops.
-    if (next.activeId !== garage.activeId) {
+    // A different car, or a new fuel figure, fuel type or tank for the active car, is a
+    // different fuel plan: ask again before showing stops.
+    const prevActive = garage.cars.find((c) => c.id === garage.activeId) ?? null;
+    const nextActive = next.cars.find((c) => c.id === next.activeId) ?? null;
+    const fuelPlanChanged = next.activeId !== garage.activeId
+      || prevActive?.fuel !== nextActive?.fuel
+      || prevActive?.l100 !== nextActive?.l100
+      || prevActive?.tankL !== nextActive?.tankL;
+    if (fuelPlanChanged) {
       setStopsAccepted(false);
       setAlertOpen(false);
       alertedKeyRef.current = null;
@@ -830,7 +837,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setGarage(next);
     saveGarage(next);
     void pushSyncSection('garage', next);
-  }, [garage.activeId, pushSyncSection, syncLockedNow]);
+  }, [garage, pushSyncSection, syncLockedNow]);
 
   // Other tabs share Home, Work, the garage, the theme, the group name and the account
   // through localStorage. Follow their changes so an older tab does not overwrite a newer

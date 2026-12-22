@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { isCarSearch, searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
-import { carTitle, fuelLabel, fullTankRangeM, FUEL_NAMES, type Car } from '../data/fuel';
+import { carTitle, fuelLabel, fullTankRangeM, isOlderTest, FUEL_NAMES, type Car } from '../data/fuel';
 import { formatDistance } from '../data/geo';
 import { garageIsFull, MAX_GARAGE_CARS, type Garage } from '../data/garage';
 import { CarIcon, CloseIcon } from '../components/icons';
@@ -23,7 +23,7 @@ type Props = {
 
 /** "60 L tank · about 810 km on a full tank" — the numbers the drive is planned around. */
 function carSpecLine(car: Car): string {
-  const test = car.year < 2004 ? ' (older test)' : '';
+  const test = isOlderTest(car.year) ? ' (older test)' : '';
   return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km${test} · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
 }
 
@@ -155,7 +155,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
             <h3 className="t-body addcar__title">{vehicleTitle(picked)}</h3>
             <p className="t-caption">
               {fuelName(picked.fuel)} · {picked.l100.toFixed(1)} L/100 km combined{' '}
-              {picked.year < 2004 ? '(older Fuel Consumption Guide test)' : '(official figure)'}
+              {isOlderTest(picked.year) ? '(older Fuel Consumption Guide test)' : '(official figure)'}
             </p>
             <label className="field">
               <span className="field__label">Tank size in litres</span>
@@ -274,7 +274,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
                       <span className="carlist__main">
                         <span className="carlist__title">{vehicleTitle(v)}</span>
                         <span className="carlist__sub">
-                          {fuelName(v.fuel)} · {v.l100.toFixed(1)} L/100 km{v.year < 2004 ? ' · older test' : ''}
+                          {fuelName(v.fuel)} · {v.l100.toFixed(1)} L/100 km{isOlderTest(v.year) ? ' · older test' : ''}
                         </span>
                       </span>
                       <span className="carlist__add">Add</span>

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  fuelAlertToOpen, fullTankRangeM, litresFor, planFuel, stationsOnRoute, type Car, type FuelFile, type Station,
+  fuelAlertToOpen, fullTankRangeM, isOlderTest, litresFor, OLDER_TEST_LAST_YEAR, planFuel, stationsOnRoute, type Car, type FuelFile, type Station,
 } from '../src/data/fuel.ts';
 import { buildGraph, route, type RoadFeature } from '../src/data/network.ts';
 import { metresBetween, type LngLat } from '../src/data/geo.ts';
@@ -38,6 +38,14 @@ function stationOn(routeKm: number, alongKm: number, price: number, fuel: Record
     prices: fuel,
   };
 }
+
+test('cars up to 2003 use the older test label and 2004 and newer do not', () => {
+  assert.equal(OLDER_TEST_LAST_YEAR, 2003);
+  assert.equal(isOlderTest(1990), true);
+  assert.equal(isOlderTest(2003), true);
+  assert.equal(isOlderTest(2004), false);
+  assert.equal(isOlderTest(2026), false);
+});
 
 test('a full tank goes tank / (L/100 km) * 100 km', () => {
   assert.equal(fullTankRangeM(car({ tankL: 50, l100: 8 })), 625_000);

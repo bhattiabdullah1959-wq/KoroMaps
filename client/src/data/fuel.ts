@@ -90,6 +90,14 @@ export function carTitle(car: Car): string {
   return car.nickname ? `${car.nickname} (${model})` : model;
 }
 
+/** Last model year whose figure comes from the older Fuel Consumption Guide test. */
+export const OLDER_TEST_LAST_YEAR = 2003;
+
+/** True when a car's fuel figure comes from the older (pre-2004) test, not ADR 81/02. */
+export function isOlderTest(year: number): boolean {
+  return year <= OLDER_TEST_LAST_YEAR;
+}
+
 /** Distance on a full tank: tank litres / (litres per 100 km) * 100. */
 export function fullTankRangeM(car: Car): number {
   if (!(car.tankL > 0) || !(car.l100 > 0)) return 0;

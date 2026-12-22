@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { CLASS_LABEL, TRAIL_KIND_LABEL, placeKindLabel, type Destination } from '../data/streets';
-import { carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
+import { carTitle, fuelLabel, isOlderTest, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
 import type { StopType } from '../data/group';
@@ -336,7 +336,7 @@ export function DriveSheet({
                 <div className="car-line__main">
                   <span className="car-line__title">{carTitle(car)}</span>
                   <span className="car-line__sub">
-                    {fuelName} · {car.l100.toFixed(1)} L/100 km · {car.tankL} L tank
+                    {fuelName} · {car.l100.toFixed(1)} L/100 km{isOlderTest(car.year) ? ' (older test)' : ''} · {car.tankL} L tank
                   </span>
                 </div>
                 <button className="btn btn--ghost btn--sm" type="button" onClick={onOpenGarage}>Garage</button>

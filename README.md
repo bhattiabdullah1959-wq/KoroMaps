@@ -10,7 +10,9 @@ keep working without a network. Group drives and accounts use a small self-hoste
 - Search Melbourne CBD streets, 2.4 million Victorian street addresses (with a house number),
   1,188 cities, towns, suburbs and villages, and 7,066 named trails.
 - Plan car routes with speed limits, "Prefer back roads", and a garage of real Australian cars
-  with a fuel-stop planner using published fuel prices.
+  with a fuel-stop planner using published fuel prices. Add your own car when the list has no
+  match, edit any garage car (fuel use, tank, name and more), and attach up to 4 photos that
+  stay on this device.
 - Add up to 20 stops in the order you choose, remove stops, and see numbered waypoint pins.
   Stops work for all five activities and travel in invite links. Stops are never reordered.
 - Ride (mountain bike, road bike), walk, or take public transport (trains, trams, buses,
@@ -106,6 +108,10 @@ full Waze or Google Maps replacement. Limits that matter:
   comparable with 2004 and newer figures; Garage, the Drive plan and the fuel popup mark it
   "older test". The official older list has no 1991 model year. Older
   petrol rows use the Unleaded 91 price code. Tank size is entered by the driver (5–400 L).
+  Any car, listed or your own, can be edited in Garage; a changed fuel figure is marked "your
+  figure" against the kept official figure, and a driver-added car is marked "Your car". Up to 4
+  photos per car (images under 25 MB, shrunk to 1024 px JPEG) are stored on the device in
+  IndexedDB, are not in localStorage and do not sync to an account; they are deleted with the car.
 - Group drives need your own relay running, and live positions stop when the relay restarts.
 - Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another
   already-open device does not update live. Edits wait until the account copy loads. A rejected

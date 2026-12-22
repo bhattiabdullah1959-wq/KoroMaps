@@ -1694,7 +1694,8 @@ reason.
 
 ## Verification summary
 
-The `a` pass (22 Dec 2026) tested the 1990–2026 cars in a drive plan and found and fixed bug
+The own-car pass (22 Dec 2026) tested the own-car form, photos, catalogue edits and the fuel
+popup after an active-car edit and found no app bug; see `replica/test-plan.md`. The `a` pass (22 Dec 2026) tested the 1990–2026 cars in a drive plan and found and fixed bug
 67 (focus fell to the page body after the fuel popup closed over Garage or the Drive plan,
 so the next Escape did not close the sheet) and bug 68 (the Drive plan and fuel popup showed
 an older-test figure without the label); the old-car drive numbers, the LPG fuel stop and
@@ -1760,9 +1761,9 @@ pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). T
 `d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
 the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **156 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **163 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-bdc8b6f4659b` (CSS `index-Lk95AX_X.css`, asset `index-CgR26hes.js`).
+  `michi-shell-5c27c32541fa` (CSS `index-CCfA6Noj.css`, asset `index-J4aDJ9hX.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

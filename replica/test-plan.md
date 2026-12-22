@@ -2624,6 +2624,73 @@ Checks: `cd client && npm test` 156 pass, 0 fail (1 new: `isOlderTest` true for 
 Not checked: a physical phone or keyboard; dismissal with "Not now" or "Close"; a popup
 dismissed by clicking the scrim; fuel popups over Group, Invite or Account; an offline reload.
 
+## Own car, photos and edit check (22 Dec 2026)
+
+Build `michi-shell-5c27c32541fa` (CSS `index-CCfA6Noj.css`, JS `index-J4aDJ9hX.js`), 390 x 844
+and 360 x 740, fresh storage, caches and `michi-photos` database.
+
+1. No match and own car: searched "porsche boxester"; Garage showed "No car called “porsche
+   boxester” in the 1990–2026 list." and "Add your own car" opened the form with model
+   "porsche boxester", fuel "Unleaded 91" and no photos. "Add to garage" with empty fields
+   showed "Enter a model year from 1900 to 2100.".
+2. Filled 2005 / Porsche / Boxster / S 2.7, Premium 95, 9.8 L/100 km, 55 L, name "Boxster".
+   Added `icon-192.png` and `icon-512.png` (both kept as JPEG data URLs of 2,959 and 8,783
+   characters, dimensions 192 x 192 and 512 x 512); `notes.txt` was refused ("One photo could
+   not be read. Use a JPEG or PNG image under 25 MB."); 3 more PNGs with 2 slots left added 2,
+   left "Photos full (4)", disabled the input and showed "You can add up to 4 photos per car.
+   Only the first 2 photos were added."; removing photos 4 and 3 left 2 and enabled "Add
+   photos" again. Saved.
+3. Row: "Boxster (2005 Porsche Boxster S 2.7)", badges "Active" and "Your car", "Premium 95 ·
+   9.8 L/100 km (your figure) · 55 L tank · about 561 km on a full tank", thumbnail "+1"; focus
+   "Close garage". localStorage held `custom: true` and no `officialL100`; IndexedDB held the
+   car id with 2 photos. After a reload, reopening Garage showed the row and thumbnail after the
+   async photo load.
+4. Edit own car: showed "Edit car", "Boxster (2005 Porsche Boxster S 2.7)", "Your own car.
+   Change any detail that is wrong.", fields filled (tank "55.0") and both photos. Changed fuel
+   use 11.2, tank 50, name "Daily", removed photo 1; Save showed "Daily (2005 Porsche Boxster S
+   2.7)" with "Premium 95 · 11.2 L/100 km (your figure) · 50 L tank · about 446 km on a full
+   tank" and one thumbnail without a count; the store kept one photo. Ballarat Drive plan:
+   "Daily (2005 Porsche Boxster S 2.7)", "Premium 95 · 11.2 L/100 km (your figure) · 50 L
+   tank", range 446 km, 12.7 L used, "One full tank covers this drive, arriving with about 37.3
+   L.".
+5. Fuel popup after an active-car edit: from the open Ballarat plan, the car line "Garage"
+   button opened Garage (destination kept); editing the active car's tank to 5 L opened "One
+   tank is not enough ... Your Daily (2005 Porsche Boxster S 2.7) holds 5 L and uses about 11.2
+   L/100 km (your figure), so a full tank goes about 44.6 km ... Close" with focus in the
+   dialog. Escape closed it and focused "Close garage"; Garage stayed open. Restoring 50 L
+   closed the popup (no alertdialog); closing Garage returned to the Drive plan (446 km, 12.7
+   L).
+6. Catalogue car with edits and photo before adding: "2006 holden commodore" returned 21 cars
+   (first: "2006 Holden Commodore Acclaim | Unleaded 91 · 11.0 L/100 km"). Picking it showed
+   "Unleaded 91 · 11.0 L/100 km combined (official figure)" and a full-width "Edit details or
+   add photos"; that opened the full form with "Official combined figure: 11.0 L/100 km. Change
+   any detail that is wrong.", fields prefilled and tank empty. "Add to garage" with no tank
+   showed "Enter the tank size in litres, from 5 to 400."; filled 75 L, fuel use 12.5, name
+   "VE"; a 1600 x 1200 PNG (144 KB) was stored as a 1024 x 768 JPEG data URL of 15,779
+   characters. Saved: row "VE (2006 Holden Commodore Acclaim)", no "Your car" badge, "Unleaded
+   91 · 12.5 L/100 km (your figure) · 75 L tank · about 600 km on a full tank", thumbnail;
+   localStorage `l100: 12.5`, `officialL100: 11`, no `custom`.
+7. Editing the catalogue car showed the official caption, fields prefilled (fuel use 12.5, tank
+   75.0, name VE) and its photo. Setting fuel use to 11.0 removed "(your figure)" (row
+   "Unleaded 91 · 11.0 L/100 km · 75 L tank · about 682 km on a full tank") and kept
+   `officialL100: 11`; setting 11.3 showed "(your figure)" again.
+8. 360 x 740: both rows (custom and catalogue with "Edit / Use / Remove") and the edit form
+   had 0 px sideways overflow; Cancel focused "Close garage". Removing the catalogue car left
+   only the custom car and its photo in IndexedDB; removing the custom car emptied IndexedDB
+   and the stored car list; focus returned to "Close garage"; Escape closed Garage (0 sheets).
+   Screenshots checked and deleted; storage, caches, worker and `michi-photos` cleared; home
+   reloaded clean on the cache; 0 page errors.
+
+Checks: `cd client && npm test` 163 pass, 0 fail (7 new: car form validation/prefill/labels,
+photo list cleaning, `garageEqual` flags, relay validation and storage of custom/edited cars);
+`npm run build` passes (cache `michi-shell-5c27c32541fa`, CSS `index-CCfA6Noj.css`, JS
+`index-J4aDJ9hX.js`); contrast gate 46 pairs, 0 failing AA.
+
+Not checked: a physical phone or camera/HEIC upload; a custom or edited car syncing between two
+signed-in devices in the browser (relay validation, storage and sync comparison are covered by
+Node tests); photos on another device (not synced by design); choosing files in the OS picker
+dialog (files were set on the file input).
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

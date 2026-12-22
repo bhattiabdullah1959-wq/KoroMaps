@@ -668,6 +668,46 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   Not checked: a physical phone; the popup's "Not now" and "Close" buttons; fuel popups over
   Group, Invite or Account; offline.
 
+### Your own car, photos and edits (22 Dec 2026)
+
+- Garage now takes a car that is not in the 1990–2026 list: a search with no match offers "Add
+  your own car" (model prefilled from the search), and the same button sits under the list. The
+  form collects year, make, model, variant, fuel type, fuel use (L/100 km), tank size (L),
+  optional name and the hybrid flag, using the same fields as a catalogue car. `carForm.ts`
+  validates and rounds them; `buildCar` returns the new car.
+- Every garage car has an Edit button and a full edit form: catalogue cars keep their original
+  official figure in `officialL100` (and the official year in the form caption), so the driver
+  can correct fuel use, tank, fuel type, name or anything else without losing what the
+  government guide said. Custom cars carry `custom: true`; their fuel figure and any changed
+  catalogue figure show "(your figure)" in Garage, the Drive plan and the fuel popup, and a
+  quiet "Your car" badge marks custom cars. Unchanged cars follow the older-test rule as
+  before. Both flags validate in `garage.ts`, `sync.ts` and relay `cleanCar`, so custom cars and
+  catalogue edits sync with the account garage.
+- Photos: up to 4 per car, added before or after the car is added. Each image is shrunk on the
+  device to at most 1024 px on the long edge as a JPEG; non-images and files over 25 MB are
+  refused. Photos live in IndexedDB (`michi-photos`) on that device only, never in localStorage
+  or the account sync payload, and are deleted when a car is removed or disappears from the
+  garage. Garage rows show the first photo with a +N count; it opens Edit.
+- `updateGarage` now resets accepted fuel stops and closes the popup whenever the active car,
+  or its fuel type, fuel figure or tank size, changes, so a drive plan always uses the current
+  numbers.
+- Checked: 163 Node tests pass (7 new: car form validation/prefill/labels, photo list cleaning,
+  `garageEqual` flags, relay validation and storage of custom/edited cars); build cache
+  `michi-shell-5c27c32541fa` (CSS `index-CCfA6Noj.css`, JS `index-J4aDJ9hX.js`); contrast 46
+  pairs, 0 failing AA. Browser at 390 x 844 and 360 x 740: "porsche boxester" → own-car form
+  → 2005 Porsche Boxster S 2.7 with 2 photos, a refused text file, the 4-photo cap, reload
+  persistence, edit to "Daily" 11.2 L/100 km / 50 L (Drive plan 446 km, 12.7 L used), the fuel
+  popup after changing the active tank to 5 L and its reset on restoring 50 L (see
+  `replica/test-plan.md`). "2006 holden commodore" → 2006 Holden Commodore Acclaim added via
+  "Edit details or add photos" with tank 75 L, 12.5 L/100 km, name "VE" and a 1600 x 1200 PNG
+  stored as a 1024 x 768 JPEG; the row showed "(your figure)" with no "Your car" badge, and
+  setting the figure back to the official 11.0 removed the label. Removing each car deleted
+  its photos; 0 px sideways overflow at 360; screenshots checked and deleted; storage, caches
+  and the photo database cleared; home clean on the new cache; 0 page errors. Not checked: a
+  physical phone; camera/HEIC upload; two-device sync of custom/edited cars through an account
+  in the browser (Node tests cover relay validation and sync comparison); photos on another
+  device (not synced by design).
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -713,7 +753,9 @@ range. Nothing is invented to fill that gap.
   Each sync reply carries a copy revision (`rev`); a PUT with an older `rev` gets 409 and leaves
   the copy alone, and the browser then pulls, merges against its last synced base and retries.
   The garage holds up to 50 cars; Garage shows a full note and blocks another car at 50. A merged
-  garage over 50 stays local and dirty until trimmed to 50. Garage and Home/Work edits wait until
+  garage over 50 stays local and dirty until trimmed to 50. A custom car (`custom: true`) and a
+  catalogue car's original figure (`officialL100`) sync with the garage; car photos do not sync
+  and stay in IndexedDB on the device. Garage and Home/Work edits wait until
   the account's copy has loaded; a rejected or expired session stops retrying and signs the
   browser out with a notice. Sync runs on sign-in, on load and when the connection returns; an
   already-open device does not update live, and first sign-in merges cars by id while preferring
@@ -778,6 +820,9 @@ range. Nothing is invented to fill that gap.
 - The Swanston Street route (1.7 km) ends at the destination point but loops past it on the
   one-way carriageways in the fixture; shortest legal path on the supplied OSM geometry.
 - A car's tank size is asked in the garage (5–400 L): neither government guide publishes it.
+  Any garage car can be edited, and a driver-added car or a changed fuel figure is marked "your
+  figure" against the kept official figure. Up to 4 photos per car are shrunk to at most 1024 px
+  JPEG and stored in IndexedDB on that device only (not synced, deleted with the car).
   Cars from 1990 to 2003 use the older Fuel Consumption Guide test (combined = 55% city + 45%
   highway, city alone where no highway figure exists) and are not directly comparable with 2004
   and newer figures; the official older list has no 1991 model year. Electric and plug-in cars

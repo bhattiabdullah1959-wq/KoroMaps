@@ -1230,6 +1230,56 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     controlling. Not checked: a physical phone; the popup's "Not now" and "Close" buttons
     (Escape and "Plan the stops" were checked); fuel popups over Group, Invite or Account;
     offline reload.
+  - Own car, photos and edit pass (22 Dec 2026, user request): Garage can add a car that is not
+    in the list ("Add your own car", also offered after a search with no match) and edit any
+    garage car. New `carForm.ts` validates year 1900–2100, make (80), model (80), variant (120),
+    fuel (U91/P95/P98/DSL/LPG), fuel use 0.1–200 L/100 km, tank 5–400 L, nickname (24) and
+    hybrid, accepting commas and rounding to 1 decimal. Custom cars carry `custom: true`;
+    catalogue adds and edits keep `officialL100`; both validate in `garage.ts`, sync
+    `canonCar`/`garageEqual` and relay `cleanCar`. `l100IsUser`/`carFigureNote` show "(your
+    figure)" for a custom car or changed figure and "(older test)" for unchanged cars up to
+    2003, in Garage, the Drive plan and the fuel popup; a quiet "Your car" badge marks custom
+    cars. New `photos.ts` stores up to 4 photos per car (images under 25 MB, shrunk to a 1024 px
+    JPEG) in IndexedDB `michi-photos`, never in localStorage or account sync; rows show a
+    thumbnail with a +N count that opens Edit, Edit adds and removes photos, and photos are
+    deleted with the car or when it leaves the garage. `updateGarage` also resets the accepted
+    stops and popup when the active car's fuel, figure or tank changes. Checks: 163 Node tests
+    pass, 0 fail (7 new: car form validation/prefill/labels, photo list cleaning, `garageEqual`
+    flags, relay validation and storage of custom/edited cars); build cache
+    `michi-shell-5c27c32541fa` (CSS `index-CCfA6Noj.css`, JS `index-J4aDJ9hX.js`); contrast 46
+    pairs, 0 failing AA. Browser at 390 x 844 and 360 x 740 on the new build: "porsche
+    boxester" showed "No car called “porsche boxester” in the 1990–2026 list." and "Add your
+    own car" opened the form with model prefilled; empty save showed "Enter a model year from
+    1900 to 2100."; the 2005 Porsche Boxster S 2.7 (P95, 9.8 L/100 km, 55 L, "Boxster") was
+    added with 2 photos (a text file was refused with "One photo could not be read. Use a JPEG
+    or PNG image under 25 MB."; 3 more files with 2 slots left capped at 4 with "You can add up
+    to 4 photos per car. Only the first 2 photos were added." and "Photos full (4)"); its row
+    showed "Boxster (2005 Porsche Boxster S 2.7)", badges "Active" and "Your car", "Premium
+    95 · 9.8 L/100 km (your figure) · 55 L tank · about 561 km on a full tank" and a thumbnail
+    "+1"; the car and both photos survived a reload (IndexedDB held the two JPEG data URLs;
+    localStorage held only the car fields and `custom: true`). Edit changed it to "Daily", 11.2
+    L/100 km, 50 L and removed one photo (row and store updated; Ballarat Drive plan showed
+    "Daily (2005 Porsche Boxster S 2.7)" with 446 km range and 12.7 L used). From the open
+    drive, the car line "Garage" opened Garage; changing the active car's tank to 5 L opened
+    "One tank is not enough" with "uses about 11.2 L/100 km (your figure), so a full tank goes
+    about 44.6 km"; Escape closed it and focused "Close garage"; restoring 50 L kept the popup
+    closed and closing Garage returned to the drive plan (446 km, 12.7 L). "2006 holden
+    commodore" found 21 cars; the 2006 Holden Commodore Acclaim add form showed "Unleaded 91 ·
+    11.0 L/100 km combined (official figure)" and "Edit details or add photos" opened the full
+    form with "Official combined figure: 11.0 L/100 km. Change any detail that is wrong.";
+    empty tank showed "Enter the tank size in litres, from 5 to 400."; it was added with tank
+    75 L, 12.5 L/100 km, name "VE" and a 1600 x 1200 PNG stored as a 1024 x 768 JPEG (15,779
+    characters); row showed "VE (2006 Holden Commodore Acclaim)", no "Your car" badge,
+    "Unleaded 91 · 12.5 L/100 km (your figure) · 75 L tank · about 600 km on a full tank", and
+    localStorage kept `officialL100: 11`. Editing the figure back to 11.0 removed "(your
+    figure)"; 11.3 brought it back while `officialL100` stayed 11. At 360 both rows and the
+    edit form had 0 px sideways overflow; removing each car deleted its stored photos
+    (IndexedDB empty after the last); Escape closed Garage; screenshots checked and deleted;
+    storage, caches and photo database cleared; home clean on `michi-shell-5c27c32541fa`, 0
+    page errors. Not checked: a physical phone; photo upload from a camera or HEIC file; a
+    custom or edited car syncing between two signed-in devices in the browser (relay
+    validation, storage and `garageEqual` are in the Node tests); photos on another device
+    (not synced by design).
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

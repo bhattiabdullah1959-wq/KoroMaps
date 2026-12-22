@@ -1465,6 +1465,85 @@ empty lists on every render, rendered with `react-dom/server`; `departureOnDate`
 build` passes with service worker cache `michi-shell-a52ea6ba73b5`; contrast gate 46 pairs,
 0 failing AA.
 
+## Extra test pass (22 Dec 2026, user command `i`, account rename, invite notification form and public transport stops)
+
+Account sheet while signed in, the Invite notification form, the search result states and
+public transport plans with stops on the built app (relay on port 3000; build
+`michi-shell-a52ea6ba73b5`, asset `index-CIcH9lXA.js`; cloud browser 1512 x 796, with a CDP
+override to 390 x 844 for the long-query check; Melbourne time about 17:20–18:05, Tuesday
+22 Dec 2026; test account `race7269a@example.com`; signed out and storage cleared at the
+end):
+
+1. Search states: one letter or spaces showed no results panel; `zzzz` showed "No match"
+   and "Nothing called “zzzz” in this map"; an HTML-like query was shown as plain text;
+   a 300-character query with no spaces showed "No match" with the page `scrollWidth` equal
+   to the viewport at 390 px and Cancel still visible (the heading text alone measured
+   2592 px against a 358 px panel, with no page scroll bar); `st kilda` gave 5 results,
+   `123` no match, `Ballarat` 5 results; Enter did nothing; Escape cleared the search and
+   blurred the field.
+2. Account signed in (Race A): the header button read "Account: Race A"; the sheet showed
+   "Race A", "race7269a@example.com · signed in with email", the name field "Race A",
+   "Save name" disabled, "Sign out" enabled, "Turn on notifications" and the theme buttons
+   Auto / Light / Dark. Name field `   `, `  Race A  ` and `Race  A` kept "Save name"
+   disabled. `Race B` enabled it; Enter in the field saved: head "Race B", button
+   "Account: Race B", "Name saved. It is used in every group drive you join.", "Save name"
+   disabled again. Renaming back to `Race A` with the Save button restored the head, the
+   button and `accounts.json`. Offline (`offline` event): "Save name" and "Sign out" were
+   disabled and the notes "Offline. Changing your account needs the internet." and
+   "Turning notifications on or off needs the internet." appeared; back online the buttons
+   worked again and the notes were gone. "Sign out" returned the "Create account" /
+   "Sign in" tabs and the plain "Account" button. (The focused "Save name" button was
+   disabled by the offline flip, so focus fell to the page body and Escape did not close
+   the sheet: the known focus-to-body behaviour, not a new bug.)
+3. Invite notification form (signed in as Race A, Ballarat by Car, Invite): the form was
+   shown with "Send notification" disabled while the email field was empty; the link was
+   129 characters. `not-an-email` gave "Enter your friend’s email address.";
+   `nobody@example.com` gave "No Michi account uses that email address.";
+   `race7269a@example.com` gave "That is your own account. Enter your friend's email.";
+   `race7269b@example.com` (Race B, no push subscription) gave "That account has no drive
+   notifications turned on. Ask them to turn on Drive notifications in Account, or copy
+   the link instead." The success message was not checked in the browser (no test account
+   has a push subscription).
+4. Public transport with stops (Ballarat, Public transport): "about 1 h 44 min / arrive
+   19:15", "Leaves now at 17:31. Times are from the saved Weekday, 15 Dec 2026
+   timetable…", 5 legs (walk 380 m to Flinders Street Station, Train Werribee to Footscray
+   Station, Change at Footscray Station, Train Ballarat to Ballarat Station, walk 500 m),
+   walking 930 m, on board 103 km; the picker showed 22/12/2026 17:31. "Add stop" focused
+   the input labelled "Search for a stop to add".
+5. Stop Geelong added: "about 3 h 49 min / arrive 21:20", 9 legs (the stop is walked to,
+   850 m to Geelong, then 850 m back to Geelong Station for the next leg: each stop is
+   planned to its own point), walking 2.6 km, on board 214 km; stops Geelong. Stop Omeo
+   added: the sheet became the no-route sheet with "No public transport route — Could not
+   plan the stop at Omeo. No public transport route to Omeo at this time on the saved
+   timetable. It covers trains, trams, city and town buses, and regional coaches."; stops
+   Geelong and Omeo stayed listed and the picker stayed at 17:31. On that no-route sheet
+   "15 minutes later" set the picker to 17:47 and the same error remained. Removing stop
+   Omeo gave "about 4 h 53 min / arrive 22:40", "Leaves at 17:47 on Tue 22 Dec 2026. Times
+   are from the saved Weekday, 15 Dec 2026 timetable…", stop Geelong only, 9 legs.
+6. Stops Carlton, Fitzroy, Richmond, Footscray, Sunshine, Werribee, Melton and Bendigo
+   added in that order: 9 stops listed in the order added, "about 20 h 22 min / arrive
+   14:09", 41 legs; "Add stop" stayed enabled (the limit is 20 stops). Removing stop
+   Footscray left 8 stops in order, 37 legs, and the same "about 20 h 22 min / arrive
+   14:09". A direct Node run of `planTransitVia` (same stops and town points, origin
+   `[144.969, -37.8165]`, 17:47 on 22/12/2026) matched the browser: 9 stops 41 legs /
+   1221.5 min / arrive 14:09, no Footscray 37 legs / 1221.5 min / arrive 14:09, no Bendigo
+   35 legs / 943.2 min / arrive 09:30, and without Geelong the error "Could not plan the
+   stop at Bendigo…". The equal time after removing Footscray is the timetable, not a
+   stale plan.
+7. Source review without change: `AccountSheet.tsx`, `InviteSheet.tsx`, `GroupSheet.tsx`,
+   `DriveSheet.tsx`, `GarageSheet.tsx`, `SearchResults.tsx`, `App.tsx`, `useGroup.ts`,
+   `useDialogKeys.ts`, `TravelControls.tsx`, `addresses.ts`, `streets.ts`, `activity.ts`,
+   `geo.ts`, `savedPlaces.ts`, `garage.ts` and the relay static and notify routes; nothing
+   wrong found.
+8. Cleanup: signed out, storage and caches cleared, service worker unregistered, reload to
+   the home screen with 0 sheets and 0 dialogs, placeholder "Where to?", chips "Add Home" /
+   "Add Work", light theme, online, relay health `{"ok":true,"rooms":0}`, and
+   `race7269a@example.com` back to the name "Race A".
+
+Checks: no app file changed, so 148 Node tests, the build (`michi-shell-a52ea6ba73b5`) and
+the contrast gate (46 pairs, 0 failing AA) are unchanged from the `c` pass and were not
+rerun.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

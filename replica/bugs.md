@@ -1206,7 +1206,10 @@ reason.
 
 ## Verification summary
 
-The `c` pass (22 Dec 2026) tested the public transport departure picker (all correct) and
+The `i` pass (22 Dec 2026) found no app bug: it tested the search result states, the
+signed-in Account sheet (name save, offline locks, sign out), the Invite notification form
+messages and public transport plans with ordered stops, including a stop with no service
+and stop removal (see `replica/test-plan.md`). The `c` pass (22 Dec 2026) tested the public transport departure picker (all correct) and
 found and fixed bug 50 (an open drive plan re-rendered without end) and bug 51 (an idle
 departure picker compared with the clock of its last render). The `n` pass (20 Dec 2026) tested the map controls (all correct) and found and fixed bug 49
 (an answered fuel popup came back after the connection dropped and returned). The `x` pass

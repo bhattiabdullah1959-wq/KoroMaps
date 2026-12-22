@@ -801,6 +801,20 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     (not a past time); typed 09:00 today was refused with the hint and reset on blur; the
     calendar, typed dates, Now and the buttons all still worked; "Copy link" copied the
     129-character invite link. Storage cleared at the end.
+  - Extra test pass (22 Dec 2026, user command `i`, account, invite notifications and public
+    transport stops): the browser checks covered the search result states (one letter,
+    spaces, a 300-character query, HTML-like text, Enter and Escape), the signed-in Account
+    sheet (name saved with Enter and with the button, empty and unchanged names disabled,
+    offline locks on name and sign out, sign out), the Invite notification form error
+    messages (bad email, unknown email, own email, an account with notifications off) and
+    public transport plans with ordered stops (Geelong added, Omeo with no service on the
+    no-route sheet, the departure picker still stepping there, stop removal, 9 stops,
+    41 legs): all correct. No app bug found and no app file changed: 148 Node tests, build
+    `michi-shell-a52ea6ba73b5` and the contrast gate are unchanged. A direct Node run of
+    `planTransitVia` matched the browser plan after a stop was removed (the same 20 h 22 min
+    arrival was the timetable, not a stale plan). The notification success message was not
+    checked in the browser because no test account has a push subscription. Account Race A
+    was renamed and renamed back; storage cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

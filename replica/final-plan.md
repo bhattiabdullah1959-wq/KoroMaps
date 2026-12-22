@@ -34,7 +34,7 @@ Name ideas are in `replica/names.md`; none are checked for trademark or domain a
 | Part | State |
 | --- | --- |
 | Web client (`client/`) | Map with compass, zoom buttons and scale bar; search over Melbourne CBD streets, 2,416,234 Victorian street addresses, 1,188 cities/towns/suburbs/villages and 7,066 named trails (an exact name ranks first), saved Home and Work places, drive plan with distance, time and speed limits, ordered multi-stop routes (up to 20 stops, never reordered), "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker, including the address list); groups and accounts switch off offline. Installable PWA (manifest, 192/512/maskable icons, Apple touch icon). 97 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
-| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian main roads (motorway/trunk/primary/secondary + links + numbered connectors, 80,363 ways), 2,416,234 street addresses (OSM address nodes, 16 Dec 2026) and 1,188 cities, towns, suburbs and villages (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 14,246 car variants 2004–2026 (Australian Government Green Vehicle Guide, CC BY 4.0, retrieved 15 Dec 2026). |
+| Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian main roads (motorway/trunk/primary/secondary + links + numbered connectors, 80,363 ways), 2,416,234 street addresses (OSM address nodes, 16 Dec 2026) and 1,188 cities, towns, suburbs and villages (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 22,732 car variants 1990–2026 (14,250 from the Australian Government Green Vehicle Guide API for 2004–2026 and 8,482 from the Fuel Consumption Guide 1986–2003 CSV filtered to 1990–2003, CC BY 4.0, retrieved 22 Dec 2026). |
 | iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. |
 | Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |
 
@@ -613,6 +613,45 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   the open tab to the invite link and opened the Ballarat drive plan with "You were invited to
   this drive.". A real OS notification tap was not possible in the cloud browser.
 
+### Car list 1990–2026 and Garage finish (22 Dec 2026)
+
+- The car sheet now covers every model year the official Australian data has from 1990 to 2026:
+  22,732 variants. The Green Vehicle Guide API only answers for 2004 and newer (it returns
+  HTTP 400 for `startYear: 1990`), so 1990–2003 comes from the department's older Fuel
+  Consumption Guide CSV (`FuelConsumptionGuide1986-2003.csv`), filtered to 1990–2003.
+- `scripts/fetch-vehicles.py` builds both: 14,250 cars for 2004–2026 (the live API now returns
+  18,769 rows; the same fuel filter, 3–30 L/100 km bounds and duplicate collapse as before) and
+  8,482 cars for 1990–2003 from 8,720 rows (110 with no fuel figure and 128 exact duplicates
+  dropped; 1,171 rows publish only a city figure and use it). The older source has no 1991 model
+  year, so 1990 is followed by 1992.
+- Older combined figure: 55% city + 45% highway, the BITRE weighting for the old US FTP test
+  (for example 1990 Holden VN Commodore Berlina wagon, 12 city / 8 highway = 10.2 L/100 km).
+  The older test is not directly comparable with the 2004+ combined figure (ADR 81/02), so the
+  Garage marks these cars "older test", the add form says "older Fuel Consumption Guide test",
+  and the list caption, footnote, README and fixture note say the same. Older petrol rows use
+  the Unleaded 91 price code; old dual-fuel LPG/Petrol rows use LPG.
+- Fuel search now matches the fuel type, not only words in the car's name, as the search
+  description already promised: "diesel" finds all 4,312 diesel cars (before: 116, only those
+  with Diesel in the name), "hybrid" finds hybrids whose names do not say Hybrid (before: 76 of
+  491), and "petrol", "unleaded", "premium" and "lpg" find cars by fuel. Names that contain the
+  word still rank first, then newer model years.
+- Garage copy now says model years 1990 to 2026, the no-result line says "in the 1990–2026
+  list", the tank hint says "the government car data", and the footnote names both guides with
+  their year ranges.
+- Checked: 155 Node tests pass (2 new: fuel search and 1990s/2000s cars; the catalogue test now
+  checks 22,000+ cars, 8,000+ older cars with `fcg-` ids, the 1990 VN Commodore at 10.2 L/100 km
+  and a 1998 city-only Hilux at 10.5); build cache `michi-shell-7b0fcc644f15` (CSS
+  `index-Lk95AX_X.css`, JS `index-pDjrolqU.js`); contrast 46 pairs, 0 failing AA. Browser at
+  390 x 844 on the new build: the sheet shows "22,732 cars"; "toyota" and "1995 falcon" show 30
+  rows with the 30-match note; "1990 vn commodore berlina" finds 9 cars; "hilux 1998" finds 4;
+  "diesel", "hybrid", "petrol" and "lpg" return 30 matching cars; "2003 falcon lpg" returns 4
+  LPG cars; "zzzz" shows "No car called “zzzz” in the 1990–2026 list."; adding the 1990 VN
+  Commodore (60 L) and the 73-character 1996 VS HSV (70 L) shows "(older test)" in their Garage
+  rows and "(older Fuel Consumption Guide test)" in the add form, with 0 px sideways overflow
+  and both titles wrapping; screenshots checked. Not checked: a physical phone; fuel search for
+  every code beyond the five in the catalogue; an offline reload after the fixture grew (the
+  worker cache lists `/fixtures/vehicles.json`).
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -722,7 +761,11 @@ range. Nothing is invented to fill that gap.
   traffic.
 - The Swanston Street route (1.7 km) ends at the destination point but loops past it on the
   one-way carriageways in the fixture; shortest legal path on the supplied OSM geometry.
-- A car's tank size is asked in the garage (5–400 L): the Green Vehicle Guide does not publish it.
+- A car's tank size is asked in the garage (5–400 L): neither government guide publishes it.
+  Cars from 1990 to 2003 use the older Fuel Consumption Guide test (combined = 55% city + 45%
+  highway, city alone where no highway figure exists) and are not directly comparable with 2004
+  and newer figures; the official older list has no 1991 model year. Electric and plug-in cars
+  are not in the list because the fuel feed has no electricity price.
 - Web offline works only in a production build (`npm run build`, then `vite preview` or a static
   host): the service worker is not registered in `npm run dev`, and a first visit needs the
   internet once. Group drives and anything live are off by design when offline. Tested
@@ -758,5 +801,6 @@ range. Nothing is invented to fill that gap.
   CC BY 4.0. `scripts/fetch-fuel-prices.py` reads the official Fair Fuel Open Data API when
   `MICHI_FAIR_FUEL_CONSUMER_ID` is set (approved users only) and otherwise the community archive
   `nwbort/vic-fuel-archive` of the same feed. The 14 Dec 2026 snapshot is committed with the file.
-- Cars: Australian Government — Green Vehicle Guide, CC BY 4.0, public search API.
+- Cars: Australian Government — Green Vehicle Guide public search API (2004–2026) and Fuel
+  Consumption Guide database 1986–2003 CSV (filtered to 1990–2003), CC BY 4.0.
   `scripts/fetch-vehicles.py`.

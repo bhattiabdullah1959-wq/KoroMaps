@@ -1161,6 +1161,44 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     account" and Escape closed Account (header "Account"). 0 px sideways overflow; no
     page errors; storage and caches cleared; home clean on
     `michi-shell-79afdbd91b25` with the worker active and controlling, signed out.
+  - Car sheet to 1990–2026 (22 Dec 2026, user command "finalize the car sheet and add every
+    single car from 1990-2026"): the catalogue now holds 22,732 variants, model years 1990–2026.
+    The Green Vehicle Guide API only answers for 2004 and newer (HTTP 400 for `startYear: 1990`),
+    so `scripts/fetch-vehicles.py` now also reads the department's older Fuel Consumption Guide
+    CSV (`FuelConsumptionGuide1986-2003.csv`) and keeps 1990–2003: 14,250 cars for 2004–2026
+    from 18,769 live API rows and 8,482 cars for 1990–2003 from 8,720 rows (110 with no fuel
+    figure and 128 exact duplicates dropped; 1,171 rows publish only a city figure and use it).
+    The older source has no 1991 model year. Older combined figure = 55% city + 45% highway (the
+    BITRE weighting for the old US FTP test; 1990 Holden VN Commodore Berlina wagon, 12 city /
+    8 highway = 10.2 L/100 km); it is not comparable with the 2004+ ADR 81/02 figure, so old
+    cars are marked "older test" in the result rows and Garage rows, and the add form says
+    "older Fuel Consumption Guide test". Older petrol rows use the Unleaded 91 price code; old
+    LPG/Petrol dual-fuel rows use LPG. Found and fixed bug 66: `searchVehicles` in `cars.ts`
+    matched fuel only through the car's name, so "diesel" found 116 of 4,312 diesel cars,
+    "hybrid" missed 415 of 491 hybrids and "petrol" matched no U91/P95/P98 car unless its name
+    said Petrol; the haystack now includes the fuel words and `hybrid`, so every fuel is
+    searchable while name matches still rank first. Garage copy updated: model years 1990 to
+    2026, the older-test caption, "in the 1990–2026 list" for no result, the tank hint says
+    "the government car data", and the footnote names both guides. Checks: 155 Node tests pass,
+    0 fail (2 new: fuel search, 1990s/2000s cars; catalogue test now 22,000+ cars, 8,000+ older
+    cars with `fcg-` ids, 1990 VN Commodore 10.2 and a 1998 city-only Hilux at 10.5); build
+    cache `michi-shell-7b0fcc644f15` (CSS `index-Lk95AX_X.css`, JS `index-pDjrolqU.js`);
+    contrast gate 46 pairs, 0 failing AA. Browser on the new build (390 x 844): the sheet said
+    "Type at least two letters to search 22,732 cars."; "toyota" and "1995 falcon" gave 30 rows
+    and "Showing the 30 closest matches."; "1990 vn commodore berlina" gave 9 cars, "hilux 1998"
+    4, "2003 falcon lpg" 4 LPG cars; "diesel", "hybrid", "petrol" and "lpg" each gave 30
+    matching cars (Diesel/older test, hybrids, Unleaded 91 or Premium, LPG); "zzzz" showed "No
+    car called “zzzz” in the 1990–2026 list."; the 1990 VN Commodore (60 L, "Old Holden") and
+    the 73-character 1996 VS HSV Manta/Clubsport/Statesman/Senator & Caprice 185i (70 L) were
+    added; their rows showed "(older test)" and the add form "(older Fuel Consumption Guide
+    test)"; Back and Add returned focus to "Close garage"; Escape closed Garage (0 sheets,
+    placeholder "Where to?"); 0 px sideways overflow in list rows, add forms and Garage rows
+    with the long titles wrapping; screenshots checked. Cache listed
+    `/fixtures/vehicles.json`; storage and caches cleared at the end. Observed, not changed: a
+    fuel-only query such as "diesel" lists older cars whose names say Diesel first, because a
+    name match still ranks above a fuel-only match; "hybrid" also lists mild hybrids (M-Hybrid,
+    mHEV) flagged as petrol cars by the guide. Not checked: a physical phone; fuel search for
+    codes beyond the five in the catalogue; an offline reload after the fixture grew.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`
@@ -2021,9 +2059,11 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   once to save the files. Offline was tested by stopping the preview server in the cloud browser,
   not with the OS network disconnected and not on a phone. Group drives do not work offline by
   design.
-- The pre-2004 rows, duplicate variants, plug-in artefacts (1.8–2.5 L/100 km) and one 701 L/100 km
-  row in the raw Green Vehicle Guide feed are filtered out by `scripts/fetch-vehicles.py`;
-  tank size is not published and is asked in the garage.
+- The raw Green Vehicle Guide feed's out-of-range rows, duplicate variants, plug-in artefacts
+  (1.8–2.5 L/100 km) and one 701 L/100 km row are filtered out by `scripts/fetch-vehicles.py`;
+  1990–2003 cars come from the older Fuel Consumption Guide CSV, with combined = 55% city + 45%
+  highway (city alone where no highway figure exists). Tank size is not published by either
+  guide and is asked in the garage.
 
 ## Decisions
 
@@ -2115,7 +2155,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - Fuel data: Service Victoria Fair Fuel Open Data API (CC BY 4.0, attribution on screen); live
   fetch needs an approved Consumer ID, otherwise the community archive snapshot is used and
   committed. Cars: Australian Government Green Vehicle Guide API (CC BY 4.0), 2004–2026, only
-  3–30 L/100 km; tank size entered by the driver (5–400 L).
+  3–30 L/100 km, plus the Fuel Consumption Guide 1986–2003 CSV for 1990–2003 (older test,
+  combined 55% city + 45% highway, city alone where no highway figure exists; not comparable
+  with 2004+); tank size entered by the driver (5–400 L). Garage search matches the fuel type
+  as well as the car's name.
 - Invite links carry `[1, name, kind, lng, lat, avoidFreeways, klass?]` as base64url JSON in the
   hash (later versions add klass, room and activity; kind `s` street, `t` town, `r` trail); no
   secrets, no server, no live position, and the link text says so.

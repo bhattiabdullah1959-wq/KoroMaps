@@ -1607,9 +1607,44 @@ reason.
   while Account is open; signing in while a fuel or group popup is over Account;
   Google or Facebook sign-in.
 
+## 66. Garage search missed most cars by fuel and the list started at 2004
+
+- **Symptom (found in the car-sheet pass, 22 Dec 2026):** the search description promised
+  "make, model, trim, year or fuel", but searching "diesel" matched 116 of 4,312 diesel cars
+  (only those with Diesel in the model or variant), "hybrid" matched 76 of 491 hybrids
+  (only those with Hybrid in the name), and "petrol" matched no U91/P95/P98 car unless its
+  name said Petrol. The car list also stopped at model year 2004, so searches such as
+  "1995 falcon" or "1990 vn commodore" returned nothing.
+- **Cause:** `searchVehicles` in `client/src/data/cars.ts` built its haystack from year, make,
+  model and variant only. The Green Vehicle Guide API rejects years before 2004 (HTTP 400),
+  and `scripts/fetch-vehicles.py` read only that API.
+- **Fix:** the haystack now includes the fuel words for the car's fuel code (unleaded 91 /
+  premium 95 / premium 98 / petrol, diesel, lpg) and "hybrid" for hybrids, so every fuel is
+  searchable while a name match still ranks first. `scripts/fetch-vehicles.py` now also reads
+  the Australian Government Fuel Consumption Guide 1986–2003 CSV and keeps 1990–2003, with the
+  combined figure at 55% city + 45% highway (city alone where no highway figure exists) and
+  `fcg-` ids. `GarageSheet.tsx` marks cars from 1990 to 2003 as "older test" in result rows,
+  the add form and Garage rows, and updates the captions, no-result line, tank hint and
+  footnote to 1990–2026.
+- **Checked:** 155 Node tests pass, 0 fail (2 new: fuel search, 1990s/2000s cars); build cache
+  `michi-shell-7b0fcc644f15` (CSS `index-Lk95AX_X.css`, JS `index-pDjrolqU.js`); contrast gate
+  46 pairs, 0 failing AA. Browser at 390 x 844: the sheet shows "22,732 cars"; "diesel",
+  "hybrid", "petrol" and "lpg" return 30 matching cars; "1995 falcon" returns 30 older-test
+  rows; "1990 vn commodore berlina" finds 9 cars; "hilux 1998" finds 4; "2003 falcon lpg"
+  finds 4; "zzzz" shows "No car called “zzzz” in the 1990–2026 list."; the 1990 VN Commodore
+  (60 L) and the 73-character 1996 VS HSV (70 L) add correctly with "(older test)" in their
+  Garage rows; 0 px sideways overflow; no page errors; storage and caches cleared.
+- **Not checked:** a physical phone or keyboard; fuel search for codes beyond the five in the
+  catalogue; an offline reload after the fixture grew. Observed, not changed: the official
+  older CSV has no 1991 model year; a fuel-only query such as "diesel" lists older cars with
+  Diesel in the name first; "hybrid" also lists mild hybrids flagged as petrol cars.
+
 ## Verification summary
 
-The `g` pass (22 Dec 2026) tested the Account sheet around signing in and signing out
+The car-sheet pass (22 Dec 2026) tested the Garage sheet with the 1990–2026 car list and
+fixed bug 66 (fuel search missed most diesel, hybrid and petrol cars) while adding 8,482 cars
+for 1990–2003 (22,732 in total); the old-car captions, wrapping and the fuel searches were
+correct; see `replica/test-plan.md`. The `g` pass (22 Dec 2026) tested the Account sheet around signing in and signing out
 and found and fixed bug 65 (focus left the sheet, so Escape did not close it); the
 sign-in and sign-out flows, the account sync after sign-in and the Home chip carried
 from the account were correct; see `replica/test-plan.md`. The `f` pass (22 Dec 2026) tested the Garage sheet (adding, backing out, switching and
@@ -1668,9 +1703,9 @@ pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). T
 `d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
 the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **153 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **155 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-79afdbd91b25` (CSS `index-Lk95AX_X.css`, asset `index-BsCh_eko.js`).
+  `michi-shell-7b0fcc644f15` (CSS `index-Lk95AX_X.css`, asset `index-pDjrolqU.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

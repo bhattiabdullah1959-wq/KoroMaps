@@ -80,7 +80,7 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 | Victorian main roads, places, trails and addresses | OpenStreetMap, extracted with `scripts/fetch-victoria-*.py` | ODbL 1.0 |
 | Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py` | CC BY 4.0 |
 | Fuel prices | Service Victoria Fair Fuel Open Data (snapshot), `scripts/fetch-fuel-prices.py` | CC BY 4.0 |
-| Car list | Australian Government Green Vehicle Guide, `scripts/fetch-vehicles.py` | CC BY 4.0 |
+| Car list | Australian Government Green Vehicle Guide (2004–2026) and Fuel Consumption Guide (1990–2003), `scripts/fetch-vehicles.py` | CC BY 4.0 |
 
 Attribution is shown on screen. The address fixture is built from OSM address nodes in Victoria
 (`scripts/fetch-victoria-addresses.py`, 2026-12-16): house number, street, locality, postcode
@@ -99,6 +99,12 @@ full Waze or Google Maps replacement. Limits that matter:
 - Public transport is a saved timetable (one weekday, Saturday and Sunday, valid
   9 Dec 2026 – 14 Mar 2027), with at most one change. No live delays.
 - Fuel prices are a snapshot, about 24 hours behind the pump.
+- Car list: 22,732 variants, model years 1990–2026 (petrol, diesel, hybrid and LPG; electric and
+  plug-in cars are left out because the fuel feed has no electricity price). Cars from 1990 to
+  2003 come from the older Fuel Consumption Guide city/highway test: the combined figure is 55%
+  city + 45% highway (city alone where no highway figure is published), and it is not directly
+  comparable with 2004 and newer figures. The official older list has no 1991 model year. Older
+  petrol rows use the Unleaded 91 price code. Tank size is entered by the driver (5–400 L).
 - Group drives need your own relay running, and live positions stop when the relay restarts.
 - Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another
   already-open device does not update live. Edits wait until the account copy loads. A rejected

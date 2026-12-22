@@ -2497,6 +2497,68 @@ fix is React focus handling in AccountSheet. Not checked: a physical phone or ke
 a second tab changing the account while Account is open; signing in while a fuel or
 group popup is over Account; Google or Facebook sign-in.
 
+## Car sheet finalize (22 Dec 2026, user command "finalize the car sheet and add every single car from 1990-2026")
+
+Data and code: `scripts/fetch-vehicles.py` now fetches the Green Vehicle Guide API for
+2004–2026 (14,250 cars from 18,769 rows) and the Fuel Consumption Guide 1986–2003 CSV
+filtered to 1990–2003 (8,482 cars from 8,720 rows; 110 rows had no fuel figure, 128 were
+exact duplicates, 1,171 publish only a city figure and use it): 22,732 cars in total.
+Older combined figure = 55% city + 45% highway. `client/src/data/cars.ts` now includes
+the fuel words and `hybrid` in the search haystack. `client/src/screens/GarageSheet.tsx`
+marks 1990–2003 cars "older test" in result rows, the add form and Garage rows, and the
+captions, no-result line and footnote cover 1990–2026. `client/tests/cars.test.ts` has
+2 new tests (fuel search; 1990s/2000s cars) and the catalogue test now checks the older
+cars.
+
+Browser at 390 x 844 on the new build (cache `michi-shell-7b0fcc644f15`, CSS
+`index-Lk95AX_X.css`, JS `index-pDjrolqU.js`):
+
+1. Garage opened and showed "Type at least two letters to search 22,732 cars.", the
+   caption "model years 1990 to 2026, petrol, diesel, hybrid and LPG cars. Cars from 1990 to
+   2003 use the older Fuel Consumption Guide test; compare them with other cars of that
+   era.", and the footnote "Car data: Australian Government Green Vehicle Guide (2004–2026)
+   and Fuel Consumption Guide (1990–2003) (CC BY 4.0). Your garage is saved in this browser
+   only."
+2. "toyota": 30 rows, "Showing the 30 closest matches. Add a year or trim to narrow it
+   down.", first row "2026 Toyota C-HR" (Unleaded 91 · 4.0 L/100 km). "1995 falcon": 30 rows,
+   all "· older test", first "1995 Ford EF Falcon Futura Auto.(C) Sedan 4dr" (10.2).
+   "hilux 1998": 4 rows, first "1998 Toyota Hilux 2WD single cab, xtra cab & double cab Auto.
+   pickup 2dr & 4dr" (Unleaded 91 · 10.5 L/100 km · older test).
+3. "1990 vn commodore berlina": 9 rows; first "1990 Holden VN Commodore Berlina Man. Wagon
+   4dr" (10.2). Picked it: the add form showed the title on two lines, "Unleaded 91 · 10.2
+   L/100 km combined (older Fuel Consumption Guide test)" and "The government car data does
+   not list tank size. Your owner's manual or the compliance plate has it." Added with 60 L
+   and name "Old Holden": the Garage row showed "Old Holden (1990 Holden VN Commodore Berlina
+   Man. Wagon 4dr)" with "Unleaded 91 · 10.2 L/100 km (older test) · 60 L tank · about 588 km
+   on a full tank"; focus was "Close garage" and Escape closed Garage (0 sheets, "Where to?").
+4. Fuel searches: "diesel", "hybrid", "petrol" and "lpg" each gave 30 rows (Diesel with
+   older test; Premium 95/U91 hybrid rows such as "2025 KGM Actyon Hybrid K50 Actyon Hybrid";
+   Unleaded 91/Premium 95 rows; LPG rows with older test). "2003 falcon lpg": 4 rows, all LPG;
+   picked the first: add form "LPG · 12.5 L/100 km combined (older Fuel Consumption Guide
+   test)"; "Back" focused "Close garage".
+5. "hsv manta 1996": 2 rows; picked the 73-character "1996 Holden VS HSV Manta, Clubsport,
+   Statesman, Senator & Caprice 185i Auto Sedan 4dr" (13.3): the title wrapped to three lines
+   inside 16–374 px, 0 overflow. Added with 70 L: its Garage row wrapped and read "Unleaded 91
+   · 13.3 L/100 km (older test) · 70 L tank · about 526 km on a full tank"; focus stayed on
+   "Close garage"; Close returned to home (0 sheets).
+6. "zzzz": "No car called “zzzz” in the 1990–2026 list." 0 px sideways overflow in every
+   list row, add form and Garage row; no page errors.
+7. Cleanup: CDP override cleared, storage and caches cleared, worker unregistered and home
+   reloaded; cache `michi-shell-7b0fcc644f15` (CSS `index-Lk95AX_X.css`, JS
+   `index-pDjrolqU.js`), worker active and controlling, cache includes
+   `/fixtures/vehicles.json`, 0 sheets/dialogs, placeholder "Where to?", chips "Add Home" /
+   "Add Work", account button "Account", light theme, meta `#F2EFE7`, online, hash empty,
+   localStorage empty.
+
+Checks: `cd client && npm test` 155 pass, 0 fail (2 new tests); `npm run build` passes with
+cache `michi-shell-7b0fcc644f15`; contrast gate 46 pairs, 0 failing AA. Observed, not
+changed: fuel-only queries such as "diesel" list older cars with Diesel in the name first
+because a name match ranks above a fuel-only match; "hybrid" also lists mild hybrids
+(M-Hybrid, mHEV) that the guide flags as petrol cars. Not checked: a physical phone or
+keyboard; fuel search for codes beyond the five in the catalogue; an offline reload after
+the fixture grew; the source year gap (the official older CSV has no 1991 model year, so
+"1991 falcon" returns no rows).
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

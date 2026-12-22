@@ -1143,6 +1143,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     with the Corolla, no fuel stops and "One full tank covers this drive, arriving with
     about 45.2 L.". 0 px sideways overflow; no page errors; storage and caches cleared;
     home clean on `michi-shell-7caae6f94887` with the worker active and controlling.
+  - Extra test pass (22 Dec 2026, user command `g`, Account focus after sign in and sign
+    out): tested the Account sheet with `race7269a@example.com` ("Race A"). Before the
+    fix, after "Sign in" focus fell to BODY and Escape left Account open; after "Sign
+    out" focus fell to BODY and Escape left Account open. Found and fixed bug 65: in
+    `AccountSheet.tsx`, when the signed-in user changes and focus was lost to the body,
+    the next frame focuses "Close account" (other-tab changes leave focus alone unless
+    lost; a popup over the sheet keeps focus). Checks: 153 Node tests pass, 0 fail (no
+    new Node test: React focus handling); build cache `michi-shell-79afdbd91b25` (CSS
+    `index-Lk95AX_X.css`, JS `index-BsCh_eko.js`); contrast gate 46 pairs, 0 failing AA.
+    Browser on the new build (390 x 844): signing in with Enter in the password field
+    showed "Race A" and focus "Close account"; Escape closed Account (0 sheets, "Where
+    to?", header "Account: Race A", chips "Home" / "Add Work" from the account copy).
+    Signing out put focus on "Close account"; Escape closed Account (0 sheets, header
+    "Account"). Signing in again with the button put focus on "Close account"; Escape
+    closed Account ("Account: Race A"); the second sign-out put focus on "Close
+    account" and Escape closed Account (header "Account"). 0 px sideways overflow; no
+    page errors; storage and caches cleared; home clean on
+    `michi-shell-79afdbd91b25` with the worker active and controlling, signed out.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

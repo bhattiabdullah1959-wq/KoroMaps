@@ -2457,6 +2457,46 @@ fix is React focus handling in GarageSheet. Not checked: a physical phone or key
 removing a non-active car while another car is active; the fuel list failing while the
 add form is open; account sync while Garage is open.
 
+## Extra test pass (22 Dec 2026, user command `g`, Account focus after sign in and sign out)
+
+Test the Account sheet with the test account `race7269a@example.com` ("Race A",
+password `michi-pass-7269`) at 390 x 844. Before the fix (build
+`michi-shell-7caae6f94887`):
+
+1. Account opened focused on "Close account". On the "Sign in" tab, with email and
+   password filled, clicking "Sign in" showed "Race A" and the header button
+   "Account: Race A", but focus was `BODY`. Escape left Account open (1 sheet); Tab then
+   moved to the name field inside Account.
+2. Clicking "Sign out" returned the "Create account" / "Sign in" tabs and the header
+   button "Account", but focus was `BODY`. Escape left Account open; Tab moved to the
+   "Create account" tab.
+
+Bug 65 fixed in `client/src/screens/AccountSheet.tsx`. After the fix (cache
+`michi-shell-79afdbd91b25`, CSS `index-Lk95AX_X.css`, JS `index-BsCh_eko.js`, 390 x
+844):
+
+1. Signing in with Enter in the password field showed "Race A" with focus on "Close
+   account" inside Account; Escape closed Account (0 sheets, "Where to?", header button
+   "Account: Race A", chips "Home" / "Add Work" from the account copy).
+2. Signing out put focus on "Close account"; Escape closed Account (0 sheets, header
+   button "Account"; chips "Home" / "Add Work" stayed in this browser, as before).
+3. Signing in again with the "Sign in" button put focus on "Close account"; Escape
+   closed Account (0 sheets, header "Account: Race A"). A second sign-out put focus on
+   "Close account"; Escape closed Account (0 sheets, header "Account", chips "Home" /
+   "Add Work").
+4. 0 px sideways overflow; no page errors. Cleanup: CDP override cleared, storage and
+   caches cleared, worker unregistered and home reloaded; cache
+   `michi-shell-79afdbd91b25` (CSS `index-Lk95AX_X.css`, JS `index-BsCh_eko.js`),
+   worker active and controlling, 0 sheets/dialogs, placeholder "Where to?", chips
+   "Add Home" / "Add Work", account button "Account", light theme, meta `#F2EFE7`,
+   online, hash empty, localStorage empty.
+
+Checks: `cd client && npm test` 153 pass, 0 fail; `npm run build` passes with cache
+`michi-shell-79afdbd91b25`; contrast gate 46 pairs, 0 failing AA. No new Node test: the
+fix is React focus handling in AccountSheet. Not checked: a physical phone or keyboard;
+a second tab changing the account while Account is open; signing in while a fuel or
+group popup is over Account; Google or Facebook sign-in.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

@@ -1577,9 +1577,42 @@ reason.
   different car is active; the fuel list failing while the add form is open; account
   sync while Garage is open.
 
+## 65. Escape stopped closing Account after signing in or signing out
+
+- **Symptom (found in the `g` pass, 22 Dec 2026):** Account opened with focus on
+  "Close account". After signing in ("Race A"), focus fell to the page body (`BODY`),
+  so Escape left Account open (1 sheet). After signing out, focus fell to `BODY` again
+  and Escape left Account open. Tab from `BODY` reached the account name field or the
+  "Create account" tab, not the close button.
+- **Cause:** signing in replaces the sign-in form with the account view; signing out
+  replaces the account view with the form. The focused submit button or "Sign out"
+  button is removed, so focus falls to `BODY`. The sheet focused its close button only
+  on mount and handles Escape with `onKeyDown` on the sheet.
+- **Fix:** `client/src/screens/AccountSheet.tsx` remembers the last user id. When the
+  signed-in user changes and focus was lost to the body, it focuses "Close account" on
+  the next frame. A change from another tab leaves focus where it is unless it was
+  lost, and a popup over the sheet keeps focus.
+- **Checked:** 153 Node tests pass, 0 fail (no new Node test: React focus handling);
+  build cache `michi-shell-79afdbd91b25` (CSS `index-Lk95AX_X.css`, JS
+  `index-BsCh_eko.js`); contrast gate 46 pairs, 0 failing AA. Browser at 390 x 844 on
+  the new build, signed in as `race7269a@example.com` ("Race A"): signing in with Enter
+  in the password field and again with the submit button each put focus on "Close
+  account" inside Account; Escape closed Account to the home screen (0 sheets,
+  "Where to?", header button "Account: Race A"). Signing out twice (after each sign-in)
+  also put focus on "Close account"; Escape closed Account (0 sheets; header button
+  "Account"; chips "Home" / "Add Work" stayed in this browser, as before). 0 px
+  sideways overflow; no page errors; storage and caches cleared, and the relay session
+  ended signed out.
+- **Not checked:** a physical phone or keyboard; a second tab changing the account
+  while Account is open; signing in while a fuel or group popup is over Account;
+  Google or Facebook sign-in.
+
 ## Verification summary
 
-The `f` pass (22 Dec 2026) tested the Garage sheet (adding, backing out, switching and
+The `g` pass (22 Dec 2026) tested the Account sheet around signing in and signing out
+and found and fixed bug 65 (focus left the sheet, so Escape did not close it); the
+sign-in and sign-out flows, the account sync after sign-in and the Home chip carried
+from the account were correct; see `replica/test-plan.md`. The `f` pass (22 Dec 2026) tested the Garage sheet (adding, backing out, switching and
 removing cars, adding a car from an open drive, the fuel popup over Garage, and
 removing the active car from an open drive) and found and fixed bug 64 (focus left
 Garage after adding, switching or removing a car, so Escape did not close it); see
@@ -1637,7 +1670,7 @@ the postcode); see `replica/test-plan.md`.
 
 - `cd client && npm test`: **153 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-7caae6f94887` (CSS `index-Lk95AX_X.css`, asset `index-DbR_-r52.js`).
+  `michi-shell-79afdbd91b25` (CSS `index-Lk95AX_X.css`, asset `index-BsCh_eko.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

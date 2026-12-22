@@ -66,6 +66,21 @@ export function AccountSheet({
     setRenamed(false);
   }, [user?.id]);
 
+  const prevUserIdRef = useRef<string | null>(user?.id ?? null);
+  // Signing in or out swaps the form and the account view, so the button that had focus
+  // is gone. Put focus back on "Close account" (where the sheet opens) so Escape still
+  // closes it. A change from another tab leaves focus alone unless it was lost.
+  useEffect(() => {
+    const id = user?.id ?? null;
+    if (prevUserIdRef.current === id) return;
+    prevUserIdRef.current = id;
+    requestAnimationFrame(() => {
+      if (document.querySelector('[role="alertdialog"]')) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      closeRef.current?.focus();
+    });
+  }, [user?.id]);
+
   // A rename from another tab shows in the field too, without clearing the message
   // after this tab's own save.
   useEffect(() => {

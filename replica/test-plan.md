@@ -1926,6 +1926,45 @@ Checks: no app file changed, so the 150 Node tests, the build
 from the `j` pass and were not rerun. One direct Node query script against the saved
 fixtures was run from `/tmp` (not added to the repo).
 
+## Extra test pass (22 Dec 2026, user request: reject a stop that is already on the drive)
+
+The destination or an existing stop added again as a stop, on the built app (relay on
+port 3000; build `michi-shell-16b2f38c7beb`, CSS `index-fwEPDvEk.css`, JS
+`index-CdmOXDxk.js`; cloud browser 432 x 796 and 360 x 740; storage and caches cleared at
+the start and end):
+
+1. Ballarat as destination: 113 km, about 1 h 10 min, 0 stops.
+2. Add stop, Geelong: stop 1 Geelong, 160 km, about 1 h 52 min, 1 marker.
+3. Add stop, Geelong again: the results list and the picker stayed open; the results
+   panel showed "Geelong is already stop 1." with `role="status"`; stops stayed 1
+   Geelong, the route stayed 160 km, about 1 h 52 min, 1 marker; no new stop row.
+4. Picked Ballarat (the destination) in the same picker: the message changed to
+   "Ballarat is already the destination."; stops stayed 1 Geelong and the route stayed
+   160 km.
+5. Typed "Bend": the message cleared and 7 results showed (Bend of Islands, Bendigo
+   Bushland Trail, Bendigo Creek Trail, Bendigo, and so on). Escape closed the results
+   and the picker (placeholder "Where to?", stops 1 Geelong, 160 km); "Add stop"
+   reopened with an empty field and no message.
+6. Add stop, Bendigo: stop 2 Bendigo, 378 km, about 4 h 15 min, 2 markers. Add stop,
+   Bendigo again: "Bendigo is already stop 2.", stops stayed 2, route 378 km, 2 markers.
+   After the CSS margin fix the message box at 432 px was x 16, 400 px wide, 39 px tall
+   (`.results .results__notice` margin 0 16px 8px, background `rgb(255, 243, 214)`).
+   Before the margin fix, at 360 x 740, the message filled the panel width and the page
+   had 0 px sideways overflow (scrollWidth 360 = window width).
+7. Add stop, Warrnambool: stop 3 Warrnambool, 723 km, about 8 h 3 min, 3 markers; no
+   message. No page errors.
+8. Cleanup: storage and caches cleared, service worker unregistered and home reloaded
+   twice (cache `michi-shell-16b2f38c7beb`, CSS `index-fwEPDvEk.css`, JS
+   `index-CdmOXDxk.js`, service worker active and controlling), 0 sheets and 0 dialogs,
+   placeholder "Where to?", chips "Add Home" / "Add Work", signed out, light theme, meta
+   `#F2EFE7`, online, hash empty; relay health ok.
+
+Checks: 151 Node tests pass, 0 fail (new: `findOnDrive` and `alreadyOnDriveText` in
+`addresses.test.ts` for the destination, stop 1 and stop 2, a new place and coordinates
+with another id); `npm run build` passes with service worker cache
+`michi-shell-16b2f38c7beb`; contrast gate 46 pairs, 0 failing AA. Not checked: a physical
+phone or an invite drive with duplicate stops.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

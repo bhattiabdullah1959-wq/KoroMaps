@@ -5,6 +5,8 @@ import { PinIcon } from '../components/icons';
 type Props = {
   query: string;
   results: Destination[];
+  /** Short message when the picked place is already on the drive. */
+  notice?: string | null;
   onPick: (destination: Destination) => void;
   onClose: () => void;
 };
@@ -16,7 +18,7 @@ function subtitle(d: Destination): string {
   return `${CLASS_LABEL[d.klass] ?? 'Road'} · Melbourne`;
 }
 
-export function SearchResults({ query, results, onPick, onClose }: Props) {
+export function SearchResults({ query, results, notice, onPick, onClose }: Props) {
   const empty = results.length === 0;
   // Two typed characters that fold to fewer than two letters, like "!!" or "a-", are
   // not a search yet: say to keep typing instead of "Nothing called …".
@@ -33,6 +35,8 @@ export function SearchResults({ query, results, onPick, onClose }: Props) {
         <span className="attrib attrib--inline">© OpenStreetMap contributors</span>
         <button className="results__close" type="button" onClick={onClose}>Cancel</button>
       </div>
+
+      {notice && <p className="info-line info-line--warn results__notice" role="status">{notice}</p>}
 
       {empty ? (
         <div className="results__empty">

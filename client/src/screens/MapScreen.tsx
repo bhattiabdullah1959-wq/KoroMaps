@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NO_OVERLAY, showHighways, showTrails, useMap, type MapOverlay, type RoadFeature } from '../map/useMap';
 import {
-  loadFixture, loadTrailHeads, loadTowns, rankDestinations, toStreets,
+  alreadyOnDriveText, findOnDrive, loadFixture, loadTrailHeads, loadTowns, rankDestinations, toStreets,
   type Destination, type Street, type Town, type TrailHead,
 } from '../data/streets';
 import { buildGraph, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteResult } from '../data/network';
@@ -97,6 +97,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [viaStops, setViaStops] = useState<Destination[]>([]);
   const viaStopsRef = useRef<Destination[]>([]);
   const [addingStop, setAddingStop] = useState(false);
+  /** Short message when the picked place is already the destination or a stop. */
+  const [stopNotice, setStopNotice] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const pickCancelRef = useRef<HTMLButtonElement>(null);
   const planSeqRef = useRef(0);
@@ -449,11 +451,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const chooseDestination = useCallback((dest: Destination, byInvite = false, avoid = avoidBack, act = activity) => {
     if (addingStop && destination && !byInvite) {
+      const match = findOnDrive(destination, viaStopsRef.current, dest);
+      if (match) {
+        setStopNotice(alreadyOnDriveText(dest, match));
+        return;
+      }
       if (viaStopsRef.current.length >= MAX_ROUTE_STOPS) return;
       const next = [...viaStopsRef.current, dest];
       viaStopsRef.current = next;
       setViaStops(next);
       setAddingStop(false);
+      setStopNotice(null);
       setFocused(false);
       setQuery('');
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -477,6 +485,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     // the room while the friends in it still follow the old destination.
     if (!byInvite) leaveGroup();
     setAddingStop(false);
+    setStopNotice(null);
     viaStopsRef.current = [];
     setViaStops([]);
     setFocused(false);
@@ -550,6 +559,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const startAddStop = useCallback(() => {
     if (!destination || viaStopsRef.current.length >= MAX_ROUTE_STOPS) return;
     setAddingStop(true);
+    setStopNotice(null);
     setSavingChip(null);
     setQuery('');
     setFocused(true);
@@ -579,6 +589,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     viaStopsRef.current = [];
     setViaStops([]);
     setAddingStop(false);
+    setStopNotice(null);
     setFocused(false);
     setQuery('');
     setSavingChip(null);
@@ -622,6 +633,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       viaStopsRef.current = invitedStops;
       setViaStops(invitedStops);
       setAddingStop(false);
+      setStopNotice(null);
       setFocused(false);
       setQuery('');
       setSavingChip(null);
@@ -1197,13 +1209,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 placeholder={addingStop ? 'Add a stop' : savingChip === 'home' ? 'Search for your home' : savingChip === 'work' ? 'Search for your work' : 'Where to?'}
                 aria-label={addingStop ? 'Search for a stop to add' : 'Search for a destination'}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => { setQuery(e.target.value); setStopNotice(null); }}
                 onFocus={() => setFocused(true)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     setQuery('');
                     setFocused(false);
                     setAddingStop(false);
+                    setStopNotice(null);
                     // Escape also cancels "Add Home" / "Add Work", so a later search does not
                     // save its destination there.
                     setSavingChip(null);
@@ -1221,6 +1234,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   setQuery('');
                   setFocused(false);
                   setAddingStop(false);
+                  setStopNotice(null);
                   setSavingChip(null);
                   setAccountNotice(null);
                   setPanel('account');
@@ -1331,8 +1345,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
         <SearchResults
           query={query}
           results={results}
+          notice={addingStop ? stopNotice : null}
           onPick={(d) => chooseDestination(d)}
-          onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); setAddingStop(false); }}
+          onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); setAddingStop(false); setStopNotice(null); }}
         />
       )}
 

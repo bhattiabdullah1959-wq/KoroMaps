@@ -933,6 +933,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     returned to 22/12/2026 19:37. Switching to Car and back kept the trip. "Share" was
     clicked in the Invite sheet: no message and no error (no OS share sheet seen). No app
     bug found, no app file changed. Storage and caches cleared at the end.
+  - User request (22 Dec 2026, duplicate stops): the destination or a stop already in the
+    list could be picked again in "Add stop" and added with a 0 m leg. Fixed (bug 58):
+    new `samePlace`, `findOnDrive` and `alreadyOnDriveText` in `client/src/data/streets.ts`
+    check the destination and stops by id or by points less than 1 m apart; `MapScreen`
+    adds no stop, keeps the picker open and passes a short message to `SearchResults`
+    ("Ballarat is already the destination." / "Geelong is already stop 1."), shown in the
+    results panel with `role="status"`. New Node test in `addresses.test.ts` (151 tests
+    pass, 0 fail); build `michi-shell-16b2f38c7beb` (CSS `index-fwEPDvEk.css`, JS
+    `index-CdmOXDxk.js`); contrast 46 pairs, 0 failing AA. Browser: Ballarat 113 km,
+    Geelong stop 1 160 km, picking Geelong again showed "Geelong is already stop 1." with
+    1 stop and 160 km; picking Ballarat showed "Ballarat is already the destination.";
+    Bendigo stop 2 378 km and again showed "Bendigo is already stop 2." with 2 stops and
+    2 markers; typing cleared the message; Escape cancelled and reopened "Add stop" with
+    no message; Warrnambool stop 3 723 km; message box x 16 width 400 at 432 px; no page
+    errors. Storage and caches cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

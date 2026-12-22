@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { foldWords, parseAddressIndex, searchAddresses } from '../src/data/addresses.ts';
-import { rankDestinations, toStreets, type Town } from '../src/data/streets.ts';
+import { alreadyOnDriveText, findOnDrive, rankDestinations, toStreets, type Destination, type Town } from '../src/data/streets.ts';
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`../public/fixtures/${name}`, import.meta.url), 'utf8'));
@@ -104,4 +104,28 @@ test('address results mix into destination search only when the query has a numb
   const noNumber = rankDestinations(streets, towns, 'werribee', origin, 7, [], index);
   assert.equal(noNumber[0].name, 'Werribee');
   assert.ok(noNumber.every((d) => d.kind !== 'address'), 'a name without a number does not list addresses');
+});
+
+test('a place already on the drive cannot be added as a stop again', () => {
+  const place = (id: string, name: string, lng: number, lat: number): Destination => ({
+    id, name, kind: 'town', lng, lat, klass: 'city',
+  });
+  const ballarat = place('town-1', 'Ballarat', 143.85, -37.56);
+  const geelong = place('town-2', 'Geelong', 144.36, -38.15);
+  const bendigo = place('town-3', 'Bendigo', 144.28, -36.76);
+
+  // The destination itself cannot become a stop.
+  assert.deepEqual(findOnDrive(ballarat, [], ballarat), { kind: 'destination' });
+  assert.equal(alreadyOnDriveText(ballarat, { kind: 'destination' }), 'Ballarat is already the destination.');
+  // An earlier stop cannot be added twice; the message names its number.
+  assert.deepEqual(findOnDrive(ballarat, [geelong, bendigo], geelong), { kind: 'stop', index: 0 });
+  assert.deepEqual(findOnDrive(ballarat, [geelong, bendigo], bendigo), { kind: 'stop', index: 1 });
+  assert.equal(alreadyOnDriveText(bendigo, { kind: 'stop', index: 1 }), 'Bendigo is already stop 2.');
+  // A new place is accepted.
+  assert.equal(findOnDrive(ballarat, [geelong], bendigo), null);
+  // Same coordinates under another id (for example a stop from an invite link): still the same place.
+  const geelongCopy = place('invite-stop-0-144.36,-38.15', 'Geelong', 144.3600001, -38.1500001);
+  assert.deepEqual(findOnDrive(ballarat, [geelong], geelongCopy), { kind: 'stop', index: 0 });
+  const ballaratCopy = place('invite-143.85,-37.56', 'Ballarat', 143.8500001, -37.5600001);
+  assert.deepEqual(findOnDrive(ballarat, [geelong], ballaratCopy), { kind: 'destination' });
 });

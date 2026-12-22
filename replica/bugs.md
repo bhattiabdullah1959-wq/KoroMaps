@@ -1355,9 +1355,44 @@ reason.
   with meta `#0E141B` and all samples dark. No page errors. Not checked: a physical phone
   or a cold cache.
 
+## 58. The destination or an existing stop could be added as a stop again
+
+- **Symptom (found in the `'` pass, 22 Dec 2026; fixed on user request):** while adding a
+  stop, picking the destination or a stop already in the list added it again. On a
+  Ballarat plan with stop 1 Geelong, picking the destination added a second stop row;
+  the route did not grow (a 0 m final leg) and no message told the user.
+- **Cause:** `chooseDestination` in `client/src/screens/MapScreen.tsx` only checked the
+  20-stop cap before appending the picked result to the stop list.
+- **Fix:** new helpers `samePlace`, `findOnDrive` and `alreadyOnDriveText` in
+  `client/src/data/streets.ts` compare the picked place with the destination and each
+  stop by id, or by coordinates less than 1 m apart (so a stop from an invite link with
+  another id still matches). `MapScreen` keeps the picker open, adds no stop and shows a
+  short status message in the results panel: "Ballarat is already the destination." or
+  "Geelong is already stop 1." `SearchResults.tsx` shows the message with
+  `role="status"`; CSS `.results .results__notice` gives it a 16 px side margin. The
+  message clears when the query changes, a new stop is picked, the picker is cancelled
+  or the plan closes. The router still routes repeated points (0 m, 0 s) for invite
+  links; only the stop picker refuses them.
+- **Checked:** new Node test in `client/tests/addresses.test.ts` covers the destination,
+  stop 1 and stop 2, a new place, and copies of the same coordinates with another id
+  (151 tests pass, 0 fail). Build passes with service worker cache
+  `michi-shell-16b2f38c7beb` (CSS `index-fwEPDvEk.css`, JS `index-CdmOXDxk.js`);
+  contrast gate 46 pairs, 0 failing AA. Browser on the new build: Ballarat plan 113 km;
+  Geelong as stop 1 gave 160 km; picking Geelong again showed "Geelong is already stop
+  1." with 1 stop and 160 km; picking Ballarat showed "Ballarat is already the
+  destination." with 1 stop and 160 km; Bendigo was added as stop 2 (378 km), picking
+  Bendigo again showed "Bendigo is already stop 2." with 2 stops, 2 markers and 378 km;
+  the message had `role="status"` and, after the margin fix, a box at x 16 and 400 px
+  wide at 432 px with 0 px sideways overflow (at 360 px, before the margin fix, the
+  message filled the 360 px panel with 0 px page overflow); typing another query
+  cleared it; Escape cancelled the picker and "Add stop" reopened with no message;
+  Warrnambool was added as stop 3 (723 km) and cleared it. No page errors. Not checked:
+  a physical phone or an invite drive with duplicate stops.
+
 ## Verification summary
 
-A second `'` pass (22 Dec 2026) found no app bug: it tested address search through the UI
+The duplicate-stop request (22 Dec 2026) found and fixed bug 58 (the destination or an
+existing stop could be added again as a stop); see `replica/test-plan.md`. A second `'` pass (22 Dec 2026) found no app bug: it tested address search through the UI
 (house number with suburb, street plus postcode, range numbers), address stops, and a
 walk-only public transport trip with a chosen future date and time. The `j` pass (22 Dec 2026) tested the dark theme (colours, map repaint, Auto following
 the device) and found and fixed bug 57 (a saved dark theme flashed the light background
@@ -1389,9 +1424,9 @@ pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). T
 `d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
 the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **150 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **151 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-bf825f8a3b93` (CSS `index-DxYhmleQ.css`, asset `index-6wcHB2-E.js`).
+  `michi-shell-16b2f38c7beb` (CSS `index-fwEPDvEk.css`, asset `index-CdmOXDxk.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

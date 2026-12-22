@@ -187,6 +187,31 @@ export function isDestinationSearch(query: string): boolean {
   return fold(query).length >= 2;
 }
 
+/** True when two destinations are the same place: the same id, or points less than 1 m apart. */
+export function samePlace(a: Destination, b: Destination): boolean {
+  if (a.id === b.id) return true;
+  return metresBetween([a.lng, a.lat], [b.lng, b.lat]) < 1;
+}
+
+export type DrivePlaceMatch = { kind: 'destination' } | { kind: 'stop'; index: number };
+
+/**
+ * Where a place already is on the drive: the final destination, a stop's
+ * zero-based position, or null when the place is not on the drive yet.
+ */
+export function findOnDrive(destination: Destination, stops: Destination[], place: Destination): DrivePlaceMatch | null {
+  if (samePlace(place, destination)) return { kind: 'destination' };
+  const index = stops.findIndex((s) => samePlace(place, s));
+  return index >= 0 ? { kind: 'stop', index } : null;
+}
+
+/** Short text shown when a place is already on the drive. */
+export function alreadyOnDriveText(place: Destination, match: DrivePlaceMatch): string {
+  return match.kind === 'destination'
+    ? `${place.name} is already the destination.`
+    : `${place.name} is already stop ${match.index + 1}.`;
+}
+
 /**
  * One ranked list of streets in the dev map, Victorian places (cities, towns,
  * suburbs and villages), named trails and (when the query has a house number)

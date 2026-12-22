@@ -1389,9 +1389,66 @@ reason.
   Warrnambool was added as stop 3 (723 km) and cleared it. No page errors. Not checked:
   a physical phone or an invite drive with duplicate stops.
 
+## 59. The departure date calendar could not show its last week on a short screen
+
+- **Symptom (found in the third `'` pass, 22 Dec 2026):** on a 568 x 320 landscape
+  viewport the May 2027 calendar (a 6-week month) was 370 px tall from top 8 px, so it
+  ended 58 px below the screen. Its last row (31 May, top 325 px) was below the viewport,
+  the popup had `overflow-y: visible` and the page did not scroll, so that date could not
+  be tapped. The December 2026 grid (5 weeks) ended 10 px below the viewport.
+- **Cause:** `.leave-picker__calendar` had no max-height or overflow rule, and
+  `CalendarPopup` only clamps its top edge to 8 px.
+- **Fix:** `client/src/styles/app.css` adds `max-height: calc(100vh - 16px); max-height:
+  calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain;` to
+  `.leave-picker__calendar`. In `client/src/components/TravelControls.tsx`, the popup's
+  window scroll-close listener ignores scroll events whose target is inside the popup
+  (`e.target instanceof Node && popRef.current?.contains(e.target)`), so scrolling the
+  calendar's own weeks does not close it; a scroll outside it, a press outside and a
+  resize still close it.
+- **Checked:** new build cache `michi-shell-f2a1bbef87da` (CSS `index-Lk95AX_X.css`, JS
+  `index-Ngqmo1sG.js`); 151 Node tests pass, 0 fail; contrast gate 46 pairs, 0 failing AA.
+  Browser on the new build: at 568 x 320 the May 2027 popup sat at top 8, bottom 312
+  (max-height 304 px, scrollHeight 368, clientHeight 302); a wheel inside it moved
+  scrollTop to 66 and the popup stayed open; 31 May then sat at 259–307, and a click at
+  its center hit `BUTTON.leave-picker__day`; picking it closed the popup with date
+  `31/05/2027`, time 20:54, caption "Leaves at 20:54 on Mon 31 May 2027..." and the
+  timetable-window note. Escape closed the popup and focus returned to "Pick a date".
+  With the keyboard, focusing Fri 28 May 2027 and pressing Tab three times reached Mon 31
+  May 2027, scrolled the popup to 66 and kept it open; Enter picked `31/05/2027` and
+  returned focus to "Pick a date". At 740 x 360 the May 2027 popup sat at top 8, bottom
+  352 and scrolled 26 px to show its last row (299–347). At 390 x 844 the popup was
+  unchanged (top 249, bottom 571, 322 px, scrollHeight 320 = clientHeight 320); picking
+  24 Dec 2026 gave date `24/12/2026` and caption "Leaves at 20:56 on Thu 24 Dec 2026...",
+  focus returned to "Pick a date"; a wheel over the sheet body outside an open calendar
+  still closed it. No page errors. Not checked: a physical phone or a real touch drag
+  inside the calendar.
+
+## 60. The drive plan body shrank to 12 px on a short landscape screen
+
+- **Symptom (found in the third `'` pass, 22 Dec 2026):** at 568 x 320 the public
+  transport drive sheet was capped at 60% (192 px); its head took 100 px and its footer
+  66 px, leaving a 12 px-tall scroll window for the summary, stops, fuel, departure
+  picker and itinerary. At 740 x 360 the body had 100 px.
+- **Cause:** `.sheet--drive { max-height: 60%; }` left too little height after the head
+  and footer on a short screen.
+- **Fix:** `client/src/styles/app.css` adds `@media (max-height: 480px) { .sheet--drive {
+  max-height: calc(100% - 80px); } }`. Taller screens keep the 60% cap; a short screen
+  leaves 80 px at the top, clear of the search bar (which ends at 68 px).
+- **Checked:** same build and checks as bug 59. Browser: at 568 x 320 the sheet was
+  240 px tall (top 80, bottom 320), head 100, body 60 (scrollHeight 868), footer 66,
+  close button at 94–142; at 740 x 360 the sheet was 280 px (top 80), body 100, footer
+  66; 0 px sideways overflow and no page errors. At 390 x 844 the sheet was unchanged:
+  top 338, height 506, computed max-height 60%, body 326, footer 66. A 568 x 320
+  screenshot showed the open May 2027 calendar scrolled to its last row with the summary
+  and date field visible behind it. The "Pick a date" button was still reachable by
+  scrolling the 60 px body.
+
 ## Verification summary
 
-The second `'` pass (22 Dec 2026) found no app bug: it tested two tabs sharing a
+The third `'` pass (22 Dec 2026) tested short landscape screens and found and fixed bug 59
+(the departure date calendar could not show its last week on a short screen) and bug 60
+(the drive plan body shrank to 12 px on a short landscape screen); see
+`replica/test-plan.md`. The second `'` pass (22 Dec 2026) found no app bug: it tested two tabs sharing a
 signed-in account (sign-up, sign-out, sign-in again) and a walk-only public transport
 trip with a chosen departure and three ordered stops (see `replica/test-plan.md`). The `;` pass (22 Dec 2026) found no app bug: it tested a chosen public transport
 departure while adding, removing and switching stops or travel mode, a 20-stop long-name
@@ -1433,7 +1490,7 @@ the postcode); see `replica/test-plan.md`.
 
 - `cd client && npm test`: **151 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-16b2f38c7beb` (CSS `index-fwEPDvEk.css`, asset `index-CdmOXDxk.js`).
+  `michi-shell-f2a1bbef87da` (CSS `index-Lk95AX_X.css`, asset `index-Ngqmo1sG.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

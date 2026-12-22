@@ -2146,6 +2146,67 @@ from the `;` pass and were not rerun. No app bug found. One test account
 `twotab7269@example.com` (name "Tab Tester") was created on the relay for the two-tab
 check.
 
+## Extra test pass (22 Dec 2026, user command `'` again, short landscape screens)
+
+Short landscape phone viewports, untried before (earlier passes used 360–432 px widths
+and 740–844 px heights). Built app through the relay on port 3000; new build after bug 59
+and bug 60 (cache `michi-shell-f2a1bbef87da`, CSS `index-Lk95AX_X.css`, JS
+`index-Ngqmo1sG.js`); cloud browser with CDP viewport overrides at 568 x 320, 740 x 360
+and 390 x 844; storage empty and cleared at the end. Ballarat on Public transport each
+time.
+
+1. Before the fix, at 568 x 320: the drive sheet was 192 px tall (60% cap), head 100,
+   body 12 (scrollHeight 868), footer 66. The December 2026 calendar (5 weeks) was at top
+   8, bottom 330 (10 px below the viewport; last day 27 Dec 2026 at 277–325). After five
+   "Next month" presses, May 2027 (6 weeks) was 370 px tall at top 8, bottom 378 (58 px
+   below); its last row (Mon 31 May 2027, top 325, bottom 373, center y 349) was outside
+   the 320 px viewport, `elementFromPoint` at its center returned null, `overflow-y` was
+   `visible`, the popup scrollTop stayed 0 after a wheel, and the page scrollHeight was
+   320 (no page scroll).
+2. After the fix, 568 x 320: sheet top 80, height 240 (computed max-height
+   `calc(100% - 80px)`), head 100, body 60 (scrollHeight 868), footer 66, close button
+   94–142, 0 px sideways overflow. The December 2026 calendar opened at top 8, bottom
+   312, height 304 (max-height 304 px, `overflow-y: auto`, scrollHeight 320, clientHeight
+   302). Escape closed it and focus returned to "Pick a date".
+3. May 2027 at 568 x 320: popup top 8, bottom 312, height 304, scrollHeight 368,
+   clientHeight 302; last day again at top 325 below the viewport. A wheel inside the
+   popup moved scrollTop to 66 and the popup stayed open; 31 May then sat at 259–307 with
+   its center at y 283, `elementFromPoint` hit `BUTTON.leave-picker__day`, and a click
+   picked it: the popup closed, the date field read `31/05/2027`, time 20:54, caption
+   "Leaves at 20:54 on Mon 31 May 2027. Times are from the saved Weekday, 15 Dec 2026
+   timetable..." plus "The saved timetable covers 9 Dec 2026 to 14 Mar 2027. This date is
+   outside that window, so check times before you travel." and summary "about 1 h 58 min |
+   arrive 22:52".
+4. Keyboard at 568 x 320: May 2027 open, focus on Fri 28 May 2027 (focus scrolled the
+   popup 14 px), then 3 Tab presses reached Mon 31 May 2027, scrolled the popup to 66
+   and kept it open; the last day sat at 259–307. Enter picked `31/05/2027`, closed the
+   popup and returned focus to "Pick a date". A 568 x 320 screenshot showed the calendar
+   scrolled to its last row (31 circled) with the Ballarat summary and date field behind
+   it.
+5. 740 x 360: sheet top 80, height 280 (max-height `calc(100% - 80px)`), head 100, body
+   100, footer 66. May 2027 calendar (after five "Next month" presses) top 8, bottom 352,
+   height 344 (max-height 344 px, scrollHeight 368, clientHeight 342); a wheel inside
+   moved scrollTop to 26, the popup stayed open and the last day sat at 299–347 (center
+   y 323, inside the viewport).
+6. 390 x 844 regression: sheet top 338, height 506, computed max-height 60%, body 326
+   (scrollHeight 986), footer 66. December 2026 calendar top 249, bottom 571, height 322
+   (max-height 828 px, scrollHeight 320 = clientHeight 320, no internal scroll). A click
+   on Thu 24 Dec 2026 picked it: date `24/12/2026`, time 20:56, caption "Leaves at 20:56
+   on Thu 24 Dec 2026...", focus returned to "Pick a date", 0 px sideways overflow.
+   Opening the calendar again and wheeling over the sheet body closed the calendar (focus
+   on BODY, the known popup-close focus behaviour).
+7. Cleanup: CDP overrides cleared, storage and caches cleared, worker unregistered and
+   home reloaded; cache `michi-shell-f2a1bbef87da` (CSS `index-Lk95AX_X.css`, JS
+   `index-Ngqmo1sG.js`), worker active and controlling, 0 sheets/dialogs, placeholder
+   "Where to?", chips "Add Home" / "Add Work", signed out, light theme, meta `#F2EFE7`,
+   online, hash empty, localStorage empty. No page errors.
+
+Checks: `cd client && npm test` 151 pass, 0 fail; `npm run build` passes with cache
+`michi-shell-f2a1bbef87da`; contrast gate 46 pairs, 0 failing AA. Bugs 59 and 60 fixed in
+`client/src/components/TravelControls.tsx` and `client/src/styles/app.css`. Not checked:
+a physical phone or a real touch drag inside the scrolled calendar; the 6-week month in
+a viewport shorter than 320 px; safe-area cutouts in landscape.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

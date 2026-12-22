@@ -1005,6 +1005,31 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     Walking total (legs 100 m + 460 m, total 550 m). No app bug found, no app file
     changed; 151 Node tests, build `michi-shell-16b2f38c7beb` and the contrast gate are
     unchanged from the `;` pass. No page errors. Storage and caches cleared at the end.
+  - Extra test pass (22 Dec 2026, user command `'` again, short landscape screens): at
+    568 x 320 a Ballarat public transport plan showed two layout bugs. The May 2027
+    departure calendar (6 weeks) was 370 px tall from top 8 and ended at 378, 58 px below
+    the 320 px viewport; the last row (31 May, top 325) could not be tapped, the popup had
+    no scroll and the page did not scroll. The drive sheet was capped at 60% (192 px);
+    head 100 + footer 66 + padding left a 12 px scroll window for the body. Fixes: bug 59
+    (`overflow-y: auto` and max-height in `app.css`; the popup's scroll-close listener in
+    `TravelControls.tsx` ignores scrolls inside the popup) and bug 60 (a
+    `max-height: 480px` rule gives `.sheet--drive` `calc(100% - 80px)`). After the fix,
+    151 Node tests pass, 0 fail; build cache `michi-shell-f2a1bbef87da` (CSS
+    `index-Lk95AX_X.css`, JS `index-Ngqmo1sG.js`); contrast gate 46 pairs, 0 failing AA.
+    Browser on the new build: at 568 x 320 the sheet was 240 px (body 60) and the May 2027
+    calendar stayed at top 8, bottom 312 (max-height 304 px, scrollHeight 368,
+    clientHeight 302); a wheel inside scrolled it to 66 while it stayed open, 31 May came
+    to 259–307 and a click picked 31/05/2027 (caption "Leaves at 20:54 on Mon 31 May
+    2027..." plus the timetable-window note); Escape and Enter returned focus to "Pick a
+    date"; 3 Tabs from Fri 28 May reached Mon 31 May and scrolled it into view with the
+    popup open. At 740 x 360 the sheet was 280 px (body 100) and the popup bottom was 352
+    and scrolled 26 px to its last row. At 390 x 844 the sheet was unchanged (top 338,
+    506 px, 60% cap, body 326) and the calendar was unchanged (top 249, bottom 571, no
+    internal scroll); picking 24 Dec 2026 gave `24/12/2026` and "Leaves at 20:56 on Thu
+    24 Dec 2026...", and a wheel outside an open calendar still closed it. A 568 x 320
+    screenshot showed the scrolled calendar with the sheet behind it. No page errors;
+    storage and caches cleared; clean home on `michi-shell-f2a1bbef87da` with the worker
+    active and controlling.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

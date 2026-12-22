@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import type { AddressInfo } from 'node:net';
 import { evaluateRequest } from '../../relay/decide.mjs';
+import { useGroup } from '../src/useGroup.ts';
 import { createRelayServer } from '../../relay/server.mjs';
 import { RETRY_FIRST_MS, STOP_TYPES, alongRoute, avatarIndex, cleanName, initials, makeRoomId, nextRetryMs, requesterName, requestRefusedText, stopPhrase, takeNewResults, voteSummary } from '../src/data/group.ts';
 
@@ -587,4 +590,21 @@ test('relay: a refused 17th member sees "full", not a relay error, and joins whe
     for (const p of people) p.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+});
+
+test('a screen outside a group drive gets the same empty lists on every render', () => {
+  // Fresh empty arrays made the map overlay change on every render; the map refreshed
+  // its labels and set state, which re-rendered the screen and looped without end
+  // while a drive plan was open.
+  const seen: { members: unknown[]; requests: unknown[] }[] = [];
+  function Probe() {
+    const g = useGroup({ room: null, clientId: 'c123456', name: 'Driver', role: 'host', enabled: false, fallback: [144.96, -37.81] });
+    seen.push({ members: g.members, requests: g.requests });
+    return null;
+  }
+  renderToStaticMarkup(createElement(Probe));
+  renderToStaticMarkup(createElement(Probe));
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].members, seen[1].members, 'members keep the same empty list');
+  assert.equal(seen[0].requests, seen[1].requests, 'requests keep the same empty list');
 });

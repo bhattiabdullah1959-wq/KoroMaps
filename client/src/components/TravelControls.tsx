@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ACTIVITIES, type Activity } from '../data/activity';
 import {
-  calendarCells, formatClock, formatMonthYear, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
-  isPastDeparture, melbourneTime, shiftMonth, ymdToInputDate, type LeaveAt,
+  calendarCells, departureOnDate, formatClock, formatMonthYear, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
+  isPastDeparture, melbourneTime, shiftMonth, stepDeparture, ymdToInputDate, type LeaveAt,
 } from '../data/transit';
 import { ActivityGlyph, CalendarIcon, ChevronIcon, MinusIcon, PlusIcon } from './icons';
 import { useDialogKeys } from '../useDialogKeys';
@@ -177,9 +177,9 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
   const canStepEarlier = minutes > 0 && !(dateYmd === now.ymd && earlierMinutes < now.minutes);
 
   const stepTime = (delta: number) => {
-    const next = Math.max(0, Math.min(1439, minutes + delta));
-    if (isPastDeparture({ ymd: dateYmd, minutes: next }, now)) return;
-    onChange({ ymd: dateYmd, minutes: next });
+    // The live clock, not the clock of the last render: the sheet can sit idle for a long time.
+    const next = stepDeparture(leaveAt, delta, melbourneTime());
+    if (next) onChange(next);
   };
 
   return (
@@ -200,10 +200,10 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
             onChange={(e) => {
               setDateText(e.target.value);
               const ymd = inputDateToYmd(e.target.value);
-              if (!ymd || ymd < now.ymd) return;
-              // Today with a time already gone: start from the current minute.
-              const nextMinutes = ymd === now.ymd && minutes < now.minutes ? now.minutes : minutes;
-              onChange({ ymd, minutes: nextMinutes });
+              if (!ymd) return;
+              // Today with a time already gone starts from the live clock; a past day is refused.
+              const next = departureOnDate(ymd, minutes, melbourneTime());
+              if (next) onChange(next);
             }}
             onBlur={() => { if (!dateOk || pastDate) setDateText(ymdToInputDate(dateYmd)); }}
           />
@@ -243,7 +243,7 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
               setTimeText(e.target.value);
               const m = inputTimeToMinutes(e.target.value);
               if (m === null) return;
-              if (dateYmd === now.ymd && m < now.minutes) return;
+              if (isPastDeparture({ ymd: dateYmd, minutes: m }, melbourneTime())) return;
               onChange({ ymd: dateYmd, minutes: m });
             }}
             onBlur={() => { if (!timeOk || pastTime) setTimeText(formatClock(minutes)); }}
@@ -271,8 +271,8 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
           anchorRef={dateBtnRef}
           pickerRef={pickerRef}
           onPick={(ymd) => {
-            const nextMinutes = ymd === now.ymd && minutes < now.minutes ? now.minutes : minutes;
-            onChange({ ymd, minutes: nextMinutes });
+            const next = departureOnDate(ymd, minutes, melbourneTime());
+            if (next) onChange(next);
             closeCalendar();
           }}
           onClose={closeCalendar}

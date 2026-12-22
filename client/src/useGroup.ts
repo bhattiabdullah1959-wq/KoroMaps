@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FULL_RETRY_MS, makeRequestId, nextRetryMs, RETRY_FIRST_MS, type GroupState, type Role, type StopType, type Vote } from './data/group';
-import type { LngLat } from './data/geo';
+import { FULL_RETRY_MS, makeRequestId, nextRetryMs, RETRY_FIRST_MS, type GroupMember, type GroupState, type Role, type StopRequest, type StopType, type Vote } from './data/group.ts';
+import type { LngLat } from './data/geo.ts';
 
 export type GroupStatus = 'off' | 'connecting' | 'live' | 'reconnecting' | 'full';
+
+/**
+ * The same empty lists on every render outside a group drive. New arrays on every
+ * render changed the map overlay, so the map refreshed, the screen re-rendered and
+ * the loop never stopped while a drive plan was open.
+ */
+const NO_MEMBERS: GroupMember[] = [];
+const NO_REQUESTS: StopRequest[] = [];
 
 /**
  * Tells the relay this tab has left the room. A proxy can keep an event stream
@@ -214,8 +222,8 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
   return {
     status,
     state,
-    members: state?.members ?? [],
-    requests: state?.requests ?? [],
+    members: state?.members ?? NO_MEMBERS,
+    requests: state?.requests ?? NO_REQUESTS,
     requestStop,
     vote,
   };

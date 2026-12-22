@@ -1367,6 +1367,104 @@ Checks: 145 Node tests pass, 0 fail (new: `fuelAlertToOpen` keeps the remembered
 key is null for a moment, opens for a new key); `npm run build` passes with service worker
 cache `michi-shell-34525d1d855f`; contrast gate 46 pairs, 0 failing AA.
 
+## Extra test pass (22 Dec 2026, user command `c`, departure picker and render loop)
+
+Public transport departure picker edge cases and the open plan's render loop on the built
+app (relay on port 3000; the VM was restored on 22 Dec 2026, so `npm ci` and `npm run
+build` were rerun: cache `michi-shell-34525d1d855f`, asset `index-DjlbUZhz.js`; cloud
+browser 500 x 796; storage and caches cleared; Melbourne time 16:53–18:30, Tuesday 22 Dec
+2026):
+
+1. Ballarat, Public transport (build `michi-shell-34525d1d855f`): "Leaves now at 16:53",
+   about 1 h 39 min / arrive 18:32; fields 22/12/2026 and 16:53. Typed date 21/12/2026:
+   `aria-invalid` and "Choose a date and time from now on.", plan kept; blur reset the
+   field to 22/12/2026 and cleared the hint. Typed 31/02/2027: "Use day/month/year and
+   24-hour time, like 19/12/2026 and 14:30.", blur reset. Typed 25/12/2026: "Leaves at
+   16:53 on Fri 25 Dec 2026. Times are from the saved Weekday, 15 Dec 2026 timetable…" and
+   a Now button appeared; time 23:30 gave "Leaves at 23:30 on Fri 25 Dec 2026", about
+   1 h 50 min / arrive 01:20 (after midnight). Time 25:00 set `aria-invalid` with the
+   format hint, kept the 23:30 plan, blur reset. On 25/12 at 23:45 the sheet showed "No
+   public transport route — No public transport route to Ballarat at this time on the saved
+   timetable. It covers trains, trams, city and town buses, and regional coaches." with the
+   picker and mode chips still open; "Now" planned again. From 23:45 on 25/12, "15 minutes
+   later" stopped at 23:59 and disabled the plus button (the date does not roll over).
+   "Now" gave "Leaves now at 16:54" with minus disabled; "+15" gave 17:09 ("Leaves at
+   17:09 on Tue 22 Dec 2026", about 1 h 43 min / arrive 18:52) and enabled minus; "−15"
+   returned to 16:54 and disabled minus again. Typed time 09:00 today: `aria-invalid` and
+   "Choose a date and time from now on.", plan kept, blur reset to 16:54.
+2. Calendar (plan 23/12/2026 10:00, build `michi-shell-34525d1d855f`): "Pick a date" opened
+   "December 2026" with focus on "Wed 23 Dec 2026"; 21 days were disabled (to Mon 21 Dec
+   2026) and the first enabled day was Tue 22 Dec 2026. Tab twice moved to "Fri 25 Dec
+   2026", inside the dialog. "Next month" went to "January 2027" with focus on the button;
+   Shift+Tab twice moved to "Sun 31 Jan 2027", still inside. Picking "Sat 9 Jan 2027"
+   closed the calendar, focused "Pick a date", set 09/01/2027 and planned "Leaves at 10:00
+   on Sat 9 Jan 2027. Times are from the saved Saturday, 19 Dec 2026 timetable…", about
+   2 h 10 min / arrive 12:10. Reopening showed January 2027 focused on "Sat 9 Jan 2027".
+   Escape closed the calendar only (focus on "Pick a date", sheet stayed open). Sunday
+   27/12/2026 10:00 gave "Leaves at 10:00 on Sun 27 Dec 2026. Times are from the saved
+   Sunday, 20 Dec 2026 timetable…". 15/03/2027 10:00 gave "Leaves at 10:00 on Mon 15 Mar
+   2027", about 2 h / arrive 12:00, with "The saved timetable covers 9 Dec 2026 to 14 Mar
+   2027. This date is outside that window, so check times before you travel."
+3. Render loop found (same build, idle page): CDP `Performance.getMetrics` over 2 s
+   samples gave 1,016 ms task and 966 ms script per second on the public transport plan
+   (about 1,260 `melbourneTime()` calls per second: a monkey-patched
+   `Intl.DateTimeFormat.prototype.formatToParts` showed one `LeavePicker` render per call),
+   1,007 ms task and 971 ms script per second on the car plan, and 1 ms task per second on
+   the home screen. The screen did not change while the script ran flat out. Bug 50; fixed
+   with shared empty lists in `useGroup.ts`.
+4. Idle picker clock (found after the bug 50 fix): an open plan no longer re-renders by
+   itself, so the picker keeps the clock time of its last render. With a page clock offset
+   of +30 minutes the sheet still showed 17:09 ("Leaves now at 17:09") while the live
+   Melbourne time was 17:39, and no re-render happened during the jump. The handlers still
+   checked the old `now`, so a press or typed time could land in the past. Bug 51; fixed
+   with `departureOnDate` and `stepDeparture` in `transit.ts` and a fresh `melbourneTime()`
+   in `LeavePicker`.
+5. After the fixes (build `michi-shell-a52ea6ba73b5`, asset `index-CIcH9lXA.js`, storage
+   and caches cleared): home 4 ms task and 0 ms script per second; car plan just after
+   opening 182 ms task and 4 ms script per second, settled after 4 s at 2 ms task and
+   0 ms script; public transport plan 4 ms task and 0 ms script per second, 0
+   `melbourneTime()` calls per second and none during a 1.2 s idle wait.
+6. Picker on the fixed build (Ballarat, Public transport, Melbourne time 18:11–18:12):
+   fresh plan "Leaves now at 18:11", about 2 h 1 min / arrive 20:12. Typed 21/12/2026:
+   hint, `aria-invalid`, plan kept, blur reset to 22/12/2026. 25/12/2026: "Leaves at 18:11
+   on Fri 25 Dec 2026". 27/12/2026 10:00: "Leaves at 10:00 on Sun 27 Dec 2026", about
+   2 h 10 min / arrive 12:10. 15/03/2027: "Leaves at 10:00 on Mon 15 Mar 2027", about 2 h /
+   arrive 12:00. Calendar opened on "March 2027" focused on "Mon 15 Mar 2027"; "Next
+   month" gave April 2027; picking "Thu 1 Apr 2027" set 01/04/2027, planned "Leaves at
+   10:00 on Thu 1 Apr 2027" and focused "Pick a date"; reopening and Escape closed the
+   calendar only and kept the sheet. "Now" gave "Leaves now at 18:12"; "+15" gave "Leaves
+   at 18:27 on Tue 22 Dec 2026", about 1 h 53 min / arrive 20:20; "−15" gave "Leaves at
+   18:12 on Tue 22 Dec 2026", about 2 h / arrive 20:12. Typed 09:00 today was refused (plan
+   stayed 18:12) with the hint and `aria-invalid`, and blur reset it to 18:12.
+7. Idle-clock checks on the fixed build (page Date offset of +30 minutes, so the live
+   clock moves without a re-render): the fields stayed 17:09 ("Leaves now at 17:09", live
+   17:39). "+15 minutes later" set 17:54 (17:39 + 15): "Leaves at 17:54 on Tue 22 Dec 2026",
+   about 1 h 48 min / arrive 19:42, no hint; a second press set 18:09 (arrive 20:12). After
+   another +30 minutes (live 18:09) "15 minutes earlier" changed nothing (plan stayed
+   18:09, arrive 20:12) and "15 minutes later" set 18:24 (18:09 + 15), about 1 h 48 min /
+   arrive 20:12. Typed 09:00 was refused (plan stayed 18:24) with the hint; blur reset to
+   18:24. Typed 23:30 planned "Leaves at 23:30 on Tue 22 Dec 2026", about 1 h 50 min /
+   arrive 01:20. "Now" gave "Leaves now at 18:09", about 2 h 3 min / arrive 20:12.
+8. Invite sheet (fixed build, Ballarat by car): "Invite friends to this drive" made a
+   129-character link; a real mouse click on "Copy link" changed the button to "Link
+   copied" with no error, and `navigator.clipboard.readText()` equalled the link. "Share"
+   was shown (`navigator.share` exists; not clicked: the cloud browser has no share
+   target). Escape closed Invite and returned to the Drive plan focused on "Close drive
+   plan".
+9. Observed, not changed: an open plan keeps its times and the picker keeps the clock of
+   its last render; the fields and the plan update on the next change, and the first press
+   of "+15" steps from the live clock. 23:45 + 15 stops at 23:59; there is no date
+   rollover. A public transport invite link carries the mode but not a chosen departure
+   date and time, so a cold open shows "Leaves now".
+10. Cleanup: storage cleared, home screen with 0 sheets and 0 dialogs, placeholder "Where
+    to?", chips "Add Home" / "Add Work", signed out, online, relay health ok.
+
+Checks: 148 Node tests pass, 0 fail (new: a screen outside a group drive gets the same
+empty lists on every render, rendered with `react-dom/server`; `departureOnDate` and
+`stepDeparture` against the live clock, including 23:45 + 15 stopping at 23:59); `npm run
+build` passes with service worker cache `michi-shell-a52ea6ba73b5`; contrast gate 46 pairs,
+0 failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

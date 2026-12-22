@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  calendarCells, formatClock, formatMonthYear, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
-  isPastDeparture, melbourneTime, melbourneTimeOn, planToRoute, planTransit, shiftMonth, toTransitNetwork,
+  calendarCells, departureOnDate, formatClock, formatMonthYear, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
+  isPastDeparture, melbourneTime, melbourneTimeOn, planToRoute, planTransit, shiftMonth, stepDeparture, toTransitNetwork,
   ymdToInputDate, type TransitFile, type TransitPlan, type TransitRideLeg, type TransitWalkLeg,
 } from '../src/data/transit.ts';
 
@@ -126,6 +126,25 @@ test('a departure earlier than the current Melbourne minute is in the past', () 
   assert.equal(isPastDeparture({ ymd: '20261220', minutes: 20 * 60 + 22 }, now), false, 'the current minute is allowed');
   assert.equal(isPastDeparture({ ymd: '20261220', minutes: 20 * 60 + 37 }, now), false, 'later today');
   assert.equal(isPastDeparture({ ymd: '20261221', minutes: 0 }, now), false, 'tomorrow just after midnight');
+});
+
+test('a picked date keeps its time, starts from now when today\'s time has gone, and refuses yesterday', () => {
+  const now = melbourneTimeOn('20261220', 20 * 60 + 22);
+  assert.equal(departureOnDate('20261219', 8 * 60, now), null, 'yesterday is refused');
+  assert.deepEqual(departureOnDate('20261220', 8 * 60, now), { ymd: '20261220', minutes: 20 * 60 + 22 }, 'today with a past time starts from now');
+  assert.deepEqual(departureOnDate('20261220', 21 * 60, now), { ymd: '20261220', minutes: 21 * 60 }, 'today with a future time keeps it');
+  assert.deepEqual(departureOnDate('20261221', 8 * 60, now), { ymd: '20261221', minutes: 8 * 60 }, 'a future day keeps the time');
+});
+
+test('the 15-minute buttons check the live clock, not the clock of the last render', () => {
+  const rendered = melbourneTimeOn('20261220', 20 * 60 + 22);
+  const later = melbourneTimeOn('20261220', 21 * 60);
+  assert.deepEqual(stepDeparture(null, 15, rendered), { ymd: '20261220', minutes: 20 * 60 + 37 }, 'plus from now');
+  assert.deepEqual(stepDeparture(null, 15, later), { ymd: '20261220', minutes: 21 * 60 + 15 }, 'plus from now after the sheet sat idle');
+  assert.equal(stepDeparture(null, -15, rendered), null, 'minus from now is in the past');
+  assert.equal(stepDeparture({ ymd: '20261220', minutes: 20 * 60 + 37 }, -15, later), null, 'a chosen time that has passed cannot step back');
+  assert.deepEqual(stepDeparture({ ymd: '20261220', minutes: 20 * 60 + 37 }, 15, later), { ymd: '20261220', minutes: 21 * 60 + 15 }, 'plus from a past chosen time starts from the live clock');
+  assert.deepEqual(stepDeparture({ ymd: '20261221', minutes: 23 * 60 + 45 }, 15, later), { ymd: '20261221', minutes: 23 * 60 + 59 }, 'the last step of the day stops at 23:59');
 });
 
 test('a direct ride: walk, wait for the next departure, ride, walk', () => {

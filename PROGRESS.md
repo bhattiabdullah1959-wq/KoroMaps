@@ -778,6 +778,29 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     then offline → online kept it closed with the stops shown and focus not taken; "Not now"
     then offline → online kept it closed; a new Ballarat plan and a back-roads toggle opened
     it again (167 km route). Storage cleared at the end.
+  - Extra test pass (22 Dec 2026, user command `c`, departure picker and render loop): the
+    public transport departure picker was tested in the browser (typed dates and times,
+    invalid and past values, the 15-minute buttons, Now, the calendar popup, Saturday and
+    Sunday timetables, a time with no service left, a date outside the timetable window):
+    all correct. Measuring the page showed a serious bug: with any drive plan open the app
+    re-rendered without end (about 1,000 ms of main-thread task time per second, about
+    1,260 `melbourneTime()` calls per second, against 1 ms per second on the home screen).
+    Cause: outside a group drive `useGroup` returned a new empty `members` and `requests`
+    array on every render, so the `groupStops` memo and the map `overlay` memo rebuilt every
+    render; the map effect refreshed its labels and set state, which re-rendered the screen
+    and looped. Fixed: shared empty lists (`NO_MEMBERS`, `NO_REQUESTS`) in
+    `client/src/useGroup.ts`. The loop had also hidden a second flaw: after the fix an idle
+    departure picker keeps the clock from its last render, and its handlers still compared
+    against that old clock, so a press or a typed time could land in the past. Fixed:
+    `departureOnDate` and `stepDeparture` in `client/src/data/transit.ts` check the live
+    clock; `LeavePicker` in `TravelControls.tsx` uses them. New Node tests: the same empty
+    lists between renders, plus the two helpers (148 tests pass, 0 fail). Browser after
+    (build `michi-shell-a52ea6ba73b5`, asset `index-CIcH9lXA.js`): home 4 ms/s task, car plan
+    settled 2 ms/s and PT plan 4 ms/s with 0 script and 0 picker renders while idle; a live
+    clock jump of 30 minutes followed by "+15 minutes later" set the live time + 15 minutes
+    (not a past time); typed 09:00 today was refused with the hint and reset on blur; the
+    calendar, typed dates, Now and the buttons all still worked; "Copy link" copied the
+    129-character invite link. Storage cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

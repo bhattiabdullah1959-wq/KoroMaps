@@ -135,6 +135,29 @@ export function isPastDeparture(when: LeaveAt, now: MelbourneTime = melbourneTim
   return when.ymd < now.ymd || (when.ymd === now.ymd && when.minutes < now.minutes);
 }
 
+/**
+ * A picked or typed date (YYYYMMDD) with the clock time already chosen. A day before
+ * today is refused (null); today with a time that has already gone starts from the
+ * current minute.
+ */
+export function departureOnDate(ymd: string, minutes: number, now: MelbourneTime = melbourneTime()): LeaveAt | null {
+  if (ymd < now.ymd) return null;
+  const next = ymd === now.ymd && minutes < now.minutes ? now.minutes : minutes;
+  return { ymd, minutes: next };
+}
+
+/**
+ * One press of the 15-minute earlier or later button, checked against the live clock.
+ * Leaving now, or a chosen time the clock has already passed, steps from the live
+ * clock; a chosen time still ahead steps from itself. Null when the step would land
+ * in the past (nothing changes).
+ */
+export function stepDeparture(leaveAt: LeaveAt | null, delta: number, now: MelbourneTime = melbourneTime()): LeaveAt | null {
+  const base = leaveAt === null || isPastDeparture(leaveAt, now) ? { ymd: now.ymd, minutes: now.minutes } : leaveAt;
+  const next = { ymd: base.ymd, minutes: Math.max(0, Math.min(1439, base.minutes + delta)) };
+  return isPastDeparture(next, now) ? null : next;
+}
+
 export type MelbourneTime = {
   /** Minutes after midnight in Melbourne. */
   minutes: number;

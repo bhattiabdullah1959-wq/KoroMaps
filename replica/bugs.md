@@ -1147,9 +1147,68 @@ reason.
   offline → online kept it closed; a new Ballarat plan and a "Prefer back roads" toggle
   opened it again (167 km route).
 
+## 50. An open drive plan re-rendered without end
+
+- **Symptom (found in the `c` pass, 22 Dec 2026):** with any drive plan open (Ballarat by
+  car or by public transport), the page kept the main thread fully busy. CDP
+  `Performance.getMetrics` over 2 s idle samples: public transport plan 1,016 ms task and
+  966 ms script per second (about 1,260 `melbourneTime()` calls per second, one per
+  `LeavePicker` render); car plan 1,007 ms task and 971 ms script per second; the home
+  screen 1 ms task per second. Nothing changed on screen while it looped. The loop also
+  re-rendered the departure picker many times a second, which hid the stale-clock flaw in
+  bug 51.
+- **Cause:** outside a group drive `useGroup` (`client/src/useGroup.ts`) returned
+  `state?.members ?? []` and `state?.requests ?? []`, two new empty arrays on every render
+  of `MapScreen`. The `groupStops` memo (which depends on `group.requests` and
+  `group.members`) and then the map `overlay` memo rebuilt on every render, and
+  `overlay.groupStops` was a new array each time. `useMap`'s effect saw the new overlay
+  arrays, called `refresh()`, which sets new label arrays and a new `me` object, so the
+  screen re-rendered and the cycle started again.
+- **Fix:** `NO_MEMBERS` and `NO_REQUESTS` shared empty lists returned when the tab is not in
+  a group drive, so the memos keep their value between renders.
+- **Checked:** 148 Node tests pass, 0 fail (new: a screen outside a group drive gets the
+  same empty lists on every render, rendered with `react-dom/server`). Browser build
+  `michi-shell-a52ea6ba73b5` (asset `index-CIcH9lXA.js`): home 4 ms task and 0 ms script per
+  second; car plan just after opening 182 ms task and 4 ms script per second, settled after
+  4 s at 2 ms task and 0 ms script; public transport plan 4 ms task and 0 ms script per
+  second with 0 `melbourneTime()` calls per second and none during a 1.2 s idle wait. Live
+  group drive flows were not re-run in the browser after this change; the change only
+  affects the empty lists used when the tab is not in a room.
+
+## 51. An idle departure picker compared with the clock of its last render
+
+- **Symptom (found in the `c` pass, 22 Dec 2026, after the bug 50 fix):** an open public
+  transport plan does not re-render by itself, so `LeavePicker` held the clock time of its
+  last render. Moved with a page clock offset, the sheet showed 17:09 ("Leaves now at
+  17:09") while the live Melbourne time was 17:39. The picker's handlers (`stepTime` and the
+  date and time inputs) compared against that old `now`: "+15 minutes later" from "leaving
+  now" would set 17:24, a time already in the past, and a typed time between the old and
+  the live clock was accepted and planned, with the "Choose a date and time from now on."
+  hint appearing only after the re-render. This is the same class as bug 45, reached through
+  a stale clock instead of a typed past value.
+- **Cause:** `client/src/components/TravelControls.tsx` used the `now` from the render in
+  `stepTime`, `onChange` of both inputs and the calendar `onPick`.
+- **Fix:** `departureOnDate(ymd, minutes, now)` (yesterday is refused, today with a past
+  time starts from the live minute) and `stepDeparture(leaveAt, delta, now)` (leaving now,
+  or a chosen time the live clock has passed, steps from the live clock; a step into the
+  past returns null) in `client/src/data/transit.ts`. `LeavePicker` calls them, and checks a
+  typed time with `isPastDeparture` against a fresh `melbourneTime()`.
+- **Checked:** 148 Node tests pass, 0 fail (two new tests: the picked-date helper and the
+  15-minute helper against the live clock, including the last step of the day stopping at
+  23:59). Browser build `michi-shell-a52ea6ba73b5` (asset `index-CIcH9lXA.js`): after a +30
+  minute clock jump with 0 re-renders, "+15 minutes later" set 17:54 (live 17:39 + 15,
+  "Leaves at 17:54 on Tue 22 Dec 2026", no hint), a second press set 18:09; after another
+  +30 minutes (live 18:09) "15 minutes earlier" changed nothing and "15 minutes later" set
+  18:24 (live 18:09 + 15); typed 09:00 today was refused (plan stayed 18:24) with the hint,
+  `aria-invalid` and a reset on blur; typed 23:30 planned 23:30; "Now" returned to
+  "Leaves now at 18:09". Observed, not changed: the fields keep the plan's clock until the
+  next change, and 23:45 + 15 stops at 23:59 without rolling to the next day.
+
 ## Verification summary
 
-The `n` pass (20 Dec 2026) tested the map controls (all correct) and found and fixed bug 49
+The `c` pass (22 Dec 2026) tested the public transport departure picker (all correct) and
+found and fixed bug 50 (an open drive plan re-rendered without end) and bug 51 (an idle
+departure picker compared with the clock of its last render). The `n` pass (20 Dec 2026) tested the map controls (all correct) and found and fixed bug 49
 (an answered fuel popup came back after the connection dropped and returned). The `x` pass
 (20 Dec 2026) tested Garage through the UI online and offline and theme Auto (all correct)
 and found and fixed bug 48 (the account form let the browser hide its own email message). The `s` pass (20 Dec 2026) found no app bug: an offline reload while signed
@@ -1160,13 +1219,14 @@ pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). T
 `d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
 the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **145 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **148 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-34525d1d855f`.
+  `michi-shell-a52ea6ba73b5`.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
-  `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://a93lgdqlbh-3000.agent37.app node relay/server.mjs`
-  (the preview hostname changed again after the 20 Dec 2026 VM restore).
+  `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`
+  (the VM was restored again on 22 Dec 2026: `npm ci` and `npm run build` were rerun and the
+  preview hostname changed).
 - Not checked here: a physical Android or iOS device; a real OS push-notification tap; Swift
   compilation or an IPA (Linux VM, no Xcode/Swift/Docker); live traffic and road closures
   (not implemented); icon and workflow scripts after this VM restore because Pillow/PyYAML are

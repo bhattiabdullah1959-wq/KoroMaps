@@ -1865,6 +1865,67 @@ six saved/device combinations, and its place before the bundle and root); `npm r
 passes with service worker cache `michi-shell-bf825f8a3b93`; contrast gate 46 pairs, 0
 failing AA.
 
+## Extra test pass (22 Dec 2026, user command `'` again, address search and a walk-only trip with a chosen departure)
+
+Address search through the UI, address stops, and a walk-only public transport plan with a
+chosen future date and time, on the built app (relay on port 3000; build
+`michi-shell-bf825f8a3b93`, CSS `index-DxYhmleQ.css`, JS `index-6wcHB2-E.js`; cloud
+browser 432 x 796; Melbourne time about 19:37–19:42 on Tue 22 Dec 2026; storage and caches
+cleared at the start and end):
+
+1. Typed "265 Union Street Brunswick West": 250 ms after typing the panel showed "1
+   result": "265 Union Street | Address · Brunswick West 3055 | 5.6 km". Picked it: the
+   Drive plan read "265 Union Street", "Address, Brunswick West 3055 · 5.6 km from you",
+   6.3 km, about 6 min, "Uses 1.4 km of freeway. Time is worked out from road speed limits.
+   No live traffic." "265 Union Street" alone gave the same single result.
+2. Add stop, typed "12 Collins Street": 7 results, nearest first: 12 Collins Street, Address
+   · Melbourne 3000, 510 m; then Kew 5.6 km, Williamstown 8.5 km, Preston 8.7 km, Coburg
+   8.9 km, Essendon 9.5 km, Brighton 10.7 km. Picked the first: "Stops in order (1) | 1 |
+   12 Collins Street"; the drive became 7.1 km, about 7 min.
+3. Add stop again, typed "265 Union Street" (the destination itself) and picked it: the
+   sheet accepted it, "Stops in order (2)", row 1 "12 Collins Street", row 2 "265 Union
+   Street", and the drive stayed 7.1 km, about 7 min. No error. Observed, not changed: the
+   app lets the destination, or a stop already in the list, be added again as a stop; the
+   extra leg is 0 m and the user can remove it. The map pins for the duplicate stop were
+   not checked.
+4. Other search queries (all in the panel): "Collins Street 3000" gave "No match | Nothing
+   called “Collins Street 3000” in this map | The dev map holds Melbourne CBD street names,
+   Victorian addresses, suburbs and towns and named trails. Try a street in the CBD, an
+   address with a number like 265 Union Street Brunswick West, …"; "27-31 Melville Road"
+   gave 1 result (Address · Brunswick West 3055 · 6.1 km); "!!" gave "Type two letters |
+   Keep typing | Search needs at least two letters." A direct Node run against the address
+   fixture also matched "265 union st 3055" and "265 Union Street, Brunswick West", and
+   returned nothing for the wrong postcode "265 union st 3056", "12A Collins Street" or
+   "9999 Union Street Brunswick West".
+5. Walk-only public transport trip: searched "Collins Street", picked it, chose Public
+   transport. Sheet: "about 5 min | arrive 19:42", caption "Walking is quicker than waiting
+   for a train, tram, bus or coach for this short trip. About 5 min at 4.8 km/h; a
+   straight-line estimate, not a footpath route.", leg "Walk 440 m to Collins Street |
+   19:37–19:42 · about 5 min"; picker 22/12/2026 and 19:37, no Now button, "15 minutes
+   earlier" disabled.
+6. Chosen departure on the walk-only trip: typed date 27/12/2026 (picker showed 27/12/2026
+   and 19:37, Now appeared, minus enabled; clock times stayed 19:37–19:42 because the
+   time of day did not change). Typed time 10:00: "about 5 min | arrive 10:05", leg
+   "10:00–10:05". "15 minutes later": picker 10:15, arrive 10:20, leg "10:15–10:20".
+   Typed 23:58: arrive 00:03, leg "23:58–00:03". "Now": back to 22/12/2026 19:37, arrive
+   19:42, Now hidden, minus disabled. Switching to Car (480 m, about 1 min) and back to
+   Public transport returned the walk-only trip; typing 10:00 today (a past time) was
+   refused and kept 19:37, as designed. Observed, not changed: for a walk-only trip the
+   picked date shows only in the picker field (the caption does not say "Leaves at … on
+   …" as a ride plan does), and a leg that crosses midnight shows clock times only.
+7. Invite on the walk-only trip: "Invite friends | Public transport to Collins Street ·
+   440 m"; clicked "Share" (`navigator.share` exists in this browser): the Invite sheet
+   stayed open with no message and no page error. No OS share sheet was seen.
+8. Cleanup: storage and caches cleared, service worker unregistered and home reloaded
+   (cache `michi-shell-bf825f8a3b93`, service worker active), 0 sheets and 0 dialogs,
+   placeholder "Where to?", chips "Add Home" / "Add Work", signed out, light theme,
+   online, hash empty; relay health ok.
+
+Checks: no app file changed, so the 150 Node tests, the build
+(`michi-shell-bf825f8a3b93`) and the contrast gate (46 pairs, 0 failing AA) are unchanged
+from the `j` pass and were not rerun. One direct Node query script against the saved
+fixtures was run from `/tmp` (not added to the repo).
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

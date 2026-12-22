@@ -919,6 +919,20 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     pixels, all 80 samples dark); saved Light with the device dark stayed light; saved
     Auto with the device dark was dark. Not checked: a physical phone or a cold cache.
     Storage and caches cleared at the end.
+  - Extra test pass (22 Dec 2026, user command `'` again, address search and a walk-only
+    trip with a chosen departure): "265 Union Street Brunswick West" showed 1 address
+    result (Brunswick West 3055, 5.6 km); picked, the sheet read "Address, Brunswick West
+    3055 · 5.6 km from you", 6.3 km, about 6 min. Adding "12 Collins Street" as a stop
+    listed 7 addresses nearest first (Melbourne 3000 510 m, then Kew, Williamstown and so
+    on) and gave 7.1 km, about 7 min. Adding the destination itself as a stop was accepted
+    (2 stops, same 7.1 km, no error) - observed, not changed. "Collins Street 3000" gave
+    the "No match" panel, "27-31 Melville Road" gave 1 result, "!!" gave "Keep typing". A
+    walk-only Public transport trip to Collins Street (pick 22/12/2026 19:37) showed
+    "about 5 min | arrive 19:42" and the walk caption; typed 27/12/2026 and 10:00, "+15"
+    gave 10:15 / arrive 10:20, 23:58 gave "arrive 00:03" and "23:58–00:03", "Now"
+    returned to 22/12/2026 19:37. Switching to Car and back kept the trip. "Share" was
+    clicked in the Invite sheet: no message and no error (no OS share sheet seen). No app
+    bug found, no app file changed. Storage and caches cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

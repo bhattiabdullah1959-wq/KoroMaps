@@ -1357,7 +1357,9 @@ reason.
 
 ## Verification summary
 
-The `j` pass (22 Dec 2026) tested the dark theme (colours, map repaint, Auto following
+A second `'` pass (22 Dec 2026) found no app bug: it tested address search through the UI
+(house number with suburb, street plus postcode, range numbers), address stops, and a
+walk-only public transport trip with a chosen future date and time. The `j` pass (22 Dec 2026) tested the dark theme (colours, map repaint, Auto following
 the device) and found and fixed bug 57 (a saved dark theme flashed the light background
 on load). The `'` pass (22 Dec 2026) found no app bug: it tested a walk-only public transport plan
 and the drive notifications flow end to end (turn on, invite notification sent by two

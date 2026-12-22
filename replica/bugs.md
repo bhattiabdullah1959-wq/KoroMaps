@@ -1694,7 +1694,10 @@ reason.
 
 ## Verification summary
 
-The own-car pass (22 Dec 2026) tested the own-car form, photos, catalogue edits and the fuel
+The launch-page pass (22 Dec 2026) prepared the GitHub Pages download page (`site/`) and the
+`publish-pages` job in `.github/workflows/ios-ipa.yml`, updated the workflow action versions
+to current majors, and found no app bug; it has not run on GitHub and no IPA was built here;
+see `replica/test-plan.md`. The own-car pass (22 Dec 2026) tested the own-car form, photos, catalogue edits and the fuel
 popup after an active-car edit and found no app bug; see `replica/test-plan.md`. The `a` pass (22 Dec 2026) tested the 1990–2026 cars in a drive plan and found and fixed bug
 67 (focus fell to the page body after the fuel popup closed over Garage or the Drive plan,
 so the next Escape did not close the sheet) and bug 68 (the Drive plan and fuel popup showed
@@ -1764,6 +1767,10 @@ the postcode); see `replica/test-plan.md`.
 - `cd client && npm test`: **163 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
   `michi-shell-5c27c32541fa` (CSS `index-CCfA6Noj.css`, asset `index-J4aDJ9hX.js`).
+- `ios/tools/check-workflow.py` and `--self-test`: pass with PyYAML 6.0.5 in a temporary venv.
+- iOS IPA / GitHub Pages workflow: prepared only, not run; this VM has no git remote, GitHub
+  login, macOS/Xcode or Docker. A local preview of `site/` with a dummy IPA passed at
+  1280, 390 and 360 px in light and dark.
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

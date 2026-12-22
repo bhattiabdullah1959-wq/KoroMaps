@@ -2691,6 +2691,51 @@ signed-in devices in the browser (relay validation, storage and sync comparison 
 Node tests); photos on another device (not synced by design); choosing files in the OS picker
 dialog (files were set on the file input).
 
+## Launch page check (22 Dec 2026)
+
+Local static server on 127.0.0.1:8099 served a staging copy of `site/` made by the
+`publish-pages` assemble step with a dummy 41-byte IPA and sample `build.json`. This is not a
+GitHub Pages deployment; the workflow has not run on GitHub.
+
+1. Workflow: PyYAML parsed `.github/workflows/ios-ipa.yml` (jobs: `asset-check`, `compile`,
+   `unsigned-ipa`, `publish-pages`; `publish-pages` needs `asset-check` and `unsigned-ipa`) and
+   `.github/workflows/web.yml`; `ios/tools/check-workflow.py` and `--self-test` passed with
+   PyYAML 6.0.5 in `/tmp/yamlvenv`. Action versions were checked against the current releases
+   through the GitHub API (`checkout v7.0.1`, `setup-node v7.2.0`, `setup-python v7.1.0`,
+   `cache v6.1.0`, `upload-artifact v7.0.2`, `download-artifact v8.0.2`, `configure-pages
+   v6.0.0`, `upload-pages-artifact v5.0.1`, `deploy-pages v5.0.1`). The workflow's own
+   assemble step ran in `/tmp` and produced `_site` with `Michi-unsigned.ipa` (41 bytes),
+   `build.json` (date, ref, commit, run URL, repo URL, size, SHA-256) and the page assets;
+   `sha256sum` matched `ipaSha256`.
+2. Page, published state (dummy IPA and sample `build.json`): Chromium at 1280 x 900,
+   390 x 844 and 360 x 740, light and dark. Barlow Semi Condensed + IBM Plex Sans loaded; H1
+   "Take Victoria offline."; build fields "main · 19a45f1", "22 Dec 2026",
+   "Michi-unsigned.ipa", size, the 64-character SHA-256 and footer; links to
+   `ios/SIDELOADING.md`, the iOS region-pack section, the run and the repo filled from
+   `build.json`; the three IPA links had `download="Michi-unsigned.ipa"`; clicking Download
+   IPA fired a download named `Michi-unsigned.ipa`; 0 px sideways overflow; 0 broken images;
+   no external resource requests; no page errors or console errors; FAQ details opened and
+   closed; nav visible at 1280 and hidden at 390/360. Hero buttons were 350 px wide and
+   stacked at 390, and the download button was 54 px high with the text "Download IPA" at 360.
+   Screenshots checked: desktop and mobile light full page, mobile dark full page, missing
+   state, and viewport checks after the button tweak.
+3. Missing state (`build.json` and the IPA answered 404): the notice "No IPA is published on
+   this page yet. Run the iOS unsigned IPA workflow in GitHub Actions, or download the
+   michi-unsigned-ipa artifact from the latest run." appeared; build fields showed fallback
+   text; the build-log/source row stayed hidden; 0 px overflow; no page errors.
+4. Contrast check in Python on the page colour pairs: all text pairs pass AA in light and
+   dark (lowest 4.70: light `text-faint` on background, dark `on-primary` on primary); the
+   amber destination pin has a dark outline in both themes.
+5. Cleanup: local server stopped; staging folder, temporary venv and screenshots removed.
+
+Checks: `ios/tools/check-workflow.py` passes and `--self-test` passes; no web app code changed,
+so the 163 Node tests and build from the previous pass are unchanged.
+
+Not checked: the workflow on GitHub, pushing the repo, enabling Pages, a real macOS/Xcode
+compile or a real IPA (none available here: no git remote, gh, GitHub token, Swift, Xcode or
+Docker); Playwright `download.saveAs` failed with "canceled" in the cloud browser (the staged
+file served HTTP 200 with the matching SHA-256); physical iPhone or SideStore install.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

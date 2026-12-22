@@ -214,10 +214,16 @@ Settings → Region packs → Import a pack folder.
 
 ## GitHub Actions cost
 
-`.github/workflows/ios-ipa.yml` has three jobs: `asset-check` (Linux, the icon and launch
+`.github/workflows/ios-ipa.yml` has four jobs: `asset-check` (Linux, the icon and launch
 colour, plus the check on this workflow's own shape), `compile` (macOS, `build-for-testing`
-for the app and its tests on every `ios/` change) and `unsigned-ipa` (macOS, tags and manual
-runs, uploads the IPA).
+for the app and its tests on every `ios/` change), `unsigned-ipa` (macOS, tags and manual
+runs, uploads the IPA) and `publish-pages` (Linux, after both, tags and manual runs, copies
+`site/` and the IPA to GitHub Pages and writes `build.json` with the date, size and SHA-256).
+The download page is then at `https://<owner>.github.io/<repo>/`. Set repository Settings →
+Pages → Build and deployment → Source to **GitHub Actions** once before the first run; while
+Pages is off, the workflow fails at configure-pages and the IPA is still in the
+`michi-unsigned-ipa` artifact. The page source and publishing notes are in `../site/`
+(`../site/README.md`).
 
 On a **private** repo, GitHub Free includes $12 of compute a month and a macOS minute
 bills at roughly $0.062, so about **193 macOS minutes — 20-odd builds** of this job at
@@ -251,12 +257,14 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 | `MichiTests/` | unit tests for the place-index cache (including a decode held open while its pack is forgotten), the store-level import ordering, and the report outbox |
 | `../scripts/make-place-index.py` | writes a pack's `places.json` from an OSM extract's named streets, so search has something real to read before the pack builder exists |
 | `tools/check-workflow.py` | asserts `.github/workflows/ios-ipa.yml` keeps the asset gate in one job and that `unsigned-ipa` declares `needs: asset-check`, so a later edit cannot drop the dependency or quietly re-duplicate the step; `--self-test` proves each of those rules fires |
+| `../site/` | static download page published to GitHub Pages with the unsigned IPA by the `publish-pages` job (`../site/README.md`) |
 
 ## Honest status
 
 This tree was written and reviewed without a Mac: there is no Xcode, no simulator and
 no device in the environment that produced it. **It has not been compiled, and the
-layout has not been seen rendered.** The API surfaces it uses were checked against the
+layout has not been seen rendered.** The workflow jobs, including `publish-pages`, have not
+run on GitHub, and no IPA has been built yet. The API surfaces it uses were checked against the
 upstream sources — `valhalla-mobile`'s `Valhalla.swift` and `ValhallaConfig.swift`,
 MapLibre's PMTiles and SwiftUI documentation — but the first `xcodebuild` will almost
 certainly produce a handful of fixable errors, and `TEST-PROTOCOL.md` is the test that

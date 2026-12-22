@@ -68,9 +68,12 @@ push (`.github/workflows/web.yml`).
 
 The iOS app in `ios/` is a separate SwiftUI tree with its own workflows and notes; it has not
 been compiled in this environment. To make an unsigned sideload IPA on GitHub, push the
-repository and run the **iOS unsigned IPA** workflow (or push a tag `ios-v*`), then download the
-`michi-unsigned-ipa` artifact. See `ios/SIDELOADING.md` for sideloading with SideStore, AltStore
-or Sideloadly.
+repository to a public repo, open **Settings → Pages → Build and deployment** and set
+**Source** to **GitHub Actions** once, then run the **iOS unsigned IPA** workflow (or push a
+tag `ios-v*`). When it passes, the IPA and a download page are at
+`https://<owner>.github.io/<repo>/` (`Michi-unsigned.ipa`), and the run keeps the
+`michi-unsigned-ipa` artifact. The page source is in `site/`; see `site/README.md` and
+`ios/SIDELOADING.md` for sideloading with SideStore, AltStore Classic or Sideloadly.
 
 ## Data and licences
 

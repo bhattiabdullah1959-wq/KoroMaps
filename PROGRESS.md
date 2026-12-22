@@ -1280,6 +1280,37 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     custom or edited car syncing between two signed-in devices in the browser (relay
     validation, storage and `garageEqual` are in the Node tests); photos on another device
     (not synced by design).
+  - Launch page and IPA download pass (22 Dec 2026, user request): added `site/`, a static
+    iPhone download page in the Michi colours and local fonts (light and dark, no external
+    requests). It has a direct download link for `Michi-unsigned.ipa`, install steps for
+    SideStore/AltStore Classic/Sideloadly, feature cards, honest limits (region pack needed;
+    Garage and fuel stops are in the web app), FAQ and licence notes. `site/assets/page.js`
+    fills the build date, ref, commit, size, SHA-256 and GitHub links from `build.json` and
+    shows a note when the IPA is missing; without `build.json` the page shows fallback text.
+    Added the `publish-pages` job to `.github/workflows/ios-ipa.yml`: on manual runs and tags
+    `ios-v*`, after `asset-check` and `unsigned-ipa`, it downloads the `michi-unsigned-ipa`
+    artifact, copies `site/`, adds `Michi-unsigned.ipa` and `build.json` (date, ref, commit,
+    run URL, repo URL, size, SHA-256), then deploys with `actions/configure-pages@v6`,
+    `actions/upload-pages-artifact@v5` and `actions/deploy-pages@v5` to the `github-pages`
+    environment. Moved action versions in both workflows to the current Node 24 majors
+    (`checkout@v7`, `setup-node@v7`, `setup-python@v7`, `cache@v6`, `upload-artifact@v7`,
+    `download-artifact@v8`); checked against the GitHub API latest releases. Added
+    `site/README.md` and updated README, `ios/README.md` and `ios/SIDELOADING.md`. Checks:
+    PyYAML parses both workflows; `ios/tools/check-workflow.py` and `--self-test` pass
+    (PyYAML 6.0.5 in `/tmp/yamlvenv`); the workflow's own assemble step ran in `/tmp` with a
+    dummy 41-byte IPA and sample repo env and produced `_site` with a matching SHA-256; local
+    Chromium at 1280 x 900, 390 x 844 and 360 x 740 (light and dark) showed fonts loaded,
+    headings, build fields, 64-character SHA-256, guide/source/run links, three IPA links with
+    `download="Michi-unsigned.ipa"`; clicking Download IPA fired a download event named
+    `Michi-unsigned.ipa`; 0 px sideways overflow, 0 broken images, no page errors or external
+    requests; with `build.json` and the IPA blocked (404) the note "No IPA is published on
+    this page yet..." appeared with fallback fields and 0 px overflow; page colour pairs pass
+    AA in light and dark (lowest 4.70); screenshots checked and deleted; local server stopped.
+    Not done: workflow not run on GitHub (no git remote, GitHub login, macOS/Xcode or Docker
+    here), nothing pushed, Pages not enabled, no IPA built; the `ios/` tree has never been
+    compiled, so the first macOS run may still need fixes; Playwright `download.saveAs` was
+    cancelled by the cloud browser proxy (the staged IPA was served HTTP 200). Web app code
+    and tests are unchanged from the previous pass.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

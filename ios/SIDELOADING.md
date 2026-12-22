@@ -2,6 +2,15 @@
 
 Personal build, not App Store. Every step below uses free tools and a free Apple ID.
 
+## Get the IPA
+
+The **iOS unsigned IPA** workflow builds the IPA and publishes it with a download page on
+GitHub Pages: `https://<owner>.github.io/<repo>/`, with the file `Michi-unsigned.ipa`. The
+repository owner must set Settings → Pages → Build and deployment → Source to **GitHub
+Actions** once before the first run. The workflow run also keeps a dated copy as the
+`michi-unsigned-ipa` artifact for 14 days. The page source is in `site/`; see
+`site/README.md`.
+
 ## What a free account gives you — and what it takes away
 
 Apple's own account page, for a personal team:

@@ -35,7 +35,7 @@ Name ideas are in `replica/names.md`; none are checked for trademark or domain a
 | --- | --- |
 | Web client (`client/`) | Map with compass, zoom buttons and scale bar; search over Melbourne CBD streets, 2,416,234 Victorian street addresses, 1,188 cities/towns/suburbs/villages and 7,066 named trails (an exact name ranks first), saved Home and Work places, drive plan with distance, time and speed limits, ordered multi-stop routes (up to 20 stops, never reordered), "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker, including the address list); groups and accounts switch off offline. Installable PWA (manifest, 192/512/maskable icons, Apple touch icon). 97 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
 | Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian main roads (motorway/trunk/primary/secondary + links + numbered connectors, 80,363 ways), 2,416,234 street addresses (OSM address nodes, 16 Dec 2026) and 1,188 cities, towns, suburbs and villages (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 22,732 car variants 1990–2026 (14,250 from the Australian Government Green Vehicle Guide API for 2004–2026 and 8,482 from the Fuel Consumption Guide 1986–2003 CSV filtered to 1990–2003, CC BY 4.0, retrieved 22 Dec 2026). |
-| iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. |
+| iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. A GitHub Pages download page (`site/`) and a `publish-pages` job in `.github/workflows/ios-ipa.yml` are ready to publish the unsigned IPA; the workflow has not run and no IPA was built here. |
 | Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |
 
 Verified in the cloud browser at 390 × 844 (Chromium):
@@ -708,6 +708,44 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   in the browser (Node tests cover relay validation and sync comparison); photos on another
   device (not synced by design).
 
+### Launch page and IPA download (22 Dec 2026)
+
+- `site/` is a static iPhone download page in the Michi colours and fonts (light and dark,
+  local files only, no external requests). It has a direct download link for
+  `Michi-unsigned.ipa`, install steps for SideStore, AltStore Classic and Sideloadly, what the
+  iPhone build includes, honest limits (a region pack is needed before routing; Garage and
+  fuel-stop planning are in the web app), an FAQ and licence notes. `assets/page.js` fills the
+  build date, ref, commit, size, SHA-256 and GitHub links from `build.json`; without it the
+  page shows fallback text. A note appears when the IPA is missing.
+- `.github/workflows/ios-ipa.yml` adds a `publish-pages` job after `asset-check` and
+  `unsigned-ipa` on manual runs and tags `ios-v*`. It downloads the `michi-unsigned-ipa`
+  artifact, copies `site/`, adds `Michi-unsigned.ipa` and `build.json` (date, ref, commit, run
+  URL, repo URL, size, SHA-256), then deploys with `actions/configure-pages@v6`,
+  `actions/upload-pages-artifact@v5` and `actions/deploy-pages@v5` to the `github-pages`
+  environment. The repository needs Settings → Pages → Build and deployment → Source:
+  GitHub Actions once. Action versions in both workflows were moved to the current Node 24
+  majors (`checkout@v7`, `setup-node@v7`, `setup-python@v7`, `cache@v6`,
+  `upload-artifact@v7`, `download-artifact@v8`, Pages actions v5/v6).
+- Checked: PyYAML parses both workflows; `ios/tools/check-workflow.py` passes and
+  `--self-test` passes (PyYAML 6.0.5 in a temporary venv). The workflow's own assemble step
+  ran in `/tmp` with a dummy 41-byte IPA and sample repo env; it produced
+  `_site/Michi-unsigned.ipa`, `build.json` and the page files, and the SHA-256 matched the
+  file. Local Chromium at 1280 x 900, 390 x 844 and 360 x 740 (light and dark): fonts loaded,
+  title, headings, build fields, SHA-256 and guide links (from sample `build.json`) correct;
+  the three IPA links had `download="Michi-unsigned.ipa"`; clicking Download IPA fired a
+  download event named `Michi-unsigned.ipa`; 0 px sideways overflow; no page errors, console
+  errors or external requests. With `build.json` and the IPA blocked (404) the notice
+  "No IPA is published on this page yet..." appeared and the build fields showed fallback
+  text. Contrast check of the page's colour pairs: all text pairs pass AA in light and dark
+  (lowest 4.70 light `faint` on background, 4.70 dark `on-primary` on primary); the amber
+  pin has a dark outline. Screenshots checked and deleted; local test server stopped.
+- Not checked: the workflow was not run on GitHub, nothing was pushed, Pages was not
+  enabled, and no real IPA exists yet: this VM has no git remote, GitHub login, macOS/Xcode
+  or Docker. The `ios/` tree has never been compiled, so its first macOS build may still need
+  fixes before `unsigned-ipa` and `publish-pages` succeed. Playwright's `download.saveAs` was
+  cancelled by the cloud browser proxy; the staged file was served at HTTP 200 with a
+  matching SHA-256.
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -720,7 +758,7 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
 | 6 | iOS parity for this pass: Garage, car line and fuel block in the plan sheet, fuel-alert sheet, stop badges on the map, invite link via share sheet | A Mac with Xcode, or a CI runner on a tag, to compile and run `ios/TEST-PROTOCOL.md` | The iOS tree has none of these features yet and has never been compiled. |
 | 7 | Live group drive round 2: keep rooms in the real backend (Postgres), expire and rotate room codes, rate limits, push notifications for stop requests, and the same group drive on iOS | Hosting decisions and notification credentials | The self-hosted relay (`relay/server.mjs`) already runs live positions and stop votes for one group, but rooms live in memory and vanish when the relay restarts. Drive invite push notifications for the web PWA were added on 16 Dec 2026 (VAPID + aes128gcm); stop-request notifications and iOS parity remain open. |
 | 8 | Finish the offline shell: install prompt and a screen to see and clear the saved copy, saved-area packs once real routing lands | Nothing | Started 16 Dec 2026: web app manifest, icons, touch icon and meta tags make the app installable; Home/Work are real and the dead Report button is gone. Still open: a visible saved-copy screen and install prompt. |
-| 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Preparation started 16 Dec 2026: MIT LICENSE, README, PWA manifest and icons, release tests, dead placeholders removed. Public deploy and store listings still need the user's decision. |
+| 9 | Release: `replica-launch` (listing copy, screenshots, pricing), then `replica-deploy` when the user wants it public | Store accounts and a deploy decision | Preparation started 16 Dec 2026: MIT LICENSE, README, PWA manifest and icons, release tests, dead placeholders removed. On 22 Dec 2026 a GitHub Pages download page for the unsigned iPhone IPA and its `publish-pages` workflow job were prepared; the workflow has not run on GitHub yet. Public deploy and store listings still need the user's decision. |
 | 10 | Accounts and modes round 2: email verification + password reset + login rate limits, move accounts into the real backend, iOS parity for accounts, dark mode, activities, trails and transit; public transport round 2: next-day services, "arrive by" search, walking legs along real footpaths; refresh trail and timetable fixtures as OSM and the feed change | A host, and a decision on how often to refresh fixtures | Rides and walks use the statewide OSM trail fixture (no residential streets; 1 km / 2.5 km straight-line approaches), and transit covers trains, trams, city and town buses and regional coaches for one chosen day from 9 Dec 2026 to 14 Mar 2027. |
 
 Speed is not car-specific by design: the official list has no top speed or acceleration figures,
@@ -730,6 +768,9 @@ range. Nothing is invented to fill that gap.
 ## 6. Known limits and what was not verified
 
 - iOS: never compiled or run here (no macOS/Xcode/simulator). The new features are not in it.
+  A GitHub Pages download page (`site/`) and the `publish-pages` job that publishes the
+  unsigned IPA with it are in the repo, but they have not run on GitHub here and no IPA has
+  been built; GitHub Pages must be set to the GitHub Actions source once.
 - Live group drives use the new self-hosted relay (`relay/server.mjs`): rooms, positions and
   votes live in memory on that process and vanish when it restarts or after 30 minutes empty.
   Accounts are optional and separate from group rooms; the room code in the invite link is still

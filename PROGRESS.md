@@ -847,6 +847,25 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     by the Node test only. Observed, not changed: the tank field accepts `1e2` (100 L) and
     Chromium drops a typed comma so `55,5` becomes `555` (refused as over 400). Storage
     and caches cleared at the end.
+  - Extra test pass (22 Dec 2026, user command `j`, destination search short queries and
+    short drives): on the built app the search queries "!!", "a-", "e-", "1-", "--" and
+    "🚗🚗" fold to fewer than two letters, so the search never runs, but the results panel
+    said "No match — Nothing called “a-” in this map" (bug 55, the same fault as bug 53 in
+    the Garage search). Fixed: new `isDestinationSearch(query)` in
+    `client/src/data/streets.ts` is used by `rankDestinations` and by `SearchResults.tsx`;
+    these queries now show "Type two letters — Keep typing — Search needs at least two
+    letters.", one character still shows no panel and "zzzz" still shows "Nothing
+    called". New assertions in `cars.test.ts` (149 tests pass, 0 fail). Browser after
+    (build `michi-shell-9f3036334dec`, asset `index-DtlEesIm.js`): the new panel showed for
+    those queries, also in Add stop mode; "flinders" gave 80 m and 340 m results, "Spring
+    Street" 970 m and "Fawkner Street" 1.0 km, so the 945–999 m range from bug 54 is now
+    seen in a live screen. Short drives: Flinders Lane "80 m from you", 90 m / about
+    1 min; Spring Street 970 m from you, 1.3 km / about 2 min, 40 km/h; with a 2026 Toyota
+    C-HR (50 L tank) it showed "Fuel this drive uses 0.1 L … arriving with about 49.9 L"
+    and cheapest Unleaded 91 188.7 c/L; adding Flinders Lane as a stop gave 1.4 km / about
+    2 min; 360 x 740 overflow 0 px. Observed, not changed: "zzzz " (with a trailing space)
+    is quoted as typed in "Nothing called “zzzz ” in this map". Storage and caches cleared
+    at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

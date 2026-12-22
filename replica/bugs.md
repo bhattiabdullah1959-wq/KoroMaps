@@ -1264,9 +1264,37 @@ reason.
   tank at 4.0 L/100 km showed "about 125 km on a full tank"). No browser screen in this pass
   showed a distance of 945–999 m, so that range was checked by the Node test only.
 
+## 55. Destination search said "No match" for two characters that are not letters
+
+- **Symptom (found in the `j` pass, 22 Dec 2026):** in the destination search, "a" and
+  "  " showed no results panel, and "zzzz" showed "No match" with "Nothing called “zzzz” in
+  this map". "a-", "e-", "1-", "!!", "--" and "🚗🚗" showed "No match" and "Nothing
+  called “a-” in this map", but these queries fold to fewer than two letters ("a-" → "a",
+  "!!" → empty), so `rankDestinations` never searches on them. This is the same fault as
+  bug 53 in the Garage search.
+- **Cause:** `MapScreen.tsx` opens the results panel when `query.trim().length >= 2`, and
+  `SearchResults.tsx` decided "Keep typing" with the same test, while `rankDestinations` in
+  `client/src/data/streets.ts` needs `fold(query).length >= 2`. The "Keep typing" state
+  could never be shown.
+- **Fix:** new helper `isDestinationSearch(query)` in `streets.ts`
+  (`fold(query).length >= 2`), used by `rankDestinations` and by `SearchResults.tsx` for
+  the "Keep typing" state. Such queries now show "Type two letters", "Keep typing" and
+  "Search needs at least two letters."; one character still shows no panel and "zzzz"
+  still shows "Nothing called".
+- **Checked:** 149 Node tests pass, 0 fail (`cars.test.ts` asserts `isDestinationSearch` is
+  false for "a-", "e-", "1-", "!!", "--", "🚗🚗" and " - ", true for "st", "is-",
+  "12" and "Ballarat", and that `rankDestinations` returns nothing for the short ones).
+  Browser build `michi-shell-9f3036334dec` (asset `index-DtlEesIm.js`): "!!", "a-", "e-",
+  "1-", "--" and "🚗🚗" showed "Type two letters | Keep typing | Search needs at least
+  two letters."; "a" and "  " showed no panel; "zzzz" still showed "Nothing called “zzzz”
+  in this map"; "flinders", "Spring Street" (970 m) and "Fawkner Street" (1.0 km) were
+  unchanged. The "Keep typing" panel also showed in Add stop mode.
+
 ## Verification summary
 
-The `i` pass (22 Dec 2026) tested the `?state=` dev screens, corrupted saved data, an
+The `j` pass (22 Dec 2026) tested destination search queries that fold to fewer than two
+letters, short drives under 1 km and a short drive with a car and a stop, and found and
+fixed bug 55 ("No match" for two characters that are not letters). The `i` pass (22 Dec 2026) tested the `?state=` dev screens, corrupted saved data, an
 over-limit garage and the Garage search and tank inputs, and found and fixed bug 53
 ("No car called" for two characters that are not letters) and bug 54 (distance text fell
 from 950 m to 0.9 km). The `s` pass (22 Dec 2026) tested crafted invite links (v1 street, back roads, walk with a
@@ -1290,7 +1318,7 @@ the postcode); see `replica/test-plan.md`.
 
 - `cd client && npm test`: **149 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-c710e245729a` (asset `index-C2eQYTJk.js`).
+  `michi-shell-9f3036334dec` (asset `index-DtlEesIm.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

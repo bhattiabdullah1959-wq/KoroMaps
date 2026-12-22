@@ -1,5 +1,5 @@
 import { formatDistance } from '../data/geo';
-import { CLASS_LABEL, TRAIL_KIND_LABEL, placeKindLabel, type Destination } from '../data/streets';
+import { CLASS_LABEL, TRAIL_KIND_LABEL, isDestinationSearch, placeKindLabel, type Destination } from '../data/streets';
 import { PinIcon } from '../components/icons';
 
 type Props = {
@@ -18,7 +18,9 @@ function subtitle(d: Destination): string {
 
 export function SearchResults({ query, results, onPick, onClose }: Props) {
   const empty = results.length === 0;
-  const tooShort = query.trim().length < 2;
+  // Two typed characters that fold to fewer than two letters, like "!!" or "a-", are
+  // not a search yet: say to keep typing instead of "Nothing called …".
+  const tooShort = !isDestinationSearch(query);
 
   return (
     <section className="results" aria-label="Search results">

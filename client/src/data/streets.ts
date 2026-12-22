@@ -182,6 +182,11 @@ export function fold(text: string): string {
     .trim();
 }
 
+/** True when a destination search has at least two letters or digits after folding. */
+export function isDestinationSearch(query: string): boolean {
+  return fold(query).length >= 2;
+}
+
 /**
  * One ranked list of streets in the dev map, Victorian places (cities, towns,
  * suburbs and villages), named trails and (when the query has a house number)
@@ -189,8 +194,8 @@ export function fold(text: string): string {
  *
  * An exact name comes first (so "Ballarat" beats "Ballarat East" and
  * "Werribee" beats "Werribee River Trail"); after that the earliest match in
- * the folded name, then the nearest, then alphabetical. A query shorter than
- * two letters returns nothing.
+ * the folded name, then the nearest, then alphabetical. A query with fewer
+ * than two letters or digits after folding returns nothing.
  */
 export function rankDestinations(
   streets: Street[],
@@ -201,8 +206,8 @@ export function rankDestinations(
   trailHeads: TrailHead[] = [],
   addresses: AddressIndex | null = null,
 ): Destination[] {
+  if (!isDestinationSearch(query)) return [];
   const needle = fold(query);
-  if (needle.length < 2) return [];
 
   const ranked: { destination: Destination; offset: number; exact: boolean; order: number }[] = [];
   const consider = (name: string, make: () => Destination) => {

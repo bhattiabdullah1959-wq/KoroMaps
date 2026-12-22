@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fold, isCarSearch, searchVehicles, vehicleTitle, type VehicleFile } from '../src/data/cars.ts';
-import { placeKindLabel, rankDestinations, toStreets, type Town, type TrailHead } from '../src/data/streets.ts';
+import { isDestinationSearch, placeKindLabel, rankDestinations, toStreets, type Town, type TrailHead } from '../src/data/streets.ts';
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`../public/fixtures/${name}`, import.meta.url), 'utf8'));
@@ -74,6 +74,15 @@ test('destination search folds case, accents and punctuation and mixes streets w
   assert.equal(swan[0].kind, 'street');
 
   assert.equal(rankDestinations(streets, towns, 'b', origin).length, 0, 'one letter returns nothing');
+  // Two typed characters that fold to fewer than two letters are not a search either.
+  for (const q of ['a-', 'e-', '1-', '!!', '--', '🚗🚗', ' - ']) {
+    assert.equal(isDestinationSearch(q), false, `"${q}" should not count as a search`);
+    assert.equal(rankDestinations(streets, towns, q, origin).length, 0, `"${q}" should find nothing`);
+  }
+  assert.equal(isDestinationSearch('st'), true);
+  assert.equal(isDestinationSearch('is-'), true);
+  assert.equal(isDestinationSearch('12'), true);
+  assert.equal(isDestinationSearch('Ballarat'), true);
 });
 
 test('an exact place name ranks above longer names that start with it', () => {

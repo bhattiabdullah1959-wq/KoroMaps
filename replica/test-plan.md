@@ -1648,9 +1648,62 @@ Observed, not changed: `?state=empty` behaves the same as `?state=ready` (the ma
 has data). `formatDistance` for 945–999 m was checked by the Node test only; no browser
 screen in this pass showed that range.
 
+## Extra test pass (22 Dec 2026, user command `j`, destination search short queries and short drives)
+
+Search query edge cases, short drives (under 1 km) and a short drive with a car and a
+stop on the built app (relay on port 3000; cloud browser 432 x 796, with a CDP override to
+360 x 740 for the overflow check; Melbourne time about 18:00, Tuesday 22 Dec 2026; build
+`michi-shell-c710e245729a`, asset `index-C2eQYTJk.js` first, then after the fix
+`michi-shell-9f3036334dec`, asset `index-DtlEesIm.js`; storage and caches cleared at the
+start and end):
+
+1. Before the fix: queries "a" and "  " showed no results panel, and "zzzz" showed "No
+   match" and "Nothing called “zzzz” in this map". "!!", "a-", "e-", "1-", "--" and
+   "🚗🚗" fold to fewer than two letters, so the search never runs on them, but they showed
+   "No match" and "Nothing called “!!” in this map" (bug 55).
+2. "flinders" gave 3 results: Flinders (Village · Victoria · 73.2 km), Flinders Lane
+   (Street · Melbourne · 80 m) and Flinders Street (Road · Melbourne · 340 m). Picked
+   Flinders Lane: "Street, Melbourne · 80 m from you", 90 m / about 1 min, speed limits
+   "Not known", 0 px horizontal overflow (page, sheet and sheet body, 432 px wide).
+3. "Spring Street" gave one result at 970 m; picked: "Road, Melbourne · 970 m from you",
+   1.3 km / about 2 min, speed limit 40 km/h. "Fawkner Street" gave one result at 1.0 km.
+   This shows the fixed 945–999 m range in a live screen (970 m in the list and on the
+   sheet; 995 m became "1.0 km").
+4. Added a 2026 Toyota C-HR with a 50 L tank in Garage from the drive sheet ("Add your
+   car"): the short drive showed "Range on a full tank 1250 km", "Fuel this drive uses
+   0.1 L", "One full tank covers this drive, arriving with about 49.9 L", and "Cheapest
+   Unleaded 91 on this route: 188.7 c/L at METRO PETROLEUM COLLINGWOOD. The fuel this drive
+   uses would cost about $0.10 at that price."
+5. 360 x 740: the Spring Street sheet had 0 px overflow (page, sheet and sheet body).
+   Escape in the "Keep typing" panel cleared "!!" and closed the panel (focus on the page
+   body).
+6. Add stop: "!!" showed "Type two letters | Keep typing | Search needs at least two
+   letters."; "Fawkner Street" gave 1.0 km; "flinders" then picking Flinders Lane gave
+   stop 1 Flinders Lane, 1.4 km / about 2 min. No page errors in the pass.
+7. After the fix (bug 55, build `michi-shell-9f3036334dec`, asset `index-DtlEesIm.js`):
+   "!!", "a-", "e-", "1-", "--" and "🚗🚗" showed "Type two letters | Keep typing |
+   Search needs at least two letters."; "a" and "  " still showed no panel; "zzzz" still
+   showed "Nothing called “zzzz” in this map"; "flinders" (80 m, 340 m), "Spring Street"
+   (970 m) and "Fawkner Street" (1.0 km) were unchanged. Add stop "!!" showed the same
+   "Keep typing" panel, and the Spring Street → Flinders Lane plan was 1.4 km / about
+   2 min.
+8. Cleanup: storage and caches cleared, service worker unregistered and home reloaded
+   (cache `michi-shell-9f3036334dec` rebuilt, service worker active), 0 sheets and 0
+   dialogs, placeholder "Where to?", chips "Add Home" / "Add Work", signed out (account
+   button "Account"), light theme, online, hash empty; relay health ok.
+
+Observed, not changed: a query with a trailing space that matches nothing ("zzzz ") is
+quoted as typed, "Nothing called “zzzz ” in this map." (the Garage no-match message trims
+its query).
+
+Checks: 149 Node tests pass, 0 fail (new assertions in `cars.test.ts` for
+`isDestinationSearch` and `rankDestinations` with "a-", "e-", "1-", "!!", "--", "🚗🚗"
+and " - "); `npm run build` passes with service worker cache
+`michi-shell-9f3036334dec` (asset `index-DtlEesIm.js`); contrast gate 46 pairs, 0 failing
+AA.
+
 ## Not checked
 
-- Display of a 945–999 m distance in a live browser screen (checked by Node test only).
 - Physical phone, touch, or small native browser UI.
 - Real OS push notification tap on a device.
 - Account sync on two physical devices at the same time (one browser profile with cleared

@@ -1061,6 +1061,32 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     cost is rounded for display. No app bug found and no app file changed; 151 Node tests,
     build `michi-shell-f2a1bbef87da` and the contrast gate are unchanged from the
     short-screen pass and were not rerun. No page errors. Storage and caches cleared.
+  - Extra test pass (22 Dec 2026, user command `'` again, apostrophes in search): found bug
+    61. Names with an apostrophe gave "No match" when the apostrophe was left out:
+    "abeckett", "ashbys", "flat trackn", "12 abeckett street coburg" and "12 oconnor
+    street" found nothing, while "a'beckett", "ashby's", "flat track’n" and "12
+    a'beckett street coburg" found A'Beckett Street, Ashby's Track, Flat Track’n and 12
+    A'Beckett Street (Coburg); a space for the apostrophe ("12 a beckett street coburg")
+    worked. Fix: `fold` in `streets.ts` and `foldText` in `addresses.ts` drop
+    apostrophes; `foldedMatch` in `streets.ts` also tries the spaces joined so "o connors"
+    still finds "O'Connors"; `foldWordVariants` in `addresses.ts` keeps both "obrien" and
+    "o brien" words for an address name. New tests in `cars.test.ts` and
+    `addresses.test.ts`. Checks: 153 Node tests pass, 0 fail; build cache
+    `michi-shell-87cfcb3d7c81` (CSS `index-Lk95AX_X.css`, JS `index-EHvLwXpK.js`);
+    contrast gate 46 pairs, 0 failing AA. Browser on the new build (390 x 844):
+    "abeckett"/"a'beckett" gave A'Beckett Street (1.1 km); "ashbys"/"ashby's" gave
+    Ashby's Track (110 km); "flat trackn"/"flat track’n" gave Flat Track’n (159 km);
+    "oconnors"/"o'connors"/"o connors road" gave O'Connors Road (37.4 km); "12 abeckett
+    street coburg"/"12 a'beckett street coburg"/"12 a beckett street coburg" gave "12
+    A'Beckett Street | Address · Coburg | 9.1 km"; "12 oconnor street" gave 5 results
+    starting with 12 O'Connor Street, Brunswick East (4.8 km). Unchanged: "st kilda" 5
+    results, "12 collins street melbourne" 12 Collins Street (510 m), "ballarat" 5
+    results, "a-"/"!!" "Type two letters" / "Keep typing", "zzzz" "No match", Escape
+    closed and cleared. Picking 12 A'Beckett Street opened the drive sheet with title "12
+    A'Beckett Street", "Address, Coburg · 9.1 km from you", 12.5 km / about 12 min, 0 px
+    sideways overflow; closing left the clean home screen. No page errors; storage and
+    caches cleared; home clean on `michi-shell-87cfcb3d7c81` with the worker active and
+    controlling.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

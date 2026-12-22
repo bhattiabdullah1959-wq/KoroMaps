@@ -2281,6 +2281,57 @@ from the short-screen pass and were not rerun. No app bug found. Observed, not c
 the displayed stop costs add up to 1 cent less than the total (direct $18.93 vs $18.94;
 via Geelong $28.39 vs $28.40) because each cost is rounded for display.
 
+## Extra test pass (22 Dec 2026, user command `'` again, apostrophes in search)
+
+Search names with an apostrophe typed without it, with a straight or curly apostrophe,
+or with a space for it. Before the fix (cache `michi-shell-f2a1bbef87da`, 390 x 844):
+"abeckett", "ashbys", "flat trackn", "12 abeckett street coburg" and "12 oconnor street"
+each showed "No match" (for the first: "Nothing called “abeckett” in this map"), while
+"a'beckett" gave "A'Beckett Street | Street · Melbourne | 1.1 km", "ashby's" gave
+"Ashby's Track | Track · Victoria | 110 km", "flat track’n" gave "Flat Track’n | Trail ·
+Victoria | 159 km", "12 a'beckett street coburg" gave "12 A'Beckett Street | Address ·
+Coburg | 9.1 km", and "12 a beckett street coburg" (space) also gave 12 A'Beckett
+Street.
+
+Bug 61 fixed in `client/src/data/streets.ts` and `client/src/data/addresses.ts`; new
+tests in `client/tests/cars.test.ts` and `client/tests/addresses.test.ts`. After the fix
+(cache `michi-shell-87cfcb3d7c81`, CSS `index-Lk95AX_X.css`, JS `index-EHvLwXpK.js`,
+390 x 844):
+
+1. "abeckett" and "a'beckett" gave 1 result: "A'Beckett Street | Street · Melbourne |
+   1.1 km".
+2. "ashbys" and "ashby's" gave 1 result: "Ashby's Track | Track · Victoria | 110 km".
+3. "flat trackn" and "flat track’n" gave 1 result: "Flat Track’n | Trail · Victoria |
+   159 km".
+4. "oconnors", "o'connors" and "o connors road" gave 1 result: "O'Connors Road | Track ·
+   Victoria | 37.4 km".
+5. "12 abeckett street coburg", "12 a'beckett street coburg" and "12 a beckett street
+   coburg" each gave 1 result: "12 A'Beckett Street | Address · Coburg | 9.1 km".
+6. "12 oconnor street" gave 5 results, starting with "12 O'Connor Street | Address ·
+   Brunswick East | 4.8 km", then Reservoir (12.2 km), Horsham (275 km) and Nyah West
+   (327 km).
+7. Unchanged: "st kilda" gave 5 results ("St Kilda | Suburb · Victoria | 5.4 km" first,
+   then "St Kilda Road | Cycleway", "St Kilda Road | Main road", "St Kilda West");
+   "12 collins street melbourne" gave "12 Collins Street | Address · Melbourne 3000 |
+   510 m"; "ballarat" gave 5 results (Ballarat first); "a-" and "!!" showed "Type two
+   letters" / "Keep typing"; "zzzz" showed "No match" / "Nothing called “zzzz” in this
+   map"; Escape closed the panel and cleared the field.
+8. Picking "12 A'Beckett Street" opened the drive sheet with title "12 A'Beckett
+   Street", subtitle "Address, Coburg · 9.1 km from you", summary "12.5 km | about
+   12 min", 0 px sideways overflow; closing the plan left the home screen (0 sheets,
+   placeholder "Where to?", chips "Add Home" / "Add Work").
+9. Cleanup: CDP override cleared, storage and caches cleared, worker unregistered and
+   home reloaded; cache `michi-shell-87cfcb3d7c81` (CSS `index-Lk95AX_X.css`, JS
+   `index-EHvLwXpK.js`), worker active and controlling, 0 sheets/dialogs, light theme,
+   meta `#F2EFE7`, online, hash empty, localStorage empty. No page errors.
+
+Checks: `cd client && npm test` 153 pass, 0 fail (new tests in `cars.test.ts` and
+`addresses.test.ts`); `npm run build` passes with cache `michi-shell-87cfcb3d7c81`;
+contrast gate 46 pairs, 0 failing AA. Bug 61 fixed in `client/src/data/streets.ts` and
+`client/src/data/addresses.ts`. Not checked: a physical phone; group names with an
+apostrophe (live group drives cannot be browser-tested here); the car list has no
+apostrophe names.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

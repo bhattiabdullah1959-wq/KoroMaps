@@ -1443,9 +1443,52 @@ reason.
   and date field visible behind it. The "Pick a date" button was still reachable by
   scrolling the 60 px body.
 
+## 61. Search missed names with an apostrophe when the apostrophe was left out
+
+- **Symptom (found in the fifth `'` pass, 22 Dec 2026):** names with an apostrophe
+  ("A'Beckett Street", "Ashby's Track", "Flat Track’n") gave "No match" when the
+  apostrophe was left out: "abeckett", "ashbys", "flat trackn", "12 abeckett street
+  coburg" and "12 oconnor street" found nothing, while "a'beckett", "ashby's", "flat
+  track’n" and "12 a'beckett street coburg" found them. Typing a space for the
+  apostrophe ("12 a beckett street coburg") did work.
+- **Cause:** `fold` in `client/src/data/streets.ts` and `foldText` in
+  `client/src/data/addresses.ts` replaced every non-letter (apostrophes included) with a
+  space, so "Ashby's Track" folded to "ashby s track" and could not contain "ashbys".
+- **Fix:** both folds now drop apostrophes (`'`, `‘`, `’`) before other punctuation
+  becomes a space, so "Ashby's Track" folds to "ashbys track". `streets.ts` adds
+  `foldedMatch`: when the folded query is not found as typed, it tries both strings with
+  their spaces joined, so "o connors" and "abeckett" also match "O'Connors" and
+  "A'Beckett"; the address suggestion `exact` flag uses it too. In `addresses.ts`,
+  `foldWordVariants` keeps the folded words (apostrophe dropped) and, for a name with an
+  apostrophe, also its spaced words ("o", "brien", "road"), so address queries written
+  with a space still match; `streetWords` and place `words` use it. New Node tests in
+  `client/tests/cars.test.ts` and `client/tests/addresses.test.ts`.
+- **Checked:** 153 Node tests pass, 0 fail; build passes with service worker cache
+  `michi-shell-87cfcb3d7c81` (CSS `index-Lk95AX_X.css`, JS `index-EHvLwXpK.js`);
+  contrast gate 46 pairs, 0 failing AA. Browser on the new build at 390 x 844:
+  "abeckett" and "a'beckett" gave "A'Beckett Street | Street · Melbourne | 1.1 km";
+  "ashbys" and "ashby's" gave "Ashby's Track | Track · Victoria | 110 km"; "flat trackn"
+  and "flat track’n" gave "Flat Track’n | Trail · Victoria | 159 km"; "oconnors",
+  "o'connors" and "o connors road" gave "O'Connors Road | Track · Victoria | 37.4 km";
+  "12 abeckett street coburg", "12 a'beckett street coburg" and "12 a beckett street
+  coburg" each gave "12 A'Beckett Street | Address · Coburg | 9.1 km"; "12 oconnor
+  street" gave 5 results starting with "12 O'Connor Street | Address · Brunswick East |
+  4.8 km". Unchanged checks: "st kilda" gave 5 results (St Kilda suburb first, then St
+  Kilda Road cycleway and main road), "12 collins street melbourne" gave "12 Collins
+  Street | Address · Melbourne 3000 | 510 m", "ballarat" gave 5 results, "a-" and "!!"
+  showed "Type two letters" / "Keep typing", "zzzz" showed "No match" / "Nothing
+  called “zzzz” in this map", and Escape closed the panel and cleared the field.
+  Picking "12 A'Beckett Street" opened the drive sheet titled "12 A'Beckett Street",
+  "Address, Coburg · 9.1 km from you", 12.5 km / about 12 min, 0 px sideways overflow;
+  closing the plan left the clean home screen. No page errors; storage and caches
+  cleared. Not checked: a physical phone; group names with an apostrophe (live group
+  drives cannot be browser-tested here); the car list has no apostrophe names.
+
 ## Verification summary
 
-The fourth `'` pass (22 Dec 2026) found no app bug: it tested fuel stops with an ordered
+The fifth `'` pass (22 Dec 2026) tested search for names with an apostrophe and found and
+fixed bug 61 (search missed names with an apostrophe when the apostrophe was left out);
+see `replica/test-plan.md`. The fourth `'` pass (22 Dec 2026) found no app bug: it tested fuel stops with an ordered
 stop, changing stops, back roads and a long station gap, and the fuel popup at 568 x 320
 (see `replica/test-plan.md`). The third `'` pass (22 Dec 2026) tested short landscape screens and found and fixed bug 59
 (the departure date calendar could not show its last week on a short screen) and bug 60
@@ -1490,9 +1533,9 @@ pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). T
 `d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
 the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **151 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **153 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-f2a1bbef87da` (CSS `index-Lk95AX_X.css`, asset `index-Ngqmo1sG.js`).
+  `michi-shell-87cfcb3d7c81` (CSS `index-Lk95AX_X.css`, asset `index-EHvLwXpK.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

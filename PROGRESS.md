@@ -984,6 +984,27 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     restored and rebuilt). No app bug found and no app file changed: 151 Node tests,
     build `michi-shell-16b2f38c7beb` and the contrast gate are unchanged. No page errors.
     Storage and caches cleared at the end.
+  - Extra test pass (22 Dec 2026, user command `'` again, two-tab account sync and
+    walk-only transit with stops): two tabs in one browser context shared the signed-in
+    account without reloads. Page 1 created "Tab Tester" (`twotab7269@example.com`) with
+    Home Carlton and a garage car saved locally; page 2, open before the sign-up, changed
+    to "Account: Tab Tester" and the group name "Tab Tester"; the relay sync raced with
+    two 409s and ended at rev 2 with Home Carlton and 1 car. Sign-out on page 2 made both
+    tabs show "Account" and turned page 1's open signed-in Account sheet into the sign-in
+    form; sign-in again on page 2 turned page 1's open Account sheet back to the signed-in
+    view "Tab Tester" without a reload; sign-out on page 1 signed out page 2 as well.
+    Home Carlton and the car stayed in both tabs; the saved group name stayed "Tab
+    Tester" (observed, not changed). A walk-only Collins Street public transport trip
+    with chosen departure 24/12/2026 09:15 kept the time and added ordered walk-only
+    stops: Flinders Lane gave 2 walk legs ("about 7 min", arrive 09:22, Walking 550 m /
+    On board 0 m, picker 09:15); Spring Street gave 3 walk legs ("about 25 min", arrive
+    09:40, Walking 2.0 km); St Kilda changed the plan to tram, bus and train between
+    walks ("about 1 h 32 min", arrive 10:47, "Leaves at 09:15 on Thu 24 Dec 2026",
+    Walking 3.0 km / On board 13.8 km, picker 09:15), 0 px sideways overflow. Observed,
+    not changed: each leg's rounded distance can add up to 10 m more than the rounded
+    Walking total (legs 100 m + 460 m, total 550 m). No app bug found, no app file
+    changed; 151 Node tests, build `michi-shell-16b2f38c7beb` and the contrast gate are
+    unchanged from the `;` pass. No page errors. Storage and caches cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

@@ -2068,6 +2068,84 @@ check, then restored from a backup and rebuilt with the same cache
 (46 pairs, 0 failing AA) are unchanged from the duplicate-stop pass; the build was rerun
 after restoring and gave the same cache. No app bug found.
 
+## Extra test pass (22 Dec 2026, user command `'` again, two-tab account sync and walk-only transit with stops)
+
+Two tabs open at once signing in, signing out and signing in again through the shared
+account, and a walk-only public transport trip with a chosen departure and ordered
+stops, on the built app (relay on port 3000; build `michi-shell-16b2f38c7beb`, CSS
+`index-fwEPDvEk.css`, JS `index-CdmOXDxk.js`; cloud browser with two pages in one browser
+context, 390 x 844 for the public transport sheet; storage and caches cleared at the
+start and end):
+
+1. Before sign-up: local data was Home Carlton (added through Add Home), a garage car
+   (seeded) and no account. Page 1 and a second tab (page 2, opened before the sign-up)
+   both showed "Account", chips "Home" / "Add Work", Home Carlton and 1 car.
+2. Page 1 created an account in Account → Create account: name "Tab Tester", email
+   `twotab7269@example.com`, password `michi-pass-7269`. The reply was 201; page 1's
+   Account sheet changed to the signed-in view ("Tab Tester", Save name / Sign out) and
+   its Account button read "Account: Tab Tester"; `michi-account-sync` held Tab Tester
+   and `michi-group-name` became Tab Tester.
+3. Page 2, without a reload, showed "Account: Tab Tester", the shared account name, the
+   group name Tab Tester, chips "Home" / "Add Work", Home Carlton and 1 car. The two
+   tabs' sync writes raced (PUT `/api/auth/sync` 200, 409, 409, 200); a signed-in GET
+   then returned 200, rev 2, Home Carlton and 1 car.
+4. Sign-out from page 2: its Account sheet showed the Create account / Sign in tabs and
+   its Account button read "Account"; page 1, without a reload, also showed "Account"
+   and its open Account sheet (signed-in view) changed to the Create account / Sign in
+   form. Home Carlton and the car stayed in both tabs; `michi-group-name` stayed
+   "Tab Tester".
+5. Sign-in again on page 2 (a new Account form starts on Create account, so the Sign in
+   tab was chosen): login 200; page 2 showed the signed-in view "Tab Tester"; page 1,
+   with its Account sheet still open, changed from the Create-account form to the
+   signed-in view "Tab Tester" and its button read "Account: Tab Tester", without a
+   reload.
+6. Sign-out on page 1: page 1's Account sheet returned to its tabs (Create account
+   selected); page 2, without a reload, returned to its tabs (Sign in selected) and its
+   button read "Account"; logout 200; Home Carlton and the car stayed; no page errors.
+   Observed, not changed: after sign-out the saved group name stays "Tab Tester".
+7. Walk-only public transport with stops (390 x 844): Collins Street on Public
+   transport was a walk-only trip: "about 5 min | arrive 20:50", caption "Walking is
+   quicker than waiting for a train, tram, bus or coach for this short trip. About
+   5 min at 4.8 km/h; a straight-line estimate, not a footpath route.", leg "Walk 440 m
+   to Collins Street | 20:45–20:50 · about 5 min", Walking 440 m / On board 0 m, picker
+   22/12/2026 20:45. Chosen departure 24/12/2026 09:15: arrive 09:20, leg 09:15–09:20,
+   picker 24/12/2026 09:15 (the walk-only caption does not show the date, as already
+   recorded).
+8. Add stop Flinders Lane (only result "Flinders Lane | Street · Melbourne | 80 m"):
+   stop 1 Flinders Lane; "about 7 min | arrive 09:22"; caption walk-only about 7 min;
+   legs "Walk 100 m to Flinders Lane | 09:15–09:16 · about 1 min" and "Walk 460 m to
+   Collins Street | 09:16–09:22 · about 6 min"; Walking 550 m / On board 0 m; picker
+   24/12/2026 09:15.
+9. Add stop Spring Street: stops Flinders Lane and Spring Street; "about 25 min |
+   arrive 09:40"; caption walk-only about 25 min; legs "Walk 100 m to Flinders Lane |
+   09:15–09:16", "Walk 1.1 km to Spring Street | 09:16–09:30 · about 14 min", "Walk
+   800 m to Collins Street | 09:30–09:40 · about 10 min"; Walking 2.0 km / On board
+   0 m; picker 24/12/2026 09:15.
+10. Add stop St Kilda (first result "St Kilda | Suburb · Victoria | 5.4 km"): stops
+    Flinders Lane, Spring Street, St Kilda; "about 1 h 32 min | arrive 10:47"; the
+    caption switched to "Leaves at 09:15 on Thu 24 Dec 2026. Times are from the saved
+    Weekday, 15 Dec 2026 timetable. Walking legs are straight-line estimates at 4.8
+    km/h, not footpath routes. No live delays."; itinerary: Walk 100 m Flinders Lane
+    09:15–09:16, Walk 1.1 km Spring Street 09:16–09:30, Walk 260 m Parliament
+    Station/Nicholson St #10 09:30–09:34, Tram 96 towards Acland St #139 board 09:36
+    get off 10:08 Canterbury Rd/Fitzroy St #133, Walk 710 m to St Kilda 10:08–10:17,
+    Walk 230 m Waterloo Cres/Barkly St 10:17–10:20, Bus 246 board 10:21 get off 10:34
+    Swan St/Punt Rd, Walk 180 m Richmond Station 10:34–10:36, Train Lilydale board
+    10:39 get off 10:42 Parliament Station, Walk 440 m to Collins Street 10:42–10:47;
+    Walking 3.0 km / On board 13.8 km; picker 24/12/2026 09:15; page width 390 = window
+    width. Observed, not changed: each leg's distance is rounded to 10 m on its own, so
+    the displayed legs "100 m" + "460 m" total "Walking 550 m". No page errors.
+11. Cleanup: storage and caches cleared, service worker unregistered and home reloaded
+    (cache `michi-shell-16b2f38c7beb`, SW active and controlling), 0 sheets and 0
+    dialogs, placeholder "Where to?", chips "Add Home" / "Add Work", signed out, light
+    theme, meta `#F2EFE7`, online, hash empty, localStorage empty; relay health ok.
+
+Checks: no app file changed, so the 151 Node tests, the build
+(`michi-shell-16b2f38c7beb`) and the contrast gate (46 pairs, 0 failing AA) are unchanged
+from the `;` pass and were not rerun. No app bug found. One test account
+`twotab7269@example.com` (name "Tab Tester") was created on the relay for the two-tab
+check.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

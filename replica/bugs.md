@@ -1391,7 +1391,9 @@ reason.
 
 ## Verification summary
 
-The `;` pass (22 Dec 2026) found no app bug: it tested a chosen public transport
+The second `'` pass (22 Dec 2026) found no app bug: it tested two tabs sharing a
+signed-in account (sign-up, sign-out, sign-in again) and a walk-only public transport
+trip with a chosen departure and three ordered stops (see `replica/test-plan.md`). The `;` pass (22 Dec 2026) found no app bug: it tested a chosen public transport
 departure while adding, removing and switching stops or travel mode, a 20-stop long-name
 invite at 360 px, fuel stops with "Prefer back roads", LPG fuel stop failures and
 creating an account with an existing email. The service worker update path could not be

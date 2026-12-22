@@ -1,20 +1,26 @@
 name: iOS unsigned IPA
 
-# Produces an unsigned .ipa for sideloading with SideStore, AltStore or Sideloadly.
+# Produces an unsigned .ipa for sideloading with SideStore, AltStore or Sideloadly, and
+# (on tags and manual runs) publishes it with a download page to GitHub Pages.
 #
 # It is unsigned on purpose. Signing needs a certificate tied to one Apple ID, and
 # putting that in CI would mean storing a private key and a password for the sake of a
 # personal build. The sideload tool signs with the user's own Apple ID at install time,
 # which is also what makes the 7-day refresh work.
 #
-# Three jobs: asset-check (Linux, seconds), compile (macOS, every ios/ change) and
-# unsigned-ipa (macOS, tags and manual runs).
+# Four jobs: asset-check (Linux, seconds), compile (macOS, every ios/ change),
+# unsigned-ipa (macOS, tags and manual runs) and publish-pages (Linux, tags and manual
+# runs, deploys the download page and the IPA to GitHub Pages).
 #
 # Cost, for a PRIVATE repo: GitHub Free includes $12 of compute a month and a macOS
 # minute bills at about $0.062, so roughly 193 macOS minutes. compile is a few of those
 # and runs on every pull request that touches ios/; unsigned-ipa is about 8 and stays on
 # tags and manual runs. Public repos are unmetered on standard runners. See ios/README.md
 # for the fallbacks (public repo, self-hosted Mac runner, or build locally).
+#
+# The download page needs GitHub Pages enabled once: repository Settings, Pages, Build and
+# deployment, Source: GitHub Actions. Until then publish-pages fails at configure-pages and
+# the IPA is still on the workflow run as the michi-unsigned-ipa artifact.
 
 on:
   workflow_dispatch:
@@ -47,10 +53,10 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -83,7 +89,7 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Show toolchain
         run: |
@@ -98,7 +104,7 @@ jobs:
         run: xcodegen generate
 
       - name: Cache Swift packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ios/build/spm
           key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
@@ -132,7 +138,7 @@ jobs:
 
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Show toolchain
         run: |
@@ -149,7 +155,7 @@ jobs:
       # The two Swift packages are binary XCFrameworks; caching their checkouts turns a
       # cold 3-4 minute resolve into seconds and cuts the macOS minutes we pay for.
       - name: Cache Swift packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ios/build/spm
           key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
@@ -197,7 +203,7 @@ jobs:
           ls -lh ./*.ipa
 
       - name: Upload the IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: michi-unsigned-ipa
           path: ios/build/*.ipa
@@ -206,8 +212,80 @@ jobs:
 
       - name: Upload the build log on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: archive-log
           path: ios/build/archive.log
           retention-days: 7
+
+  publish-pages:
+    # Publishes the download page in site/ with the unsigned IPA at a stable address:
+    # https://<owner>.github.io/<repo>/ and ./Michi-unsigned.ipa. Runs only after the
+    # archive succeeded. GitHub Pages must use the GitHub Actions source (Settings, Pages).
+    needs: [asset-check, unsigned-ipa]
+    if: "github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Download the unsigned IPA
+        uses: actions/download-artifact@v8
+        with:
+          name: michi-unsigned-ipa
+          path: _ipa
+
+      - name: Assemble the download page
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          IPA="$(find _ipa -maxdepth 1 -name '*.ipa' | head -n 1)"
+          test -n "$IPA"
+          rm -rf _site
+          cp -R site _site
+          cp "$IPA" _site/Michi-unsigned.ipa
+          python3 - <<'PY'
+          import hashlib, json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          ipa = Path("_site/Michi-unsigned.ipa").read_bytes()
+          info = {
+              "builtAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+              "ref": os.environ.get("REF_NAME", ""),
+              "sha": os.environ.get("COMMIT_SHA", ""),
+              "run": os.environ.get("RUN_URL", ""),
+              "repo": os.environ.get("REPO_URL", ""),
+              "ipaFile": "Michi-unsigned.ipa",
+              "ipaSize": len(ipa),
+              "ipaSha256": hashlib.sha256(ipa).hexdigest(),
+          }
+          Path("_site/build.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+          PY
+          ls -lh _site/Michi-unsigned.ipa _site/build.json
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload the page
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

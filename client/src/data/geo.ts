@@ -14,9 +14,13 @@ export function metresBetween(a: LngLat, b: LngLat): number {
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(Math.max(0, s))));
 }
 
-/** "850 m", "12.4 km", "548 km" — one decimal under 100 km, whole km above. */
+/** "850 m", "12.4 km", "548 km" — 10 m steps under 1 km, one decimal under 100 km, whole km above. */
 export function formatDistance(m: number): string {
-  if (m < 950) return `${Math.round(m / 10) * 10} m`;
+  if (m < 1000) {
+    // Keep the switch to km at the point where a rounded metre value would read 1000 m.
+    const rounded = Math.round(m / 10) * 10;
+    if (rounded < 1000) return `${rounded} m`;
+  }
   const km = m / 1000;
   if (km < 100) return `${km.toFixed(1)} km`;
   return `${Math.round(km)} km`;

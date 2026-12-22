@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compassAngle, scaleBar } from '../src/data/geo.ts';
+import { compassAngle, formatDistance, scaleBar } from '../src/data/geo.ts';
 import { SAVED_PLACES_KEY, loadPlaces, parsePlaces, savePlaces, type SavedPlaces } from '../src/data/savedPlaces.ts';
 import type { Destination } from '../src/data/streets.ts';
 
@@ -23,6 +23,23 @@ test('the scale bar picks a round 1-2-5 length that fits its width', () => {
 
   assert.deepEqual(scaleBar(0), { metres: 0, width: 0, label: '' });
   assert.deepEqual(scaleBar(Number.NaN), { metres: 0, width: 0, label: '' });
+});
+
+test('distance text never drops below a value it has already shown', () => {
+  assert.equal(formatDistance(0), '0 m');
+  assert.equal(formatDistance(5), '10 m');
+  assert.equal(formatDistance(850), '850 m');
+  assert.equal(formatDistance(944), '940 m');
+  // 945 to 999 m used to jump from "950 m" down to "0.9 km" and back to "1.0 km".
+  assert.equal(formatDistance(945), '950 m');
+  assert.equal(formatDistance(949), '950 m');
+  assert.equal(formatDistance(950), '950 m');
+  assert.equal(formatDistance(955), '960 m');
+  assert.equal(formatDistance(994), '990 m');
+  assert.equal(formatDistance(995), '1.0 km');
+  assert.equal(formatDistance(1000), '1.0 km');
+  assert.equal(formatDistance(12_400), '12.4 km');
+  assert.equal(formatDistance(548_000), '548 km');
 });
 
 test('the compass needle points north against the map bearing', () => {

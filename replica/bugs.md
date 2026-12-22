@@ -1228,9 +1228,48 @@ reason.
   trams, city and town buses, and regional coaches."; the links with Omeo as the only stop
   or as the second stop still showed "Could not plan the stop at Omeo. …".
 
+## 53. Garage search said "No car called" for two characters that are not letters
+
+- **Symptom (found in the `i` pass, 22 Dec 2026):** in the Garage search, "a" and "  -  "
+  showed "Type at least two letters to search 14,246 cars.", but "a-", "e-", "!!" and
+  "🚗🚗" showed "No car called “a-” in the 2004–2026 list.". These queries fold to fewer
+  than two letters ("a-" → "a", "!!" → empty), so the car search never runs on them.
+- **Cause:** `GarageSheet.tsx` decided whether a search was running with
+  `query.trim().length >= 2`, while `searchVehicles` in `client/src/data/cars.ts` needs
+  `fold(query).length >= 2`.
+- **Fix:** `isCarSearch(query)` in `cars.ts` returns `fold(query).length >= 2`, and
+  `GarageSheet.tsx` uses it for the search state. Such queries now show the "Type at least
+  two letters" caption.
+- **Checked:** 149 Node tests pass, 0 fail (`cars.test.ts` asserts `isCarSearch` is false
+  for "a-", "!!", "🚗🚗", "e-" and " - ", true for "is-" and "2015 corolla", and
+  `searchVehicles` returns 0 rows for the short ones). Browser build
+  `michi-shell-c710e245729a` (asset `index-C2eQYTJk.js`): "a-", "e-", "!!" and "🚗🚗"
+  showed "Type at least two letters to search 14,246 cars."; "zzzz" still showed "No car
+  called “zzzz” in the 2004–2026 list.", and "toyota" gave 30 rows with the 30-match
+  note.
+
+## 54. Distance text went down from 950 m to 0.9 km
+
+- **Symptom (found in the `i` pass, 22 Dec 2026):** `formatDistance` returned "950 m" for
+  945–949 m, "0.9 km" for 950–954 m and "1.0 km" for 955–999 m. A distance just under
+  950 m read as 950 m, then a slightly longer distance read as 0.9 km.
+- **Cause:** `client/src/data/geo.ts` switched to km at 950 m with one decimal, while
+  metres were rounded to 10 m: 945–949 m rounded up to "950 m", 0.95 km formatted as
+  "0.9" (binary float) and 0.955 km and up as "1.0".
+- **Fix:** under 1000 m the value is rounded to 10 m and shown in metres while that rounded
+  value is under 1000 m; from there it is shown in km (995–999 m give "1.0 km"). 945–999 m
+  now show "950 m" to "990 m".
+- **Checked:** 149 Node tests pass, 0 fail (new `formatDistance` test in `map.test.ts` for
+  0 m to 548 km). The browser check confirmed the Garage spec line with the new build (5 L
+  tank at 4.0 L/100 km showed "about 125 km on a full tank"). No browser screen in this pass
+  showed a distance of 945–999 m, so that range was checked by the Node test only.
+
 ## Verification summary
 
-The `s` pass (22 Dec 2026) tested crafted invite links (v1 street, back roads, walk with a
+The `i` pass (22 Dec 2026) tested the `?state=` dev screens, corrupted saved data, an
+over-limit garage and the Garage search and tank inputs, and found and fixed bug 53
+("No car called" for two characters that are not letters) and bug 54 (distance text fell
+from 950 m to 0.9 km). The `s` pass (22 Dec 2026) tested crafted invite links (v1 street, back roads, walk with a
 room, 20 stops, public transport with stops) and found and fixed bug 52 (a failed last
 public transport leg called the destination a stop). Live group drives could not be
 re-tested through the current preview host (see below). The `i` pass (22 Dec 2026) found no app bug: it tested the search result states, the
@@ -1249,9 +1288,9 @@ pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). T
 `d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
 the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **148 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **149 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-b881ceba35b1` (asset `index-BJIWR-Bb.js`).
+  `michi-shell-c710e245729a` (asset `index-C2eQYTJk.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

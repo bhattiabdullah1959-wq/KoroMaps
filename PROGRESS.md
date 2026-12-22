@@ -829,6 +829,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     Omeo."; storage and caches cleared at the end. Live group drives could not be re-tested:
     the current preview host returns 401 to direct requests and the local relay proxy
     buffers responses, so the relay's event stream does not open in the cloud browser.
+  - Extra test pass (22 Dec 2026, user command `i`, saved data, dev states and Garage
+    inputs): the browser checks covered the `?state=denied|loading|empty|offline|bogus` dev
+    screens (no page errors; offline planned Ballarat at 113 km), corrupted `michi.*`
+    localStorage and sessionStorage values (clean home, new client id, no errors), a 51-car
+    over-limit garage (51 rows, "over the 50-car limit. Remove at least 1 car.", active car
+    badge), Garage search messages and the tank field. Two bugs found and fixed: bug 53
+    (Garage search said "No car called “a-”" for two characters that fold to fewer than
+    two letters; `isCarSearch` in `client/src/data/cars.ts` now decides, used by
+    `GarageSheet.tsx`) and bug 54 (distances 945–949 m read "950 m" while 950–954 m read
+    "0.9 km"; `formatDistance` in `client/src/data/geo.ts` now shows metres up to 990 m
+    and km from 995 m). New Node assertions in `cars.test.ts` and `map.test.ts` (149 tests
+    pass, 0 fail). Browser after (build `michi-shell-c710e245729a`, asset
+    `index-C2eQYTJk.js`): "a-", "e-", "!!" and "🚗🚗" show "Type at least two letters
+    to search 14,246 cars.", "zzzz" and "toyota" unchanged, adding a 2026 Toyota C-HR
+    with a 5 L tank works ("about 125 km on a full tank"). The 945–999 m range was checked
+    by the Node test only. Observed, not changed: the tank field accepts `1e2` (100 L) and
+    Chromium drops a typed comma so `55,5` becomes `555` (refused as over 400). Storage
+    and caches cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

@@ -1604,8 +1604,53 @@ Home. " and not "stop at Home"); `npm run build` passes with service worker cach
 `michi-shell-b881ceba35b1` (asset `index-BJIWR-Bb.js`); contrast gate 46 pairs, 0 failing
 AA.
 
+## Extra test pass (22 Dec 2026, user command `i`, saved data, dev states and Garage inputs)
+
+Browser checks at 390 x 844:
+
+1. `?state=` dev screens: `denied` showed "Location is off … Open settings" (the button
+   still has no handler; already recorded), `loading` showed "Locating you …", `empty` and
+   an unknown value (`?state=bogus`) showed no notice with the position dot, and `offline`
+   showed the Offline notice with the position dot. No page errors.
+2. `?state=offline` planned Ballarat: 113 km, about 1 h 10 min, no page errors.
+3. Corrupted saved data: `michi.garage.v1` = `{bad json`, invalid `michi.places.v1`,
+   `michi.theme` = `neon`, `michi-group-name` = spaces, `michi-hosted-rooms.v1` =
+   `{"not":"array"}`, `michi-account-sync` = `{"user":{"id":5}}` and session
+   `michi-client-id` = `BAD ID!!`. After reload: no page errors, home in the light theme,
+   chips "Add Home" / "Add Work", account button "Account", a new client id
+   (`xju87nqyuw15`), 0 sheets and no alert.
+4. Garage with 51 cars in storage: all 51 rows listed, warning "Your garage has 51 cars,
+   over the 50-car limit. Remove at least 1 car.", the active car shown with its "Active"
+   badge and spec line. Searching "toyota" gave 30 rows and the 30-match note.
+5. Garage search messages: "a" and "  -  " showed "Type at least two letters to search
+   14,246 cars."; "a-", "e-", "!!" and "🚗🚗" showed "No car called “a-” in the
+   2004–2026 list." (bug 53); "zzzz" showed "No car called “zzzz” …"; "toyota" and
+   "is-" gave 30 rows with the 30-match note.
+6. Tank field: empty, 4.9 and 400.1 were refused with "Enter the tank size in litres,
+   from 5 to 400."; 5 was accepted (2026 Toyota C-HR, "5 L tank · about 125 km on a full
+   tank"). Typed "1e2" was accepted as 100 L (a valid number input value, left as is).
+   Typed "55,5" became "555" because the number input drops the comma, and was refused as
+   over 400.
+7. After the fixes (build `michi-shell-c710e245729a`, asset `index-C2eQYTJk.js`): "a-",
+   "e-", "!!" and "🚗🚗" showed "Type at least two letters to search 14,246 cars.";
+   "zzzz" and "toyota" were unchanged; adding the 2026 Toyota C-HR with 5 L worked and
+   the row showed "5 L tank · about 125 km on a full tank". No page errors.
+8. Cleanup: storage and caches cleared, service worker unregistered and home reloaded
+   (cache `michi-shell-c710e245729a` rebuilt), 0 sheets and 0 dialogs, signed out (account
+   button "Account"), light theme, online, hash empty; relay health ok.
+
+Checks: 149 Node tests pass, 0 fail (new assertions in `cars.test.ts` for `isCarSearch`
+and folded short queries, and in `map.test.ts` for `formatDistance` from 0 m to 548 km);
+`npm run build` passes with service worker cache `michi-shell-c710e245729a` (asset
+`index-C2eQYTJk.js`); contrast gate 46 pairs, 0 failing AA.
+
+Observed, not changed: `?state=empty` behaves the same as `?state=ready` (the map always
+has data). `formatDistance` for 945–999 m was checked by the Node test only; no browser
+screen in this pass showed that range.
+
 ## Not checked
 
+- Display of a 945–999 m distance in a live browser screen (checked by Node test only).
 - Physical phone, touch, or small native browser UI.
 - Real OS push notification tap on a device.
 - Account sync on two physical devices at the same time (one browser profile with cleared

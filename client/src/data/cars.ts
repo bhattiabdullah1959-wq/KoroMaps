@@ -36,6 +36,11 @@ export function vehicleTitle(vehicle: Vehicle): string {
   return `${vehicle.year} ${vehicle.make} ${vehicle.model}${trim}`;
 }
 
+/** True when a garage search has at least two letters or digits after folding. */
+export function isCarSearch(query: string): boolean {
+  return fold(query).length >= 2;
+}
+
 /**
  * Finds a car by make, model, trim, year or fuel. Every word typed must appear
  * somewhere in the car's description; a match on the make and model ranks

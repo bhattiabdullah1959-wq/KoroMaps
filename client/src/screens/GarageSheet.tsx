@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
+import { isCarSearch, searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
 import { carTitle, fuelLabel, fullTankRangeM, FUEL_NAMES, type Car } from '../data/fuel';
 import { formatDistance } from '../data/geo';
 import { garageIsFull, MAX_GARAGE_CARS, type Garage } from '../data/garage';
@@ -54,7 +54,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
     () => (vehicles ? searchVehicles(vehicles.vehicles, query, 30) : []),
     [vehicles, query],
   );
-  const searching = query.trim().length >= 2;
+  const searching = isCarSearch(query);
 
   const fuelName = (code: string) => vehicles?.fuelTypes?.[code] ?? FUEL_NAMES[code] ?? code;
   const full = garageIsFull(garage);

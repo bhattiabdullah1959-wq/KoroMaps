@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fold, searchVehicles, vehicleTitle, type VehicleFile } from '../src/data/cars.ts';
+import { fold, isCarSearch, searchVehicles, vehicleTitle, type VehicleFile } from '../src/data/cars.ts';
 import { placeKindLabel, rankDestinations, toStreets, type Town, type TrailHead } from '../src/data/streets.ts';
 
 const fixture = (name: string) =>
@@ -31,6 +31,13 @@ test('search finds a model by make, model, year or trim', () => {
   assert.ok(specific.every((v) => v.year === 2015 && fold(`${v.make} ${v.model}`).includes('corolla')));
 
   assert.equal(searchVehicles(catalogue.vehicles, 'x').length, 0, 'one letter is not a search');
+  // Two typed characters that fold to fewer than two letters are not a search either.
+  for (const q of ['a-', '!!', '🚗🚗', 'e-', ' - ']) {
+    assert.equal(isCarSearch(q), false, `"${q}" should not count as a search`);
+    assert.equal(searchVehicles(catalogue.vehicles, q).length, 0);
+  }
+  assert.equal(isCarSearch('is-'), true);
+  assert.equal(isCarSearch('2015 corolla'), true);
   assert.equal(searchVehicles(catalogue.vehicles, 'zzzznotacar').length, 0);
   assert.ok(searchVehicles(catalogue.vehicles, 'toyota').length <= 30);
   assert.ok(vehicleTitle(hilux[0]).includes('Toyota'));

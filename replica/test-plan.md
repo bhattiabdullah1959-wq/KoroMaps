@@ -1702,6 +1702,55 @@ and " - "); `npm run build` passes with service worker cache
 `michi-shell-9f3036334dec` (asset `index-DtlEesIm.js`); contrast gate 46 pairs, 0 failing
 AA.
 
+## Extra test pass (22 Dec 2026, user command `k`, long destination names in invite links)
+
+Long destination names carried in crafted invite links, on the built app (relay on port
+3000; cloud browser at 390 x 844 first and 360 x 740 with a CDP override for the fix
+check; Melbourne time about 18:20–18:35, Tuesday 22 Dec 2026; links made with
+`encodeInvite` from `client/src/data/invite.ts` in Node; garage seeded with a 2020 Test
+Small car, 5 L tank, 8.0 L/100 km; build `michi-shell-9f3036334dec` first, then after the
+fix `michi-shell-4dab5d810355`, CSS `index-DxYhmleQ.css`, JS `index-6wcHB2-E.js`; storage
+and caches cleared at the start and end):
+
+1. Before the fix, an 80-letter name with no spaces (`W` × 80, a town at Ballarat's
+   coordinates): the invited drive opened ("You were invited to this drive.", 114 km /
+   about 1 h 11 min) and the fuel popup showed. The title span measured 1,593 px in a
+   390 px sheet (sheet scrollWidth 1,637), so the name ran past the close button and was
+   cut. The fuel dialog had 765 px of sideways scroll (scrollWidth 1,115 in a 350 px
+   dialog).
+2. Before the fix at 360 x 740: the Invite sheet line "Drive to WWWW… · 114 km" measured
+   1,190 px wide (sheet body sideways scroll 888 px); in this fuel-needed state the
+   footer shows "Invite" and "Plan the fuel stops". A no-route link with the same kind
+   of name (`N` × 80 at 141.0, -34.0) showed the fallback sheet: 80-letter heading
+   1,204 px wide in a 416 px column, 376 px of sideways scroll in the sheet body and an
+   844 px wide warning box, with "No route on this map" and "No driving route to NNN…
+   on this map. The dev road network has Melbourne's city streets and Victoria's main
+   highways and connecting roads only."
+3. After the fix (bug 56, build `michi-shell-4dab5d810355`): at 360 x 740 with the
+   80-letter link, the drive sheet title wrapped in a 248 px column (7 lines, 210 px
+   tall), sheet and body sideways scroll 0 px, and the fuel dialog was 320 px wide with
+   no sideways scroll; the Invite line wrapped in a 302 px span (6 lines), sideways
+   scroll 0 px; the no-route heading wrapped in a 276 px column (5 lines), warning box
+   328 px wide, sideways scroll 0 px. The page itself never scrolled sideways
+   (`scrollWidth` equal to the viewport).
+4. A 73-character name with spaces ("A very long invited destination name that keeps
+   going on and on for fifty") opened the invited drive: title 4 lines (120 px tall),
+   Invite line "Drive to … · 114 km" 2 lines (66 px), no sideways scroll. A normal
+   "Ballarat" link showed the single-line title (30 px tall) and "Drive to Ballarat ·
+   114 km" on one line (22 px); the fuel popup fit (320 px dialog, no sideways scroll).
+   No page errors.
+5. An 81-character name link was ignored by `decodeInvite`; because the tab was on an
+   earlier invite drive, the app closed that drive and cleared the hash, as designed for
+   a link that is no longer a valid invite.
+6. Cleanup: storage and caches cleared, service worker unregistered and home reloaded
+   (cache `michi-shell-4dab5d810355` rebuilt, service worker active), 0 sheets and 0
+   dialogs, placeholder "Where to?", chips "Add Home" / "Add Work", signed out (account
+   button "Account"), light theme, online, hash empty; relay health ok.
+
+Checks: `npm run build` passes with service worker cache `michi-shell-4dab5d810355`
+(CSS `index-DxYhmleQ.css`, JS `index-6wcHB2-E.js`); contrast gate 46 pairs, 0 failing AA;
+149 Node tests unchanged from the `j` pass (CSS only; no Node test covers layout).
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

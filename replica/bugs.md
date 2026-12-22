@@ -1290,9 +1290,42 @@ reason.
   in this map"; "flinders", "Spring Street" (970 m) and "Fawkner Street" (1.0 km) were
   unchanged. The "Keep typing" panel also showed in Add stop mode.
 
+## 56. A long destination name ran out of the drive sheet, the dialogs and the Invite sheet
+
+- **Symptom (found in the `k` pass, 22 Dec 2026):** an invite link can carry a destination
+  name of up to 80 characters (`decodeInvite`). With a name of 80 letters and no spaces
+  (crafted link, town at Ballarat's coordinates, a 2020 Test Small car with a 5 L tank,
+  390 x 844), the Drive plan title was a single 1,593 px wide line (the title span
+  measured 1,593 px and the sheet scrollWidth 1,637 px against 390 px), so the name ran
+  past the close button and was cut. The fuel popup "One tank is not enough" got a
+  sideways scroll (scrollWidth 1,115 px in a 350 px dialog). At 360 x 740 the Invite sheet
+  line "Drive to WWWW… · 114 km" measured 1,190 px (sheet body sideways scroll 888 px),
+  and a no-route link with the same kind of name gave an 80-letter heading 1,204 px wide
+  in a 416 px column and 376 px of sideways scroll in the sheet body.
+- **Cause:** the CSS already wraps long words in several lists (`overflow-wrap: anywhere`
+  on `.route-stop__name`, `.car-line__title`, `.stop__sub`, `.garage-row__title`,
+  `.carlist__title` and similar), but not in `.t-title` (the drive plan heading and the
+  no-route heading), `.dialog` (the popup text), `.invite-to` (the Invite sheet line) or
+  `.fuel-warn` (the no-route message, which repeats the name).
+- **Fix:** `client/src/styles/tokens.css` adds `overflow-wrap: anywhere` to `.t-title`;
+  `client/src/styles/app.css` adds it to `.dialog`, `.invite-to` and `.fuel-warn`. Long
+  names now wrap inside the sheet or dialog.
+- **Checked:** build passes with service worker cache `michi-shell-4dab5d810355` (CSS
+  `index-DxYhmleQ.css`, JS `index-6wcHB2-E.js`); contrast gate 46 pairs, 0 failing AA; no
+  Node test (the fix is CSS layout). Browser at 360 x 740 on the new build with the same
+  crafted links: the 80-letter title wrapped in a 248 px column (7 lines, 210 px tall,
+  sheet and body overflow 0 px), the fuel popup fit its 320 px dialog (overflow 0 px),
+  the Invite line wrapped in a 302 px span (6 lines, overflow 0 px), and the no-route
+  heading wrapped in a 276 px column (5 lines) with a 328 px warning box and no body
+  overflow. A 73-character name with spaces wrapped too (title 4 lines, Invite line 2
+  lines), and "Ballarat" stayed on one line (title 30 px tall, "Drive to Ballarat ·
+  114 km" 22 px tall). No page errors.
+
 ## Verification summary
 
-The `j` pass (22 Dec 2026) tested destination search queries that fold to fewer than two
+The `k` pass (22 Dec 2026) tested crafted invite links with long destination names in
+the drive sheet, the fuel popup, the Invite sheet and the no-route sheet, and found and
+fixed bug 56 (a long destination name did not wrap). The `j` pass (22 Dec 2026) tested destination search queries that fold to fewer than two
 letters, short drives under 1 km and a short drive with a car and a stop, and found and
 fixed bug 55 ("No match" for two characters that are not letters). The `i` pass (22 Dec 2026) tested the `?state=` dev screens, corrupted saved data, an
 over-limit garage and the Garage search and tank inputs, and found and fixed bug 53
@@ -1318,7 +1351,7 @@ the postcode); see `replica/test-plan.md`.
 
 - `cd client && npm test`: **149 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-9f3036334dec` (asset `index-DtlEesIm.js`).
+  `michi-shell-4dab5d810355` (CSS `index-DxYhmleQ.css`, asset `index-6wcHB2-E.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

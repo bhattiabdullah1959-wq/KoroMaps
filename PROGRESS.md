@@ -866,6 +866,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     2 min; 360 x 740 overflow 0 px. Observed, not changed: "zzzz " (with a trailing space)
     is quoted as typed in "Nothing called “zzzz ” in this map". Storage and caches cleared
     at the end.
+  - Extra test pass (22 Dec 2026, user command `k`, long destination names in invite
+    links): a crafted invite link can carry a destination name of up to 80 characters.
+    With 80 letters and no spaces the drive sheet title, the fuel popup, the Invite sheet
+    line and the no-route sheet did not wrap the name (bug 56): the title span measured
+    1,593 px in a 390 px sheet, the fuel dialog had 765 px of sideways scroll, and at
+    360 px the Invite line measured 1,190 px and the no-route body scrolled 376 px
+    sideways. Fixed in CSS only: `overflow-wrap: anywhere` on `.t-title` in
+    `client/src/styles/tokens.css` and on `.dialog`, `.invite-to` and `.fuel-warn` in
+    `client/src/styles/app.css`. Browser after (build `michi-shell-4dab5d810355`, CSS
+    `index-DxYhmleQ.css`, JS `index-6wcHB2-E.js`, 360 x 740): the 80-letter title wrapped
+    in a 248 px column (7 lines), all sideways scroll 0 px, the no-route heading wrapped
+    in 276 px; a 73-character name with spaces wrapped (title 4 lines, Invite line 2
+    lines) and "Ballarat" stayed on one line. No Node test (layout); 46 contrast pairs,
+    0 failing AA. An 81-character name link is ignored by `decodeInvite` (open invited
+    drive closes and the hash clears, as designed). Storage and caches cleared at the
+    end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

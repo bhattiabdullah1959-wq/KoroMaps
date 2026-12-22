@@ -389,6 +389,7 @@ body { overflow: hidden; }
   padding: 12px; background: var(--warning-bg);
   border-radius: var(--r-sm);
   font-size: 14px; line-height: 19px; color: var(--text);
+  overflow-wrap: anywhere;
 }
 .fuel-warn__icon { flex: 0 0 auto; color: var(--warning); margin-top: 1px; }
 .fuel-warn b { display: block; font-size: 15px; font-weight: 700; }
@@ -436,6 +437,7 @@ body { overflow: hidden; }
   display: grid; gap: 12px; padding: 20px 20px 18px;
   background: var(--surface); border-radius: 24px;
   box-shadow: var(--shadow-dialog);
+  overflow-wrap: anywhere;
 }
 .dialog__icon {
   width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
@@ -504,6 +506,7 @@ body { overflow: hidden; }
 .invite-to {
   display: flex; align-items: center; gap: 8px; margin: 0;
   font-size: 16px; line-height: 22px; font-weight: 500;
+  overflow-wrap: anywhere;
 }
 .invite-to svg { flex: 0 0 auto; color: var(--primary-ink); }
 .invite-link {

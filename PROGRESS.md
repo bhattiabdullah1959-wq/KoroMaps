@@ -815,6 +815,20 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     arrival was the timetable, not a stale plan). The notification success message was not
     checked in the browser because no test account has a push subscription. Account Race A
     was renamed and renamed back; storage cleared at the end.
+  - Extra test pass (22 Dec 2026, user command `s`, invite link variants and transport leg
+    errors): crafted invite links were opened on the built app (v1 street without a class,
+    back roads, Walk with a room, 20 stops with "Add stop" disabled, and Public transport
+    with stops). The Public transport link with stops Geelong and Bendigo showed a wording
+    bug: when the last leg (the last stop to the destination) has no service, the error said
+    "Could not plan the stop at Ballarat." and called the destination a stop (bug 52). Fixed
+    in `planTransitVia` (`client/src/data/transit.ts`): the last leg now says "Could not
+    plan the trip from Bendigo to Ballarat."; first and middle legs keep the stop wording.
+    The existing `stress.test.ts` transit test gained an assertion for it (148 tests pass,
+    0 fail). Browser after (build `michi-shell-b881ceba35b1`, asset `index-BJIWR-Bb.js`):
+    the same link showed the new message and the Omeo links kept "Could not plan the stop at
+    Omeo."; storage and caches cleared at the end. Live group drives could not be re-tested:
+    the current preview host returns 401 to direct requests and the local relay proxy
+    buffers responses, so the relay's event stream does not open in the cloud browser.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

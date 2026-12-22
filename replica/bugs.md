@@ -1204,9 +1204,36 @@ reason.
   "Leaves now at 18:09". Observed, not changed: the fields keep the plan's clock until the
   next change, and 23:45 + 15 stops at 23:59 without rolling to the next day.
 
+## 52. A failed last public transport leg called the destination a stop
+
+- **Symptom (found in the `s` pass, 22 Dec 2026):** a public transport plan with stops
+  whose last leg (the last stop to the destination) has no service showed "No public
+  transport route — Could not plan the stop at Ballarat. No public transport route to
+  Ballarat at this time on the saved timetable. …". Ballarat is the destination, not a
+  stop. Seen on the built app with a v4 invite link (Ballarat, Public transport, stops
+  Geelong and Bendigo) at 17:56 Melbourne time on Tue 22 Dec 2026, and directly with
+  `planTransitVia` at 17:30 and 18:30. A failed first leg or middle leg correctly said
+  "Could not plan the stop at Omeo. …".
+- **Cause:**   `planTransitVia` in `client/src/data/transit.ts` prefixed every failed leg
+  except a single-leg plan with `Could not plan the stop at ${segDest}`, where `segDest`
+  is the destination name on the last leg.
+- **Fix:** the last leg now says `Could not plan the trip from ${segOrigin} to ${segDest}.`
+  First and middle legs keep the stop wording. The comment on the function says so too.
+- **Checked:** 148 Node tests pass, 0 fail (the existing multi-stop transit test in
+  `stress.test.ts` now also asserts the last-leg error starts "Could not plan the trip
+  from Station to Home. " and does not say "stop at Home"). Browser build
+  `michi-shell-b881ceba35b1` (asset `index-BJIWR-Bb.js`): the Ballarat link with stops
+  Geelong and Bendigo showed "Could not plan the trip from Bendigo to Ballarat. No public
+  transport route to Ballarat at this time on the saved timetable. It covers trains,
+  trams, city and town buses, and regional coaches."; the links with Omeo as the only stop
+  or as the second stop still showed "Could not plan the stop at Omeo. …".
+
 ## Verification summary
 
-The `i` pass (22 Dec 2026) found no app bug: it tested the search result states, the
+The `s` pass (22 Dec 2026) tested crafted invite links (v1 street, back roads, walk with a
+room, 20 stops, public transport with stops) and found and fixed bug 52 (a failed last
+public transport leg called the destination a stop). Live group drives could not be
+re-tested through the current preview host (see below). The `i` pass (22 Dec 2026) found no app bug: it tested the search result states, the
 signed-in Account sheet (name save, offline locks, sign out), the Invite notification form
 messages and public transport plans with ordered stops, including a stop with no service
 and stop removal (see `replica/test-plan.md`). The `c` pass (22 Dec 2026) tested the public transport departure picker (all correct) and
@@ -1224,7 +1251,7 @@ the postcode); see `replica/test-plan.md`.
 
 - `cd client && npm test`: **148 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-a52ea6ba73b5`.
+  `michi-shell-b881ceba35b1` (asset `index-BJIWR-Bb.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`
@@ -1235,4 +1262,8 @@ the postcode); see `replica/test-plan.md`.
   (not implemented); icon and workflow scripts after this VM restore because Pillow/PyYAML are
   not installed and no icon or workflow file changed. The `/tmp/geovenv` helper from earlier
   passes is gone after the restore; the preview hostname and `/tmp/relay_env.txt` also
-  changed after the restore and the relay was restarted with the new `PUBLIC_URL`.
+  changed after the restore and the relay was restarted with the new `PUBLIC_URL`. The `s`
+  pass could not re-check live group drives in the browser: the current preview host answers
+  401 `invalid_api_key` to direct requests, the cloud browser cannot reach `127.0.0.1:3000`,
+  and the local proxy that carries the app buffers responses, so the relay's event stream
+  never opens (`EventSource` closed with readyState 2).

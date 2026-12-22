@@ -1544,6 +1544,66 @@ Checks: no app file changed, so 148 Node tests, the build (`michi-shell-a52ea6ba
 the contrast gate (46 pairs, 0 failing AA) are unchanged from the `c` pass and were not
 rerun.
 
+## Extra test pass (22 Dec 2026, user command `s`, invite link variants and transport leg errors)
+
+Crafted invite links on the built app (relay on port 3000; cloud browser 1512 x 796;
+Melbourne time about 17:55–18:10, Tuesday 22 Dec 2026; build `michi-shell-a52ea6ba73b5`
+first, then after the fix `michi-shell-b881ceba35b1`, asset `index-BJIWR-Bb.js`; links made
+with `encodeInvite` from `client/src/data/invite.ts` in Node; storage and caches cleared at
+the start and end):
+
+1. Invite link variants (before the fix):
+   - v1 street invite `Swanston Street` without a class: invited note, "Swanston Street",
+     "Street, Melbourne · 840 m from you", Car, 1.1 km / about 2 min, "No freeways on this
+     route. Time is worked out from road speed limits. No live traffic.", footer "Invite
+     friends to this drive".
+   - v3 car invite to Ballarat with `avoidFreeways`: "Prefer back roads" switch on,
+     167 km / about 2 h 8 min, "Uses 2.4 km of freeway.".
+   - v3 Walk invite to `Main Yarra Trail` (Cycleway) with a room: invited note, Walk chip,
+     "Cycleway, Victoria · 4.5 km from you", 4.7 km / about 57 min, footer "Invite friends
+     to this walk", group chip "Group drive, 1 in the drive".
+   - v4 car invite to Ballarat with 20 stops near Ballarat: 20 stops listed in order,
+     "This route has the most stops it can hold (20).", "Add stop" disabled, 492 km /
+     about 6 h 27 min, "Uses 182 km of freeway.".
+   - v4 Public transport invite to Ballarat with stops Geelong and Bendigo, opened about
+     17:56: the no-route sheet showed "No public transport route — Could not plan the stop
+     at Ballarat. No public transport route to Ballarat at this time on the saved
+     timetable. It covers trains, trams, city and town buses, and regional coaches." —
+     bug 52: the destination was called a stop. A v4 Public transport invite with stops
+     Geelong and Omeo showed "Could not plan the stop at Omeo. No public transport route
+     to Omeo at this time …"; a v4 Public transport invite with the single stop Omeo
+     showed the same first-leg message.
+2. Direct Node runs of `planTransitVia` (real fixture, origin `[144.969, -37.8165]`, Tue
+   22 Dec 2026): Ballarat with stops Geelong and Bendigo failed on the last leg at 17:30
+   and 18:30 (the wrong wording above), planned at 19:30 (10 legs, arrive 1938.5 min),
+   failed at the Bendigo stop at 20:30 and 21:30 ("Could not plan the stop at Bendigo.
+   …"), planned at 22:30 (13 legs). Ballarat with the single stop Bendigo: planned at
+   17:30 (9 legs) and 22:30 (8 legs), last-leg failure at 18:30–21:30.
+3. After the fix (bug 52): the Ballarat link with stops Geelong and Bendigo showed "No
+   public transport route — Could not plan the trip from Bendigo to Ballarat. No public
+   transport route to Ballarat at this time on the saved timetable. It covers trains,
+   trams, city and town buses, and regional coaches." The Geelong + Omeo link still
+   showed "Could not plan the stop at Omeo. …" and the single-stop Omeo link still showed
+   the first-leg message.
+4. Live group drives could not be re-tested here: through the current preview host every
+   browser request goes through the local relay proxy (the preview host answers 401
+   `invalid_api_key` to direct requests, and the cloud browser cannot reach
+   `127.0.0.1:3000`). The proxy buffers each response, so the relay's event stream
+   (`/api/group/:room/events`) never opens: a direct `EventSource` probe closed with
+   readyState 2, and a two-tab invite attempt left both tabs on "Group drive, 1 in the
+   drive" with no members listed and "Request a stop" disabled. Group screens and actions
+   were not checked in this pass; they were last browser-tested on 20 Dec 2026 on the
+   earlier preview host.
+5. Cleanup: storage and caches cleared, service worker unregistered, home screen with 0
+   sheets and 0 dialogs, placeholder "Where to?", chips "Account" / "Add Home" / "Add
+   Work", light theme, online, hash empty; relay health ok.
+
+Checks: 148 Node tests pass, 0 fail (the existing multi-stop transit test in
+`stress.test.ts` gained the last-leg assertion: "Could not plan the trip from Station to
+Home. " and not "stop at Home"); `npm run build` passes with service worker cache
+`michi-shell-b881ceba35b1` (asset `index-BJIWR-Bb.js`); contrast gate 46 pairs, 0 failing
+AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.
@@ -1554,5 +1614,8 @@ rerun.
   revision and the last write wins).
 - IPA build or Swift tests (no Xcode/Swift/Docker in this VM).
 - Live traffic, temporary closures and lane guidance (not in Michi).
+- Live group drives in the browser through the current preview host (it needs an API key on
+  every request and the local proxy that carries the app buffers responses, so the relay's
+  event stream does not open; last browser-tested on 20 Dec 2026 on the earlier host).
 - Icon and workflow helper checks (Pillow/PyYAML absent after VM restore; no icon or workflow
   file changed).

@@ -699,7 +699,8 @@ function addDaysYmd(ymd: string, days: number): string {
 /**
  * Plans a trip through ordered waypoints, leaving when at the first point and
  * taking the next leg from the arrival time of the one before it. If any leg has
- * no service, the error names the stop that failed. Stops are never reordered.
+ * no service, the error names the stop that failed, or both ends of the last leg
+ * when the trip cannot reach its destination. Stops are never reordered.
  */
 export function planTransitVia(
   net: TransitNetwork,
@@ -728,7 +729,12 @@ export function planTransitVia(
     const segOrigin = i === 1 ? originName : viaNames[i - 2] ?? `stop ${i - 1}`;
     const res = planTransit(net, points[i - 1], points[i], currentWhen, segDest, segOrigin);
     if (!res.ok) {
-      return { ok: false, error: isLast && i === 1 ? res.error : `Could not plan the stop at ${segDest}. ${res.error}` };
+      // The first leg fails at the first stop; a middle leg at the stop it cannot reach; the last
+      // leg is the trip to the destination, so name both ends instead of calling it a stop.
+      const prefix = isLast
+        ? (i === 1 ? '' : `Could not plan the trip from ${segOrigin} to ${segDest}. `)
+        : `Could not plan the stop at ${segDest}. `;
+      return { ok: false, error: `${prefix}${res.error}` };
     }
     const p = res.plan;
     const elapsed = p.arriveMin - p.startMin;

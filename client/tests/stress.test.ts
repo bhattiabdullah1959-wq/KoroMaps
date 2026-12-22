@@ -349,6 +349,18 @@ test('public transport with stops plans each leg in order and crosses midnight c
   assert.equal(failed.ok, false);
   if (!failed.ok) assert.match(failed.error, /Could not plan the stop at Nowhere/);
 
+  // When the last leg (the stop to the destination) has no service, the error names both
+  // ends of that leg and does not call the destination a stop.
+  const lastLeg = planTransitVia(
+    net, [144.9603, -37.81], [S1], [145.1, -37.81], weekday(23 * 60 + 45),
+    'Home', 'Your start', ['Station'],
+  );
+  assert.equal(lastLeg.ok, false);
+  if (!lastLeg.ok) {
+    assert.match(lastLeg.error, /^Could not plan the trip from Station to Home\. /);
+    assert.doesNotMatch(lastLeg.error, /stop at Home/);
+  }
+
   // With no waypoints the helper is exactly the single-trip planner.
   const dayNet = transitNetwork({
     stops: [S0, S1], routes: [['3', 'Day train', 'train']],

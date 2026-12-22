@@ -4,6 +4,26 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#F2EFE7" />
+  <script>
+    // Applies the saved theme before the first paint, so a dark-theme device does not
+    // flash the light background while the app bundle loads. This mirrors
+    // loadThemePref, resolveTheme and applyTheme in src/data/theme.ts; keep them in step.
+    (function () {
+      var pref = 'auto';
+      try {
+        var saved = localStorage.getItem('michi.theme');
+        if (saved === 'light' || saved === 'dark' || saved === 'auto') pref = saved;
+      } catch (e) {
+        // Storage is blocked: treat it like Auto.
+      }
+      var dark = pref === 'dark' || (pref === 'auto' && !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
+      var theme = dark ? 'dark' : 'light';
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#0E141B' : '#F2EFE7');
+    })();
+  </script>
   <meta name="color-scheme" content="light dark" />
   <meta name="description" content="Michi is a self-hosted, open-data map for Victoria: car routes, fuel stops, trails, public transport and group drives. Works offline from a saved copy." />
   <meta name="mobile-web-app-capable" content="yes" />

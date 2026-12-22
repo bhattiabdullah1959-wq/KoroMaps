@@ -902,6 +902,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     show a prompt); the OS notification and the service worker's push event were not seen
     in the headless browser (the push service accepted both messages). No app bug found,
     no app file changed. Storage and caches cleared at the end.
+  - Extra test pass (22 Dec 2026, user command `j`, dark theme and the theme on load):
+    the dark theme applied its tokens (meta `#0E141B`, body `rgb(14, 20, 27)`, caption
+    "Dark mode: night map and dark cards.") and the map repainted in place: home ground
+    went from light `#F2EFE7` to dark `#0E141B`, and the open Ballarat drive drew the
+    night route `#5AA2FF`, night motorway and night water, then back to the light
+    colours with the same Drive plan sheet still open. Auto followed the device both
+    ways with the right caption. Bug found and fixed (bug 57): with `michi.theme` =
+    `dark`, the first paint after a reload showed the light background (no `data-theme`,
+    body `rgb(242, 239, 231)`) until the React effect ran at 327 ms, about 42 ms after
+    the first paint with a warm cache; a new inline script in `client/index.html` now
+    sets `data-theme`, `color-scheme` and the `theme-color` meta before first paint
+    (mirrors `theme.ts`). New Node test runs that script for six saved/device
+    combinations; 150 tests pass. Browser on build `michi-shell-bf825f8a3b93`: with the
+    app bundle delayed 1.5 s, saved Dark painted dark while the bundle loaded (0 light
+    pixels, all 80 samples dark); saved Light with the device dark stayed light; saved
+    Auto with the device dark was dark. Not checked: a physical phone or a cold cache.
+    Storage and caches cleared at the end.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

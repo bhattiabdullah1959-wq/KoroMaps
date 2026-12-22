@@ -1321,9 +1321,45 @@ reason.
   lines), and "Ballarat" stayed on one line (title 30 px tall, "Drive to Ballarat ·
   114 km" 22 px tall). No page errors.
 
+## 57. A saved dark theme flashed the light background on every load
+
+- **Symptom (found in the `j` pass, 22 Dec 2026):** with `michi.theme` = `dark`, a reload of
+  the built app showed the light background first. A script run before the page loaded
+  recorded the document state at every frame: from `readyState` `interactive` (285 ms)
+  through the `load` event (312 ms) the document was still in its default light state
+  (no `data-theme` attribute, no inline `color-scheme`, body background
+  `rgb(242, 239, 231)`). The first dark sample came at 327 ms, about 42 ms after the first
+  paint with a warm cache on the cloud VM. A slower phone or a cold cache shows a longer
+  cream flash on every open, and the browser bar colour stayed light until then.
+- **Cause:** the theme was applied only by `applyTheme(mapTheme)` inside a React
+  `useEffect` in `MapScreen`, after the first paint. `index.html` had no early theme step.
+- **Fix:** `client/index.html` now has a small inline script in `<head>` (before the
+  app's module script) that reads `michi.theme` (`light`, `dark` or `auto`; any other
+  value or blocked storage means Auto), follows `prefers-color-scheme` for Auto, and sets
+  `data-theme`, inline `color-scheme` and the `theme-color` meta before the first paint.
+  It mirrors `loadThemePref`, `resolveTheme` and `applyTheme` in
+  `client/src/data/theme.ts`; a comment in both places says to keep them in step. The
+  React effect is unchanged and still handles later switches.
+- **Checked:** new Node test in `client/tests/theme.test.ts` reads the inline script from
+  `index.html`, checks that it comes before the app bundle and the app root, and runs it
+  for saved dark + light device, saved light + dark device, Auto + dark device, no saved
+  value + dark device, unknown value `purple` + dark device and blocked storage + dark
+  device (150 tests pass, 0 fail). Build passes with service worker cache
+  `michi-shell-bf825f8a3b93` (assets unchanged: CSS `index-DxYhmleQ.css`, JS
+  `index-6wcHB2-E.js`); contrast gate 46 pairs, 0 failing AA. Browser on the new build
+  (1000 x 1592 screenshots): with `michi.theme` = `dark` and the app bundle delayed 1.5 s
+  in the proxy, the page painted dark while the bundle was still loading (983,708 dark
+  pixels, 0 light pixels), and all 80 samples from document start to after load had
+  `data-theme="dark"` and body `rgb(14, 20, 27)`. Saved light with the device emulated
+  dark gave light with meta `#F2EFE7`; saved Auto with the device emulated dark gave dark
+  with meta `#0E141B` and all samples dark. No page errors. Not checked: a physical phone
+  or a cold cache.
+
 ## Verification summary
 
-The `'` pass (22 Dec 2026) found no app bug: it tested a walk-only public transport plan
+The `j` pass (22 Dec 2026) tested the dark theme (colours, map repaint, Auto following
+the device) and found and fixed bug 57 (a saved dark theme flashed the light background
+on load). The `'` pass (22 Dec 2026) found no app bug: it tested a walk-only public transport plan
 and the drive notifications flow end to end (turn on, invite notification sent by two
 hosts, turn off). The `k` pass (22 Dec 2026) tested crafted invite links with long destination names in
 the drive sheet, the fuel popup, the Invite sheet and the no-route sheet, and found and
@@ -1351,9 +1387,9 @@ pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). T
 `d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
 the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **149 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **150 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-4dab5d810355` (CSS `index-DxYhmleQ.css`, asset `index-6wcHB2-E.js`).
+  `michi-shell-bf825f8a3b93` (CSS `index-DxYhmleQ.css`, asset `index-6wcHB2-E.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

@@ -1,4 +1,8 @@
-/** Light and dark themes. "Auto" follows the device's colour setting. */
+/**
+ * Light and dark themes. "Auto" follows the device's colour setting.
+ * index.html runs a tiny inline copy of these rules before the first paint, so a
+ * saved dark theme never flashes light while the app bundle loads; keep the two in step.
+ */
 export type ThemePref = 'auto' | 'light' | 'dark';
 export type EffectiveTheme = 'light' | 'dark';
 

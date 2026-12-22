@@ -1812,6 +1812,59 @@ Checks: no app file changed, so the 149 Node tests, the build
 (`michi-shell-4dab5d810355`) and the contrast gate (46 pairs, 0 failing AA) are unchanged
 from the `k` pass and were not rerun.
 
+## Extra test pass (22 Dec 2026, user command `j`, dark theme and the theme on load)
+
+Dark theme, the in-place map repaint, Auto following the device and the theme on a
+reload, on the built app (relay on port 3000; cloud browser at 432 x 796, screenshots
+1000 x 1592 px; CSS `index-DxYhmleQ.css`, JS `index-6wcHB2-E.js`; storage cleared at the
+start and end):
+
+1. Fresh app, light device: `data-theme` = `light`, meta `#F2EFE7`, `michi.theme` empty,
+   Account sheet showed Auto pressed and "Auto follows this device, which is set to light
+   right now." Home map colours in the screenshot: light ground `#F2EFE7` (82,230 pixels
+   within tolerance 18), no dark ground.
+2. Picked Dark in Account: `data-theme` = `dark`, meta `#0E141B`, `michi.theme` = `dark`,
+   inline `color-scheme` dark, body `rgb(14, 20, 27)`, Dark pressed, caption "Dark mode:
+   night map and dark cards." Closed Account: the home map was dark (ground `#0E141B`
+   983,710 pixels, dark motorway `#D99A3C` 18,215 pixels, dark roads `#3D4C5E`, no light
+   ground). No page errors.
+3. Ballarat by car in dark (102 km from you): the drive sheet showed the same plan, and
+   the open map drew the night route `#5AA2FF` (9,680 pixels), night motorway 2,590
+   pixels and night water `#12314D` (11,261 pixels) on dark ground (431,139 pixels).
+4. Picked Light while that drive was open: `data-theme` = `light`, meta `#F2EFE7`,
+   `michi.theme` = `light`, Light pressed, caption "Light mode: the daylight map and light
+   cards."    Closing Account returned to the same Drive plan sheet. The map repainted in place: light ground (387,387 pixels), route `#1565D8` (its bucket
+   101,240 pixels, shared with the filled button), light motorway `#FFC65C` (4,371
+   pixels), no dark ground. No page errors.
+5. Auto following the device: picked Auto (`michi.theme` = `auto`, caption "Auto follows
+   this device, which is set to light right now."). Device emulated dark
+   (`prefers-color-scheme: dark`): theme dark, meta `#0E141B`, Auto still pressed, caption
+   "Auto follows this device, which is set to dark right now." Device emulated light:
+   theme light, meta `#F2EFE7`, caption "...set to light right now." Emulation cleared.
+6. Theme on reload (the bug): saved Dark, reloaded with a script that records
+   `data-theme`, the inline `color-scheme` and the body background at every frame. From
+   `readyState` `interactive` (285 ms) through `load` (312 ms) the document had no
+   `data-theme` and body `rgb(242, 239, 231)` (light); the first dark sample was at
+   327 ms. The light background was painted before the app applied the saved theme. This
+   is bug 57 (fixed below).
+7. After the fix (build `michi-shell-bf825f8a3b93`): saved Dark with the app bundle
+   delayed 1.5 s in the proxy; while the bundle was still loading the screenshot was
+   dark (983,708 dark pixels, 0 light pixels), and all 80 samples from document start to
+   after load had `data-theme="dark"` and body `rgb(14, 20, 27)`. Saved Light with the
+   device emulated dark gave `light`, meta `#F2EFE7`. Saved Auto with the device emulated
+   dark gave `dark`, meta `#0E141B`, all samples dark. The app booted to the home screen
+   (0 sheets, "Where to?") in dark and in light. No page errors. Observed, not changed:
+   a dark-theme phone or cold cache was not tested.
+8. Cleanup: storage and caches cleared, service worker unregistered and home reloaded
+   (cache `michi-shell-bf825f8a3b93`, service worker active), 0 sheets and 0 dialogs,
+   placeholder "Where to?", chips "Add Home" / "Add Work", signed out, light theme, meta
+   `#F2EFE7`, online, hash empty; relay health ok.
+
+Checks: 150 Node tests pass, 0 fail (new: the inline `index.html` theme script, run for
+six saved/device combinations, and its place before the bundle and root); `npm run build`
+passes with service worker cache `michi-shell-bf825f8a3b93`; contrast gate 46 pairs, 0
+failing AA.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

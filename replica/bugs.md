@@ -1639,9 +1639,66 @@ reason.
   older CSV has no 1991 model year; a fuel-only query such as "diesel" lists older cars with
   Diesel in the name first; "hybrid" also lists mild hybrids flagged as petrol cars.
 
+## 67. Focus fell to the page body after the fuel popup closed over a sheet
+
+- **Symptom (found in the `a` pass, 22 Dec 2026):** with the 1996 HSV (5 L tank) active and
+  a drive to Mildura or Ballarat open, the fuel popup "One tank is not enough" opened over
+  the Drive plan or over Garage. Focus started on "Plan the stops" or "Close" as designed.
+  Escape closed the popup, but focus was on `BODY`. The second Escape did not close the
+  Drive plan (still 1 sheet) or Garage (still open after two Escapes), and Tab from `BODY`
+  went to "Map canvas" behind the sheet. Clicking "Plan the stops" from a popup over the
+  Drive plan also left focus on `BODY`.
+- **Cause:** `useDialogKeys` returns focus to the next open dialog when a popup closes over
+  another dialog, but a sheet (`section.sheet`: Garage, Drive plan, Group, Invite, Account)
+  has no dialog role. When no dialog remained, the cleanup left focus on the removed button's
+  fallback (`BODY`), and a sheet's `onKeyDown` Escape handler only sees keys pressed inside
+  the sheet.
+- **Fix:** `client/src/useDialogKeys.ts` cleanup now, when focus is lost and no dialog
+  remains, focuses the close button of the top open `section.sheet`; the first focusable in
+  the top dialog still wins when a dialog remains. It covers every way the popup closes,
+  because the cleanup runs when the popup unmounts.
+- **Checked:** 156 Node tests pass, 0 fail (1 new: `isOlderTest`); build cache
+  `michi-shell-bdc8b6f4659b` (CSS `index-Lk95AX_X.css`, JS `index-CgR26hes.js`); contrast 46
+  pairs, 0 failing AA. Browser at 390 x 844 (360 x 740 for the popup): Escape on the popup
+  over the Drive plan focused "Close drive plan" and the next Escape closed the sheet;
+  Escape on the popup over Garage focused "Close garage", the next Escape closed Garage to
+  the Drive plan with focus "Close drive plan", and the next Escape closed the Drive plan;
+  "Plan the stops" focused "Close drive plan"; 0 px overflow; no page errors.
+- **Not checked:** a physical phone or keyboard; dismissal with the "Not now" or "Close"
+  button (not clicked; the same unmount path); dismissal by clicking the scrim; fuel popups
+  over Group, Invite or Account.
+
+## 68. The Drive plan and fuel popup showed an older-test figure without saying so
+
+- **Symptom (found in the `a` pass, 22 Dec 2026):** 1990–2003 cars are now in the list, but
+  the Drive plan car line read "Unleaded 91 · 10.2 L/100 km · 60 L tank" for the 1990 VN
+  Commodore and the fuel popup read "uses about 13.3 L/100 km" for the 1996 HSV, next to the
+  range, fuel use, cost and stops. Garage labelled the same figure "(older test)" and the
+  add form said "(older Fuel Consumption Guide test)", so a driver could take the older
+  figure as directly comparable with 2004+ cars.
+- **Cause:** the older-test marker added in the car-sheet pass only went into
+  `GarageSheet.tsx`; `DriveSheet.tsx` and `FuelAlert.tsx` printed `car.l100` without it.
+- **Fix:** `OLDER_TEST_LAST_YEAR = 2003` and `isOlderTest(year)` in `client/src/data/fuel.ts`;
+  GarageSheet, DriveSheet and FuelAlert use it. The Drive plan car line now reads
+  "· 10.2 L/100 km (older test) ·" and the popup "uses about 13.3 L/100 km (older test), so
+  a full tank goes ...". Cars from 2004 are unchanged ("(official figure)", no label).
+- **Checked:** 156 Node tests pass, 0 fail (new test: 1990 and 2003 true, 2004 and 2026
+  false); build cache `michi-shell-bdc8b6f4659b` (CSS `index-Lk95AX_X.css`, JS
+  `index-CgR26hes.js`); contrast 46 pairs, 0 failing AA. Browser at 390 x 844 and 360 x 740:
+  the VN Commodore Drive plan, the LPG Falcon popup (60 L, Mildura) and the HSV popup (5 L,
+  Mildura) showed "(older test)"; the 2018 Prado diesel add form showed "(official figure)"
+  and its Drive plan "Diesel · 7.9 L/100 km · 150 L tank" with no older-test label; dialog
+  350 px wide at 390 and 320 px at 360, 0 px sideways scroll; screenshots checked.
+- **Not checked:** a physical phone; an offline reload; older-test labels in any other new
+  place.
+
 ## Verification summary
 
-The car-sheet pass (22 Dec 2026) tested the Garage sheet with the 1990–2026 car list and
+The `a` pass (22 Dec 2026) tested the 1990–2026 cars in a drive plan and found and fixed bug
+67 (focus fell to the page body after the fuel popup closed over Garage or the Drive plan,
+so the next Escape did not close the sheet) and bug 68 (the Drive plan and fuel popup showed
+an older-test figure without the label); the old-car drive numbers, the LPG fuel stop and
+the diesel car were correct; see `replica/test-plan.md`. The car-sheet pass (22 Dec 2026) tested the Garage sheet with the 1990–2026 car list and
 fixed bug 66 (fuel search missed most diesel, hybrid and petrol cars) while adding 8,482 cars
 for 1990–2003 (22,732 in total); the old-car captions, wrapping and the fuel searches were
 correct; see `replica/test-plan.md`. The `g` pass (22 Dec 2026) tested the Account sheet around signing in and signing out
@@ -1703,9 +1760,9 @@ pass (20 Dec 2026) found and fixed bug 45 (a past public transport departure). T
 `d` pass (20 Dec 2026) found and fixed bug 47 (an address invite link cut the last digit of
 the postcode); see `replica/test-plan.md`.
 
-- `cd client && npm test`: **155 tests pass, 0 fail** (Node test runner).
+- `cd client && npm test`: **156 tests pass, 0 fail** (Node test runner).
 - `cd client && npm run build`: passes, service worker cache
-  `michi-shell-7b0fcc644f15` (CSS `index-Lk95AX_X.css`, asset `index-pDjrolqU.js`).
+  `michi-shell-bdc8b6f4659b` (CSS `index-Lk95AX_X.css`, asset `index-CgR26hes.js`).
 - `python3 replica/design/contrast.py replica/design/tokens.json`: 46 pairs, 0 failing AA.
 - Browser checks: listed above. The final preview was served by
   `STATIC_DIR=client/dist PORT=3000 PUBLIC_URL=https://lkuwu9td5l-3000.agent37.app node relay/server.mjs`

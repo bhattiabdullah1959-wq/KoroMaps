@@ -2559,6 +2559,71 @@ keyboard; fuel search for codes beyond the five in the catalogue; an offline rel
 the fixture grew; the source year gap (the official older CSV has no 1991 model year, so
 "1991 falcon" returns no rows).
 
+## Extra test pass (22 Dec 2026, user command `a`, old cars in a drive plan: older-test labels and fuel popup focus)
+
+Built app served by the relay on port 3000; cloud browser at 390 x 844 (360 x 740 for the
+popup check); builds `michi-shell-7b0fcc644f15` before the fixes and
+`michi-shell-bdc8b6f4659b` after (CSS `index-Lk95AX_X.css`, JS `index-CgR26hes.js`). Garage
+seeded with the 1990 Holden VN Commodore Berlina (older test, 10.2 L/100 km, 60 L), the
+2003 Ford BA Falcon XT Dedicated LPG (older test, 12.5, 60 L), the 1996 Holden VS HSV Manta,
+Clubsport, Statesman, Senator & Caprice 185i (older test, 13.3, 5 L) and the 2018 Toyota
+Prado (Diesel, 7.9, 150 L).
+
+Before the fixes:
+
+1. Ballarat with the VN Commodore: 113 km, range 588 km, 11.6 L used, arrives with about
+   48.4 L, cheapest Unleaded 91 179.3 c/L at Burk Kingsville. The Drive plan car line read
+   "Unleaded 91 · 10.2 L/100 km · 60 L tank" with no older-test label.
+2. Mildura with the LPG Falcon: popup "One tank is not enough ... uses about 12.5 L/100 km,
+   so a full tank goes about 480 km. The drive to Mildura is 544 km and uses 68.0 L of
+   Liquefied Petroleum Gas." with "Not now" and "Plan the stops". "Plan the stops" gave the
+   Drive plan with one stop: United Ouyen, LPG 105.9 c/L, 441 km along, 17 m off route, put
+   in 12.9 L for $13.71. The older-test label was missing in the Drive plan and the popup.
+3. Popup over the Drive plan and over Garage: focus started on "Plan the stops" or
+   "Close". Escape closed the popup, then focus was BODY. The second Escape did not close
+   the Drive plan (still 1 sheet) or Garage (still open after two Escapes); Tab from BODY
+   went to "Map canvas" behind the sheet. The 360 x 740 popup for the 73-character HSV title
+   fit (dialog 320 px wide, 0 px sideways scroll).
+4. "1991 falcon" in Garage: 0 rows (the official older CSV has no 1991 model year).
+
+Bug 67 fixed in `client/src/useDialogKeys.ts`; bug 68 fixed in `DriveSheet.tsx` and
+`FuelAlert.tsx` with `isOlderTest` in `client/src/data/fuel.ts`. After the fixes:
+
+1. Ballarat with the VN Commodore: "Unleaded 91 · 10.2 L/100 km (older test) · 60 L tank";
+   the LPG popup says "uses about 12.5 L/100 km (older test), so a full tank goes about
+   480 km"; the HSV popup says "uses about 13.3 L/100 km (older test), so a full tank goes
+   about 37.6 km".
+2. Popup over the Drive plan (Mildura, LPG, 60 L): Escape closed the popup and focused
+   "Close drive plan" inside the sheet; the next Escape closed the Drive plan (0 sheets,
+   "Where to?"). Planning Mildura again and clicking "Plan the stops" closed the popup
+   with focus on "Close drive plan"; the stop was United Ouyen, LPG 105.9 c/L, 441 km along,
+   17 m off route, 12.9 L for $13.71.
+3. Popup over Garage (Use on the HSV 5 L while Mildura is open): "One tank is not enough ...
+   uses about 13.3 L/100 km (older test), so a full tank goes about 37.6 km ... No station
+   selling Unleaded 91 with a published price is within reach of the fuel left (about 38 km),
+   so Michi cannot plan fuel stops for this drive.", with "Close". Dialog 350 px wide at
+   390 x 844 and 320 px wide at 360 x 740, 0 px sideways scroll. Escape focused
+   "Close garage"; the second Escape closed Garage to the Drive plan with focus "Close drive
+   plan" and the warning for the HSV; the third Escape closed the Drive plan (0 sheets).
+4. Modern diesel: searching "prado 2018 diesel" and picking the 2018 Toyota Prado (Diesel ·
+   7.9 L/100 km) showed "Diesel · 7.9 L/100 km combined (official figure)" in the add form,
+   and Ballarat showed "Diesel · 7.9 L/100 km · 150 L tank" (range 1,899 km, 9.0 L used) with
+   no popup and no older-test label; Escape closed the Drive plan.
+5. 0 px sideways overflow in every state; no page errors; screenshots of the Drive plan and
+   popup checked and deleted. Cleanup: CDP override cleared, storage and caches cleared,
+   worker unregistered and home reloaded; cache `michi-shell-bdc8b6f4659b` (CSS
+   `index-Lk95AX_X.css`, JS `index-CgR26hes.js`), worker active and controlling, cache
+   includes `/fixtures/vehicles.json`, 0 sheets/dialogs, placeholder "Where to?", chips
+   "Add Home" / "Add Work", account button "Account", light theme, meta `#F2EFE7`,
+   online, hash empty, localStorage empty.
+
+Checks: `cd client && npm test` 156 pass, 0 fail (1 new: `isOlderTest` true for 1990 and
+2003, false for 2004 and 2026); `npm run build` passes with cache
+`michi-shell-bdc8b6f4659b`; contrast gate 46 pairs, 0 failing AA. Observed, not changed: the
+"Not now" and "Close" buttons were not clicked; their dismiss path is the same unmount.
+Not checked: a physical phone or keyboard; dismissal with "Not now" or "Close"; a popup
+dismissed by clicking the scrim; fuel popups over Group, Invite or Account; an offline reload.
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.

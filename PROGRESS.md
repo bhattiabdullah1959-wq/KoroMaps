@@ -1199,6 +1199,37 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     name match still ranks above a fuel-only match; "hybrid" also lists mild hybrids (M-Hybrid,
     mHEV) flagged as petrol cars by the guide. Not checked: a physical phone; fuel search for
     codes beyond the five in the catalogue; an offline reload after the fixture grew.
+  - Extra test pass (22 Dec 2026, user command `a`, old cars in a drive plan): tested the new
+    1990–2026 cars in a Drive plan and fuel popup at 390 x 844 and 360 x 740. Found and fixed
+    bug 67: after the fuel popup closed over Garage or the Drive plan, focus fell to the page
+    body; the next Escape did not close the sheet and Tab went to the map canvas behind it.
+    `useDialogKeys` cleanup now puts focus on the close button of the top open sheet when no
+    dialog is left. Found and fixed bug 68: the Drive plan car line and the fuel popup showed
+    an older-test figure without the label ("Unleaded 91 · 10.2 L/100 km · 60 L tank", "uses
+    about 13.3 L/100 km"); `isOlderTest` and `OLDER_TEST_LAST_YEAR = 2003` now live in
+    `fuel.ts`, and Garage, the Drive plan and the fuel popup all use them. Checks: 156 Node tests
+    pass, 0 fail (1 new: `isOlderTest` for 1990, 2003, 2004 and 2026); build cache
+    `michi-shell-bdc8b6f4659b` (CSS `index-Lk95AX_X.css`, JS `index-CgR26hes.js`); contrast gate
+    46 pairs, 0 failing AA. Browser on the new build: the 1990 VN Commodore on Ballarat showed
+    "Unleaded 91 · 10.2 L/100 km (older test) · 60 L tank" (113 km, range 588 km, 11.6 L used);
+    the 2003 LPG Falcon on Ballarat showed 480 km range and 14.2 L used; on Mildura (544 km,
+    68.0 L of LPG) the popup read "uses about 12.5 L/100 km (older test), so a full tank goes
+    about 480 km", Escape focused "Close drive plan" and the next Escape closed the sheet, and
+    "Plan the stops" focused "Close drive plan" and listed United Ouyen (LPG 105.9 c/L, 441 km
+    along, 17 m off route, 12.9 L for $13.71). With the 5 L 1996 HSV on Mildura, the popup over
+    Garage read "uses about 13.3 L/100 km (older test)" and the failure message; dialog 350 px
+    wide at 390 and 320 px at 360, 0 px sideways scroll; Escape focused "Close garage", the next
+    Escape closed Garage to the Drive plan and focused "Close drive plan", and a third Escape
+    closed the Drive plan (0 sheets, "Where to?"). The 2018 Prado diesel, found with "prado
+    2018 diesel", showed "Diesel · 7.9 L/100 km combined (official figure)" in the add form and
+    "Diesel · 7.9 L/100 km · 150 L tank" in the Drive plan (range 1,899 km, 9.0 L used), with no
+    older-test label. Observed, not changed: "1991 falcon" returns 0 cars in Garage (the
+    official older CSV has no 1991 model year); at 360 the old-car popup fits. 0 px sideways
+    overflow in every state; no page errors; screenshots checked and deleted; storage and
+    caches cleared; home clean on `michi-shell-bdc8b6f4659b` with the worker active and
+    controlling. Not checked: a physical phone; the popup's "Not now" and "Close" buttons
+    (Escape and "Plan the stops" were checked); fuel popups over Group, Invite or Account;
+    offline reload.
   - Not checked: physical phone or real OS push tap; Swift tests or IPA; live traffic,
     closures and lane guidance (not implemented); icon/workflow checks (Pillow/PyYAML absent
     after VM restore; no icon or workflow file changed). Name ideas are in `replica/names.md`

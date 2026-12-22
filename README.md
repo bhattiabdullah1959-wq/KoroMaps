@@ -103,7 +103,8 @@ full Waze or Google Maps replacement. Limits that matter:
   plug-in cars are left out because the fuel feed has no electricity price). Cars from 1990 to
   2003 come from the older Fuel Consumption Guide city/highway test: the combined figure is 55%
   city + 45% highway (city alone where no highway figure is published), and it is not directly
-  comparable with 2004 and newer figures. The official older list has no 1991 model year. Older
+  comparable with 2004 and newer figures; Garage, the Drive plan and the fuel popup mark it
+  "older test". The official older list has no 1991 model year. Older
   petrol rows use the Unleaded 91 price code. Tank size is entered by the driver (5–400 L).
 - Group drives need your own relay running, and live positions stop when the relay restarts.
 - Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another

@@ -628,7 +628,8 @@ primary action or active state, no emoji, controls â‰¥ 48 px, stationary text â‰
   (for example 1990 Holden VN Commodore Berlina wagon, 12 city / 8 highway = 10.2 L/100 km).
   The older test is not directly comparable with the 2004+ combined figure (ADR 81/02), so the
   Garage marks these cars "older test", the add form says "older Fuel Consumption Guide test",
-  and the list caption, footnote, README and fixture note say the same. Older petrol rows use
+  and the Drive plan car line and the fuel popup mark the figure "(older test)" too; the list
+  caption, footnote, README and fixture note say the same. Older petrol rows use
   the Unleaded 91 price code; old dual-fuel LPG/Petrol rows use LPG.
 - Fuel search now matches the fuel type, not only words in the car's name, as the search
   description already promised: "diesel" finds all 4,312 diesel cars (before: 116, only those
@@ -651,6 +652,21 @@ primary action or active state, no emoji, controls â‰¥ 48 px, stationary text â‰
   and both titles wrapping; screenshots checked. Not checked: a physical phone; fuel search for
   every code beyond the five in the catalogue; an offline reload after the fixture grew (the
   worker cache lists `/fixtures/vehicles.json`).
+- Follow-up test pass (`a`, 22 Dec 2026): tested the new cars in a drive plan and found two bugs.
+  Bug 67: after the fuel popup closed over Garage or the Drive plan, focus fell to the page body,
+  so the next Escape did not close the sheet and Tab went to the map canvas; `useDialogKeys` now
+  returns focus to the open sheet's close button when no dialog is left. Bug 68: the Drive plan
+  car line and the fuel popup showed an older-test figure without the "older test" label; both
+  now use `isOlderTest` from `fuel.ts`. Checks: 156 Node tests pass (1 new for `isOlderTest`);
+  build cache `michi-shell-bdc8b6f4659b` (CSS `index-Lk95AX_X.css`, JS `index-CgR26hes.js`);
+  contrast 46 pairs, 0 failing. Browser at 390 x 844 and 360 x 740: the 1990 VN Commodore on
+  Ballarat, the 2003 LPG Falcon on Ballarat and Mildura (one LPG stop at United Ouyen, 12.9 L
+  for $13.71) and the 1996 HSV 5 L all showed "(older test)" in the Drive plan and popup;
+  Escape closed the popup and put focus on "Close drive plan" or "Close garage", the next
+  Escape closed the sheet, and "Plan the stops" put focus on "Close drive plan"; the 2018 Prado
+  diesel showed "(official figure)" and no older-test label; 0 px overflow; screenshots checked.
+  Not checked: a physical phone; the popup's "Not now" and "Close" buttons; fuel popups over
+  Group, Invite or Account; offline.
 
 ## 5. Final steps, in order
 

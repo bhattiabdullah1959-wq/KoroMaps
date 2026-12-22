@@ -63,6 +63,18 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
     ? `Your garage has ${garage.cars.length} cars, over the ${MAX_GARAGE_CARS}-car limit. Remove at least ${overBy} ${overBy === 1 ? 'car' : 'cars'}${synced ? ' so it can sync with your account' : ''}.`
     : `Your garage is full (limit ${MAX_GARAGE_CARS} cars). Remove a car before adding another.`;
 
+  // Adding, removing or switching a car takes away the button that had focus (the add
+  // form, the remove button or the Use button). Put focus back on "Close garage", where
+  // it starts, so Escape still closes the sheet. If a fuel popup opens over the sheet,
+  // that popup keeps focus for itself.
+  const focusAfterChange = () => {
+    requestAnimationFrame(() => {
+      if (document.querySelector('[role="alertdialog"]')) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      closeRef.current?.focus();
+    });
+  };
+
   const choose = (vehicle: Vehicle) => {
     setPicked(vehicle);
     setTank('');
@@ -73,6 +85,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
   const cancelPick = () => {
     setPicked(null);
     setError(null);
+    focusAfterChange();
   };
 
   const addCar = () => {
@@ -104,12 +117,17 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
     setTank('');
     setNickname('');
     setError(null);
+    focusAfterChange();
   };
 
-  const setActive = (id: string) => onChange({ ...garage, activeId: id });
+  const setActive = (id: string) => {
+    onChange({ ...garage, activeId: id });
+    focusAfterChange();
+  };
   const removeCar = (id: string) => {
     const cars = garage.cars.filter((c) => c.id !== id);
     onChange({ cars, activeId: garage.activeId === id ? (cars[0]?.id ?? null) : garage.activeId });
+    focusAfterChange();
   };
 
   return (

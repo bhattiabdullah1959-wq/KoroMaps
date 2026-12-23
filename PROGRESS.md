@@ -2976,6 +2976,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   switching activity scrolls the chip row so Car is partly or fully off to the left. Not
   checked: a destination with no walk or ride route (the "No … route" message), a real
   phone and touch.
+- Web pass 53, an invite link opened by a signed-out visitor at 568 x 320. A new browser
+  context held only the preview gate cookies (no michi_session cookie, empty storage). It
+  opened the invite link and, after 11 s, the app showed the Drive plan to Swanston Street
+  on the real data: head 80 to 180 with Start and the group button "2", notice "You were
+  invited to this drive.", body 180 to 240 (60 px, the notice fills the first row and the
+  activity chips show below the fold), "350 m | about 1 min", "YOUR CAR | No car in your
+  garage yet. Add one…" with the "Add your car" button, foot "Invite friends to this
+  drive". The search bar showed the sign-in outline icon (not an avatar); the Account
+  button was present; no sign-in wall and no dialog; focus on "Close drive plan"; no sideways
+  overflow. The host tab saw the group button go to "2", so the visitor joined the drive
+  without an account. One console error: a 401 response (the account check with no session,
+  expected when signed out). Screenshot checked and deleted. No code change from this pass.
+  (Notes for a next run: the sandbox browser blocks http://127.0.0.1:3000 and
+  http://localhost:3000 with ERR_BLOCKED_BY_ADMINISTRATOR, and the preview host answers 403
+  without the preview cookies, so a signed-out context needs the two
+  __Host-freebuff-cloud-preview cookies only.) Not checked: the group sheet and a stop
+  request from a signed-out member, the name shown for the visitor, signing in from the
+  invite screen, a real phone and touch.
 
 ## Next
 

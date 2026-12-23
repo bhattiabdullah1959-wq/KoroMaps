@@ -17,7 +17,7 @@ import { fuelAlertToOpen, planFuel, type FuelFile, type FuelPlan } from '../data
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
 import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
-import { compassAngle, formatDistance, metresBetween, type LngLat } from '../data/geo';
+import { compassAngle, formatDistance, formatDuration, metresBetween, type LngLat } from '../data/geo';
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {

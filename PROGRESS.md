@@ -2242,6 +2242,18 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   never checked by itself when the phone got its network back, even though it listened for
   the `online` event. Offline checks now return before touching the cooldown, and a failed
   check restores the previous attempt time. Freshness tests: 18 pass, 0 fail; build passes.
+- Web pass 10, live guidance tested in a real browser (the preview app at 320 px). Found a crash:
+  tapping Start threw `ReferenceError: formatDuration is not defined` because `MapScreen.tsx`
+  used it in the guidance bar without importing it, and the whole page went blank. `vite build`
+  did not see it (it only strips types) and no Node test loads the screens. Fixed by importing
+  it from `data/geo`. Rechecked in the browser: Start shows the turn banner (glyph, distance,
+  instruction) and the bar (73.4 km · about 50 min, Following your position, Voice on, End) with
+  no errors; a refused location permission ends guidance with the plain message and the page
+  stays up. Off-route reroute could not be tried in this browser (geolocation changes were
+  refused); it stays covered by the Node tests. New `client/tests/imports.test.ts`: collects
+  every function the app modules export and fails if a source file calls one without importing
+  or declaring it; it fails when the import is taken out again. Web tests 212 pass, 0 fail;
+  build passes.
 
 ## Next
 

@@ -3093,6 +3093,32 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   error; the submit was then targeted by selector.) The relay kept 3 rooms with decided
   requests until their idle sweep. Not checked: creating an account from inside a drive, a
   guest voting with three or more members, a real phone and touch.
+- Web pass 58, four members in a drive at 568 x 320: host (Test Driver) plus three
+  signed-out guests in three separate contexts (Guest, Alex, Kim, each by invite link).
+  Host group sheet: TD Test Driver HOST, GU Guest, AL Alex, KI Kim. Host asked for a
+  Lookout stop (real clicks: Request a stop at (284, 279), map at (284, 180), Send
+  request): card "Your request · 310 m along | 0 accepted · 0 declined · 3 waiting |
+  Waiting for the others to vote." Guest: scrolled, real click on Accept at (414, 184)
+  (hit "Accept") gave the waiting card "Test Driver asks to stop here · 310 m along | 1
+  accepted · 0 declined · 2 waiting | You accepted. Waiting for the others. | Change"
+  (card 74 to 221, 147 px; Change 160 to 208, 271 to 539, hit "Change"; same after 2.5 s);
+  host then read "1 accepted · 0 declined · 2 waiting". Alex: real click on Decline at (155,
+  184) gave "1 accepted · 1 declined · 1 waiting | You declined. Waiting for the others. |
+  Change"; host read "1 accepted · 1 declined · 1 waiting". Kim: real click on Accept at
+  (414, 184) settled the request (all voted, 2 accepted, 1 declined): Kim, Guest and host
+  each got history "Lookout · Added to the route | Test Driver · 1 declined, 2 accepted";
+  the host (requester) got the popup "Stop added to the route | … | 1 declined, 2 accepted.
+  | OK"; no voter got a popup. One 401 per guest context (the account check, expected).
+  Screenshots checked and deleted. No code change from this pass. (First, a three-member
+  try with two tabs in one context showed that the name in the group drive is one setting
+  per browser: renaming in the second tab renamed the first tab too, so the roster showed
+  two members named Alex with the same initials, each with its own client id. With three
+  members (two voters) the first Accept already settles the request, because accept ≥
+  decline + waiting (1 ≥ 0 + 1). Both are the designed behaviour, not bugs.) The relay
+  kept 3 rooms with decided requests until their idle sweep. Seen and left as is: in the
+  waiting card (147 px in the 92 px body) the summary line is cut at the top of the body
+  after the scroll; the Change button and the text are fully in view. Not checked: the
+  Change button itself, a request that is declined by most voters, a real phone and touch.
 
 ## Next
 

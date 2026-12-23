@@ -2365,6 +2365,16 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   its way. It works for 15 minutes.", so the form does not reveal which emails have accounts.
   Signing in again with the right password opened the account (Account: Test Driver). None of
   the messages showed a raw code or error number. No code change from this pass.
+- Web pass 22, reopening the host's own invite link in a real browser found a small wording
+  bug: the drive plan said "You were invited to this drive." to the host as well, even though
+  the group sheet showed the host badge. Fix: `MapScreen` passes the invited note only when
+  the reader is not the host of this room (`invited && !(groupRoom && groupRole === 'host')`).
+  Tests 212 pass, 0 fail; build passes. Checked in the browser: the host reopening its own
+  link shows no note; a tab with the hosted-room list hidden (standing in for a friend's
+  browser) still shows "You were invited to this drive.", joins as a member (YOU, no HOST)
+  beside the host, and shows Live for the host. Also seen while rejoining: the member first
+  says "Waiting for their position" and turns Live about 4 s later, when the route start is
+  sent.
 
 ## Next
 

@@ -1656,7 +1656,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
           fuelPlan={fuelPlan}
           fuelFailed={fuelFailed}
           priceNote={priceNote}
-          invited={invited}
+          // The host reopening their own invite link is not a guest of that drive.
+          invited={invited && !(groupRoom && groupRole === 'host')}
           offline={offline}
           stopsAccepted={stopsAccepted}
           rootRef={driveSheetRef}

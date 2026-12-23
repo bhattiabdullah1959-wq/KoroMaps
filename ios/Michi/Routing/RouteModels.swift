@@ -37,7 +37,10 @@ struct ValhallaResponse: Decodable {
         let beginShapeIndex: Int
         let endShapeIndex: Int
         let streetNames: [String]?
-        let verbalPostTransitionInstruction: String?
+        /// What the voice says as the driver approaches the maneuver ("Turn left onto…").
+        /// The engine's `verbal_post_transition_instruction` describes the road after it
+        /// ("Continue on…"), which is the wrong cue before the turn.
+        let verbalPreTransitionInstruction: String?
     }
 
     let trip: Trip
@@ -113,7 +116,7 @@ extension ValhallaResponse {
                     Route.Step(
                         kind: Self.kind(for: maneuver.type),
                         instruction: maneuver.instruction,
-                        spoken: maneuver.verbalPostTransitionInstruction ?? maneuver.instruction,
+                        spoken: maneuver.verbalPreTransitionInstruction ?? maneuver.instruction,
                         beginShapeIndex: maneuver.beginShapeIndex + offset,
                         endShapeIndex: maneuver.endShapeIndex + offset,
                         distanceMeters: maneuver.length,

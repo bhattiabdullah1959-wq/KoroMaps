@@ -25,7 +25,7 @@ final class PackStoreImportTests: XCTestCase {
 
     /// A pack folder shaped like the builder's output: a manifest, a tiles tarball and the
     /// place index. Small, because the store copies whatever it is handed.
-    private func makePackFolder(street: String) throws -> URL {
+    private func makePackFolder(street: String, id: String? = nil) throws -> URL {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("michi-pack-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -33,7 +33,7 @@ final class PackStoreImportTests: XCTestCase {
 
         let manifest = """
         {
-          "id": "\(packID)",
+          "id": "\(id ?? packID)",
           "name": "Test Region",
           "builtAt": "2026-11-27T00:00:00Z",
           "bounds": [144.5, -38.0, 145.5, -37.5],
@@ -116,5 +116,36 @@ final class PackStoreImportTests: XCTestCase {
             hit.index.search("Alpha", near: nil).isEmpty,
             "the replaced pack's street must not be reachable"
         )
+    }
+
+    // MARK: Pack ids
+
+    /// The manifest id becomes a folder name under the packs directory, so an id that is
+    /// a path, or starts with a dot, must be refused before anything is copied.
+    @MainActor
+    func testAPackIdThatIsNotAPlainFolderNameIsRefused() async throws {
+        let storeRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("michi-packs-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: storeRoot) }
+        let store = PackStore(directory: storeRoot, indexCache: PlaceIndexCache())
+
+        for unsafe in ["../escaped", "au-vic/../../escaped", ".hidden", "au vic"] {
+            let folder = try makePackFolder(street: "Alpha Street", id: unsafe)
+            do {
+                _ = try await store.importPack(from: folder)
+                XCTFail("pack id \(unsafe) must not be used as a folder name")
+            } catch let error as PackError {
+                guard case .invalidID = error else {
+                    return XCTFail("pack id \(unsafe): expected invalidID, got \(error)")
+                }
+            }
+        }
+        XCTAssertTrue(store.packs.isEmpty, "nothing was installed")
+
+        // What the builder writes is still accepted.
+        XCTAssertTrue(PackStore.isSafeID("au-vic"))
+        XCTAssertTrue(PackStore.isSafeID("au-vic.2026"))
+        XCTAssertFalse(PackStore.isSafeID(""))
+        XCTAssertFalse(PackStore.isSafeID(".."))
     }
 }

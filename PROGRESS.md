@@ -2094,6 +2094,32 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   growing unnoticed — once it has run. It has not (see Broken), so today it is a check that
   will happen rather than one that has happened.
 
+- iOS guidance pass (23 Dec 2026), after the `995d07c` IPA was published. Testing
+  `NavigationSession` on Linux with synthetic fixes showed the turn card counting from the
+  start of the stretch the car was already on: the distance to the maneuver stayed 0 for the
+  whole trip, the card named the road behind the driver, and no approach announcement ever
+  fired. Fixed in `NavigationSession.swift`: the step is now the first maneuver whose
+  `beginShapeIndex` lies ahead of the car's projected position (the action Valhalla attaches
+  to that index), the distance is measured to that index and counts down, and the final
+  arrival maneuver is not shown as a step — on the last stretch the card reads "Continue to
+  your destination" with the distance to the destination, and arrival fires within 40 m
+  there (25 m while a turn is still ahead). Voice: the first instruction is spoken at Start,
+  and approach announcements use the step's own phrase (they used the next maneuver's
+  phrase). `RouteModels.swift` now decodes `verbal_pre_transition_instruction` for the spoken
+  line instead of `verbal_post_transition_instruction` ("Continue on… for 2 km" describes the
+  road after the turn, not the turn). `NavigationScreen.swift`: "Then" clauses lower only the
+  first letter, so street names keep their capitals. `SettingsScreen.swift`: "Set Home/Work
+  here" without a fix now says so instead of doing nothing. `MapScreen.swift`: a "No location
+  yet" notice clears when the first fix arrives. `PackStore.swift`: a pack id is checked to be
+  a plain folder name before it is used as one (and unsafe ids are skipped on reload).
+  New `MichiTests/NavigationSessionTests.swift` (4 tests) and one pack-id test in
+  `PackStoreImportTests.swift`. Checks: Swift 6.2 Linux probe (16 non-UI app files, 4 test
+  files, stub Apple modules) built and passed 19 tests, 0 failures; the voice announcements were observed with a recording `AVSpeechSynthesizer`
+  stub (first instruction at Start, approach phrase at 80 m in the synthetic route, arrival
+  phrase at 20 m). The SwiftUI screen edits were not compiled here: the push `compile` job
+  and the next `unsigned-ipa` run are the check. `ios/README.md` honest status updated for
+  the 23 Dec Xcode build and published IPA.
+
 ## Next
 
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
@@ -2119,14 +2145,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
 - The iOS client has never been compiled with Xcode: this environment has no macOS, no Xcode
-  and no simulator. The 16 non-UI Swift files and 3 test files compile and pass 14 tests on Linux
-  with Swift 6.2 against stand-in Apple modules (23 Dec 2026), but SwiftUI, MapLibre,
-  CoreLocation, AVFoundation, CryptoKit and Valhalla bindings have not been compiled. The APIs
-  they call were checked against upstream sources, but the first `xcodebuild` may surface
-  fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run. The pre-build
-  reviews fixed what reading can prove wrong; they cannot prove the rest compiles. The `compile`
-  job now on this branch is the first thing that would; until it has a green run, no job has
-  proved an Xcode build.
+  and no simulator. The 16 non-UI Swift files and 4 test files compile and pass 19 tests on Linux
+  with Swift 6.2 against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners have built
+  the tree: `compile` (build-for-testing) passed on `995d07c` (run 51297493503) after earlier
+  fixes, and `unsigned-ipa` archived, packaged and published the IPA for `bb367fe`
+  (51288045452) and `995d07c` (51297527199). Still unverified: no simulator or phone has run
+  the app, the layout has not been seen, MapLibre rendering, Core Location, spoken audio and
+  the Valhalla engine have only been compiled, and the airplane-mode test in
+  `ios/TEST-PROTOCOL.md` has not run.
 - The iOS report loop has never run in a simulator: `ReportOutbox`'s rules pass under
   `ios/tools/linux-probe.sh` on Linux, with a stubbed CoreLocation, but the report sheet has
   never been rendered, so both the 390 pt layout and the two-tap flow are written rather than

@@ -12,6 +12,7 @@ struct SettingsScreen: View {
     @State private var showDiagnostics = false
     @State private var showPacks = false
     @State private var queue: QueueState = .reading
+    @State private var placeError: String?
 
     /// What the Reports section knows about the queue. Three states rather than a count and
     /// a flag: a queue this phone cannot read is not the same fact as an empty one.
@@ -250,6 +251,9 @@ struct SettingsScreen: View {
             }
             .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: Theme.rMD))
+            if let placeError {
+                Notice(level: .warning, title: "No location yet", message: placeError)
+            }
         }
     }
 
@@ -275,7 +279,11 @@ struct SettingsScreen: View {
                     .accessibilityLabel("Remove \(title)")
             } else {
                 Button("Set here") {
-                    guard let here = location.location?.coordinate else { return }
+                    guard let here = location.location?.coordinate else {
+                        placeError = "Michi does not have a fix yet, so it cannot save \(title) here. Move somewhere with a view of the sky and try again."
+                        return
+                    }
+                    placeError = nil
                     let saved = SavedPlace(
                         id: title.lowercased(),
                         name: title,

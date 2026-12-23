@@ -92,7 +92,8 @@ final class NavigationSession: ObservableObject {
 
     private let guide = VoiceGuide()
     private var geometry: RouteGeometry?
-    private var stepIndex = 0
+    /// The instruction ahead of the driver; nil once only the destination is left.
+    private var stepIndex: Int?
     private var offRouteFixes = 0
     private var lastReroute = Date.distantPast
     private var lastFix: CLLocationCoordinate2D?
@@ -113,7 +114,7 @@ final class NavigationSession: ObservableObject {
     func start(route: Route) {
         self.route = route
         geometry = RouteGeometry(shape: route.shape)
-        stepIndex = 0
+        stepIndex = nil
         offRouteFixes = 0
         destination = route.destination
         remainingDistance = route.distanceMeters
@@ -124,6 +125,12 @@ final class NavigationSession: ObservableObject {
         guide.activate()
         guide.reset()
         advanceStepIfNeeded(forShapeIndex: 0, force: true)
+        updateDistanceToManeuver(along: 0)
+        // The first instruction, said as the trip starts: the driver should hear what
+        // to do at once, not wait for the first approach band.
+        if let first = route.steps.first, first.kind != .arrive {
+            guide.announce(first.spoken, id: "start")
+        }
         Diagnostics.shared.log(
             "Trip started: \(Format.distance(route.distanceMeters)), \(route.steps.count) steps, "
             + "\(route.shape.count) shape points"
@@ -136,6 +143,7 @@ final class NavigationSession: ObservableObject {
         status = .idle
         route = nil
         geometry = nil
+        stepIndex = nil
         step = nil
         nextStep = nil
         destination = nil
@@ -181,56 +189,83 @@ final class NavigationSession: ObservableObject {
         let along = nearest.offRoute <= 45 ? nearest.along : progress * geometry.length
         advanceStepIfNeeded(forShapeIndex: nearest.index)
 
-        if let step {
-            let index = max(0, min(step.beginShapeIndex, geometry.cumulative.count - 1))
-            distanceToManeuver = max(0, geometry.cumulative[index] - along)
-        }
         remainingDistance = max(0, geometry.length - along)
+        updateDistanceToManeuver(along: along)
 
         if let route, route.durationSeconds > 0, geometry.length > 0 {
             remainingTime = route.durationSeconds * (remainingDistance / geometry.length)
         }
 
-        if let step, let next = nextStep {
-            announceApproach(step: step, next: next)
+        if let step {
+            announceApproach(step: step)
         }
 
-        let onLastStep = stepIndex >= (route?.steps.count ?? 1) - 1
-        if remainingDistance < 25 || (onLastStep && distanceToManeuver < 40) {
+        // Arrival: at the end of the line, or just short of it when there is no
+        // instruction left to read (the last stretch has no maneuver of its own).
+        if remainingDistance < 25 || (step == nil && distanceToManeuver < 40) {
             failure = nil
             status = .arrived
             guide.announce("You have arrived.", id: "arrived")
             Diagnostics.shared.log("Arrived: \(Format.distance(remainingDistance)) from the destination")
         }
 
-        Diagnostics.shared.logFix(fix, step: stepIndex, remaining: remainingDistance, offRoute: offRoute)
+        // The final stretch (no step ahead) is logged under the arrival maneuver's number.
+        let loggedStep = stepIndex ?? max(0, (route?.steps.count ?? 1) - 1)
+        Diagnostics.shared.logFix(fix, step: loggedStep, remaining: remainingDistance, offRoute: offRoute)
     }
 
     // MARK: Steps
 
+    /// Picks the instruction ahead of the driver. Valhalla's instruction for a maneuver
+    /// is the action taken at its `beginShapeIndex`, so the one to show is the first
+    /// maneuver whose segment starts after this point on the line. The last maneuver of
+    /// a trip is the arrival itself ("You have arrived…"), not a turn to count down to:
+    /// once it is the only one left there is no step, and the card says to continue to
+    /// the destination.
     private func advanceStepIfNeeded(forShapeIndex index: Int, force: Bool = false) {
         guard let route, !route.steps.isEmpty else { return }
 
-        var target = stepIndex
-        for (offset, candidate) in route.steps.enumerated() where candidate.beginShapeIndex <= index {
+        let instructions = route.steps.last?.kind == .arrive ? route.steps.count - 1 : route.steps.count
+        var target: Int?
+        for offset in 0..<instructions where route.steps[offset].beginShapeIndex > index {
             target = offset
+            break
         }
         guard force || target != stepIndex else { return }
 
-        stepIndex = min(target, route.steps.count - 1)
-        step = route.steps[stepIndex]
-        nextStep = stepIndex + 1 < route.steps.count ? route.steps[stepIndex + 1] : nil
-        Diagnostics.shared.log("Step \(stepIndex + 1)/\(route.steps.count): \(step?.instruction ?? "")")
+        stepIndex = target
+        step = target.map { route.steps[$0] }
+        nextStep = target.flatMap { offset in
+            offset + 1 < instructions ? route.steps[offset + 1] : nil
+        }
+        if let step {
+            Diagnostics.shared.log("Step \((target ?? 0) + 1)/\(route.steps.count): \(step.instruction)")
+        } else {
+            Diagnostics.shared.log("Final stretch: no more instructions")
+        }
+    }
+
+    /// Distance to the maneuver being approached, or to the destination when there is
+    /// none left. Measured along the route from the driver's projected position.
+    private func updateDistanceToManeuver(along: Double) {
+        guard let geometry else { return }
+        if let step {
+            let index = max(0, min(step.beginShapeIndex, geometry.cumulative.count - 1))
+            distanceToManeuver = max(0, geometry.cumulative[index] - along)
+        } else {
+            distanceToManeuver = max(0, geometry.length - along)
+        }
     }
 
     /// Two warnings per maneuver: one at a distance a driver can act on, one at the
     /// corner. The second is suppressed when the first was too recent to matter.
-    private func announceApproach(step: Route.Step, next: Route.Step) {
+    private func announceApproach(step: Route.Step) {
+        guard let stepIndex else { return }
         let id = "\(step.id)-\(stepIndex)"
         if distanceToManeuver < 400, distanceToManeuver > 150 {
-            guide.announce("In \(Int(distanceToManeuver / 50) * 50) metres, \(next.spoken)", id: "\(id)-far")
+            guide.announce("In \(Int(distanceToManeuver / 50) * 50) metres, \(step.spoken)", id: "\(id)-far")
         } else if distanceToManeuver < 120, distanceToManeuver > 30 {
-            guide.announce(next.spoken, id: "\(id)-near")
+            guide.announce(step.spoken, id: "\(id)-near")
         }
     }
 

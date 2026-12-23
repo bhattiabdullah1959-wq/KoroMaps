@@ -55,6 +55,7 @@ struct InstalledPack: Identifiable, Hashable {
 
 enum PackError: LocalizedError {
     case noManifest
+    case invalidID(String)
     case missingFile(String)
     case checksumFailed(String)
     case copyFailed(String)
@@ -63,6 +64,8 @@ enum PackError: LocalizedError {
         switch self {
         case .noManifest:
             return "That folder has no pack.json, so Michi does not know what is in it."
+        case .invalidID(let id):
+            return "The pack id “\(id)” cannot be a folder name."
         case .missingFile(let name):
             return "The pack is missing \(name)."
         case .checksumFailed(let name):
@@ -88,6 +91,8 @@ extension PackError {
         switch self {
         case .noManifest:
             return "That folder has no pack.json, so Michi cannot tell what is in it. Import the pack folder exactly as it was built."
+        case .invalidID(let id):
+            return "The pack’s id (“\(id)”) is not a name Michi can use as a folder. Rebuild the pack with an id of lower-case letters, digits and hyphens, like au-vic."
         case .missingFile(let name):
             return "The pack is missing \(name). Import the folder exactly as it was built."
         case .checksumFailed(let name):
@@ -155,7 +160,8 @@ final class PackStore: ObservableObject {
         for dir in dirs where (try? dir.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
             guard
                 let data = try? Data(contentsOf: dir.appendingPathComponent("pack.json")),
-                let manifest = try? JSONDecoder().decode(RegionPackManifest.self, from: data)
+                let manifest = try? JSONDecoder().decode(RegionPackManifest.self, from: data),
+                Self.isSafeID(manifest.id)
             else { continue }
 
             let required = [manifest.tiles] + [manifest.basemap, manifest.style].compactMap { $0 }
@@ -188,6 +194,10 @@ final class PackStore: ObservableObject {
         guard let data = try? Data(contentsOf: manifestURL),
               let manifest = try? JSONDecoder().decode(RegionPackManifest.self, from: data)
         else { throw PackError.noManifest }
+
+        // The id becomes a folder name under the packs directory, so it is held to what
+        // the builder writes: a slash or a leading dot could place files outside it.
+        guard Self.isSafeID(manifest.id) else { throw PackError.invalidID(manifest.id) }
 
         let required = [manifest.tiles] + [manifest.basemap, manifest.style].compactMap { $0 }
         for name in required where !fileManager.fileExists(atPath: source.appendingPathComponent(name).path) {
@@ -259,6 +269,14 @@ final class PackStore: ObservableObject {
             }
         }
         return true
+    }
+
+    /// A pack id must be a plain folder name: lower-case letters, digits and hyphens, as
+    /// `deploy/pack/build_pack.py` writes it, starting with a letter or digit and with no
+    /// slash or leading dot. Such an id can never name anything outside the packs folder.
+    static func isSafeID(_ id: String) -> Bool {
+        guard let first = id.first, first.isASCII, first.isLetter || first.isNumber else { return false }
+        return id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" || $0 == ".") }
     }
 
     private static func size(of directory: URL) -> Int64 {

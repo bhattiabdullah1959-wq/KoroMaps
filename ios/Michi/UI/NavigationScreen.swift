@@ -148,13 +148,13 @@ struct NavigationScreen: View {
                     Text(distanceText)
                         .font(Typography.display(34))
                         .foregroundStyle(Theme.text)
-                    Text(navigation.step?.instruction ?? "Follow the route")
+                    Text(navigation.step?.instruction ?? "Continue to your destination")
                         .font(Typography.turn)
                         .foregroundStyle(Theme.text)
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
                     if let next = navigation.nextStep {
-                        Text("Then \(next.instruction.lowercased())")
+                        Text("Then \(Self.thenClause(next.instruction))")
                             .font(Typography.caption)
                             .foregroundStyle(Theme.textMuted)
                             .lineLimit(1)
@@ -197,7 +197,7 @@ struct NavigationScreen: View {
         if case .arrived = navigation.status {
             return "Arrived. You are at the destination."
         }
-        let instruction = Self.sentence(navigation.step?.instruction ?? "Follow the route")
+        let instruction = Self.sentence(navigation.step?.instruction ?? "Continue to your destination")
         if case .rerouting = navigation.status {
             return "Rerouting. \(instruction)"
         }
@@ -206,7 +206,7 @@ struct NavigationScreen: View {
         let lead = metres < 30 ? "Now" : Format.spokenDistance(metres)
         var text = "\(lead), \(instruction)"
         if let next = navigation.nextStep {
-            text += " Then \(Self.sentence(next.instruction.lowercased()))"
+            text += " Then \(Self.thenClause(next.instruction))"
         }
         return text
     }
@@ -215,6 +215,14 @@ struct NavigationScreen: View {
     private static func sentence(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.hasSuffix(".") ? trimmed : trimmed + "."
+    }
+
+    /// The next instruction after "Then": only its first letter is lowered, so the
+    /// street names inside it keep their capitals ("Then turn right onto Collins Street.").
+    private static func thenClause(_ text: String) -> String {
+        let full = sentence(text)
+        guard let first = full.first else { return full }
+        return first.lowercased() + String(full.dropFirst())
     }
 
     // MARK: Bottom

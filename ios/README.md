@@ -14,7 +14,11 @@ Working, in this tree:
 - On-device routing (`route` through `valhalla-mobile` 0.6.6), offline, from a pack.
 - Offline basemap through MapLibre Native 7.1.0 reading `pmtiles://file://`.
 - Turn-by-turn with step advancement by shape index, spoken guidance, off-route
-  detection (4 fixes beyond 45 m) and rerouting from the current position. A reroute
+  detection (4 fixes beyond 45 m) and rerouting from the current position. The turn card
+  shows the maneuver ahead and counts down to it, with the one after it under "Then";
+  the voice gives an approach warning at about 400 m and the instruction again at about
+  120 m. On the final stretch, when no turn is left, the card reads "Continue to your
+  destination" and the distance is to the destination. A reroute
   that fails replaces the turn card with the reason and a retry, so the driver is never
   left reading an instruction that no longer applies.
 - Background navigation: `UIBackgroundModes: location`, screen-locked, with the blue
@@ -110,13 +114,18 @@ xcodebuild test -project Michi.xcodeproj -scheme Michi \
 `MichiTests` covers the place-index cache: a pack forgotten while its decode is still
 running must not be written back by that decode, and a re-import the size-and-date key
 cannot tell apart must not serve the old index. The cache takes its loader as a parameter
-only so the test can hold a decode open instead of hoping one is slow enough.
+only so the test can hold a decode open instead of hoping one is slow enough. It also
+covers the guidance session (`NavigationSessionTests`): the turn card asks for the
+maneuver ahead and counts down to it, the step moves on after the turn, the final stretch
+has no step and arrives near the destination, and the spoken line comes from Valhalla's
+`verbal_pre_transition_instruction` rather than the post-transition phrase.
 
 The workflow compiles them: its `compile` job runs `xcodebuild build-for-testing` on
 `ios/` changes in pull requests and branch pushes, so a test that stops type-checking fails
 the pull request that broke it. Nothing runs them in CI yet — that needs a booted
-simulator, and no job has done it. The non-UI Swift files and all three test files also
-compile and pass on Linux with Swift 6.2 against stand-in modules (23 Dec 2026; see
+simulator, and no job has done it. The non-UI Swift files and all four test files also
+compile and pass on Linux with Swift 6.2 against stand-in modules (19 tests: 9 report
+outbox, 4 place-index cache, 2 pack import, 4 navigation session; 23 Dec 2026; see
 `../replica/test-plan.md`).
 
 Honest status: the `compile` job has not run, because it only exists on a branch. Until it
@@ -293,18 +302,22 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 ## Honest status
 
 This tree was written and reviewed without a Mac: there is no Xcode, no simulator and
-no device in the environment that produced it. **It has not been compiled with Xcode, and
-the layout has not been seen rendered.** On 23 Dec 2026 the 16 non-UI Swift files and 3 test
-files were compiled and tested on Linux with Swift 6.2 against stand-in Apple modules: the
-build had no warnings or errors and all 14 tests passed. The SwiftUI views and the MapLibre,
-CoreLocation, AVFoundation, CryptoKit and Valhalla bindings were not compiled there; their
-API use was checked against Apple documentation, the MapLibre 7.1.0 headers and
-`valhalla-mobile` 0.6.6 sources. The first `xcodebuild` may still need fixes, and
-`TEST-PROTOCOL.md` is the test that matters. The workflow jobs, including `publish-pages`,
-have not run on GitHub, and no IPA has been built yet.
+no device in the environment that produced it. **The layout has not been seen rendered and
+nothing has run on a phone.** On 23 Dec 2026 GitHub's macOS runners did build it: the
+`compile` job ran `xcodebuild build-for-testing` on a simulator SDK with no errors (run
+51297493503, commit `995d07c`), and the manual `unsigned-ipa` run 51297527199 archived and
+packaged the IPA for `995d07c` and published it with the download page. An earlier manual
+run (51288045452) did the same for `bb367fe`. The SwiftUI views and the MapLibre,
+CoreLocation, AVFoundation, CryptoKit and Valhalla bindings are compiled by those jobs now;
+the first Xcode build did need fixes, recorded in `../PROGRESS.md`.
 
-The tests have not run in a simulator or on a device. The 14 tests that ran on Linux cover
-the report outbox, the place-index cache and the pack import ordering.
+The tests compile in the `compile` job but have not run in a simulator or on a device. The
+non-UI Swift files and the four test files compile and pass on Linux with Swift 6.2 against
+stand-in Apple modules (19 tests), which covers the report outbox, the place-index cache,
+the pack import ordering and pack id check, and the navigation session's step and distance
+logic. MapLibre
+rendering, Core Location, spoken audio and the Valhalla engine have only been compiled,
+not exercised; `TEST-PROTOCOL.md` is the test that matters.
 
 Search is the newest and least proven part: `PlaceIndex` and `SearchScreen` have never been
 compiled or run, so the ranking is a written rule rather than an observed one. The report

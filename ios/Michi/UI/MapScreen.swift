@@ -87,6 +87,10 @@ struct MapScreen: View {
                 .presentationBackground(Theme.bg)
         }
         .task { location.requestPermission() }
+        // A "No location yet" notice is true only until the first fix arrives.
+        .onChange(of: location.location?.timestamp) { _ in
+            if location.location != nil { routeError = nil }
+        }
     }
 
     // MARK: Top
@@ -254,6 +258,7 @@ struct MapScreen: View {
                         longitude: here.longitude
                     )
                     if title == "Home" { settings.settings.home = saved } else { settings.settings.work = saved }
+                    routeError = nil
                 } else {
                     routeError = "Michi does not have a fix yet, so it cannot save \(title) here. Move somewhere with a view of the sky and try again."
                 }

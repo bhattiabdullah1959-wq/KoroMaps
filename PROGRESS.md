@@ -2395,6 +2395,16 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   about 16 h 28 min, "You were invited to this drive." and "Group drive, 2 in the drive".
   So the link carries the destination, the walk activity, the via stop and the room code.
   No code change from this pass.
+- Web pass 25, saved places and the invite notification form retested in a real browser
+  against the real relay. Tapping the Home chip planned a route to Swanston Street (350 m,
+  about 1 min). Tapping Add Work put the search bar in "Search for your work" mode; choosing
+  Flinders Street opened its drive plan and the chip bar then showed Home and Work. Tapping
+  the Work chip planned the Flinders Street route again (350 m, about 1 min). The relay's
+  account file showed Home = Swanston Street, Work = Flinders Street at rev 7. In the Invite
+  friends sheet, Send notification with an email that has no account said "No Michi account
+  uses that email address."; with the signed-in account's own email it said "That is your own
+  account. Enter your friend's email." A real send to another account with notifications on
+  was not tested. No code change from this pass.
 
 ## Next
 

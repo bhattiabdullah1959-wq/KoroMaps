@@ -3119,6 +3119,31 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   waiting card (147 px in the 92 px body) the summary line is cut at the top of the body
   after the scroll; the Change button and the text are fully in view. Not checked: the
   Change button itself, a request that is declined by most voters, a real phone and touch.
+- Web pass 59, the Change button and a declined request at 568 x 320, four members (host
+  Test Driver plus three signed-out guests: Guest, Alex, Kim). Host asked for a Lookout
+  stop: "0 accepted · 0 declined · 3 waiting". Guest: real click Accept at (414, 184) (hit
+  "Accept") gave "You accepted. Waiting for the others. | Change"; a real click on Change at
+  (405, 184) (hit "Change") brought back "… 1 accepted · 0 declined · 2 waiting | Decline |
+  Accept" (both buttons at 160 to 208, hits Decline and Accept). The summary kept "1
+  accepted" until the new vote arrived. Guest then clicked Decline at (155, 184) (hit
+  "Decline"): the card read "0 accepted · 1 declined · 2 waiting | You declined. Waiting for
+  the others. | Change" (the accept was replaced, not added) and the host read "0 accepted ·
+  1 declined · 2 waiting". Alex clicked Decline at (155, 184) (hit "Decline"): with 2
+  declined against 0 accepted and 1 waiting the request was settled as declined before Kim
+  voted: history "Lookout · Declined | Test Driver · 2 declined, 0 accepted" on Alex, on the
+  host and (after a fresh real click on the group button "4") on Kim's group sheet, which
+  still listed the 4 members. The host (requester) got the popup "Stop request declined |
+  More people declined your Lookout stop than accepted it, so it was dropped from the
+  drive. | 2 declined, 0 accepted. | OK". No voter got a popup; Kim stayed in the drive
+  with group button "4". One 401 per guest context (the account check, expected).
+  Screenshots checked and deleted. No code change from this pass. Seen and left as is: after
+  Change the summary still counts the old vote until the new one; in the voted card the
+  summary line is cut at the body top after the scroll. (In the first run my test closed
+  Kim's sheet with the wrong close button and read the Drive plan body; the second run
+  closed it with a real click on "Close group drive" and opened it again with a real click
+  on the group button.) The relay kept 4 rooms with decided requests until their idle
+  sweep. Not checked: a request declined while the requester is offline, a real phone and
+  touch.
 
 ## Next
 

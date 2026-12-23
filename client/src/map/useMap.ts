@@ -36,10 +36,16 @@ export type MapOverlay = {
   groupStops?: GroupStopPin[];
   /** Where a new stop request would land while picking a spot for it. */
   draft?: LngLat | null;
+  /**
+   * Live guidance: the driver's position. The map centres on it, turns so the
+   * direction of travel is up when a heading is known, and the "me" dot follows
+   * it instead of sitting at the city centre. Null (or absent) is free mode.
+   */
+  follow?: { lng: number; lat: number; heading?: number | null; zoom?: number } | null;
 };
 
 export const NO_OVERLAY: MapOverlay = {
-  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null,
+  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null, follow: null,
 };
 
 const CENTRE: [number, number] = [144.969, -37.8165];
@@ -151,7 +157,8 @@ export function useMap(
     setGroupStops(collectGroupStops(map, current.groupStops));
     const draft = current.draft;
     setDraftPin(draft ? map.project(draft) : null);
-    const point = map.project(CENTRE);
+    const position: LngLat = current.follow ? [current.follow.lng, current.follow.lat] : CENTRE;
+    const point = map.project(position);
     setMe({ x: point.x, y: point.y });
     const dest = current.destination;
     setDestPin(dest ? map.project(dest) : null);
@@ -165,6 +172,11 @@ export function useMap(
   }, []);
 
   const ready = features.length > 0;
+  const followLng = overlay.follow?.lng ?? null;
+  const followLat = overlay.follow?.lat ?? null;
+  const followHeading = overlay.follow?.heading ?? null;
+  const followZoom = overlay.follow?.zoom ?? 16;
+  const following = followLng != null && followLat != null;
 
   useEffect(() => {
     if (!container.current || !ready) return;
@@ -185,6 +197,8 @@ export function useMap(
     map.on('error', (e) => console.error('[maplibre]', e.error?.message ?? e));
     map.on('load', () => { setLoaded(true); refresh(); });
     map.on('moveend', refresh);
+    // While following, the dot and the scale bar must keep up with the moving camera.
+    map.on('move', () => { if (overlayRef.current.follow) refresh(); });
     map.on('rotate', () => setBearing(map.getBearing()));
     map.on('dragstart', () => setPanned(true));
     map.on('resize', refresh);
@@ -195,7 +209,21 @@ export function useMap(
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, loaded, refresh]);
+  }, [features, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, followLng, followLat, loaded, refresh]);
+
+  // Live guidance camera: centre on the driver and turn so their heading is up.
+  // An ease, not a jump, so each GPS fix glides instead of flickering.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded || followLng == null || followLat == null) return;
+    setPanned(false);
+    map.easeTo({
+      center: [followLng, followLat],
+      ...(followHeading != null && Number.isFinite(followHeading) ? { bearing: followHeading } : {}),
+      zoom: Math.max(map.getZoom(), followZoom),
+      duration: 650,
+    });
+  }, [followLng, followLat, followHeading, followZoom, loaded]);
 
   // Theme change: repaint the existing layers in place; no style reload, so the
   // route, fitted bounds and pins stay exactly where they are.
@@ -219,7 +247,9 @@ export function useMap(
       : emptyCollection();
     routeSource?.setData?.(routeData);
 
-    if (overlay.route && overlay.route.length > 1) {
+    // While following, the camera belongs to the driver; fitting the whole route would
+    // pull it off the car at every recalculation.
+    if (overlay.route && overlay.route.length > 1 && !following) {
       let minLng = Infinity;
       let maxLng = -Infinity;
       let minLat = Infinity;
@@ -240,7 +270,7 @@ export function useMap(
         duration: 0,
       });
     }
-  }, [overlay.route, overlay.bottomPad, loaded]);
+  }, [overlay.route, overlay.bottomPad, following, loaded]);
 
   const recentre = useCallback(() => {
     mapRef.current?.jumpTo({ center: CENTRE, zoom: ZOOM, bearing: 0 });

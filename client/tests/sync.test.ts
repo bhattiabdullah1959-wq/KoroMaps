@@ -298,6 +298,11 @@ test('garages and saved places compare by value, not by key order or blank nickn
   assert.ok(garageEqual({ cars: [a], activeId: 'a' }, { cars: [{ ...a, nickname: '  ' }], activeId: 'a' }));
   assert.ok(!garageEqual({ cars: [{ ...a, custom: true }], activeId: 'a' }, { cars: [a], activeId: 'a' }));
   assert.ok(!garageEqual({ cars: [{ ...a, officialL100: 8.1 }], activeId: 'a' }, { cars: [a], activeId: 'a' }));
+  // Electric and plug-in figures are part of a car's identity for sync too.
+  assert.ok(!garageEqual({ cars: [{ ...a, energy: 'phev' }], activeId: 'a' }, { cars: [a], activeId: 'a' }));
+  assert.ok(!garageEqual({ cars: [{ ...a, kwh100: 15.2 }], activeId: 'a' }, { cars: [a], activeId: 'a' }));
+  assert.ok(!garageEqual({ cars: [{ ...a, batteryKwh: 60 }], activeId: 'a' }, { cars: [a], activeId: 'a' }));
+  assert.ok(garageEqual({ cars: [{ ...a, energy: 'phev', kwh100: 15.2 }], activeId: 'a' }, { cars: [{ ...a, kwh100: 15.2, energy: 'phev' }], activeId: 'a' }));
   const home = place('h1', 'Home');
   assert.ok(placesEqual(
     { home: { ...home, distance: 1200 }, work: null },

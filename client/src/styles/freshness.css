@@ -1,0 +1,112 @@
+/* Saved data freshness control. Every colour comes from tokens.css. */
+
+.data-status {
+  position: fixed;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  font-family: var(--font-sans);
+}
+
+.data-status__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  background: var(--surface);
+  color: var(--text-muted);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-float);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.data-status__toggle::-webkit-details-marker { display: none; }
+.data-status__toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.data-status__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--success);
+  flex: 0 0 auto;
+}
+.data-status[data-level="aging"] .data-status__dot { background: var(--warning); }
+.data-status[data-level="stale"] .data-status__dot { background: var(--danger); }
+
+.data-status__panel {
+  position: absolute;
+  left: 0;
+  top: 44px;
+  width: min(300px, calc(100vw - 32px));
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-dialog);
+}
+
+.data-status__head {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.data-status__row { display: grid; gap: 2px; }
+.data-status__summary {
+  margin: 0;
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 600;
+  color: var(--text);
+}
+.data-status__row[data-level="aging"] .data-status__summary { color: var(--warning); }
+.data-status__row[data-level="stale"] .data-status__summary { color: var(--danger); }
+.data-status__detail,
+.data-status__meta,
+.data-status__message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+.data-status__message { color: var(--text); }
+
+.data-status__btn {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 0;
+  border-radius: var(--r-pill);
+  font: 600 14px/1 var(--font-sans);
+  cursor: pointer;
+}
+.data-status__btn:focus-visible { outline: 2px solid var(--primary-ink); outline-offset: 2px; }
+.data-status__btn:disabled { opacity: 0.6; cursor: default; }
+
+/* Short screens (a phone on its side): open upward and scroll inside the panel. */
+@media (max-height: 480px) {
+  .data-status {
+    top: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+    transform: none;
+  }
+  .data-status__panel {
+    top: auto;
+    bottom: 44px;
+    max-height: calc(100vh - 132px);
+    overflow-y: auto;
+  }
+}

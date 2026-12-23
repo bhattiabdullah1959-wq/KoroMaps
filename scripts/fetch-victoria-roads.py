@@ -11,14 +11,20 @@ an OpenStreetMap extract of Victoria:
 
 What goes into the roads:
   - motorways, trunk, primary and secondary roads and their link roads;
-  - numbered connector roads: tertiary, unclassified, residential and living
-    streets that carry a `ref` (numbered routes that briefly drop to a local
-    class in town, such as the last metres of the B110 into Queenscliff).
+  - suburban and town streets: tertiary, unclassified, residential and living
+    streets, with or without a route number, so a car can turn off the main
+    road and drive the last streets to a suburban address instead of making a
+    straight hop across the block. Private roads, driveways (service), tracks
+    and paths stay out.
 
-Geometry is simplified to 25 m while every shared junction node is kept, so
-ways stay connected after rounding. Names, route numbers, speed limits and
-one-way tags are kept. This is a dev fixture, not the production tile pipeline
-(tippecanoe over a Geofabrik extract, Valhalla for routing).
+Geometry is simplified to 25 m on main roads and to 50 m on suburban streets
+while every shared junction node is kept, so ways stay connected after
+rounding and the fixture stays a workable size. Names, route numbers, speed
+limits and one-way tags are kept. This is a dev fixture, not the production tile
+pipeline (tippecanoe over a Geofabrik extract, Valhalla for routing).
+
+Run with `--self-test` to check the selection and class rules without pyosmium
+or an extract.
 
 What goes into the place list:
   - OSM `place=city`, `town`, `suburb` and `village` nodes inside Victoria.
@@ -59,37 +65,51 @@ ROAD_CLASSES = {
     "motorway", "trunk", "primary", "secondary",
     "motorway_link", "trunk_link", "primary_link", "secondary_link",
 }
-CONNECTOR_CLASSES = {
+LOCAL_CLASSES = {
     "tertiary", "tertiary_link", "unclassified", "residential", "living_street",
 }
+RESIDENTIAL_CLASSES = {"residential", "living_street", "unclassified"}
 PLACE_CLASSES = {"city", "town", "suburb", "village"}
+# Access tags that mean a road is not for public through driving.
+PRIVATE_ACCESS = {"private", "no"}
 
 # Douglas-Peucker tolerance in metres. The routing graph is built from the same
 # geometry, so 25 m keeps junctions exact and still cuts about two thirds of
 # the points along long, nearly straight rural roads.
 SIMPLIFY_TOLERANCE_M = 25.0
+# Suburban streets are short and their bends matter less than the junction they
+# share: a coarser tolerance keeps the fixture from growing by hundreds of
+# megabytes when every residential street in Victoria is added.
+LOCAL_TOLERANCE_M = 50.0
 
 HIGHWAYS_OUT = pathlib.Path("client/public/fixtures/victoria-highways.geojson")
 TOWNS_OUT = pathlib.Path("client/public/fixtures/victoria-towns.geojson")
 
 
 def selected(tags) -> bool:
-    """Whether a highway way belongs in the long-distance road fixture."""
+    """Whether a highway way belongs in the road fixture."""
     highway = tags.get("highway")
     if not highway or tags.get("area") == "yes":
         return False
-    if highway in ROAD_CLASSES:
-        return True
-    return highway in CONNECTOR_CLASSES and bool(tags.get("ref"))
+    if tags.get("access") in PRIVATE_ACCESS or tags.get("motor_vehicle") in PRIVATE_ACCESS:
+        return False
+    return highway in ROAD_CLASSES or highway in LOCAL_CLASSES
 
 
 def road_class(highway: str) -> str:
-    """Class used by the map layer: motorways draw as motorways, the rest as main roads."""
+    """Class the map and router read: motorway, primary, secondary or residential."""
     if highway.startswith("motorway"):
         return "motorway"
     if highway.startswith(("trunk", "primary")):
         return "primary"
+    if highway in RESIDENTIAL_CLASSES:
+        return "residential"
     return "secondary"
+
+
+def tolerance_for(highway: str) -> float:
+    """Main roads keep 25 m detail; suburban streets are simplified more."""
+    return SIMPLIFY_TOLERANCE_M if highway in ROAD_CLASSES else LOCAL_TOLERANCE_M
 
 
 def simplify(points: list, pinned: set[int], tolerance_m: float) -> list:
@@ -184,7 +204,7 @@ def fetch_roads(pbf: pathlib.Path) -> list[dict]:
                 if uses.get(ref, 0) > 1 and 0 < i < len(refs) - 1
             }
             coords = []
-            for kept in simplify(points, pinned, SIMPLIFY_TOLERANCE_M):
+            for kept in simplify(points, pinned, tolerance_for(highway)):
                 point = [round(kept[0], 5), round(kept[1], 5)]
                 if not coords or coords[-1] != point:
                     coords.append(point)
@@ -244,10 +264,59 @@ def fetch_places(pbf: pathlib.Path) -> list[dict]:
     return places
 
 
+def self_test() -> int:
+    """Checks the road selection, class mapping and simplification rules."""
+    failures: list[str] = []
+
+    def check(label: str, condition: bool) -> None:
+        if condition:
+            print(f"ok: {label}")
+        else:
+            failures.append(label)
+            print(f"FAIL: {label}")
+
+    # Main roads and suburban streets are in; private roads, driveways and paths are out.
+    for highway in ("motorway", "trunk", "primary", "secondary", "motorway_link", "primary_link"):
+        check(f"{highway} is included", selected({"highway": highway}))
+    for highway in ("tertiary", "tertiary_link", "unclassified", "residential", "living_street"):
+        check(f"{highway} is included without a ref", selected({"highway": highway}))
+        check(f"{highway} with a ref is included", selected({"highway": highway, "ref": "B110"}))
+    for highway in ("service", "track", "path", "footway", "cycleway", "steps", "pedestrian", "bus_guideway"):
+        check(f"{highway} is left out", not selected({"highway": highway}))
+    check("a residential area is left out", not selected({"highway": "residential", "area": "yes"}))
+    check("a private residential street is left out", not selected({"highway": "residential", "access": "private"}))
+    check("a no-motor-vehicle street is left out", not selected({"highway": "residential", "motor_vehicle": "no"}))
+    check("a way with no highway tag is left out", not selected({"ref": "B110"}))
+
+    check("motorway maps to class motorway", road_class("motorway") == "motorway" and road_class("motorway_link") == "motorway")
+    check("trunk and primary map to class primary", road_class("trunk") == "primary" and road_class("primary") == "primary")
+    check("secondary and tertiary map to class secondary", road_class("secondary") == "secondary" and road_class("tertiary") == "secondary")
+    check("residential streets map to class residential",
+          all(road_class(h) == "residential" for h in ("residential", "living_street", "unclassified")))
+    check("main roads simplify at 25 m", tolerance_for("primary") == SIMPLIFY_TOLERANCE_M and tolerance_for("secondary") == SIMPLIFY_TOLERANCE_M)
+    check("suburban streets simplify at 50 m",
+          all(tolerance_for(h) == LOCAL_TOLERANCE_M for h in ("residential", "living_street", "unclassified", "tertiary")))
+
+    # Simplification keeps a pinned junction even when the bend around it is under the tolerance.
+    points = [(144.0, -37.0), (144.001, -37.0001), (144.002, -37.0), (144.003, -37.0001), (144.004, -37.0)]
+    kept = simplify(points, {2}, SIMPLIFY_TOLERANCE_M)
+    check("simplify keeps the first, the last and the pinned junction", kept == [points[0], points[2], points[-1]])
+    check("a two-point way is unchanged", simplify(points[:2], set(), LOCAL_TOLERANCE_M) == points[:2])
+
+    if failures:
+        print(f"FAILED: {len(failures)} check(s) failed")
+        return 1
+    print("ok: all self-test checks passed")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--from-pbf", type=pathlib.Path, help="use an already downloaded .osm.pbf")
+    parser.add_argument("--self-test", action="store_true", help="check the selection rules and exit")
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
     if osmium is None:
         raise SystemExit("pyosmium is needed: pip install osmium")
 
@@ -266,10 +335,10 @@ def main() -> int:
         "attribution": "© OpenStreetMap contributors",
         "source": "https://www.openstreetmap.org/copyright",
         "retrieved": today,
-        "note": "Motorways, trunk, primary and secondary roads with their link roads, plus numbered "
-                "connector roads (tertiary, unclassified, residential and living streets with a ref), "
-                "simplified to 25 m with every shared junction kept. Dev fixture for long drives; the "
-                "production router uses Valhalla.",
+        "note": "Motorways, trunk, primary and secondary roads with their link roads, plus "
+                "tertiary, unclassified, residential and living streets (public access), simplified "
+                "to 25 m on main roads and 50 m on suburban streets with every shared junction kept. "
+                "Dev fixture for long drives; the production router uses Valhalla.",
         "bbox": [BBOX[1], BBOX[0], BBOX[3], BBOX[2]],
         "features": features,
         "_stats": {"features": len(features)},

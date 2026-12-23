@@ -41,6 +41,12 @@ function cleanCar(value) {
   if (value.officialL100 !== undefined) {
     if (!isFiniteNumber(value.officialL100) || value.officialL100 <= 0 || value.officialL100 > 200) return null;
   }
+  // Electric and plug-in cars: l100/tankL carry kWh per 100 km and battery kWh
+  // (fuel 'EV'), and these optional fields say it is chargeable and how far it goes.
+  if (value.energy !== undefined && value.energy !== 'electric' && value.energy !== 'phev') return null;
+  if (value.kwh100 !== undefined && (!isFiniteNumber(value.kwh100) || value.kwh100 <= 0 || value.kwh100 > 200)) return null;
+  if (value.batteryKwh !== undefined && (!isFiniteNumber(value.batteryKwh) || value.batteryKwh <= 0 || value.batteryKwh > 2000)) return null;
+  if (value.electricRangeKm !== undefined && (!isFiniteNumber(value.electricRangeKm) || value.electricRangeKm <= 0 || value.electricRangeKm > 2000)) return null;
   const car = {
     id: value.id,
     year: value.year,
@@ -54,6 +60,10 @@ function cleanCar(value) {
   };
   if (value.custom === true) car.custom = true;
   if (isFiniteNumber(value.officialL100)) car.officialL100 = value.officialL100;
+  if (value.energy === 'electric' || value.energy === 'phev') car.energy = value.energy;
+  if (isFiniteNumber(value.kwh100)) car.kwh100 = value.kwh100;
+  if (isFiniteNumber(value.batteryKwh)) car.batteryKwh = value.batteryKwh;
+  if (isFiniteNumber(value.electricRangeKm)) car.electricRangeKm = value.electricRangeKm;
   if (typeof value.nickname === 'string' && value.nickname.trim()) car.nickname = value.nickname;
   return car;
 }

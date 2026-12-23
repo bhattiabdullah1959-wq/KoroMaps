@@ -60,6 +60,58 @@ self.addEventListener('fetch', (event) => {
   // served from the cache: it only works online.
   if (url.pathname.startsWith('/api/')) return;
 
+  // Fuel prices change without a new app build. When the network answers, use and
+  // save the fresh copy; when it does not (offline, or a dead proxy), serve the
+  // saved copy. A reload after a newer copy is saved shows the new prices.
+  // The saved-copy reply carries X-Michi-Cached: 1 so the update check knows the server
+  // did not answer, and says the check failed instead of claiming the data is current.
+  const savedReply = (cached) => {
+    if (!cached) return Response.error();
+    const marked = new Response(cached.body, {
+      status: cached.status,
+      statusText: cached.statusText,
+      headers: cached.headers,
+    });
+    marked.headers.set('X-Michi-Cached', '1');
+    return marked;
+  };
+  if (url.pathname === '/fixtures/fuel-prices.json') {
+    event.respondWith(
+      caches.open(CACHE).then((cache) =>
+        fetch(new Request(url.href, { cache: 'no-store' }))
+          .then((response) => {
+            if (response && response.ok && response.type === 'basic') {
+              cache.put(url.href, response.clone());
+              return response;
+            }
+            return cache.match(request, { ignoreVary: true }).then((cached) => cached || response);
+          })
+          .catch(() => cache.match(request, { ignoreVary: true }).then(savedReply)),
+      ),
+    );
+    return;
+  }
+
+  // A check for a newer timetable sends X-Michi-Refresh from the page: this one
+  // request goes to the network, what comes back is saved, and a failed download
+  // keeps the saved timetable in place.
+  if (url.pathname === '/fixtures/victoria-transit.json' && request.headers.get('X-Michi-Refresh')) {
+    event.respondWith(
+      caches.open(CACHE).then((cache) =>
+        fetch(new Request(url.href, { cache: 'no-store' }))
+          .then((response) => {
+            if (response && response.ok && response.type === 'basic') {
+              cache.put(url.href, response.clone());
+              return response;
+            }
+            return cache.match(request, { ignoreVary: true }).then((cached) => cached || response);
+          })
+          .catch(() => cache.match(request, { ignoreVary: true }).then(savedReply)),
+      ),
+    );
+    return;
+  }
+
   // Pages: fresh when the network answers with the app page, the saved page
   // when the network is dead or only a proxy error comes back.
   if (request.mode === 'navigate') {

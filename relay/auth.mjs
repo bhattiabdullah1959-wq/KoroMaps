@@ -17,8 +17,17 @@
  *   POST  /api/auth/register { name, email, password }
  *   POST  /api/auth/login    { email, password }
  *   POST  /api/auth/logout
+ *   POST  /api/auth/verify/request            signed in: mail a 6-digit email-verification code
+ *   POST  /api/auth/verify/confirm { code }    signed in: mark the email verified
+ *   POST  /api/auth/password/forgot { email } always the same reply; mails a reset code if known
+ *   POST  /api/auth/password/reset { email, code, password }  sets a new password, signs every device out
  *   GET   /api/auth/oauth/:provider/start?next=/
  *   GET   /api/auth/oauth/:provider/callback?code=&state=
+ *
+ * Codes are six digits, kept only as a salted hash, single use, with a short expiry,
+ * a resend cooldown and a cap on wrong tries. Mail is delivered by the `mail`
+ * function the relay passes in (MAIL_WEBHOOK_URL); with none set the message is
+ * printed to the relay log so a self-hoster can copy the code by hand.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -31,6 +40,11 @@ const SESSION_MS = 30 * 24 * 60 * 60_000;
 const STATE_MS = 10 * 60_000;
 const MAX_BODY = 16 * 1024;
 const SYNC_MAX_BODY = 64 * 1024;
+const CODE_RE = /^\d{6}$/;
+const VERIFY_MS = 10 * 60_000;
+const RESET_MS = 15 * 60_000;
+const CODE_COOLDOWN_MS = 60_000;
+const CODE_MAX_TRIES = 5;
 
 const LABEL = { google: 'Google', facebook: 'Facebook' };
 
@@ -92,7 +106,7 @@ function providerConfig(p) {
   return p && p.clientId && p.clientSecret ? { clientId: String(p.clientId), clientSecret: String(p.clientSecret) } : null;
 }
 
-export function createAuth({ file = null, publicUrl = null, google = null, facebook = null, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+export function createAuth({ file = null, publicUrl = null, google = null, facebook = null, mail = null, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
   const providers = { google: providerConfig(google), facebook: providerConfig(facebook) };
   /** OAuth state -> { provider, next, expires }; one use, ten minutes. */
   const states = new Map();
@@ -104,6 +118,13 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
       if (parsed && Array.isArray(parsed.accounts) && parsed.sessions && typeof parsed.sessions === 'object') store = parsed;
     } catch {
       // First run, or an unreadable file: start empty rather than crash.
+    }
+  }
+  // Older files have no emailVerified: an address a Google/Facebook sign-in gave us
+  // is trusted, one typed at sign-up is not verified until a code is entered.
+  for (const account of store.accounts) {
+    if (typeof account.emailVerified !== 'boolean') {
+      account.emailVerified = Boolean(account.email) && account.provider !== 'local';
     }
   }
 
@@ -119,11 +140,17 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     }
   }
 
-  const publicUser = (a) => ({ id: a.id, name: a.name, email: a.email ?? null, provider: a.provider });
+  const publicUser = (a) => ({
+    id: a.id,
+    name: a.name,
+    email: a.email ?? null,
+    provider: a.provider,
+    emailVerified: a.emailVerified === true,
+  });
   const findByEmail = (email) => (email ? store.accounts.find((a) => a.email && a.email.toLowerCase() === email.toLowerCase()) : undefined);
   const findByProvider = (provider, providerId) => store.accounts.find((a) => a.links && a.links[provider] === providerId);
 
-  function createAccount({ name, email, provider, providerId = null, password = null, links = {} }) {
+  function createAccount({ name, email, provider, providerId = null, password = null, links = {}, emailVerified = false }) {
     const account = {
       id: `u${crypto.randomBytes(6).toString('hex')}`,
       name,
@@ -132,11 +159,34 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
       providerId,
       links,
       password,
+      emailVerified: Boolean(emailVerified && email),
       createdAt: now(),
     };
     store.accounts.push(account);
     persist();
     return account;
+  }
+
+  /** Where account mail goes. With no mail service set, print it for the relay owner. */
+  const sendMail = mail ?? (async (message) => {
+    console.log(`[michi mail] to=${message.to} subject=${message.subject}\n${message.text}`);
+  });
+
+  const hashCode = (account, purpose, code) => sha256(`${account.id}:${purpose}:${code}`);
+
+  function makeCode(account, purpose, ttlMs) {
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    const t = now();
+    return {
+      code,
+      record: { hash: hashCode(account, purpose, code), expiresAt: t + ttlMs, sentAt: t, tries: 0 },
+    };
+  }
+
+  function sameHash(a, b) {
+    const left = Buffer.from(String(a), 'hex');
+    const right = Buffer.from(String(b), 'hex');
+    return left.length === right.length && left.length > 0 && crypto.timingSafeEqual(left, right);
   }
 
   function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -294,6 +344,7 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
       email: identity.email,
       provider,
       links: { [provider]: identity.providerId },
+      emailVerified: true,
     });
   }
 
@@ -439,6 +490,157 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
 
     if (sub.length === 1 && sub[0] === 'logout') {
       endSession(req, res);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (sub.length === 2 && sub[0] === 'verify' && sub[1] === 'request') {
+      const account = currentAccount(req);
+      if (!account) return sendJson(res, 401, { error: 'Sign in to verify your email.' });
+      if (!account.email) return sendJson(res, 400, { error: 'This account has no email address to verify.' });
+      if (account.emailVerified === true) {
+        return sendJson(res, 200, { ok: true, verified: true, message: 'This email address is already verified.' });
+      }
+      const pending = account.verifyCode;
+      if (pending && now() - pending.sentAt < CODE_COOLDOWN_MS) {
+        return sendJson(res, 200, { ok: true, sent: false, message: 'A code was sent less than a minute ago. Check your email, and ask for another in a minute.' });
+      }
+      const { code, record } = makeCode(account, 'verify', VERIFY_MS);
+      try {
+        await sendMail({
+          to: account.email,
+          subject: 'Your Michi verification code',
+          text: [
+            `Hi ${account.name},`,
+            '',
+            `Your Michi verification code is ${code}. It works for 10 minutes.`,
+            '',
+            'Enter it in Michi under Account, then Verify email.',
+            '',
+            'If you did not ask for this, you can ignore this email.',
+          ].join('\n'),
+        });
+      } catch {
+        return sendJson(res, 502, { error: 'The relay could not send the email. Try again in a minute, or ask the relay owner to check the mail settings.' });
+      }
+      account.verifyCode = record;
+      persist();
+      return sendJson(res, 200, { ok: true, sent: true, message: `A 6-digit code is on its way to ${account.email}. It works for 10 minutes.` });
+    }
+
+    if (sub.length === 2 && sub[0] === 'verify' && sub[1] === 'confirm') {
+      const account = currentAccount(req);
+      if (!account) return sendJson(res, 401, { error: 'Sign in to verify your email.' });
+      const body = await readJson(req);
+      if (!body) return sendJson(res, 400, { error: 'bad body' });
+      const code = typeof body.code === 'string' ? body.code.trim() : '';
+      if (!CODE_RE.test(code)) return sendJson(res, 400, { error: 'Enter the 6-digit code from the email.' });
+      const pending = account.verifyCode;
+      if (!pending) return sendJson(res, 400, { error: 'Ask for a verification code first.' });
+      if (pending.expiresAt <= now()) {
+        delete account.verifyCode;
+        persist();
+        return sendJson(res, 400, { error: 'That code has expired. Ask for a new code.' });
+      }
+      if (pending.tries >= CODE_MAX_TRIES) {
+        delete account.verifyCode;
+        persist();
+        return sendJson(res, 400, { error: 'Too many wrong tries. Ask for a new code.' });
+      }
+      if (!sameHash(hashCode(account, 'verify', code), pending.hash)) {
+        pending.tries += 1;
+        if (pending.tries >= CODE_MAX_TRIES) {
+          delete account.verifyCode;
+          persist();
+          return sendJson(res, 400, { error: 'Too many wrong tries. Ask for a new code.' });
+        }
+        persist();
+        return sendJson(res, 400, { error: 'That code is not right. Check the email and try again.' });
+      }
+      account.emailVerified = true;
+      delete account.verifyCode;
+      persist();
+      return sendJson(res, 200, { ok: true, user: publicUser(account) });
+    }
+
+    if (sub.length === 2 && sub[0] === 'password' && sub[1] === 'forgot') {
+      const body = await readJson(req);
+      if (!body) return sendJson(res, 400, { error: 'bad body' });
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (!EMAIL_RE.test(email) || email.length > 120) return sendJson(res, 400, { error: 'Enter a valid email address.' });
+      // The same reply whether or not the address has an account, so this form
+      // cannot be used to find out who is registered.
+      const generic = { ok: true, message: 'If an account uses that email address, a reset code is on its way. It works for 15 minutes.' };
+      const account = findByEmail(email);
+      if (!account) return sendJson(res, 200, generic);
+      const pending = account.resetCode;
+      if (pending && now() - pending.sentAt < CODE_COOLDOWN_MS) return sendJson(res, 200, generic);
+      const { code, record } = makeCode(account, 'reset', RESET_MS);
+      try {
+        await sendMail({
+          to: account.email,
+          subject: 'Reset your Michi password',
+          text: [
+            `Hi ${account.name},`,
+            '',
+            `Your Michi password reset code is ${code}. It works for 15 minutes.`,
+            '',
+            'Open Michi, choose Account, Sign in, Forgot password, and enter the code with your new password.',
+            '',
+            'If you did not ask for this, ignore this email: your password has not changed.',
+          ].join('\n'),
+        });
+      } catch {
+        return sendJson(res, 502, { error: 'The relay could not send the email. Try again in a minute, or ask the relay owner to check the mail settings.' });
+      }
+      account.resetCode = record;
+      persist();
+      return sendJson(res, 200, generic);
+    }
+
+    if (sub.length === 2 && sub[0] === 'password' && sub[1] === 'reset') {
+      const body = await readJson(req);
+      if (!body) return sendJson(res, 400, { error: 'bad body' });
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (!EMAIL_RE.test(email) || email.length > 120) return sendJson(res, 400, { error: 'Enter a valid email address.' });
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (password.length < 8) return sendJson(res, 400, { error: 'The password needs at least 8 characters.' });
+      if (password.length > 200) return sendJson(res, 400, { error: 'The password is too long.' });
+      const code = typeof body.code === 'string' ? body.code.trim() : '';
+      if (!CODE_RE.test(code)) return sendJson(res, 400, { error: 'Enter the 6-digit code from the email.' });
+      const mismatch = { error: 'That email and code do not match. Check the code and try again.' };
+      const account = findByEmail(email);
+      const pending = account?.resetCode;
+      if (!account || !pending) return sendJson(res, 400, mismatch);
+      if (pending.expiresAt <= now()) {
+        delete account.resetCode;
+        persist();
+        return sendJson(res, 400, { error: 'That code has expired. Ask for a new code.' });
+      }
+      if (pending.tries >= CODE_MAX_TRIES) {
+        delete account.resetCode;
+        persist();
+        return sendJson(res, 400, { error: 'Too many wrong tries. Ask for a new code.' });
+      }
+      if (!sameHash(hashCode(account, 'reset', code), pending.hash)) {
+        pending.tries += 1;
+        if (pending.tries >= CODE_MAX_TRIES) {
+          delete account.resetCode;
+          persist();
+          return sendJson(res, 400, { error: 'Too many wrong tries. Ask for a new code.' });
+        }
+        persist();
+        return sendJson(res, 400, mismatch);
+      }
+      account.password = hashPassword(password);
+      // Entering the code proves they read the account's email; the old password is gone.
+      account.emailVerified = true;
+      delete account.resetCode;
+      delete account.verifyCode;
+      // A reset signs every device out, so a stolen session ends with the old password.
+      for (const [key, session] of Object.entries(store.sessions)) {
+        if (session.userId === account.id) delete store.sessions[key];
+      }
+      persist();
       return sendJson(res, 200, { ok: true });
     }
 

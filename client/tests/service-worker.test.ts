@@ -144,3 +144,108 @@ test('a push shows the invite and tapping it focuses or opens the invite link', 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('fuel prices come fresh from the network and fall back to the saved copy; a timetable refresh goes to the network', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'michi-sw-fresh-'));
+  try {
+    writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+    buildServiceWorker(dir);
+    const source = readFileSync(join(dir, 'sw.js'), 'utf8');
+    const origin = 'https://michi.test';
+    const fuelUrl = `${origin}/fixtures/fuel-prices.json`;
+    const transitUrl = `${origin}/fixtures/victoria-transit.json`;
+    const store = new Map();
+    const savedText = (url) => store.get(url).clone().text();
+    const keyOf = (req) => (typeof req === 'string' ? new URL(req, origin).href : req.url);
+    const cache = {
+      match: async (req) => {
+        const hit = store.get(keyOf(req));
+        return hit ? hit.clone() : undefined;
+      },
+      put: async (req, res) => { store.set(keyOf(req), res.clone()); },
+    };
+    const caches = { open: async () => cache, keys: async () => ['michi-shell-test'] };
+    const calls = [];
+    let network = async () => { throw new Error('offline'); };
+    const fetch = async (input, init = {}) => {
+      const req = input instanceof Request ? input : null;
+      const url = req ? req.url : String(input);
+      const method = init.method || (req ? req.method : 'GET');
+      const cacheMode = init.cache || (req ? req.cache : null);
+      calls.push({ url, method, cacheMode });
+      return network(url, method);
+    };
+    const basic = (body, headers = {}) => {
+      const res = new Response(body, { status: 200, headers });
+      // Node's fetch responses are type 'default'; the worker only saves same-origin ('basic') copies.
+      Object.defineProperty(res, 'type', { value: 'basic' });
+      return res;
+    };
+    const listeners = new Map();
+    const self = {
+      location: { origin },
+      addEventListener: (type, fn) => { listeners.set(type, fn); },
+      skipWaiting: async () => {},
+      clients: { claim: async () => {} },
+    };
+    vm.runInContext(source, vm.createContext({ self, URL, Request, Response, Headers, fetch, caches }));
+
+    const request = async (url, headers = {}) => {
+      let work = null;
+      const req = new Request(url, { headers });
+      listeners.get('fetch')({ request: req, respondWith: (promise) => { work = promise; } });
+      assert.ok(work, `the worker answered the request for ${url}`);
+      return work;
+    };
+
+    // Saved copies from the last build.
+    store.set(fuelUrl, basic('{"fetched":"2026-12-15"}'));
+    store.set(transitUrl, basic('{"validTo":"20270314"}'));
+
+    // Online: fuel prices are read from the network and the fresh copy is saved.
+    network = async (url, method) => {
+      if (method === 'HEAD') return basic(null, { etag: '"v2"' });
+      if (url === fuelUrl) return basic('{"fetched":"2026-12-22"}');
+      throw new Error('unexpected ' + url);
+    };
+    const fresh = await (await request(fuelUrl)).text();
+    assert.equal(fresh, '{"fetched":"2026-12-22"}', 'online fuel prices are the fresh copy');
+    assert.equal(await savedText(fuelUrl), '{"fetched":"2026-12-22"}', 'the fresh copy is saved');
+    assert.equal(calls.at(-1).cacheMode, 'no-store', 'the worker does not let the HTTP cache answer with an old copy');
+
+    // Offline: fuel prices fall back to the saved copy, marked so the update check
+    // knows the server did not answer.
+    network = async () => { throw new Error('offline'); };
+    const offlineRes = await request(fuelUrl);
+    assert.equal(await offlineRes.text(), '{"fetched":"2026-12-22"}', 'offline fuel prices are the saved copy');
+    assert.equal(offlineRes.headers.get('X-Michi-Cached'), '1');
+
+    // The timetable is not downloaded on a normal read: the saved copy is served and nothing is fetched.
+    const before = calls.length;
+    network = async () => { throw new Error('should not be fetched'); };
+    const savedTransit = await (await request(transitUrl)).text();
+    assert.equal(savedTransit, '{"validTo":"20270314"}');
+    assert.equal(calls.length, before, 'a normal timetable read does not touch the network');
+
+    // A refresh request (the update check) goes to the network, saves what comes back and returns it.
+    network = async (url, method) => {
+      assert.equal(method, 'GET');
+      return basic('{"validTo":"20270630"}');
+    };
+    const refreshed = await (await request(transitUrl, { 'X-Michi-Refresh': '1' })).text();
+    assert.equal(refreshed, '{"validTo":"20270630"}');
+    assert.equal(await savedText(transitUrl), '{"validTo":"20270630"}', 'the newer timetable is saved');
+    assert.equal(calls.at(-1).cacheMode, 'no-store');
+    // After the refresh, a normal read serves the newer saved copy.
+    network = async () => { throw new Error('should not be fetched'); };
+    assert.equal(await (await request(transitUrl)).text(), '{"validTo":"20270630"}');
+
+    // A refresh that cannot reach the network keeps the saved timetable and returns it.
+    network = async () => { throw new Error('offline'); };
+    const keptRes = await request(transitUrl, { 'X-Michi-Refresh': '1' });
+    assert.equal(await keptRes.text(), '{"validTo":"20270630"}', 'a failed refresh still gets the saved copy');
+    assert.equal(keptRes.headers.get('X-Michi-Cached'), '1', 'the failed download is marked as a saved copy');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

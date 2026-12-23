@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
-  PROVIDER_LABEL, oauthStartUrl, registerAccount, renameAccount, signInAccount, signOutAccount,
+  PROVIDER_LABEL, confirmEmailVerification, oauthStartUrl, registerAccount, renameAccount,
+  requestEmailVerification, requestPasswordReset, resetPassword, signInAccount, signOutAccount,
   type AccountUser, type AuthConfig,
 } from '../data/account';
 import { avatarIndex, cleanName, initials } from '../data/group';
@@ -38,6 +39,19 @@ export function AccountSheet({
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** A message from this tab's own action, shown next to the sign-in notice. */
+  const [info, setInfo] = useState<string | null>(null);
+  /** Forgot password: ask for a code, then enter the code and a new password. */
+  const [resetStep, setResetStep] = useState<'none' | 'request' | 'confirm'>('none');
+  const [resetCode, setResetCode] = useState('');
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+  /** Signed in: verifying the account's email with a 6-digit code. */
+  const [verifySent, setVerifySent] = useState(false);
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifiedNotice, setVerifiedNotice] = useState(false);
 
   const [nameDraft, setNameDraft] = useState(user?.name ?? '');
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -64,6 +78,11 @@ export function AccountSheet({
   useEffect(() => {
     setNameDraft(user?.name ?? '');
     setRenamed(false);
+    setVerifiedNotice(false);
+    setVerifySent(false);
+    setVerifyCode('');
+    setVerifyMsg(null);
+    setVerifyError(null);
   }, [user?.id]);
 
   const prevUserIdRef = useRef<string | null>(user?.id ?? null);
@@ -110,6 +129,14 @@ export function AccountSheet({
     event.preventDefault();
     if (busy || offline) return;
     setError(null);
+    if (resetStep === 'request') {
+      await sendReset();
+      return;
+    }
+    if (resetStep === 'confirm') {
+      await changePassword();
+      return;
+    }
     const clean = cleanName(name);
     const mail = email.trim();
     if (mode === 'create' && !clean) {
@@ -138,6 +165,94 @@ export function AccountSheet({
       return;
     }
     setPassword('');
+    onUser(result.data.user);
+  };
+
+  /** Forgot password step 1: ask the relay to mail a reset code. */
+  const sendReset = async () => {
+    if (busy || offline) return;
+    setError(null);
+    const mail = email.trim();
+    if (!validEmail(mail)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    setBusy(true);
+    const result = await requestPasswordReset(mail);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setResetMsg(result.data.message || 'If an account uses that email address, a reset code is on its way.');
+    setResetCode('');
+    setPassword('');
+    setResetStep('confirm');
+  };
+
+  /** Forgot password step 2: the code from the email and the new password. */
+  const changePassword = async () => {
+    if (busy || offline) return;
+    setError(null);
+    if (resetCode.length !== 6) {
+      setError('Enter the 6-digit code from the email.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('The password needs at least 8 characters.');
+      return;
+    }
+    setBusy(true);
+    const result = await resetPassword({ email: email.trim(), code: resetCode, password });
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setResetStep('none');
+    setResetCode('');
+    setPassword('');
+    setResetMsg(null);
+    setMode('signin');
+    setInfo('Password changed. Sign in with your new password.');
+  };
+
+  /** Signed in: mail a 6-digit code to the account's email address. */
+  const sendVerification = async () => {
+    if (busy || verifyBusy || offline) return;
+    setVerifyBusy(true);
+    setVerifyError(null);
+    setVerifyMsg(null);
+    const result = await requestEmailVerification();
+    setVerifyBusy(false);
+    if (!result.ok) {
+      setVerifyError(result.error);
+      return;
+    }
+    setVerifySent(true);
+    setVerifyCode('');
+    setVerifyMsg(result.data.message || 'Check your email for a 6-digit code. It works for 10 minutes.');
+  };
+
+  /** Signed in: enter the code; the reply carries the account with emailVerified true. */
+  const confirmVerification = async () => {
+    if (busy || verifyBusy || offline) return;
+    setVerifyError(null);
+    if (verifyCode.length !== 6) {
+      setVerifyError('Enter the 6-digit code from the email.');
+      return;
+    }
+    setVerifyBusy(true);
+    const result = await confirmEmailVerification(verifyCode);
+    setVerifyBusy(false);
+    if (!result.ok) {
+      setVerifyError(result.error);
+      return;
+    }
+    setVerifyCode('');
+    setVerifySent(false);
+    setVerifyMsg(null);
+    setVerifiedNotice(true);
     onUser(result.data.user);
   };
 
@@ -239,6 +354,7 @@ export function AccountSheet({
       {user ? (
         <div className="sheet__body account-form">
           {notice && <p className="info-line" role="status">{notice}</p>}
+          {verifiedNotice && <p className="info-line" role="status">Email verified. You can reset your password by email if you forget it.</p>}
           {error && <p className="field__error" role="alert">{error}</p>}
           <div className="account-head">
             <span className={`account-head__avatar avatar--${avatarIndex(user.id)}`} aria-hidden="true">
@@ -284,6 +400,53 @@ export function AccountSheet({
               Sign out
             </button>
           </div>
+          {user.email && user.emailVerified === false && (
+            <>
+              <hr className="rule" />
+              <span className="t-micro faint">Verify email</span>
+              <p className="t-caption">
+                Verify {user.email} so you can reset your password by email if you forget it.
+              </p>
+              <div className="account-actions">
+                <button
+                  className="btn btn--secondary"
+                  type="button"
+                  disabled={busy || verifyBusy || offline}
+                  onClick={() => { void sendVerification(); }}
+                >
+                  {verifyBusy && !verifySent ? 'Please wait…' : verifySent ? 'Send a new code' : 'Send verification code'}
+                </button>
+              </div>
+              {verifyMsg && <p className="info-line" role="status">{verifyMsg}</p>}
+              {verifyError && <p className="field__error" role="alert">{verifyError}</p>}
+              {verifySent && (
+                <>
+                  <label className="field">
+                    <span className="field__label">6-digit code from the email</span>
+                    <input
+                      className="field__input"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={verifyCode}
+                      onChange={(e) => { setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setVerifyError(null); }}
+                    />
+                  </label>
+                  <div className="account-actions">
+                    <button
+                      className="btn btn--secondary"
+                      type="button"
+                      disabled={busy || verifyBusy || offline || verifyCode.length !== 6}
+                      onClick={() => { void confirmVerification(); }}
+                    >
+                      {verifyBusy ? 'Please wait…' : 'Verify email'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </>
+          )}
           <hr className="rule" />
           <span className="t-micro faint">Drive notifications</span>
           <p className="t-caption">
@@ -320,76 +483,178 @@ export function AccountSheet({
       ) : (
         <form className="sheet__body account-form" noValidate onSubmit={submit}>
           {notice && <p className="info-line info-line--warn" role="status">{notice}</p>}
+          {info && <p className="info-line" role="status">{info}</p>}
           <p className="t-caption">
             An account keeps your garage, Home and Work, and your name in group drives on every device where you sign in. Michi works without one.
           </p>
-          <div className="seg" role="tablist" aria-label="Account">
-            <button
-              type="button"
-              role="tab"
-              className="seg__btn"
-              aria-selected={mode === 'create'}
-              onClick={() => { setMode('create'); setError(null); }}
-            >
-              Create account
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className="seg__btn"
-              aria-selected={mode === 'signin'}
-              onClick={() => { setMode('signin'); setError(null); }}
-            >
-              Sign in
-            </button>
-          </div>
+          {resetStep === 'none' ? (
+            <>
+              <div className="seg" role="tablist" aria-label="Account">
+                <button
+                  type="button"
+                  role="tab"
+                  className="seg__btn"
+                  aria-selected={mode === 'create'}
+                  onClick={() => { setMode('create'); setError(null); setInfo(null); }}
+                >
+                  Create account
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  className="seg__btn"
+                  aria-selected={mode === 'signin'}
+                  onClick={() => { setMode('signin'); setError(null); setInfo(null); }}
+                >
+                  Sign in
+                </button>
+              </div>
 
-          {mode === 'create' && (
-            <label className="field">
-              <span className="field__label">Your name</span>
-              <input
-                className="field__input"
-                type="text"
-                maxLength={20}
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
+              {mode === 'create' && (
+                <label className="field">
+                  <span className="field__label">Your name</span>
+                  <input
+                    className="field__input"
+                    type="text"
+                    maxLength={20}
+                    autoComplete="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+              )}
+              <label className="field">
+                <span className="field__label">Email</span>
+                <input
+                  className="field__input"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span className="field__label">Password</span>
+                <input
+                  className="field__input"
+                  type="password"
+                  autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
+                  placeholder={mode === 'create' ? 'At least 8 characters' : undefined}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+              {error && <p className="field__error" role="alert">{error}</p>}
+              {offline && (
+                <p className="info-line info-line--warn" role="status">
+                  Offline. Creating an account or signing in needs the internet.
+                </p>
+              )}
+              <button className="btn btn--primary btn--lg" type="submit" disabled={busy || offline}>
+                {busy ? 'Please wait…' : mode === 'create' ? 'Create account' : 'Sign in'}
+              </button>
+              {mode === 'signin' && (
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  disabled={offline}
+                  onClick={() => {
+                    setResetStep('request');
+                    setPassword('');
+                    setError(null);
+                    setInfo(null);
+                    setResetMsg(null);
+                  }}
+                >
+                  Forgot password?
+                </button>
+              )}
+            </>
+          ) : resetStep === 'request' ? (
+            <>
+              <p className="t-caption">
+                Enter the email address of your account. Michi sends it a 6-digit code so you can choose a new password.
+              </p>
+              <label className="field">
+                <span className="field__label">Email</span>
+                <input
+                  className="field__input"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              {error && <p className="field__error" role="alert">{error}</p>}
+              {offline && (
+                <p className="info-line info-line--warn" role="status">
+                  Offline. Resetting a password needs the internet.
+                </p>
+              )}
+              <button className="btn btn--primary btn--lg" type="submit" disabled={busy || offline}>
+                {busy ? 'Please wait…' : 'Send reset code'}
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => { setResetStep('none'); setError(null); setResetMsg(null); }}
+              >
+                Back to sign in
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="info-line" role="status">{resetMsg}</p>
+              <p className="t-caption">
+                Enter the code from the email for {email.trim()} and choose a new password. Every device signed in to this account will be signed out.
+              </p>
+              <label className="field">
+                <span className="field__label">6-digit code from the email</span>
+                <input
+                  className="field__input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={resetCode}
+                  onChange={(e) => { setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(null); }}
+                />
+              </label>
+              <label className="field">
+                <span className="field__label">New password</span>
+                <input
+                  className="field__input"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="At least 8 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+              {error && <p className="field__error" role="alert">{error}</p>}
+              {offline && (
+                <p className="info-line info-line--warn" role="status">
+                  Offline. Resetting a password needs the internet.
+                </p>
+              )}
+              <button className="btn btn--primary btn--lg" type="submit" disabled={busy || offline}>
+                {busy ? 'Please wait…' : 'Change password'}
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => { setResetStep('request'); setResetCode(''); setPassword(''); setError(null); }}
+              >
+                Use a different email
+              </button>
+            </>
           )}
-          <label className="field">
-            <span className="field__label">Email</span>
-            <input
-              className="field__input"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <label className="field">
-            <span className="field__label">Password</span>
-            <input
-              className="field__input"
-              type="password"
-              autoComplete={mode === 'create' ? 'new-password' : 'current-password'}
-              placeholder={mode === 'create' ? 'At least 8 characters' : undefined}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          {error && <p className="field__error" role="alert">{error}</p>}
-          {offline && (
-            <p className="info-line info-line--warn" role="status">
-              Offline. Creating an account or signing in needs the internet.
-            </p>
-          )}
-          <button className="btn btn--primary btn--lg" type="submit" disabled={busy || offline}>
-            {busy ? 'Please wait…' : mode === 'create' ? 'Create account' : 'Sign in'}
-          </button>
 
           <p className="account-divider">or continue with</p>
           <button

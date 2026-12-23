@@ -1,0 +1,456 @@
+/**
+ * Live turn-by-turn guidance over a planned route, with no DOM and no map.
+ *
+ * The dev router returns a line and its length, not a list of maneuvers, so the
+ * maneuvers are worked out from the line itself: each place where the heading
+ * changes by about 25 degrees or more becomes a turn, bends less than 40 m apart
+ * become one maneuver (a corner, a roundabout or a U-turn), and the rest of the
+ * line is "keep going". Everything here is pure so it can be tested in Node.
+ */
+import { metresBetween, type LngLat } from './geo.ts';
+import { projectOntoRoute, type RouteResult } from './network.ts';
+
+export type ManeuverKind =
+  | 'depart' | 'left' | 'right' | 'slightLeft' | 'slightRight'
+  | 'sharpLeft' | 'sharpRight' | 'uturn' | 'arrive';
+
+export type NavStep = {
+  kind: ManeuverKind;
+  /** Metres along the route where the maneuver happens (in route metres). */
+  alongM: number;
+  /** Display text, e.g. "Turn left" or "Arrive at your destination". */
+  instruction: string;
+  /** Text spoken after a distance, e.g. "turn left". */
+  spoken: string;
+};
+
+export type NavFix = {
+  lng: number;
+  lat: number;
+  /** Degrees clockwise from north, or null/undefined when the device does not know. */
+  heading?: number | null;
+  speedMps?: number | null;
+  accuracyM?: number | null;
+  /** Milliseconds since the epoch; defaults to Date.now(). */
+  at?: number;
+};
+
+export type NavSnapshot = {
+  status: 'navigating' | 'arrived';
+  /** Metres along the route. */
+  alongM: number;
+  remainingM: number;
+  remainingS: number;
+  /** Metres between the last fix and the route. */
+  offRouteM: number;
+  /** True once enough fixes in a row are off the route. */
+  offRoute: boolean;
+  /** 0..1 along the route. */
+  progress: number;
+  /** Smoothed heading in degrees, or null before any heading is known. */
+  heading: number | null;
+  /** The step being driven now. */
+  current: NavStep;
+  /** The next maneuver ahead, or null after the last one. */
+  next: NavStep | null;
+  distanceToNextM: number | null;
+  arrived: boolean;
+};
+
+export type NavUpdate = {
+  /** Lines to speak now; empty when nothing new is due. */
+  announce: string[];
+  /** True when the driver is off the route and a new route should be requested. */
+  reroute: boolean;
+  arrived: boolean;
+  snapshot: NavSnapshot;
+  heading: number | null;
+};
+
+export type NavOptions = {
+  /** A fix farther than this from the line counts as off route. Default 45 m. */
+  offRouteM?: number;
+  /** Consecutive off-route fixes before a reroute is asked for. Default 4. */
+  offRouteFixes?: number;
+  /** Fixes with a worse reported accuracy are ignored. Default 80 m. */
+  accuracyMaxM?: number;
+  /** Straight-line distance to the destination that counts as arrived. Default 25 m. */
+  arriveM?: number;
+  /** Minimum time between reroute requests while still off route. Default 5000 ms. */
+  rerouteCooldownMs?: number;
+  /** Distance bands in metres, largest first. Default [500, 150, 40]. */
+  bands?: number[];
+  /** 0..1 heading smoothing: how far the shown heading moves toward each new fix. Default 0.35. */
+  smooth?: number;
+};
+
+const DEFAULTS = {
+  offRouteM: 45,
+  offRouteFixes: 4,
+  accuracyMaxM: 80,
+  arriveM: 25,
+  rerouteCooldownMs: 5000,
+  bands: [500, 150, 40],
+  smooth: 0.35,
+};
+
+const SAMPLE_STEP_M = 6;
+const HALF_WINDOW_M = 16;
+const FLAG_DEG = 14;
+const MIN_TURN_DEG = 25;
+/** The near band, where the prompt is the bare instruction ("Turn left"). */
+const NOW_BAND_M = 40;
+
+export function normalizeDeg(deg: number): number {
+  const d = deg % 360;
+  return d < 0 ? d + 360 : d;
+}
+
+/** Signed turn from one bearing to another: positive is clockwise (right), in (-180, 180]. */
+export function angleDelta(fromDeg: number, toDeg: number): number {
+  let d = normalizeDeg(toDeg) - normalizeDeg(fromDeg);
+  if (d > 180) d -= 360;
+  if (d <= -180) d += 360;
+  return d;
+}
+
+export function bearingBetween(a: LngLat, b: LngLat): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const lat1 = toRad(a[1]);
+  const lat2 = toRad(b[1]);
+  const dLng = toRad(b[0] - a[0]);
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  return normalizeDeg((Math.atan2(y, x) * 180) / Math.PI);
+}
+
+/** Moves a heading toward a new one by `factor` of the shortest way round the circle. */
+export function smoothHeading(previous: number, next: number, factor = 0.35): number {
+  const f = Math.max(0, Math.min(1, factor));
+  return normalizeDeg(previous + angleDelta(previous, next) * f);
+}
+
+export function compassWord(bearing: number): string {
+  const names = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+  return names[Math.round(normalizeDeg(bearing) / 45) % 8];
+}
+
+type Geometry = {
+  coords: LngLat[];
+  /** Distance from the start to each coordinate, in metres. */
+  cum: number[];
+  total: number;
+  /** Route metres per geometric metre: 1 unless the route length differs from the line. */
+  scale: number;
+  routeTotal: number;
+};
+
+function measure(coords: LngLat[], routeDistanceM: number): Geometry {
+  const cum: number[] = [0];
+  for (let i = 1; i < coords.length; i++) {
+    cum.push(cum[i - 1] + metresBetween(coords[i - 1], coords[i]));
+  }
+  const total = cum[cum.length - 1] ?? 0;
+  const routeTotal = routeDistanceM > 0 ? routeDistanceM : total;
+  const scale = total > 0 && routeTotal > 0 ? routeTotal / total : 1;
+  return { coords, cum, total, scale, routeTotal };
+}
+
+/** Bearing of the line at `d` metres from its start. */
+function headingAt(geo: Geometry, d: number): number {
+  const { coords, cum, total } = geo;
+  if (coords.length < 2 || total <= 0) return 0;
+  const target = Math.max(0, Math.min(total - 1e-6, d));
+  let lo = 0;
+  let hi = coords.length - 2;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (cum[mid] <= target) lo = mid;
+    else hi = mid - 1;
+  }
+  let i = lo;
+  while (i < coords.length - 2 && cum[i + 1] - cum[i] <= 0) i++;
+  return bearingBetween(coords[i], coords[i + 1]);
+}
+
+type Turn = { alongM: number; angle: number };
+
+/** Finds heading changes along the line, merging bends closer than about 40 m. */
+function findTurns(geo: Geometry): Turn[] {
+  const turns: Turn[] = [];
+  if (geo.coords.length < 2 || geo.total <= 0) return turns;
+  const total = geo.total;
+  const deltaAt = (d: number) =>
+    angleDelta(headingAt(geo, Math.max(0, d - HALF_WINDOW_M)), headingAt(geo, Math.min(total, d + HALF_WINDOW_M)));
+  let d = 0;
+  while (d <= total) {
+    if (Math.abs(deltaAt(d)) >= FLAG_DEG) {
+      let start = d;
+      let end = d;
+      while (end + SAMPLE_STEP_M <= total && Math.abs(deltaAt(end + SAMPLE_STEP_M)) >= FLAG_DEG) {
+        end += SAMPLE_STEP_M;
+      }
+      const before = headingAt(geo, Math.max(0, start - HALF_WINDOW_M));
+      const after = headingAt(geo, Math.min(total, end + HALF_WINDOW_M));
+      const angle = angleDelta(before, after);
+      if (Math.abs(angle) >= MIN_TURN_DEG) {
+        turns.push({ alongM: (start + end) / 2, angle });
+      }
+      d = end + HALF_WINDOW_M + SAMPLE_STEP_M;
+    } else {
+      d += SAMPLE_STEP_M;
+    }
+  }
+  return turns;
+}
+
+function turnStep(angle: number, alongM: number): NavStep {
+  const a = Math.abs(angle);
+  const right = angle > 0;
+  if (a >= 170) return { kind: 'uturn', alongM, instruction: 'Make a U-turn', spoken: 'make a U-turn' };
+  if (a >= 135) {
+    return right
+      ? { kind: 'sharpRight', alongM, instruction: 'Sharp right', spoken: 'make a sharp right turn' }
+      : { kind: 'sharpLeft', alongM, instruction: 'Sharp left', spoken: 'make a sharp left turn' };
+  }
+  if (a >= 50) {
+    return right
+      ? { kind: 'right', alongM, instruction: 'Turn right', spoken: 'turn right' }
+      : { kind: 'left', alongM, instruction: 'Turn left', spoken: 'turn left' };
+  }
+  return right
+    ? { kind: 'slightRight', alongM, instruction: 'Bear right', spoken: 'bear right' }
+    : { kind: 'slightLeft', alongM, instruction: 'Bear left', spoken: 'bear left' };
+}
+
+/**
+ * Turns a route line into the steps guidance uses: a departure, one step per turn,
+ * and the arrival. Positions are in route metres, the same units as the route length.
+ */
+export function buildSteps(route: RouteResult): NavStep[] {
+  const geo = measure(route.coordinates, route.distanceM);
+  const steps: NavStep[] = [];
+  if (geo.coords.length < 2 || geo.total <= 0) {
+    steps.push({ kind: 'depart', alongM: 0, instruction: 'Start', spoken: 'start' });
+    steps.push({ kind: 'arrive', alongM: geo.routeTotal, instruction: 'Arrive at your destination', spoken: 'arrive at your destination' });
+    return steps;
+  }
+  const firstHeading = headingAt(geo, Math.min(10, geo.total / 2));
+  const startWord = compassWord(firstHeading);
+  steps.push({ kind: 'depart', alongM: 0, instruction: `Head ${startWord}`, spoken: `head ${startWord}` });
+
+  for (const turn of findTurns(geo)) {
+    const step = turnStep(turn.angle, turn.alongM * geo.scale);
+    const arriveAt = geo.routeTotal;
+    // A turn in the last few metres before the destination is noise: arriving is the news.
+    if (arriveAt - step.alongM < 20) continue;
+    const last = steps[steps.length - 1];
+    if (step.alongM - last.alongM < 12 && last.kind !== 'depart') {
+      // Two turns almost on top of each other: keep the bigger one.
+      if (Math.abs(turn.angle) > degOf(last.kind)) steps[steps.length - 1] = step;
+    } else {
+      steps.push(step);
+    }
+  }
+
+  const arriveAt = geo.routeTotal;
+  const last = steps[steps.length - 1];
+  if (arriveAt - last.alongM < 5) steps.pop();
+  steps.push({ kind: 'arrive', alongM: arriveAt, instruction: 'Arrive at your destination', spoken: 'arrive at your destination' });
+  return steps;
+}
+
+/** The typical turn angle of a step kind, so two turns close together keep the sharper one. */
+function degOf(kind: ManeuverKind): number {
+  switch (kind) {
+    case 'slightLeft':
+    case 'slightRight': return 35;
+    case 'left':
+    case 'right': return 90;
+    case 'sharpLeft':
+    case 'sharpRight': return 150;
+    case 'uturn': return 180;
+    default: return 0;
+  }
+}
+
+function roundSpokenMetres(d: number): number {
+  if (d >= 100) return Math.max(50, Math.round(d / 50) * 50);
+  return Math.max(10, Math.round(d / 10) * 10);
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The sentence to speak for a maneuver `d` metres ahead, crossing `band`. */
+export function promptText(step: NavStep, distanceM: number, band: number): string {
+  const metres = roundSpokenMetres(distanceM);
+  if (step.kind === 'arrive') return `Your destination is in ${metres} metres.`;
+  if (band <= NOW_BAND_M) return `${capitalize(step.spoken)}.`;
+  return `In ${metres} metres, ${step.spoken}.`;
+}
+
+export class NavigationSession {
+  private route: RouteResult;
+  private geo: Geometry;
+  private steps: NavStep[];
+  private opts: typeof DEFAULTS;
+  private announced = new Set<string>();
+  private offCount = 0;
+  private lastRerouteAt = -Infinity;
+  private lastHeading: number | null = null;
+  private lastFix: LngLat | null = null;
+  private arrived = false;
+  private alongM = 0;
+  private offRouteM = 0;
+
+  constructor(route: RouteResult, options: NavOptions = {}) {
+    this.route = route;
+    this.opts = { ...DEFAULTS, ...options };
+    this.geo = measure(route.coordinates, route.distanceM);
+    this.steps = buildSteps(route);
+  }
+
+  get stepsList(): NavStep[] {
+    return this.steps;
+  }
+
+  /** Replaces the route after a recalculation, keeping heading and the reroute cooldown. */
+  adopt(route: RouteResult, fix?: NavFix): NavSnapshot {
+    this.route = route;
+    this.geo = measure(route.coordinates, route.distanceM);
+    this.steps = buildSteps(route);
+    this.announced.clear();
+    this.offCount = 0;
+    this.arrived = false;
+    this.alongM = 0;
+    this.offRouteM = 0;
+    this.lastFix = null;
+    if (fix) return this.process(fix, false).snapshot;
+    return this.snapshot();
+  }
+
+  snapshot(): NavSnapshot {
+    const distTotal = this.geo.routeTotal;
+    const alongM = Math.max(0, Math.min(distTotal, this.alongM));
+    const remainingM = Math.max(0, distTotal - alongM);
+    let currentIdx = 0;
+    for (let i = 0; i < this.steps.length; i++) {
+      // The arrival step only becomes current once the driver has actually arrived:
+      // on a zero-length route it sits at the same metre as the departure.
+      if (this.steps[i].kind === 'arrive' && !this.arrived) break;
+      if (this.steps[i].alongM <= alongM + 0.5) currentIdx = i;
+      else break;
+    }
+    const current = this.steps[currentIdx];
+    const next = this.steps[currentIdx + 1] ?? null;
+    return {
+      status: this.arrived ? 'arrived' : 'navigating',
+      alongM,
+      remainingM,
+      remainingS: distTotal > 0 ? this.route.durationS * (remainingM / distTotal) : 0,
+      offRouteM: this.offRouteM,
+      offRoute: this.offCount >= this.opts.offRouteFixes,
+      progress: distTotal > 0 ? Math.max(0, Math.min(1, alongM / distTotal)) : 0,
+      heading: this.lastHeading,
+      current,
+      next,
+      distanceToNextM: next ? Math.max(0, next.alongM - alongM) : null,
+      arrived: this.arrived,
+    };
+  }
+
+  update(fix: NavFix): NavUpdate {
+    return this.process(fix, true);
+  }
+
+  private process(fix: NavFix, speak: boolean): NavUpdate {
+    const now = fix.at ?? Date.now();
+    const announce: string[] = [];
+    let reroute = false;
+
+    if (fix.accuracyM != null && Number.isFinite(fix.accuracyM) && fix.accuracyM > this.opts.accuracyMaxM) {
+      // Too vague to steer by: the last good position stays on screen.
+      return { announce, reroute: false, arrived: this.arrived, snapshot: this.snapshot(), heading: this.lastHeading };
+    }
+
+    const point: LngLat = [fix.lng, fix.lat];
+
+    // Heading: the device's compass when it has one, else the way the fixes move.
+    let heading: number | null = null;
+    if (fix.heading != null && Number.isFinite(fix.heading) && fix.heading >= 0) {
+      heading = normalizeDeg(fix.heading);
+    } else if (this.lastFix) {
+      const moved = metresBetween(this.lastFix, point);
+      if (moved >= 3) heading = bearingBetween(this.lastFix, point);
+    }
+    if (heading != null) {
+      this.lastHeading = this.lastHeading == null ? heading : smoothHeading(this.lastHeading, heading, this.opts.smooth);
+    }
+    this.lastFix = point;
+
+    if (this.arrived) {
+      return { announce, reroute: false, arrived: true, snapshot: this.snapshot(), heading: this.lastHeading };
+    }
+
+    const proj = projectOntoRoute(this.route.coordinates, point);
+    const geoAlong = proj ? proj.alongM : 0;
+    this.alongM = geoAlong * this.geo.scale;
+    this.offRouteM = proj ? proj.offRouteM : 0;
+    const lastPoint = this.route.coordinates[this.route.coordinates.length - 1];
+    const distEnd = lastPoint ? metresBetween(point, lastPoint) : Infinity;
+
+    if (distEnd <= this.opts.arriveM) {
+      this.arrived = true;
+      this.alongM = this.geo.routeTotal;
+      this.offCount = 0;
+      if (speak) announce.push('You have arrived at your destination.');
+      return { announce, reroute: false, arrived: true, snapshot: this.snapshot(), heading: this.lastHeading };
+    }
+
+    const off = this.offRouteM > this.opts.offRouteM;
+    if (off) {
+      this.offCount += 1;
+      if (this.offCount >= this.opts.offRouteFixes && now - this.lastRerouteAt >= this.opts.rerouteCooldownMs) {
+        reroute = true;
+        this.lastRerouteAt = now;
+      }
+    } else {
+      this.offCount = 0;
+    }
+
+    const snap = this.snapshot();
+    if (speak && !off && snap.next && snap.distanceToNextM != null) {
+      const text = this.promptForNext(snap, snap.distanceToNextM);
+      if (text) announce.push(text);
+    }
+    return { announce, reroute, arrived: false, snapshot: snap, heading: this.lastHeading };
+  }
+
+  /**
+   * The prompt due for the next maneuver at this distance, once per band, or null.
+   * Only the most urgent band crossed is spoken, so a late first fix next to a
+   * turn says "Turn left", not the 500, 150 and 40 metre lines at once.
+   */
+  private promptForNext(snap: NavSnapshot, distanceM: number): string | null {
+    const next = snap.next;
+    if (!next) return null;
+    const currentIdx = Math.max(0, this.steps.indexOf(snap.current));
+    const nextIdx = currentIdx + 1;
+    const bands = next.kind === 'arrive'
+      ? this.opts.bands.filter((b) => b > NOW_BAND_M)
+      : this.opts.bands;
+    // Bands are largest first: pick the smallest band the distance has reached.
+    let chosen: number | null = null;
+    for (const band of bands) {
+      if (distanceM <= band) chosen = band;
+    }
+    if (chosen == null) return null;
+    if (this.announced.has(`${nextIdx}:${chosen}`)) return null;
+    for (const band of bands) {
+      if (band >= chosen) this.announced.add(`${nextIdx}:${band}`);
+    }
+    return promptText(next, distanceM, chosen);
+  }
+}

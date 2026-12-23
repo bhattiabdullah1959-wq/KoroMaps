@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { isCarSearch, searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
-import { carFigureNote, carTitle, fuelLabel, fullTankRangeM, isOlderTest, FUEL_NAMES, type Car } from '../data/fuel';
+import {
+  batteryRangeM, carFigureNote, carTitle, fuelLabel, fullTankRangeM, isElectricCar, isOlderTest,
+  loadElectricityPriceCents, saveElectricityPriceCents, ELECTRICITY_PRICE_MAX, ELECTRICITY_PRICE_MIN, FUEL_NAMES, type Car,
+} from '../data/fuel';
+import {
+  CAR_BATTERY_MAX, CAR_BATTERY_MIN, CAR_KWH100_MAX, CAR_KWH100_MIN, isElectricForm,
+} from '../data/carForm';
 import { formatDistance } from '../data/geo';
 import { garageIsFull, MAX_GARAGE_CARS, type Garage } from '../data/garage';
 import {
@@ -31,6 +37,15 @@ type Props = {
 
 /** "60 L tank · about 810 km on a full tank" — the numbers the drive is planned around. */
 function carSpecLine(car: Car): string {
+  if (isElectricCar(car)) {
+    return `Electric · ${car.l100.toFixed(1)} kWh/100 km${carFigureNote(car)} · ${car.tankL} kWh battery · about ${formatDistance(fullTankRangeM(car))} on a full charge`;
+  }
+  if (car.energy === 'phev') {
+    const electric = car.kwh100 !== undefined && car.batteryKwh !== undefined
+      ? ` + ${car.kwh100.toFixed(1)} kWh/100 km on a ${car.batteryKwh} kWh battery (about ${formatDistance(batteryRangeM(car))} electric)`
+      : '';
+    return `${fuelLabel(car.fuel)} plug-in hybrid · ${car.l100.toFixed(1)} L/100 km${carFigureNote(car)}${electric} · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} all together`;
+  }
   return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km${carFigureNote(car)} · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
 }
 
@@ -53,6 +68,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Vehicle | null>(null);
   const [tank, setTank] = useState('');
+  const [price, setPrice] = useState(String(loadElectricityPriceCents()));
   const [nickname, setNickname] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -136,6 +152,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
   const choose = (vehicle: Vehicle) => {
     setPicked(vehicle);
     setTank('');
+    setPrice(String(loadElectricityPriceCents()));
     setNickname('');
     setError(null);
   };
@@ -152,10 +169,25 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
       setError(fullMessage);
       return;
     }
+    const pickedElectric = picked.fuel === 'EV' || picked.energy === 'electric';
+    const pickedPhev = !pickedElectric && picked.energy === 'phev';
     const litres = Number(tank.replace(',', '.'));
-    if (!Number.isFinite(litres) || litres < 5 || litres > 400) {
+    if (pickedElectric) {
+      if (!Number.isFinite(litres) || litres < CAR_BATTERY_MIN || litres > CAR_BATTERY_MAX) {
+        setError(`Enter the battery size in kWh, from ${CAR_BATTERY_MIN} to ${CAR_BATTERY_MAX}.`);
+        return;
+      }
+    } else if (!Number.isFinite(litres) || litres < 5 || litres > 400) {
       setError('Enter the tank size in litres, from 5 to 400.');
       return;
+    }
+    if (pickedElectric || pickedPhev) {
+      const cents = Number(price.replace(',', '.'));
+      if (!Number.isFinite(cents) || cents < ELECTRICITY_PRICE_MIN || cents > ELECTRICITY_PRICE_MAX) {
+        setError(`Enter the electricity price in cents per kWh, from ${ELECTRICITY_PRICE_MIN} to ${ELECTRICITY_PRICE_MAX}.`);
+        return;
+      }
+      saveElectricityPriceCents(Math.round(cents * 10) / 10);
     }
     const car: Car = {
       id: `${picked.id}-${Date.now()}`,
@@ -163,11 +195,20 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
       make: picked.make,
       model: picked.model,
       variant: picked.variant,
-      fuel: picked.fuel,
+      fuel: pickedElectric ? 'EV' : picked.fuel,
       l100: picked.l100,
-      hybrid: picked.hybrid,
+      hybrid: pickedElectric ? false : picked.hybrid,
       tankL: Math.round(litres * 10) / 10,
       officialL100: picked.l100,
+      ...(pickedElectric ? { energy: 'electric' as const } : {}),
+      ...(pickedPhev
+        ? {
+            energy: 'phev' as const,
+            ...(picked.kwh100 !== undefined ? { kwh100: picked.kwh100 } : {}),
+            ...(picked.batteryKwh !== undefined ? { batteryKwh: picked.batteryKwh } : {}),
+            ...(picked.electricRangeKm !== undefined ? { electricRangeKm: picked.electricRangeKm } : {}),
+          }
+        : {}),
       ...(nickname.trim() ? { nickname: nickname.trim().slice(0, 24) } : {}),
     };
     onChange({ cars: [...garage.cars, car], activeId: garage.activeId ?? car.id });
@@ -304,6 +345,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
       setError(built.error);
       return;
     }
+    if (built.electricityCents !== undefined) saveElectricityPriceCents(built.electricityCents);
     const car = built.car;
     const photos = editing.photos;
     if (photos.length > 0) {
@@ -455,23 +497,23 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
                 <select
                   className="field__input"
                   value={editing.draft.fuel}
-                  onChange={(e) => setDraft({ fuel: e.target.value })}
+                  onChange={(e) => setDraft({ fuel: e.target.value, ...(e.target.value === 'EV' ? { phev: false } : {}) })}
                 >
                   {CAR_FUELS.map((code) => (
-                    <option key={code} value={code}>{fuelName(code)}</option>
+                    <option key={code} value={code}>{code === 'EV' ? 'Electric (battery)' : fuelName(code)}</option>
                   ))}
                 </select>
               </label>
               <label className="field">
-                <span className="field__label">Fuel use (L/100 km)</span>
+                <span className="field__label">{isElectricForm(editing.draft) ? 'Energy use (kWh/100 km)' : 'Fuel use (L/100 km)'}</span>
                 <input
                   className="field__input"
                   type="number"
                   inputMode="decimal"
-                  min={CAR_L100_MIN}
-                  max={CAR_L100_MAX}
+                  min={isElectricForm(editing.draft) ? CAR_KWH100_MIN : CAR_L100_MIN}
+                  max={isElectricForm(editing.draft) ? CAR_KWH100_MAX : CAR_L100_MAX}
                   step={0.1}
-                  placeholder="e.g. 9.8"
+                  placeholder={isElectricForm(editing.draft) ? 'e.g. 15.0' : 'e.g. 9.8'}
                   value={editing.draft.l100}
                   onChange={(e) => setDraft({ l100: e.target.value })}
                 />
@@ -479,15 +521,15 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
             </div>
             <div className="caredit__row">
               <label className="field">
-                <span className="field__label">Tank size (litres)</span>
+                <span className="field__label">{isElectricForm(editing.draft) ? 'Battery size (kWh)' : 'Tank size (litres)'}</span>
                 <input
                   className="field__input"
                   type="number"
                   inputMode="decimal"
-                  min={CAR_TANK_MIN}
-                  max={CAR_TANK_MAX}
+                  min={isElectricForm(editing.draft) ? CAR_BATTERY_MIN : CAR_TANK_MIN}
+                  max={isElectricForm(editing.draft) ? CAR_BATTERY_MAX : CAR_TANK_MAX}
                   step={0.5}
-                  placeholder="e.g. 55"
+                  placeholder={isElectricForm(editing.draft) ? 'e.g. 60' : 'e.g. 55'}
                   value={editing.draft.tank}
                   onChange={(e) => setDraft({ tank: e.target.value })}
                 />
@@ -504,14 +546,80 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
                 />
               </label>
             </div>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={editing.draft.hybrid}
-                onChange={(e) => setDraft({ hybrid: e.target.checked })}
-              />
-              <span>Hybrid (engine plus electric motor)</span>
-            </label>
+            {!isElectricForm(editing.draft) && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={editing.draft.phev}
+                  onChange={(e) => setDraft({ phev: e.target.checked, hybrid: e.target.checked ? true : editing.draft.hybrid })}
+                />
+                <span>Plug-in hybrid (charge from a wall socket or charger, and it also takes fuel)</span>
+              </label>
+            )}
+            {!isElectricForm(editing.draft) && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={editing.draft.hybrid}
+                  disabled={editing.draft.phev}
+                  onChange={(e) => setDraft({ hybrid: e.target.checked })}
+                />
+                <span>Hybrid (engine plus electric motor, no plug)</span>
+              </label>
+            )}
+            {!isElectricForm(editing.draft) && editing.draft.phev && (
+              <div className="caredit__row">
+                <label className="field">
+                  <span className="field__label">Electric use (kWh/100 km)</span>
+                  <input
+                    className="field__input"
+                    type="number"
+                    inputMode="decimal"
+                    min={CAR_KWH100_MIN}
+                    max={CAR_KWH100_MAX}
+                    step={0.1}
+                    placeholder="e.g. 17.0"
+                    value={editing.draft.kwh100}
+                    onChange={(e) => setDraft({ kwh100: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  <span className="field__label">Battery size (kWh)</span>
+                  <input
+                    className="field__input"
+                    type="number"
+                    inputMode="decimal"
+                    min={CAR_BATTERY_MIN}
+                    max={CAR_BATTERY_MAX}
+                    step={0.5}
+                    placeholder="e.g. 12"
+                    value={editing.draft.battery}
+                    onChange={(e) => setDraft({ battery: e.target.value })}
+                  />
+                </label>
+              </div>
+            )}
+            {(isElectricForm(editing.draft) || editing.draft.phev) && (
+              <>
+                <label className="field">
+                  <span className="field__label">Electricity price (c/kWh)</span>
+                  <input
+                    className="field__input"
+                    type="number"
+                    inputMode="decimal"
+                    min={ELECTRICITY_PRICE_MIN}
+                    max={ELECTRICITY_PRICE_MAX}
+                    step={1}
+                    value={editing.draft.electricity}
+                    onChange={(e) => setDraft({ electricity: e.target.value })}
+                  />
+                </label>
+                <p className="t-caption">
+                  The fuel price list has no electricity price, so you set one. It is saved on this device only and
+                  used to estimate charging costs.
+                </p>
+              </>
+            )}
 
             <div className="photo-field">
               <span className="field__label">Photos</span>
@@ -570,28 +678,49 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
             <p className="t-micro faint">Add to garage</p>
             <h3 className="t-body addcar__title">{vehicleTitle(picked)}</h3>
             <p className="t-caption">
-              {fuelName(picked.fuel)} · {picked.l100.toFixed(1)} L/100 km combined{' '}
+              {picked.fuel === 'EV' || picked.energy === 'electric' ? 'Electric' : fuelName(picked.fuel)}
+              {' · '}{picked.l100.toFixed(1)} {picked.fuel === 'EV' || picked.energy === 'electric' ? 'kWh/100 km' : 'L/100 km'} combined{' '}
               {isOlderTest(picked.year) ? '(older Fuel Consumption Guide test)' : '(official figure)'}
+              {picked.energy === 'phev' && picked.kwh100 !== undefined ? ` · ${picked.kwh100.toFixed(1)} kWh/100 km on battery` : ''}
             </p>
             <label className="field">
-              <span className="field__label">Tank size in litres</span>
+              <span className="field__label">
+                {picked.fuel === 'EV' || picked.energy === 'electric' ? 'Battery size in kWh' : 'Tank size in litres'}
+              </span>
               <input
                 ref={tankRef}
                 className="field__input"
                 type="number"
                 inputMode="decimal"
-                min="5"
-                max="400"
+                min={picked.fuel === 'EV' || picked.energy === 'electric' ? CAR_BATTERY_MIN : 5}
+                max={picked.fuel === 'EV' || picked.energy === 'electric' ? CAR_BATTERY_MAX : 400}
                 step="0.5"
-                placeholder="e.g. 55"
+                placeholder={picked.fuel === 'EV' || picked.energy === 'electric' ? 'e.g. 60' : 'e.g. 55'}
                 value={tank}
                 onChange={(e) => setTank(e.target.value)}
                 aria-describedby="tank-hint"
               />
             </label>
             <p id="tank-hint" className="t-caption">
-              The government car data does not list tank size. Your owner's manual or the compliance plate has it.
+              {picked.fuel === 'EV' || picked.energy === 'electric'
+                ? 'The government car data does not list battery size. Your owner\'s manual has it.'
+                : 'The government car data does not list tank size. Your owner\'s manual or the compliance plate has it.'}
             </p>
+            {(picked.fuel === 'EV' || picked.energy === 'electric' || picked.energy === 'phev') && (
+              <label className="field">
+                <span className="field__label">Electricity price (c/kWh)</span>
+                <input
+                  className="field__input"
+                  type="number"
+                  inputMode="decimal"
+                  min={ELECTRICITY_PRICE_MIN}
+                  max={ELECTRICITY_PRICE_MAX}
+                  step={1}
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                />
+              </label>
+            )}
             <label className="field">
               <span className="field__label">Name it (optional)</span>
               <input
@@ -690,7 +819,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
                 />
               </label>
               <p className="t-caption">
-                The official Australian car list: model years 1990 to 2026, petrol, diesel, hybrid and LPG cars.
+                The official Australian car list: model years 1990 to 2026, petrol, diesel, hybrid, LPG, electric and plug-in hybrid cars.
                 Cars from 1990 to 2003 use the older Fuel Consumption Guide test; compare them with other cars of that era.
               </p>
             </div>
@@ -722,7 +851,10 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
                       <span className="carlist__main">
                         <span className="carlist__title">{vehicleTitle(v)}</span>
                         <span className="carlist__sub">
-                          {fuelName(v.fuel)} · {v.l100.toFixed(1)} L/100 km{isOlderTest(v.year) ? ' · older test' : ''}
+                          {v.fuel === 'EV' || v.energy === 'electric' ? 'Electric' : fuelName(v.fuel)}
+                          {v.energy === 'phev' ? ' plug-in hybrid' : ''} · {v.l100.toFixed(1)}{' '}
+                          {v.fuel === 'EV' || v.energy === 'electric' ? 'kWh/100 km' : 'L/100 km'}
+                          {isOlderTest(v.year) ? ' · older test' : ''}
                         </span>
                       </span>
                       <span className="carlist__add">Add</span>

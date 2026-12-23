@@ -4,11 +4,19 @@ export type Vehicle = {
   make: string;
   model: string;
   variant: string;
-  /** Fuel code (U91, P95, P98, DSL, LPG) the station prices use. */
+  /** Fuel code (U91, P95, P98, DSL, LPG) the station prices use, or 'EV' for a battery car. */
   fuel: string;
-  /** Official combined fuel consumption in litres per 100 km. */
+  /** Official combined fuel consumption in litres per 100 km, or kWh per 100 km for 'EV'. */
   l100: number;
   hybrid: boolean;
+  /** 'electric' for a battery car, 'phev' for a plug-in hybrid; absent for other cars. */
+  energy?: 'electric' | 'phev';
+  /** Plug-in hybrid: electricity use on the battery, kWh per 100 km. */
+  kwh100?: number;
+  /** Plug-in hybrid: battery capacity, kWh. */
+  batteryKwh?: number;
+  /** Electric-only range for a plug-in hybrid or a battery car, km. */
+  electricRangeKm?: number;
 };
 
 export type VehicleFile = {
@@ -41,6 +49,16 @@ export function isCarSearch(query: string): boolean {
   return fold(query).length >= 2;
 }
 
+/** True for a pure battery electric car (fuel code 'EV'). */
+export function isElectricVehicle(vehicle: Pick<Vehicle, 'fuel' | 'energy'>): boolean {
+  return vehicle.fuel === 'EV' || vehicle.energy === 'electric';
+}
+
+/** True for a plug-in hybrid (charges from a plug and also burns liquid fuel). */
+export function isPlugInVehicle(vehicle: Pick<Vehicle, 'energy'>): boolean {
+  return vehicle.energy === 'phev';
+}
+
 /** Fuel words a garage search can match, keyed by the price-feed fuel code. */
 const FUEL_SEARCH_WORDS: Record<string, string> = {
   U91: 'unleaded 91 petrol',
@@ -51,17 +69,20 @@ const FUEL_SEARCH_WORDS: Record<string, string> = {
   LPG: 'lpg',
   E10: 'e10 petrol',
   E85: 'e85 petrol',
+  EV: 'electric ev',
 };
 
 /** The fuel words a car is listed under, so "diesel" finds a diesel car by its fuel. */
 function fuelSearchWords(vehicle: Vehicle): string {
+  if (isElectricVehicle(vehicle)) return 'electric ev';
   const fuel = FUEL_SEARCH_WORDS[vehicle.fuel] ?? vehicle.fuel.toLowerCase();
+  if (isPlugInVehicle(vehicle)) return `${fuel} plug in hybrid phev electric`;
   return vehicle.hybrid ? `${fuel} hybrid` : fuel;
 }
 
 /**
  * Finds a car by make, model, trim, year or fuel (petrol, diesel, LPG, hybrid,
- * unleaded, premium). Every word typed must appear somewhere in the car's
+ * electric, plug-in, unleaded, premium). Every word typed must appear somewhere in the car's
  * description or its fuel type; a match on the make and model ranks above a
  * match that only hits the trim or the fuel, then newer model years come first.
  */

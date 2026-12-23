@@ -46,7 +46,13 @@ function isCar(value: unknown): value is Car {
     (c.nickname === undefined || typeof c.nickname === 'string') &&
     (c.custom === undefined || typeof c.custom === 'boolean') &&
     (c.officialL100 === undefined ||
-      (typeof c.officialL100 === 'number' && Number.isFinite(c.officialL100) && c.officialL100 > 0 && c.officialL100 <= 200))
+      (typeof c.officialL100 === 'number' && Number.isFinite(c.officialL100) && c.officialL100 > 0 && c.officialL100 <= 200)) &&
+    (c.energy === undefined || c.energy === 'electric' || c.energy === 'phev') &&
+    (c.kwh100 === undefined || (typeof c.kwh100 === 'number' && Number.isFinite(c.kwh100) && c.kwh100 > 0 && c.kwh100 <= 200)) &&
+    (c.batteryKwh === undefined ||
+      (typeof c.batteryKwh === 'number' && Number.isFinite(c.batteryKwh) && c.batteryKwh > 0 && c.batteryKwh <= 2000)) &&
+    (c.electricRangeKm === undefined ||
+      (typeof c.electricRangeKm === 'number' && Number.isFinite(c.electricRangeKm) && c.electricRangeKm > 0 && c.electricRangeKm <= 2000))
   );
 }
 

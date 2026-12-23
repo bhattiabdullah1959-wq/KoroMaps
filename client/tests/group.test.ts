@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join as joinPath } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { AddressInfo } from 'node:net';
@@ -158,8 +161,8 @@ type Snapshot = {
   requests: { id: string; by: string; status: string; votes: { accept: string[]; decline: string[] } }[];
 };
 
-async function startRelay() {
-  const server = createRelayServer();
+async function startRelay(options: Record<string, unknown> = {}) {
+  const server = createRelayServer(options);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return { server, base: `http://127.0.0.1:${port}` };
@@ -607,4 +610,95 @@ test('a screen outside a group drive gets the same empty lists on every render',
   assert.equal(seen.length, 2);
   assert.equal(seen[0].members, seen[1].members, 'members keep the same empty list');
   assert.equal(seen[0].requests, seen[1].requests, 'requests keep the same empty list');
+});
+
+test('relay: a group drive, its positions, host and stop requests survive a relay restart', async () => {
+  const dir = mkdtempSync(joinPath(tmpdir(), 'michi-groups-'));
+  const file = joinPath(dir, 'groups.json');
+  const room = 'roomrestart1';
+  const first = await startRelay({ group: { file } });
+  const host = await join(first.base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(first.base, room, 'sam0000002', 'Sam', 'member');
+  let second: Awaited<ReturnType<typeof startRelay>> | null = null;
+  let back: Awaited<ReturnType<typeof join>> | null = null;
+  let hostBack: Awaited<ReturnType<typeof join>> | null = null;
+  try {
+    await host.until((s) => s.members.length === 2);
+    assert.equal((await post(first.base, `/api/group/${room}/location`, { client: 'sam0000002', lng: 144.9, lat: -37.7 })).status, 200);
+    assert.equal((await post(first.base, `/api/group/${room}/request`, { client: 'host000001', id: 'req0000010', type: 'fuel', lng: 144.8, lat: -37.6 })).status, 200);
+    await sam.until((s) => s.requests.length === 1);
+
+    // The first relay stops listening without its members leaving (the state a crash
+    // leaves on disk); a second relay pointed at the same file is the next start.
+    first.server.close();
+    second = await startRelay({ group: { file } });
+
+    const status = (await (await fetch(second.base + `/api/group/${room}/status?client=sam0000002`)).json()) as { joined: boolean; members: number };
+    assert.equal(status.joined, true, 'the member is still in the room after the restart');
+    assert.equal(status.members, 2);
+
+    back = await join(second.base, room, 'sam0000002', 'Sam', 'member');
+    const seen = await back.until((s) => s.members.length === 2 && s.requests.length === 1);
+    const samSeen = seen.members.find((m) => m.id === 'sam0000002')!;
+    assert.equal(samSeen.name, 'Sam');
+    assert.equal(samSeen.role, 'member');
+    assert.equal(samSeen.lng, 144.9, 'the saved position comes back');
+    assert.equal(samSeen.lat, -37.7);
+    const savedRequest = seen.requests[0] as unknown as { id: string; by: string; type: string; status: string };
+    assert.equal(savedRequest.id, 'req0000010');
+    assert.equal(savedRequest.by, 'host000001');
+    assert.equal(savedRequest.type, 'fuel');
+    assert.equal(savedRequest.status, 'open', 'an open request is still open after the restart');
+
+    // The host badge is remembered too: the same tab rejoining gets it back even if it
+    // asks as a member.
+    hostBack = await join(second.base, room, 'host000001', 'Driver', 'member');
+    const hostSeen = await hostBack.until((s) => s.members.some((m) => m.id === 'host000001' && m.role === 'host'));
+    assert.equal(hostSeen.members.find((m) => m.id === 'host000001')!.role, 'host');
+  } finally {
+    back?.close();
+    hostBack?.close();
+    host.close();
+    sam.close();
+    if (second) await new Promise<void>((resolve) => second.server.close(() => resolve()));
+    first.server.closeAllConnections?.();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('relay: stale members and expired rooms are dropped when saved drives are loaded', async () => {
+  const dir = mkdtempSync(joinPath(tmpdir(), 'michi-groups-'));
+  const file = joinPath(dir, 'groups.json');
+  const now = Date.now();
+  writeFileSync(file, JSON.stringify({
+    v: 1,
+    savedAt: now,
+    rooms: [
+      {
+        id: 'roomfreshtest', hostId: 'host000001', lastActive: now,
+        members: [
+          { id: 'host000001', name: 'Driver', role: 'host', lng: 144.9, lat: -37.8, at: now - 5_000 },
+          { id: 'old00000001', name: 'Old', role: 'member', lng: 145.0, lat: -37.9, at: now - 2 * 60 * 60_000 },
+        ],
+        requests: [],
+      },
+      {
+        id: 'roomexpired12', hostId: null, lastActive: now - 25 * 60 * 60_000,
+        members: [{ id: 'host000002', name: 'Gone', role: 'host', lng: 144.9, lat: -37.8, at: now - 25 * 60 * 60_000 }],
+        requests: [],
+      },
+    ],
+  }));
+  const { server, base } = await startRelay({ group: { file } });
+  try {
+    const fresh = (await (await fetch(base + '/api/group/roomfreshtest/status?client=host000001')).json()) as { joined: boolean; members: number };
+    assert.equal(fresh.joined, true, 'a recent member is kept');
+    assert.equal(fresh.members, 1, 'a position from two hours ago is not shown as live');
+    const expired = (await (await fetch(base + '/api/group/roomexpired12/status?client=host000002')).json()) as { joined: boolean; members: number };
+    assert.equal(expired.joined, false, 'a room untouched for a day is gone');
+    assert.equal(expired.members, 0);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -444,6 +444,11 @@ def self_test():
     )
     check("style: no layer needs glyphs", not any("glyphs" in layer or "text-field" in layer for layer in style["layers"]))
     check("style: round-trips as JSON", json.loads(json.dumps(style)) == style)
+    local = next(layer for layer in style["layers"] if layer["id"] == "road-local")
+    check(
+        "style: suburban streets, including residential, are drawn as local roads",
+        {"residential", "unclassified", "living_street"} <= set(local["filter"][2]),
+    )
 
     # Manifest shape: the keys ios/Michi/Packs/PackStore.swift decodes.
     with tempfile.TemporaryDirectory() as tmp:

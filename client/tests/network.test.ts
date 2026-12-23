@@ -191,3 +191,90 @@ test('the real fixtures: the CBD and Victoria route to Mildura and Geelong', () 
   assert.ok(short);
   assert.ok(short.distanceM > 200 && short.distanceM < 5000);
 });
+
+test('a suburban destination is reached along residential streets, not a straight hop from the main road', () => {
+  const start: LngLat = [144.965, -37.8];
+  const junction: LngLat = [144.97, -37.8];
+  const corner: LngLat = [144.97, -37.795];
+  const home: LngLat = [144.98, -37.795];
+  const same = (a: LngLat, b: LngLat) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+  // The main road runs along the south edge of the block. One residential street leaves it
+  // at the junction, runs north to the corner and then east along the block to the house.
+  const main = way(40, [start, junction, [145.0, -37.8]], { highway: 'primary', class: 'primary', maxspeed: '60' });
+  const street = way(41, [junction, corner, home], { highway: 'residential', class: 'residential' });
+
+  const withStreets = route(buildGraph([main, street]), start, home);
+  assert.ok(withStreets, 'the destination routes when residential streets are in the graph');
+  assert.ok(withStreets.coordinates.some((c) => same(c, corner)), 'the car turns at the residential corner');
+  assert.ok(same(withStreets.coordinates[withStreets.coordinates.length - 1], home), 'it ends at the house');
+  // About 440 m along the main road, 555 m up the street and 880 m along it: about 1.9 km.
+  assert.ok(withStreets.distanceM > 1700 && withStreets.distanceM < 2100, `follows the streets, got ${Math.round(withStreets.distanceM)} m`);
+  assert.deepEqual(withStreets.speedLimits.map((l) => l.kph), [50, 60], 'the residential street uses the 50 km/h default');
+
+  // Without the residential street the same trip jumps straight across the block from the
+  // main road at the junction: the old behaviour that made the last stretch a straight line.
+  const hop = route(buildGraph([main]), start, home);
+  assert.ok(hop, 'the main-road-only graph still reaches the point by its straight approach');
+  assert.ok(!hop.coordinates.some((c) => same(c, corner)), 'no residential corner without the street');
+  const lastOnRoad = hop.coordinates[hop.coordinates.length - 2];
+  assert.ok(lastOnRoad && same(lastOnRoad, junction), 'the hop starts at the junction on the main road');
+  // The straight hop from the junction to the house is about 1.04 km across the block.
+  assert.ok(hop.distanceM > 1400, `the straight approach is long, got ${Math.round(hop.distanceM)} m`);
+  assert.ok(hop.distanceM < withStreets.distanceM, 'driving the streets is a shorter road distance than the diagonal hop in this block');
+});
+
+test('a one-way residential street is followed one way and driven around the other way', () => {
+  const a: LngLat = [144.96, -37.8];
+  const b: LngLat = [144.97, -37.8];
+  const up1: LngLat = [144.96, -37.79];
+  const up2: LngLat = [144.97, -37.79];
+  const graph = buildGraph([
+    way(50, [a, b], { highway: 'residential', class: 'residential', oneway: true }),
+    way(51, [a, up1], { highway: 'residential', class: 'residential' }),
+    way(52, [up1, up2], { highway: 'residential', class: 'residential' }),
+    way(53, [up2, b], { highway: 'residential', class: 'residential' }),
+  ]);
+  const forward = route(graph, a, b);
+  assert.ok(forward);
+  assert.ok(forward.distanceM < 1000, `forward is the direct one-way street, got ${Math.round(forward.distanceM)} m`);
+  const backward = route(graph, b, a);
+  assert.ok(backward);
+  assert.ok(backward.distanceM > 2800, `backward must go around the block, got ${Math.round(backward.distanceM)} m`);
+  assert.deepEqual([...new Set([...(forward.speedLimits ?? []), ...(backward.speedLimits ?? [])].map((l) => l.kph))], [50], 'every residential street runs at the 50 km/h default');
+});
+
+test('prefer back roads keeps the car on the residential street instead of weaving onto the motorway', () => {
+  const a: LngLat = [144.96, -37.8];
+  const b: LngLat = [144.99, -37.8];
+  const m1: LngLat = [144.96, -37.797];
+  const m2: LngLat = [144.99, -37.797];
+  // Residential direct: about 2.64 km at 50 km/h, roughly 190 s. Motorway detour: 333 m of
+  // primary at 50 each end plus 2.64 km at 100, about 143 s, so it wins without the penalty.
+  // With the back-roads penalty (x4 on motorway time) the motorway detour is slower and the
+  // residential street is taken.
+  const graph = buildGraph([
+    way(60, [a, b], { highway: 'residential', class: 'residential' }),
+    way(61, [a, m1], { highway: 'primary', class: 'primary', maxspeed: '50' }),
+    way(62, [m1, m2], { highway: 'motorway', class: 'motorway', oneway: true, maxspeed: '100' }),
+    way(63, [m2, b], { highway: 'primary', class: 'primary', maxspeed: '50' }),
+  ]);
+  const fastest = route(graph, a, b);
+  const back = route(graph, a, b, { freewayPenalty: 4 });
+  assert.ok(fastest && back);
+  assert.ok(fastest.freewayM > 1000, 'the fastest route takes the motorway');
+  assert.equal(back.freewayM, 0, 'the back-roads route avoids the motorway');
+  assert.ok(back.distanceM > 2500 && back.distanceM < 2800, `the back road is the residential street, got ${Math.round(back.distanceM)} m`);
+  assert.deepEqual(back.speedLimits.map((l) => l.kph), [50]);
+  assert.equal(back.coordinates.length, 2, 'the back road runs straight from a to b with no detour');
+});
+
+test('a residential street with no highway tag still gets the 50 km/h default, and a signed limit wins', () => {
+  const p: LngLat = [144.96, -37.8];
+  const q: LngLat = [144.97, -37.8];
+  const byClass = route(buildGraph([way(70, [p, q], { highway: undefined, class: 'residential' })]), p, q);
+  assert.ok(byClass);
+  assert.deepEqual(byClass.speedLimits.map((l) => l.kph), [50], 'class residential defaults to 50 km/h');
+  const signed = route(buildGraph([way(71, [p, q], { highway: 'residential', class: 'residential', maxspeed: '40' })]), p, q);
+  assert.ok(signed);
+  assert.deepEqual(signed.speedLimits.map((l) => l.kph), [40], 'a signed 40 km/h limit is kept over the default');
+});

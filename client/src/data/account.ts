@@ -9,7 +9,7 @@ import type { SyncData } from './sync.ts';
  * browser never keeps a password or token where scripts can read it.
  */
 export type AccountProvider = 'local' | 'google' | 'facebook';
-export type AccountUser = { id: string; name: string; email: string | null; provider: AccountProvider };
+export type AccountUser = { id: string; name: string; email: string | null; provider: AccountProvider; emailVerified?: boolean };
 export type AuthConfig = { local: boolean; google: boolean; facebook: boolean };
 
 export type ApiResult<T> =
@@ -82,6 +82,26 @@ export async function signOutAccount(): Promise<ApiResult<Record<string, never>>
 
 export async function renameAccount(name: string) {
   return request<{ user: AccountUser }>('/api/auth/me', { method: 'PATCH', body: { name } });
+}
+
+/** Mails a 6-digit code to the signed-in account's email address. */
+export async function requestEmailVerification() {
+  return request<{ message?: string; verified?: boolean; sent?: boolean }>('/api/auth/verify/request', { method: 'POST', body: {} });
+}
+
+/** Enters the code from the email; the reply carries the account with emailVerified true. */
+export async function confirmEmailVerification(code: string) {
+  return request<{ user: AccountUser }>('/api/auth/verify/confirm', { method: 'POST', body: { code } });
+}
+
+/** Asks for a password reset code. The relay gives the same reply for any address. */
+export async function requestPasswordReset(email: string) {
+  return request<{ message?: string }>('/api/auth/password/forgot', { method: 'POST', body: { email } });
+}
+
+/** Sets a new password with the code from the email. The relay signs every device out. */
+export async function resetPassword(input: { email: string; code: string; password: string }) {
+  return request<Record<string, never>>('/api/auth/password/reset', { method: 'POST', body: input });
 }
 
 function syncFrom(data: { sync?: SyncData; rev?: unknown } | null | undefined): ApiResult<SyncData> {

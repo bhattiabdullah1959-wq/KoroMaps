@@ -12,7 +12,14 @@ keep working without a network. Group drives and accounts use a small self-hoste
 - Plan car routes with speed limits, "Prefer back roads", and a garage of real Australian cars
   with a fuel-stop planner using published fuel prices. Add your own car when the list has no
   match, edit any garage car (fuel use, tank, name and more), and attach up to 4 photos that
-  stay on this device.
+  stay on this device. Electric and plug-in hybrid cars are supported: enter kWh/100 km, battery
+  size and an electricity price, and the plan shows estimated charge stops (locations of public
+  chargers are not in the offline data, so stops are placed by distance).
+- Live turn-by-turn guidance on the web map for a car route: a Start button follows your GPS
+  position, rotates the map to your heading, shows the next turn and the distance and time
+  left, speaks prompts (with a Voice on/off switch), and plans a new route if you go off it.
+- A Data status panel shows how old the saved fuel prices and timetable are, warns when they
+  are stale or the timetable is about to end, and checks for newer copies when online.
 - Add up to 20 stops in the order you choose, remove stops, and see numbered waypoint pins.
   Stops work for all five activities and travel in invite links. Stops are never reordered.
 - Ride (mountain bike, road bike), walk, or take public transport (trains, trams, buses,
@@ -50,9 +57,13 @@ Optional relay environment variables: `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET
 `FACEBOOK_CLIENT_ID` + `FACEBOOK_CLIENT_SECRET` (sign-in providers), `PUBLIC_URL` (OAuth redirect
 base and public site origin for drive invite notifications; set it when a proxy rewrites Host),
 `ACCOUNTS_FILE` (where accounts are stored, default `relay/.data/accounts.json`),
+`GROUP_FILE` (saved group drives, default `relay/.data/groups.json`, reloaded after a restart),
 `PUSH_FILE` (drive notification subscriptions, default `relay/.data/push.json`), `VAPID_FILE`
-(the Web Push signing key, generated on first start, default `relay/.data/vapid.json`) and
-`VAPID_SUBJECT` (contact for push services, such as `mailto:you@example.com`).
+(the Web Push signing key, generated on first start, default `relay/.data/vapid.json`),
+`VAPID_SUBJECT` (contact for push services, such as `mailto:you@example.com`), and for account
+emails (verification codes and password reset) `MAIL_WEBHOOK_URL` with optional
+`MAIL_WEBHOOK_TOKEN`: the relay posts `{ to, subject, text }` as JSON to that URL. With no
+webhook set, the message is printed to the relay's output so the owner can copy the code.
 
 ## Checks
 
@@ -96,16 +107,25 @@ when tagged, and a point rounded to about 11 m.
 The web app is feature-complete for a Victoria-only release built on fixtures, but it is not a
 full Waze or Google Maps replacement. Limits that matter:
 
-- Victoria only. Car routing uses CBD streets plus motorways, trunk, primary, secondary and
-  numbered connector roads, so a destination can have a short straight approach from the nearest
-  main road. Times use speed limits, not live traffic. There is no live traffic.
-- Addresses are OSM address points; buildings whose address is only on a way (not a node) are
-  not in the list, and OSM coverage varies by area.
+- Victoria only. The road fetch script now also takes residential, unclassified, tertiary and
+  living streets, and the router uses them at 50 km/h when no sign is tagged, but the bundled
+  `victoria-highways.geojson` was not rebuilt yet (the OSM download and pyosmium are needed), so
+  shipped routes still use main roads plus the CBD streets and can end with a short straight
+  approach from the nearest main road. Times use speed limits, not live traffic. There is no
+  live traffic.
+- The address fetch script now also reads closed OSM ways (buildings and other areas) with a
+  house number and street, at the polygon's centre, but the bundled address file was not rebuilt
+  yet, so it still holds node addresses only. OSM coverage varies by area.
 - Public transport is a saved timetable (one weekday, Saturday and Sunday, valid
   9 Dec 2026 – 14 Mar 2027), with at most one change. No live delays.
-- Fuel prices are a snapshot, about 24 hours behind the pump.
-- Car list: 22,732 variants, model years 1990–2026 (petrol, diesel, hybrid and LPG; electric and
-  plug-in cars are left out because the fuel feed has no electricity price). Cars from 1990 to
+- Fuel prices are a snapshot, about 24 hours behind the pump. The Data status panel checks the
+  site's fixture files when online, so a host must publish newer files for an update to be found;
+  a newer copy takes effect after a reload.
+- Car list: 22,732 variants, model years 1990–2026 (petrol, diesel, hybrid and LPG). The fetch
+  script now keeps pure electric and plug-in hybrid cars with kWh/100 km, but the bundled
+  `vehicles.json` was not rebuilt yet (the government site refused the request here), so the
+  list in this copy has no electric rows. You can add your own electric or plug-in car in Garage.
+  Cars from 1990 to
   2003 come from the older Fuel Consumption Guide city/highway test: the combined figure is 55%
   city + 45% highway (city alone where no highway figure is published), and it is not directly
   comparable with 2004 and newer figures; Garage, the Drive plan and the fuel popup mark it
@@ -115,7 +135,9 @@ full Waze or Google Maps replacement. Limits that matter:
   figure" against the kept official figure, and a driver-added car is marked "Your car". Up to 4
   photos per car (images under 25 MB, shrunk to 1024 px JPEG) are stored on the device in
   IndexedDB, are not in localStorage and do not sync to an account; they are deleted with the car.
-- Group drives need your own relay running, and live positions stop when the relay restarts.
+- Group drives need your own relay running. Rooms, positions and stop requests are saved to
+  `GROUP_FILE` and reloaded after a restart; members silent for 30 minutes and rooms idle for
+  24 hours are dropped.
 - Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another
   already-open device does not update live. Edits wait until the account copy loads. A rejected
   session stops syncing and signs the browser out. A dirty garage merges with the account copy
@@ -131,9 +153,14 @@ full Waze or Google Maps replacement. Limits that matter:
   enter the friend's account email, and the friend with "Drive notifications" turned on in
   Account. On iPhone and iPad, add Michi to the Home Screen first (iOS 16.4 or newer). Push
   delivery was not tested on a physical phone.
-- Reports are not built on the web client; the placeholder button was removed. Accounts have no
-  email verification or password reset yet.
-- The iOS app is behind the web client and has not been compiled here.
+- Reports are not built on the web client; the placeholder button was removed. Accounts have
+  email verification and password reset (single-use codes, hashed at rest, a reset signs out
+  other devices), but mail needs `MAIL_WEBHOOK_URL`; without it the code is printed in the
+  relay's output. Mail delivery through a real provider was not tested here.
+- Live turn-by-turn guidance and speech on the web map were tested as logic under Node and
+  built, but not opened in a browser or tried with real GPS and sound on a phone.
+- The iOS app is behind the web client, has not been compiled here, and has not been tested on
+  a phone. Real-phone push and two-device sync were not tested here either.
 
 See [replica/final-plan.md](replica/final-plan.md) for the full comparison, release checklist and
 next steps, and [PROGRESS.md](PROGRESS.md) for the change log. Design rules are in

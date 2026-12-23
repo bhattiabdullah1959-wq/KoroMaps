@@ -880,3 +880,64 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
 .itinerary__sub { font-size: 13px; line-height: 17px; color: var(--text-muted); }
 
 .account-form { margin: 0; }
+
+/* ---------- live guidance: start button, turn banner, bottom bar ---------- */
+.nav-start {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 25;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 52px; padding: 0 26px;
+  background: var(--primary); color: var(--on-primary);
+  border: 0; border-radius: var(--r-pill); box-shadow: var(--shadow-float);
+  font: 600 16px/1 var(--font-sans); cursor: pointer;
+}
+.nav-start:active { background: var(--primary-pressed); }
+.nav-start:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.nav-start svg { color: var(--on-primary); }
+
+/* The turn card sits under the search bar and above the map tools' old spot. */
+.nav-banner {
+  position: absolute; left: 12px; right: 12px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 68px);
+  z-index: 6; display: grid; gap: 8px;
+  padding: 14px 16px;
+  background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-float);
+}
+.nav-banner__row { display: flex; align-items: center; gap: 14px; }
+.nav-banner__glyph {
+  flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--primary-soft); color: var(--primary-ink);
+  font: 600 26px/1 var(--font-sans);
+}
+.nav-banner__text { display: grid; gap: 2px; min-width: 0; }
+.nav-banner__dist {
+  font: 600 22px/26px var(--font-display); color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.nav-banner__instr { font: 500 15px/20px var(--font-sans); color: var(--text-muted); }
+.nav-banner__notice {
+  margin: 0; padding: 8px 10px; border-radius: var(--r-sm);
+  background: var(--warning-bg); color: var(--warning);
+  font-size: 13px; line-height: 17px;
+}
+
+.nav-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--surface); border-radius: var(--r-sheet); box-shadow: var(--shadow-sheet);
+}
+.nav-bar__info { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; }
+.nav-bar__remaining {
+  font: 600 17px/22px var(--font-sans); color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.nav-bar__sub { font-size: 13px; line-height: 16px; color: var(--text-muted); }
+.nav-bar__actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.nav-bar__attrib { flex: 1 0 100%; justify-self: start; }
+
+/* Text for screen readers only: the changing instruction, not every metre. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

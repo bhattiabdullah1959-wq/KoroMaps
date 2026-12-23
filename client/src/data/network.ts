@@ -1,6 +1,11 @@
 import { metresBetween, type LngLat } from './geo.ts';
 
-/** Properties the road fixtures carry. `melbourne.geojson` and `victoria-highways.geojson` share them. */
+/**
+ * Properties the road fixtures carry. `melbourne.geojson` and `victoria-highways.geojson`
+ * share them. Outside the CBD, `victoria-highways.geojson` holds motorways and main
+ * roads plus the suburban and town streets (class `residential`), so a car can drive the
+ * last streets to a suburban address instead of making a straight hop from a main road.
+ */
 export type RoadProps = {
   osm_id?: number | string;
   highway?: string;
@@ -101,7 +106,13 @@ export type RouteResult = {
 /** Most intermediate stops a route or an invite link can carry. */
 export const MAX_ROUTE_STOPS = 20;
 
-/** Speeds in km/h when OSM has no usable maxspeed for a road class. */
+/**
+ * Speeds in km/h when OSM has no usable maxspeed for a road class. A residential
+ * street with no signed limit uses the Australian urban default, 50 km/h; a
+ * signed 40 km/h school or estate limit is kept because maxspeed wins over this
+ * table. `class: 'residential'` is the class the statewide fixture's suburban
+ * streets carry, so a way with only a class still gets a sane speed.
+ */
 const CLASS_SPEEDS: Record<string, number> = {
   motorway: 100,
   motorway_link: 50,
@@ -113,7 +124,7 @@ const CLASS_SPEEDS: Record<string, number> = {
   secondary_link: 40,
   tertiary: 50,
   tertiary_link: 40,
-  residential: 30,
+  residential: 50,
   living_street: 15,
   unclassified: 50,
   local: 40,

@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createRelayServer } from '../../relay/server.mjs';
 import {
-  ACCOUNT_SYNC_KEY, fetchAccountSync, isRetryableStatus, pushAccountSync, readSharedAccount, shareAccountChange, type AccountUser,
+  ACCOUNT_SYNC_KEY, confirmEmailVerification, fetchAccountSync, isRetryableStatus, pushAccountSync, readSharedAccount,
+  requestEmailVerification, requestPasswordReset, resetPassword, shareAccountChange, type AccountUser,
 } from '../src/data/account.ts';
 
 async function startRelay(auth: Record<string, unknown> = {}) {
@@ -560,5 +561,214 @@ test('the account shared between tabs is written and read back safely', () => {
     assert.equal(readSharedAccount(JSON.stringify({ other: 1 })), undefined, 'someone else\'s key: keep the current account');
   } finally {
     delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
+});
+
+type Mail = { to: string; subject: string; text: string };
+
+function codeOf(text: string): string {
+  const match = text.match(/\b(\d{6})\b/);
+  assert.ok(match, 'the mail carries a 6-digit code');
+  return match[1];
+}
+
+const wrongCode = (code: string) => (code === '000000' ? '111111' : '000000');
+
+test('email verification: a mailed 6-digit code marks the email verified once', async () => {
+  const sent: Mail[] = [];
+  const clock = Date.parse('2026-12-23T00:00:00Z');
+  const { server, base } = await startRelay({ mail: async (message: Mail) => { sent.push(message); }, now: () => clock });
+  try {
+    const created = await post(base, '/api/auth/register', { name: 'Vera', email: 'vera@example.com', password: 'longenough' });
+    const cookie = cookieOf(created);
+    const user = ((await created.json()) as { user: { emailVerified: boolean } }).user;
+    assert.equal(user.emailVerified, false, 'a new email+password account is not verified yet');
+
+    assert.equal((await post(base, '/api/auth/verify/request', {})).status, 401, 'signed out cannot ask for a code');
+    const asked = await post(base, '/api/auth/verify/request', {}, cookie);
+    assert.equal(asked.status, 200);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'vera@example.com');
+    assert.match(sent[0].subject, /verification/i);
+    const code = codeOf(sent[0].text);
+
+    // Asking again within a minute does not mail a second code.
+    const again = await post(base, '/api/auth/verify/request', {}, cookie);
+    assert.equal(again.status, 200);
+    assert.equal(sent.length, 1, 'a resend within the cooldown sends nothing');
+
+    // A wrong code is refused and does not verify the email.
+    const wrong = await post(base, '/api/auth/verify/confirm', { code: wrongCode(code) }, cookie);
+    assert.equal(wrong.status, 400);
+    assert.match(((await wrong.json()) as { error: string }).error, /not right/i);
+    const before = ((await (await fetch(base + '/api/auth/me', { headers: { Cookie: cookie } })).json()) as { user: { emailVerified: boolean } }).user;
+    assert.equal(before.emailVerified, false);
+
+    const good = await post(base, '/api/auth/verify/confirm', { code }, cookie);
+    assert.equal(good.status, 200);
+    assert.equal(((await good.json()) as { user: { emailVerified: boolean } }).user.emailVerified, true);
+    // The code is single use, and a verified account gets no more mail.
+    assert.equal((await post(base, '/api/auth/verify/confirm', { code }, cookie)).status, 400);
+    const done = await post(base, '/api/auth/verify/request', {}, cookie);
+    assert.equal(done.status, 200);
+    assert.equal(((await done.json()) as { verified: boolean }).verified, true);
+    assert.equal(sent.length, 1);
+  } finally {
+    server.close();
+  }
+});
+
+test('email verification: a code expires after ten minutes and dies after five wrong tries', async () => {
+  const sent: Mail[] = [];
+  let clock = Date.parse('2026-12-23T00:00:00Z');
+  const { server, base } = await startRelay({ mail: async (message: Mail) => { sent.push(message); }, now: () => clock });
+  try {
+    const cookie = cookieOf(await post(base, '/api/auth/register', { name: 'Exp', email: 'exp@example.com', password: 'longenough' }));
+    await post(base, '/api/auth/verify/request', {}, cookie);
+    const code1 = codeOf(sent[0].text);
+    clock += 11 * 60_000;
+    const late = await post(base, '/api/auth/verify/confirm', { code: code1 }, cookie);
+    assert.equal(late.status, 400);
+    assert.match(((await late.json()) as { error: string }).error, /expired/i);
+
+    // A fresh code after the cooldown; five wrong tries kill it.
+    assert.equal((await post(base, '/api/auth/verify/request', {}, cookie)).status, 200);
+    assert.equal(sent.length, 2);
+    const code2 = codeOf(sent[1].text);
+    const wrong = wrongCode(code2);
+    for (let i = 0; i < 4; i += 1) {
+      assert.equal((await post(base, '/api/auth/verify/confirm', { code: wrong }, cookie)).status, 400);
+    }
+    const fifth = await post(base, '/api/auth/verify/confirm', { code: wrong }, cookie);
+    assert.equal(fifth.status, 400);
+    assert.match(((await fifth.json()) as { error: string }).error, /too many/i);
+    assert.equal((await post(base, '/api/auth/verify/confirm', { code: code2 }, cookie)).status, 400, 'the right code no longer works once the tries are gone');
+  } finally {
+    server.close();
+  }
+});
+
+test('password reset: same reply for any email, the mailed code sets a new password and signs every device out', async () => {
+  const sent: Mail[] = [];
+  let clock = Date.parse('2026-12-23T00:00:00Z');
+  const { server, base } = await startRelay({ mail: async (message: Mail) => { sent.push(message); }, now: () => clock });
+  try {
+    const created = await post(base, '/api/auth/register', { name: 'Paul', email: 'paul@example.com', password: 'longenough' });
+    const phone = cookieOf(created);
+    const laptop = cookieOf(await post(base, '/api/auth/login', { email: 'paul@example.com', password: 'longenough' }));
+
+    // An unknown address gets the same reply and no mail.
+    const unknown = await post(base, '/api/auth/password/forgot', { email: 'nobody@example.com' });
+    assert.equal(unknown.status, 200);
+    const unknownBody = (await unknown.json()) as { ok: boolean; message: string };
+    assert.equal(unknownBody.ok, true);
+    assert.equal(sent.length, 0);
+    assert.equal((await post(base, '/api/auth/password/forgot', { email: 'not-an-email' })).status, 400);
+
+    const known = await post(base, '/api/auth/password/forgot', { email: 'Paul@Example.com' });
+    assert.equal(known.status, 200);
+    assert.deepEqual(await known.json(), unknownBody, 'the reply does not reveal whether the address has an account');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'paul@example.com');
+    assert.match(sent[0].subject, /reset/i);
+    const code = codeOf(sent[0].text);
+
+    // Cooldown: a second ask within a minute sends nothing.
+    assert.equal((await post(base, '/api/auth/password/forgot', { email: 'paul@example.com' })).status, 200);
+    assert.equal(sent.length, 1);
+
+    const badCode = await post(base, '/api/auth/password/reset', { email: 'paul@example.com', code: wrongCode(code), password: 'newpassword1' });
+    assert.equal(badCode.status, 400);
+    assert.match(((await badCode.json()) as { error: string }).error, /do not match/i);
+    const short = await post(base, '/api/auth/password/reset', { email: 'paul@example.com', code, password: 'short' });
+    assert.equal(short.status, 400);
+    assert.match(((await short.json()) as { error: string }).error, /8 characters/i);
+    // None of the failures changed the password or ended a session.
+    assert.equal((await fetch(base + '/api/auth/me', { headers: { Cookie: phone } })).status, 200);
+
+    const reset = await post(base, '/api/auth/password/reset', { email: 'paul@example.com', code, password: 'newpassword1' });
+    assert.equal(reset.status, 200);
+    assert.equal(((await reset.json()) as { ok: boolean }).ok, true);
+
+    // Both old sessions are gone, and so is the old password.
+    assert.equal((await fetch(base + '/api/auth/me', { headers: { Cookie: phone } })).status, 401);
+    assert.equal((await fetch(base + '/api/auth/me', { headers: { Cookie: laptop } })).status, 401);
+    assert.equal((await post(base, '/api/auth/login', { email: 'paul@example.com', password: 'longenough' })).status, 401);
+    const back = await post(base, '/api/auth/login', { email: 'paul@example.com', password: 'newpassword1' });
+    assert.equal(back.status, 200);
+    const user = ((await back.json()) as { user: { emailVerified: boolean } }).user;
+    assert.equal(user.emailVerified, true, 'reading the emailed code proves the address');
+    // The code is single use.
+    assert.equal((await post(base, '/api/auth/password/reset', { email: 'paul@example.com', code, password: 'anotherpass1' })).status, 400);
+
+    // A reset code expires after 15 minutes.
+    clock += 2 * 60_000;
+    await post(base, '/api/auth/password/forgot', { email: 'paul@example.com' });
+    assert.equal(sent.length, 2);
+    const code2 = codeOf(sent[1].text);
+    clock += 16 * 60_000;
+    const late = await post(base, '/api/auth/password/reset', { email: 'paul@example.com', code: code2, password: 'thirdpassword' });
+    assert.equal(late.status, 400);
+    assert.match(((await late.json()) as { error: string }).error, /expired/i);
+  } finally {
+    server.close();
+  }
+});
+
+test('account sync keeps a battery car and a plug-in hybrid as chargeable cars', async () => {
+  const { server, base } = await startRelay();
+  try {
+    const created = await post(base, '/api/auth/register', { name: 'Ev', email: 'ev@example.com', password: 'longenough' });
+    const cookie = cookieOf(created);
+    const ev = {
+      id: 'car-ev', year: 2024, make: 'Test', model: 'Volt', variant: '', fuel: 'EV', l100: 15.2, hybrid: false,
+      tankL: 60, energy: 'electric', batteryKwh: 60, electricRangeKm: 420,
+    };
+    const phev = {
+      id: 'car-phev', year: 2023, make: 'Test', model: 'Dual', variant: '', fuel: 'U91', l100: 2.1, hybrid: true,
+      tankL: 40, energy: 'phev', kwh100: 18.5, batteryKwh: 12.1, electricRangeKm: 60,
+    };
+    const saved = await put(base, '/api/auth/sync', { garage: { cars: [ev, phev], activeId: 'car-ev' } }, cookie);
+    assert.equal(saved.status, 200);
+    const got = (await (await fetch(base + '/api/auth/sync', { headers: { Cookie: cookie } })).json()) as { sync: { garage: { cars: Record<string, unknown>[] } } };
+    assert.deepEqual(got.sync.garage.cars, [ev, phev], 'every energy field survives the round trip');
+
+    const bad = await put(base, '/api/auth/sync', {
+      garage: { cars: [{ ...ev, id: 'car-bad', energy: 'steam' }], activeId: 'car-bad' },
+    }, cookie);
+    assert.equal(bad.status, 400, 'an unknown energy kind is refused');
+  } finally {
+    server.close();
+  }
+});
+
+test('account client wrappers call the verification and reset endpoints', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  try {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      return new Response(JSON.stringify({
+        ok: true, message: 'done',
+        user: { id: 'u1', name: 'Sam', email: 'sam@example.com', provider: 'local', emailVerified: true },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as typeof fetch;
+    const asked = await requestEmailVerification();
+    assert.equal(asked.ok, true);
+    const confirmed = await confirmEmailVerification('123456');
+    if (confirmed.ok) assert.equal(confirmed.data.user.emailVerified, true);
+    assert.equal((await requestPasswordReset('sam@example.com')).ok, true);
+    assert.equal((await resetPassword({ email: 'sam@example.com', code: '123456', password: 'newpassword1' })).ok, true);
+    assert.deepEqual(calls.map((c) => `${c.method} ${c.url}`), [
+      'POST /api/auth/verify/request',
+      'POST /api/auth/verify/confirm',
+      'POST /api/auth/password/forgot',
+      'POST /api/auth/password/reset',
+    ]);
+    assert.deepEqual(calls[1].body, { code: '123456' });
+    assert.deepEqual(calls[2].body, { email: 'sam@example.com' });
+    assert.deepEqual(calls[3].body, { email: 'sam@example.com', code: '123456', password: 'newpassword1' });
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

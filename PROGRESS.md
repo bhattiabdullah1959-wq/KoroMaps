@@ -2209,6 +2209,35 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   `ProvisioningProfileTests.swift` (new file), 4 in `ReportKindTests.swift` (new file).
   Probe: 16 non-UI app files, 11 test files, 70 tests, 0 failures. The Settings text change
   is SwiftUI: compiled only by the GitHub `compile` job.
+- Web/relay pass 8, the user's ten-item issue list. (1) Residential street routing:
+  `scripts/fetch-victoria-roads.py` now keeps tertiary, unclassified, residential and living
+  streets (private/no-access skipped, residential simplified at 50 m) with class `residential`,
+  and `network.ts` gives a class-only residential street 50 km/h (a signed limit still wins).
+  Tests cover a suburban house reached along residential streets, one-way, and back-roads.
+  (2) Live turn-by-turn and voice on the web map: new `navigation.ts` (pure: step advance,
+  spoken bands once each, off-route after 4 bad fixes, reroute with cooldown, heading wrap) and
+  `voice.ts` (speechSynthesis, en-AU, mute), wired into `MapScreen` (Start button, watchPosition,
+  turn banner, remaining distance/time, reroute, End, permission and no-fix messages) and
+  `useMap.follow` (centre and rotate the map to heading). 19 new tests. (3) OSM building-way
+  addresses: `fetch-victoria-addresses.py` reads closed ways with housenumber + street at the
+  area centroid (shoelace, degenerate rings use the mean), same filters, deduped with nodes;
+  `--self-test` added. (4) iOS hardware and (5) two-phone push/sync tests: not possible here; no
+  iOS code changed. (6) EV/PHEV: `fetch-vehicles.py` keeps electric and plug-in cars (energy,
+  kWh/100 km, battery, electric range); app supports them (kWh/100 km, battery kWh, editable
+  electricity price, EV/PHEV search words, charging stops placed by distance with cost, PHEV
+  electric leg first, form and plan text), plus the relay and client sync now keep those
+  fields. (7) Freshness: new `freshness.ts`, `DataStatus.tsx` panel in `App` (age of fuel and
+  timetable, stale and timetable-end warnings, online check, update button), service worker
+  makes fuel prices network-first and allows a timetable refresh, 17 new tests. (8) Email
+  verification and password reset on the relay: single-use hashed codes, expiry, resend
+  cooldown and try cap, reset signs out all sessions, forgot always gives the same reply;
+  mail by `MAIL_WEBHOOK_URL` or relay output; UI in `AccountSheet`; account and client `sync.ts`
+  keep EV fields. (9) Group drive persistence: rooms saved to `GROUP_FILE` on every change,
+  reloaded at start, stale members and rooms pruned. All self-tests pass (`fetch-victoria-*`,
+  `build_pack.py`); web tests 223 pass, 0 fail, `npm run build` passes. Not done: the bundled
+  road, address and vehicle fixtures were not rebuilt (no pyosmium, PBF too large, government
+  site refused), so shipped routing/address/car data keeps the old content until those scripts
+  are run; no browser, GPS, audio or phone test ran.
 
 ## Next
 

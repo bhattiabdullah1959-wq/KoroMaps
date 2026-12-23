@@ -1,3 +1,4 @@
+import { metresBetween, type LngLat } from './geo.ts';
 import { projectOntoRoute, type RouteResult } from './network.ts';
 
 export type Car = {
@@ -6,19 +7,75 @@ export type Car = {
   make: string;
   model: string;
   variant: string;
-  /** Fuel code the station prices use: U91, P95, P98, DSL, LPG, E10 or E85. */
+  /** Fuel code the station prices use: U91, P95, P98, DSL, LPG, E10 or E85; 'EV' for a battery car. */
   fuel: string;
-  /** Official combined consumption in litres per 100 km. */
+  /** Official combined consumption in litres per 100 km; kWh per 100 km when fuel is 'EV'. */
   l100: number;
   hybrid: boolean;
-  /** Litres in a full tank, entered by the driver. */
+  /** Litres in a full tank, or battery capacity in kWh when fuel is 'EV'. */
   tankL: number;
+  /** 'electric' for a battery car (fuel 'EV'), 'phev' for a plug-in hybrid; absent for other cars. */
+  energy?: 'electric' | 'phev';
+  /** Plug-in hybrid: electricity use on the battery, kWh per 100 km. */
+  kwh100?: number;
+  /** Plug-in hybrid: battery capacity, kWh. */
+  batteryKwh?: number;
+  /** Electric-only range for a plug-in hybrid or a battery car, km. */
+  electricRangeKm?: number;
   nickname?: string;
   /** True when the driver added this car themselves; it is not from the official list. */
   custom?: boolean;
   /** Official combined figure for a catalogue car, kept so an edited figure can be marked "your figure". */
   officialL100?: number;
 };
+
+export const EV_FUEL = 'EV';
+/** The price feed has no electricity price, so the driver sets one: cents per kWh. */
+export const DEFAULT_ELECTRICITY_CENTS = 30;
+export const ELECTRICITY_PRICE_MIN = 5;
+export const ELECTRICITY_PRICE_MAX = 120;
+export const ELECTRICITY_PRICE_KEY = 'michi.electricity.price.v1';
+
+/** True for a pure battery electric car. */
+export function isElectricCar(car: Pick<Car, 'fuel' | 'energy'>): boolean {
+  return car.fuel === EV_FUEL || car.energy === 'electric';
+}
+
+/** True for a plug-in hybrid: it drives on the battery first and then on liquid fuel. */
+export function isPlugInHybrid(car: Pick<Car, 'energy'>): boolean {
+  return car.energy === 'phev';
+}
+
+/** True when the car can be charged from a wall socket or charger. */
+export function isChargeable(car: Pick<Car, 'fuel' | 'energy'>): boolean {
+  return isElectricCar(car) || isPlugInHybrid(car);
+}
+
+/** The consumption unit a car's figure is in. */
+export function energyUseLabel(car: Pick<Car, 'fuel' | 'energy'>): string {
+  return isElectricCar(car) ? 'kWh/100 km' : 'L/100 km';
+}
+
+/** The cents-per-kWh price the driver set for charging, or the 30 c/kWh default. */
+export function loadElectricityPriceCents(): number {
+  try {
+    const raw = localStorage.getItem(ELECTRICITY_PRICE_KEY);
+    const n = raw === null ? NaN : Number(raw);
+    if (Number.isFinite(n) && n >= ELECTRICITY_PRICE_MIN && n <= ELECTRICITY_PRICE_MAX) return n;
+  } catch {
+    // No storage (a private window or a test): the default still works.
+  }
+  return DEFAULT_ELECTRICITY_CENTS;
+}
+
+export function saveElectricityPriceCents(cents: number): void {
+  if (!Number.isFinite(cents) || cents < ELECTRICITY_PRICE_MIN || cents > ELECTRICITY_PRICE_MAX) return;
+  try {
+    localStorage.setItem(ELECTRICITY_PRICE_KEY, String(cents));
+  } catch {
+    // Private browsing or a full quota: the default price stays for this visit.
+  }
+}
 
 export type Station = {
   id: string;
@@ -72,6 +129,12 @@ export type FuelPlan = {
   tripCostAud: number | null;
   /** How many stations near the route publish a price for this fuel. */
   stationCount: number;
+  /** Plug-in hybrid: distance driven on the battery before the engine starts. */
+  electricRangeM?: number;
+  /** Plug-in hybrid: electricity the drive uses on the battery, kWh. */
+  electricKwh?: number;
+  /** Electric or plug-in: the price used for charging, cents per kWh. */
+  chargePriceCents?: number;
 };
 
 export const FUEL_NAMES: Record<string, string> = {
@@ -83,6 +146,7 @@ export const FUEL_NAMES: Record<string, string> = {
   E10: 'E10',
   E85: 'E85',
   LPG: 'LPG',
+  EV: 'Electric',
 };
 
 export function fuelLabel(code: string, fuelTypes?: Record<string, string> | null): string {
@@ -117,10 +181,25 @@ export function carFigureNote(car: Pick<Car, 'year' | 'custom' | 'officialL100' 
   return isOlderTest(car.year) ? ' (older test)' : '';
 }
 
-/** Distance on a full tank: tank litres / (litres per 100 km) * 100. */
+/** Distance on a full battery: battery kWh / (kWh per 100 km) * 100. 0 for a liquid-only car. */
+export function batteryRangeM(car: Car): number {
+  if (isElectricCar(car)) return car.tankL > 0 && car.l100 > 0 ? (car.tankL / car.l100) * 100 * 1000 : 0;
+  if (!isPlugInHybrid(car)) return 0;
+  if (car.electricRangeKm !== undefined && car.electricRangeKm > 0) return car.electricRangeKm * 1000;
+  if (car.batteryKwh !== undefined && car.batteryKwh > 0 && car.kwh100 !== undefined && car.kwh100 > 0) {
+    return (car.batteryKwh / car.kwh100) * 100 * 1000;
+  }
+  return 0;
+}
+
+/**
+ * Distance on a full tank: tank litres / (litres per 100 km) * 100. A plug-in hybrid adds
+ * its electric-only range first, because the battery is used before the engine.
+ */
 export function fullTankRangeM(car: Car): number {
-  if (!(car.tankL > 0) || !(car.l100 > 0)) return 0;
-  return (car.tankL / car.l100) * 100 * 1000;
+  if (isElectricCar(car)) return batteryRangeM(car);
+  const tankRange = car.tankL > 0 && car.l100 > 0 ? (car.tankL / car.l100) * 100 * 1000 : 0;
+  return isPlugInHybrid(car) ? batteryRangeM(car) + tankRange : tankRange;
 }
 
 export function litresFor(distanceM: number, l100: number): number {
@@ -165,6 +244,129 @@ export function stationsOnRoute(
 /** A top-up smaller than this barely adds range; such a stop is skipped. */
 const MIN_FILL_L = 0.5;
 
+/** Where a point `alongM` metres along the route line is. */
+export function pointAlongRoute(coordinates: LngLat[], alongM: number): LngLat | null {
+  if (coordinates.length === 0) return null;
+  if (alongM <= 0) return coordinates[0];
+  let travelled = 0;
+  for (let i = 1; i < coordinates.length; i++) {
+    const seg = metresBetween(coordinates[i - 1], coordinates[i]);
+    if (travelled + seg >= alongM) {
+      const t = seg > 0 ? Math.min(1, Math.max(0, (alongM - travelled) / seg)) : 0;
+      return [
+        coordinates[i - 1][0] + (coordinates[i][0] - coordinates[i - 1][0]) * t,
+        coordinates[i - 1][1] + (coordinates[i][1] - coordinates[i - 1][1]) * t,
+      ];
+    }
+    travelled += seg;
+  }
+  return coordinates[coordinates.length - 1];
+}
+
+/** Battery share kept in reserve: an electric car plans to reach a stop or the end with this much left. */
+export const CHARGE_RESERVE_SHARE = 0.1;
+/** Battery share a charge stop fills to. */
+export const CHARGE_TO_SHARE = 0.8;
+
+export type ChargePlan = {
+  /** Distance on one full charge. */
+  rangeM: number;
+  /** Electricity the drive uses, kWh. */
+  tripKwh: number;
+  needsStop: boolean;
+  /** Estimated stops on the route line; never a named charger, because none is in the offline data. */
+  stops: FuelStop[];
+  failure: string | null;
+  /** The price used for charging, cents per kWh. */
+  priceCents: number;
+};
+
+/**
+ * Plans charging stops for a battery electric car when one full charge is not enough.
+ *
+ * There is no charger list in the offline data, so a stop is a distance along the route
+ * line, not a real charger: the car leaves full, keeps a 10% reserve and charges back to
+ * 80% at each stop. The cost uses the driver's own cents per kWh. The stop is labelled
+ * "estimated" everywhere it is shown, so nothing claims a charger is at that spot.
+ */
+export function planCharging(
+  route: Pick<RouteResult, 'coordinates' | 'distanceM'>,
+  car: Car,
+  priceCents = loadElectricityPriceCents(),
+): ChargePlan {
+  const rangeM = batteryRangeM(car);
+  const batteryKwh = car.tankL;
+  const tripKwh = litresFor(route.distanceM, car.l100);
+  const base = { rangeM, tripKwh, priceCents };
+  if (!(rangeM > 0) || !(batteryKwh > 0)) {
+    return { ...base, needsStop: true, stops: [], failure: 'This car has no usable range on a full charge.' };
+  }
+  if (route.distanceM <= (1 - CHARGE_RESERVE_SHARE) * rangeM + 1e-6) {
+    return { ...base, needsStop: false, stops: [], failure: null };
+  }
+  const legShare = CHARGE_TO_SHARE - CHARGE_RESERVE_SHARE;
+  if (!(legShare > 0)) {
+    return { ...base, needsStop: true, stops: [], failure: 'The charge plan has no room between the reserve and the charge target.' };
+  }
+  const stops: FuelStop[] = [];
+  let positionM = 0;
+  let share = 1;
+  let failure: string | null = null;
+  while (route.distanceM - positionM > (share - CHARGE_RESERVE_SHARE) * rangeM + 1e-6) {
+    positionM += (share - CHARGE_RESERVE_SHARE) * rangeM;
+    const point = pointAlongRoute(route.coordinates, positionM);
+    if (!point) {
+      failure = 'The route line is missing, so Michi cannot place charge stops.';
+      break;
+    }
+    const addKwh = legShare * batteryKwh;
+    const n = stops.length + 1;
+    stops.push({
+      station: {
+        id: `charge-estimate-${n}`,
+        name: `Charge stop ${n} (estimated)`,
+        brand: 'Estimated',
+        address: `About ${Math.round(positionM / 1000)} km along the route. No charger data is saved on this phone.`,
+        lng: point[0],
+        lat: point[1],
+        prices: {},
+      },
+      price: priceCents,
+      offRouteM: 0,
+      alongM: positionM,
+      arriveFuelL: CHARGE_RESERVE_SHARE * batteryKwh,
+      fillL: addKwh,
+      costAud: (addKwh * priceCents) / 100,
+    });
+    share = CHARGE_TO_SHARE;
+    if (stops.length > 200) {
+      failure = 'This drive needs too many charge stops to plan.';
+      break;
+    }
+  }
+  if (!failure && stops.length === 0) failure = 'No charge stop could be planned for this drive.';
+  return { ...base, needsStop: true, stops: failure ? [] : stops, failure };
+}
+
+/** The fuel plan shape for an electric car: same fields, kWh and cents per kWh instead of litres. */
+function planElectricFuel(route: RouteResult, car: Car, fuelTypes?: Record<string, string> | null): FuelPlan {
+  const charge = planCharging(route, car);
+  return {
+    fuelCode: EV_FUEL,
+    fuelLabel: fuelLabel(EV_FUEL, fuelTypes),
+    rangeM: charge.rangeM,
+    tankL: car.tankL,
+    tripFuelL: charge.tripKwh,
+    needsStop: charge.needsStop,
+    stops: charge.failure ? [] : charge.stops,
+    failure: charge.failure,
+    cheapest: null,
+    tripCostAud: (charge.tripKwh * charge.priceCents) / 100,
+    stationCount: 0,
+    chargePriceCents: charge.priceCents,
+  };
+}
+
 /**
  * Works out whether a full tank covers the drive, and if not, where to refuel.
  *
@@ -185,9 +387,12 @@ export function planFuel(
   fuelTypes?: Record<string, string> | null,
   maxOffRouteM = 2000,
 ): FuelPlan {
+  if (isElectricCar(car)) return planElectricFuel(route, car, fuelTypes);
   const label = fuelLabel(car.fuel, fuelTypes);
   const rangeM = fullTankRangeM(car);
-  const tripFuelL = litresFor(route.distanceM, car.l100);
+  // A plug-in hybrid drives on its battery first, then on fuel from that point on.
+  const electricRangeM = isPlugInHybrid(car) ? Math.min(route.distanceM, batteryRangeM(car)) : 0;
+  const tripFuelL = litresFor(Math.max(0, route.distanceM - electricRangeM), car.l100);
   const needed = tripFuelL > car.tankL + 1e-9;
 
   const candidates = stationsOnRoute(route, stations, car.fuel, maxOffRouteM);
@@ -206,6 +411,12 @@ export function planFuel(
     cheapest,
     tripCostAud,
     stationCount: candidates.length,
+    ...(isPlugInHybrid(car)
+      ? {
+          electricRangeM,
+          electricKwh: car.kwh100 !== undefined && car.kwh100 > 0 ? litresFor(electricRangeM, car.kwh100) : 0,
+        }
+      : {}),
   };
 
   if (!needed) {
@@ -225,7 +436,7 @@ export function planFuel(
 
   const perMetre = car.l100 / 100 / 1000;
   const stops: FuelStop[] = [];
-  let positionM = 0;
+  let positionM = electricRangeM;
   let fuelL = car.tankL;
   let failure: string | null = null;
 

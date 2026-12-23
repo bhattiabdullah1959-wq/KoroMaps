@@ -5,6 +5,8 @@ import {
   type Destination, type Street, type Town, type TrailHead,
 } from '../data/streets';
 import { buildGraph, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteResult } from '../data/network';
+import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
+import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voiceAvailable } from '../data/voice';
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
 import { buildFastGraph, releaseFeatures, routeFastVia, type FastGraph } from '../data/fastgraph';
 import {
@@ -57,6 +59,23 @@ const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne 
 const FREEWAY_PENALTY = 4;
 type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account';
 
+/** A plain arrow for the live turn card; the instruction beside it carries the meaning. */
+function turnGlyph(kind: ManeuverKind | 'straight'): string {
+  switch (kind) {
+    case 'left':
+    case 'sharpLeft': return '←';
+    case 'right':
+    case 'sharpRight': return '→';
+    case 'slightLeft': return '↖';
+    case 'slightRight': return '↗';
+    case 'uturn': return '↺';
+    case 'arrive': return '●';
+    case 'depart':
+    case 'straight':
+    default: return '↑';
+  }
+}
+
 export function MapScreen({ state }: { state: ScreenState }) {
   const mapEl = useRef<HTMLDivElement>(null);
   const [features, setFeatures] = useState<RoadFeature[]>([]);
@@ -67,10 +86,32 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const [destination, setDestination] = useState<Destination | null>(null);
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
+  const destinationRef = useRef<Destination | null>(null);
+  destinationRef.current = destination;
   const [avoidBack, setAvoidBack] = useState(false);
+  const avoidBackRef = useRef(avoidBack);
+  avoidBackRef.current = avoidBack;
   const [routeError, setRouteError] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
   const [panel, setPanel] = useState<Panel>('none');
+
+  // ---- live guidance ----------------------------------------------------
+  const [navActive, setNavActive] = useState(false);
+  const [navSnap, setNavSnap] = useState<NavSnapshot | null>(null);
+  const [navNotice, setNavNotice] = useState<string | null>(null);
+  const [navMuted, setNavMuted] = useState(() => loadVoiceMuted());
+  const navMutedRef = useRef(navMuted);
+  navMutedRef.current = navMuted;
+  /** Where the driver is, while guidance is running; null before the first fix. */
+  const [driver, setDriver] = useState<{ lng: number; lat: number; heading: number | null } | null>(null);
+  const navRef = useRef<NavigationSession | null>(null);
+  const navWatchRef = useRef<number | null>(null);
+  const navReroutingRef = useRef(false);
+  const navTransientRef = useRef(false);
+  const navHandlersRef = useRef<{ position: (p: GeolocationPosition) => void; error: (e: GeolocationPositionError) => void }>({
+    position: () => {},
+    error: () => {},
+  });
   const [invited, setInvited] = useState(false);
   /** True while the open drive came from an invite link; going Back then closes it. */
   const invitedRef = useRef(false);
@@ -110,6 +151,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   // ---- activity, theme, account ------------------------------------------
   const [activity, setActivity] = useState<Activity>('car');
+  const activityRef = useRef(activity);
+  activityRef.current = activity;
   const [themePref, setThemePref] = useState<ThemePref>(() => loadThemePref());
   const [systemDark, setSystemDark] = useState(() => systemPrefersDark());
   const [account, setAccount] = useState<AccountUser | null>(null);
@@ -438,6 +481,169 @@ export function MapScreen({ state }: { state: ScreenState }) {
     }
   }, [ensureActiveGraph, ensureCbdGraph, ensureFullGraph, ensureTransit]);
 
+  // ---- live guidance: GPS follow mode, spoken prompts, automatic reroute ---
+
+  /** Ends guidance and puts the map back in free mode; the drive plan stays open. */
+  const stopNavigation = useCallback(() => {
+    if (navWatchRef.current != null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(navWatchRef.current);
+    }
+    navWatchRef.current = null;
+    navRef.current = null;
+    navReroutingRef.current = false;
+    navTransientRef.current = false;
+    cancelSpeech();
+    setNavActive(false);
+    setNavSnap(null);
+    setDriver(null);
+    setNavNotice(null);
+  }, []);
+
+  // Leaving the screen mid-drive releases the GPS watch and any speech in progress.
+  useEffect(() => () => stopNavigation(), [stopNavigation]);
+
+  /** A car route from any point to the open destination, through the same stops. */
+  const recalcFrom = useCallback(async (from: LngLat): Promise<RouteResult | null> => {
+    const dest = destinationRef.current;
+    if (!dest) return null;
+    const via = viaStopsRef.current.map((s): LngLat => [s.lng, s.lat]);
+    const graph = dest.kind === 'street' && via.length === 0 ? await ensureCbdGraph() : await ensureFullGraph();
+    return routeVia(graph, from, via, [dest.lng, dest.lat], {
+      profile: 'car',
+      ...(avoidBackRef.current ? { freewayPenalty: FREEWAY_PENALTY } : {}),
+    });
+  }, [ensureCbdGraph, ensureFullGraph]);
+
+  const handleNavPosition = useCallback((pos: GeolocationPosition) => {
+    const session = navRef.current;
+    if (!session) return;
+    if (navTransientRef.current) {
+      navTransientRef.current = false;
+      setNavNotice(null);
+    }
+    const c = pos.coords;
+    const heading = typeof c.heading === 'number' && Number.isFinite(c.heading) ? c.heading : null;
+    const speed = typeof c.speed === 'number' && Number.isFinite(c.speed) ? c.speed : null;
+    const update = session.update({
+      lng: c.longitude,
+      lat: c.latitude,
+      heading,
+      speedMps: speed,
+      accuracyM: Number.isFinite(c.accuracy) ? c.accuracy : null,
+      at: pos.timestamp > 0 ? pos.timestamp : Date.now(),
+    });
+    setDriver({ lng: c.longitude, lat: c.latitude, heading: update.heading ?? heading });
+    setNavSnap(update.snapshot);
+    if (update.announce.length > 0) speak(update.announce.join(' '), { muted: navMutedRef.current });
+    if (update.arrived) {
+      if (navWatchRef.current != null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(navWatchRef.current);
+        navWatchRef.current = null;
+      }
+      return;
+    }
+    if (update.reroute && !navReroutingRef.current) {
+      navReroutingRef.current = true;
+      setNavNotice('You are off the route. Finding a new way…');
+      const from: LngLat = [c.longitude, c.latitude];
+      recalcFrom(from)
+        .then((result) => {
+          navReroutingRef.current = false;
+          const live = navRef.current;
+          if (!live) return;
+          if (result) {
+            live.adopt(result);
+            setRouteResult(result);
+            setNavNotice(null);
+            setNavSnap(live.snapshot());
+          } else {
+            setNavNotice('No new route from here. Michi keeps trying while you drive.');
+          }
+        })
+        .catch(() => {
+          navReroutingRef.current = false;
+          if (navRef.current) setNavNotice('Could not load the map data to find a new route. Michi keeps trying while you drive.');
+        });
+    }
+  }, [recalcFrom]);
+
+  const handleNavError = useCallback((err: GeolocationPositionError) => {
+    if (!navRef.current) return;
+    if (err.code === 1) {
+      // Permission refused: stop cleanly and say how to turn it back on.
+      stopNavigation();
+      navTransientRef.current = false;
+      setNavNotice('Location permission was refused, so live guidance stopped. Allow location for this site in your browser, then start again.');
+      return;
+    }
+    navTransientRef.current = true;
+    if (err.code === 2) {
+      setNavNotice('Michi cannot get a GPS fix right now. Move somewhere with a view of the sky.');
+    } else {
+      setNavNotice('Still waiting for a GPS fix. Keep the screen on and stay where the sky is visible.');
+    }
+  }, [stopNavigation]);
+
+  navHandlersRef.current = { position: handleNavPosition, error: handleNavError };
+
+  const startNavigation = useCallback(() => {
+    const route = routeResult;
+    const dest = destinationRef.current;
+    if (!route || !dest || activityRef.current !== 'car') return;
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setNavNotice('This browser cannot share your location, so live guidance is not available.');
+      return;
+    }
+    if (navWatchRef.current != null) navigator.geolocation.clearWatch(navWatchRef.current);
+    const session = new NavigationSession(route);
+    navRef.current = session;
+    navReroutingRef.current = false;
+    navTransientRef.current = false;
+    setNavSnap(session.snapshot());
+    setDriver(null);
+    setNavNotice(null);
+    setNavActive(true);
+    setPanel('none');
+    setPicking(false);
+    setAddingStop(false);
+    setSavingChip(null);
+    setFocused(false);
+    setQuery('');
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    primeVoices();
+    navWatchRef.current = navigator.geolocation.watchPosition(
+      (p) => navHandlersRef.current.position(p),
+      (e) => navHandlersRef.current.error(e),
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 20_000 },
+    );
+  }, [routeResult]);
+
+  const endNavigation = useCallback(() => {
+    stopNavigation();
+    setPanel(destinationRef.current ? 'drive' : 'none');
+  }, [stopNavigation]);
+
+  const toggleNavMute = useCallback(() => {
+    setNavMuted((prev) => {
+      const next = !prev;
+      saveVoiceMuted(next);
+      if (next) cancelSpeech();
+      return next;
+    });
+  }, []);
+
+  // Escape ends guidance, like closing the plan.
+  useEffect(() => {
+    if (!navActive) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      endNavigation();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [navActive, endNavigation]);
+
   const leaveGroup = useCallback(() => {
     setGroupRoom(null);
     setPicking(false);
@@ -484,6 +690,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     // A new destination is a new drive: leave the live group instead of keeping
     // the room while the friends in it still follow the old destination.
     if (!byInvite) leaveGroup();
+    stopNavigation();
     setAddingStop(false);
     setStopNotice(null);
     viaStopsRef.current = [];
@@ -501,7 +708,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setLeaveAt(null);
     setPanel('drive');
     void plan(dest, avoid, act, []);
-  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, pushSyncSection, syncLockedNow]);
+  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, stopNavigation, pushSyncSection, syncLockedNow]);
 
   const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
     if (syncLockedNow()) return;
@@ -567,6 +774,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [destination]);
 
   const closePlan = useCallback(() => {
+    stopNavigation();
     // Drop the invite payload from the address bar so a reload starts fresh.
     if (window.location.hash.startsWith('#drive=')) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
@@ -594,7 +802,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setQuery('');
     setSavingChip(null);
     leaveGroup();
-  }, [leaveGroup]);
+  }, [leaveGroup, stopNavigation]);
 
   // An invite link opens the same drive for whoever has the link. It also applies
   // when the link is pasted into a tab that already has Michi open. A link with a
@@ -609,8 +817,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
         return;
       }
       // A pasted invite link opens a new drive: drop the stop picker, its chosen point
-      // and any group popups from the old drive.
+      // and any group popups from the old drive, and end any live guidance.
       leaveGroup();
+      stopNavigation();
       const dest: Destination = {
         id: `invite-${invite.lng},${invite.lat}`,
         name: invite.name,
@@ -666,7 +875,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     applyInvite();
     window.addEventListener('hashchange', applyInvite);
     return () => window.removeEventListener('hashchange', applyInvite);
-  }, [plan, leaveGroup, closePlan]);
+  }, [plan, leaveGroup, closePlan, stopNavigation]);
 
   // ---- account and theme ------------------------------------------------
 
@@ -959,8 +1168,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
       friends: friendPins,
       groupStops: groupStops.map((s) => ({ id: s.id, type: s.type, lng: s.lng, lat: s.lat })),
       draft: pickSnap ? pickSnap.point : null,
+      follow: navActive && driver ? { lng: driver.lng, lat: driver.lat, heading: driver.heading, zoom: 16.2 } : null,
     };
-  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops]);
+  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver]);
 
   const onMapClick = useCallback((lngLat: LngLat) => {
     if (picking) setPickPoint(lngLat);
@@ -1253,7 +1463,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
               </button>
             </div>
 
-            {!searching && !sheetOpen && (
+            {navNotice && !navActive && (
+              <div className="notice notice--warn" role="alert">
+                <AlertIcon className="notice__icon" />
+                <div><b>Live guidance needs your location</b><p>{navNotice}</p></div>
+                <button className="btn btn--secondary btn--sm" type="button" onClick={() => setNavNotice(null)}>Close</button>
+              </div>
+            )}
+
+            {!searching && !sheetOpen && !navActive && (
               <div className="chips-wrap">
                 {syncPending ? (
                   syncLoadError ? (
@@ -1327,7 +1545,63 @@ export function MapScreen({ state }: { state: ScreenState }) {
         )}
       </header>
 
-      {!searching && !picking && (
+      {navActive && navSnap && (
+        <section className="nav-banner" aria-label="Live guidance">
+          <div className="nav-banner__row">
+            <span className="nav-banner__glyph" aria-hidden="true">{turnGlyph(navSnap.arrived ? 'arrive' : navSnap.next?.kind ?? 'straight')}</span>
+            <div className="nav-banner__text">
+              <span className="nav-banner__dist">
+                {navSnap.arrived
+                  ? 'Arrived'
+                  : navSnap.next
+                    ? navSnap.next.kind === 'arrive'
+                      ? `${formatDistance(navSnap.distanceToNextM ?? 0)} to go`
+                      : formatDistance(navSnap.distanceToNextM ?? 0)
+                    : ''}
+              </span>
+              <span className="nav-banner__instr">
+                {navSnap.arrived ? 'You have arrived at your destination.' : navSnap.next?.instruction ?? ''}
+              </span>
+            </div>
+          </div>
+          {navNotice && <p className="nav-banner__notice" role="alert">{navNotice}</p>}
+          <span className="sr-only" aria-live="polite">
+            {navSnap.arrived ? 'You have arrived at your destination.' : navSnap.next?.instruction ?? ''}
+          </span>
+        </section>
+      )}
+
+      {navActive && navSnap && (
+        <div className="nav-bar" role="region" aria-label="Live guidance controls">
+          <div className="nav-bar__info">
+            <span className="nav-bar__remaining">
+              {navSnap.arrived
+                ? 'Arrived'
+                : `${formatDistance(navSnap.remainingM)} · ${formatDuration(navSnap.remainingS)}`}
+            </span>
+            <span className="nav-bar__sub">
+              {navSnap.arrived ? 'Trip complete' : driver ? 'Following your position' : 'Waiting for a GPS fix…'}
+            </span>
+          </div>
+          <div className="nav-bar__actions">
+            <button
+              className="btn btn--secondary btn--sm"
+              type="button"
+              aria-pressed={navMuted}
+              disabled={!voiceAvailable()}
+              onClick={toggleNavMute}
+            >
+              {!voiceAvailable() ? 'No voice' : navMuted ? 'Voice off' : 'Voice on'}
+            </button>
+            <button className="btn btn--primary btn--sm" type="button" onClick={endNavigation}>
+              {navSnap.arrived ? 'Done' : 'End'}
+            </button>
+          </div>
+          <span className="attrib nav-bar__attrib">© OpenStreetMap contributors</span>
+        </div>
+      )}
+
+      {!searching && !picking && !navActive && (
         <div className="map-tools" role="group" aria-label="Map controls">
           <button
             className={`fab fab--small map-compass${Math.abs(bearing) > 0.5 ? ' map-compass--turned' : ''}`}
@@ -1358,6 +1632,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onPick={(d) => chooseDestination(d)}
           onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); setAddingStop(false); setStopNotice(null); }}
         />
+      )}
+
+      {driveSheetVisible && destination && routeResult && activity === 'car' && !navActive && (
+        <button className="nav-start" type="button" style={{ bottom: sheetH + 14 }} onClick={startNavigation}>
+          <LocateIcon /> Start
+        </button>
       )}
 
       {driveSheetVisible && destination && routeResult && (
@@ -1534,7 +1814,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         </div>
       )}
 
-      <div className={`bottom ${searching || sheetOpen || picking || groupAlerts.length > 0 ? 'bottom--hidden' : ''}`}>
+      <div className={`bottom ${searching || sheetOpen || picking || navActive || groupAlerts.length > 0 ? 'bottom--hidden' : ''}`}>
         <div className="bottom__left">
           {scale && (
             <span className="scale" role="img" aria-label={`Map scale: ${scale.label}`}>

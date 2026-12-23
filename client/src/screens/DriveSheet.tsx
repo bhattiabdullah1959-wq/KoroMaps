@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { CLASS_LABEL, TRAIL_KIND_LABEL, placeKindLabel, type Destination } from '../data/streets';
-import { carFigureNote, carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
+import { carFigureNote, carTitle, fuelLabel, isElectricCar, isPlugInHybrid, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
 import type { StopType } from '../data/group';
@@ -117,6 +117,9 @@ export function DriveSheet({
   const isPt = profile.id === 'pt';
   const plan = isPt ? transit ?? null : null;
   const fuelName = car ? fuelLabel(car.fuel) : '';
+  const electric = car ? isElectricCar(car) : false;
+  const phev = car ? isPlugInHybrid(car) : false;
+  const energyUnit = electric ? 'kWh' : 'L';
   const buyTotal = fuelPlan ? fuelPlan.stops.reduce((sum, s) => sum + s.costAud, 0) : 0;
   const stopPlanReady = Boolean(fuelPlan && fuelPlan.needsStop && !fuelPlan.failure && fuelPlan.stops.length > 0);
   const needsPrimaryStop = Boolean(car && stopPlanReady && !stopsAccepted);
@@ -323,7 +326,7 @@ export function DriveSheet({
             <>
               <p className="t-body fuel-block__none">No car in your garage yet.</p>
               <p className="t-caption">
-                Add one and every drive shows its fuel use, how far a tank goes, and where to stop when one tank is not enough.
+                Add one and every drive shows its fuel or electricity use, how far a tank or charge goes, and where to stop when one is not enough.
               </p>
               <button className="btn btn--secondary" type="button" onClick={onOpenGarage}>
                 <CarIcon size={18} /> Add your car
@@ -336,7 +339,13 @@ export function DriveSheet({
                 <div className="car-line__main">
                   <span className="car-line__title">{carTitle(car)}</span>
                   <span className="car-line__sub">
-                    {fuelName} · {car.l100.toFixed(1)} L/100 km{carFigureNote(car)} · {car.tankL} L tank
+                    {electric
+                      ? `Electric · ${car.l100.toFixed(1)} kWh/100 km${carFigureNote(car)} · ${car.tankL} kWh battery`
+                      : phev
+                        ? `${fuelName} plug-in hybrid · ${car.l100.toFixed(1)} L/100 km${carFigureNote(car)} · ${car.tankL} L tank` +
+                          (car.kwh100 !== undefined ? ` · ${car.kwh100.toFixed(1)} kWh/100 km` : '') +
+                          (car.batteryKwh !== undefined ? ` · ${car.batteryKwh} kWh battery` : '')
+                        : `${fuelName} · ${car.l100.toFixed(1)} L/100 km${carFigureNote(car)} · ${car.tankL} L tank`}
                   </span>
                 </div>
                 <button className="btn btn--ghost btn--sm" type="button" onClick={onOpenGarage}>Garage</button>
@@ -355,34 +364,50 @@ export function DriveSheet({
                 <>
                   <dl className="fuel-stats">
                     <div>
-                      <dt>Range on a full tank</dt>
+                      <dt>{electric ? 'Range on a full charge' : 'Range on a full tank'}</dt>
                       <dd>{formatDistance(fuelPlan.rangeM)}</dd>
                     </div>
                     <div>
-                      <dt>Fuel this drive uses</dt>
-                      <dd>{fuelPlan.tripFuelL.toFixed(1)} L</dd>
+                      <dt>{electric ? 'Electricity this drive uses' : 'Fuel this drive uses'}</dt>
+                      <dd>{fuelPlan.tripFuelL.toFixed(1)} {energyUnit}</dd>
                     </div>
                   </dl>
+
+                  {phev && fuelPlan.electricRangeM !== undefined && fuelPlan.electricRangeM > 0 && (
+                    <p className="fuel-ok">
+                      <span className="fuel-ok__dot" aria-hidden="true" />
+                      <span>
+                        Battery first: about {formatDistance(fuelPlan.electricRangeM)} on the battery
+                        {fuelPlan.electricKwh !== undefined && fuelPlan.electricKwh > 0 ? ` (${fuelPlan.electricKwh.toFixed(1)} kWh)` : ''}, then the engine.
+                      </span>
+                    </p>
+                  )}
 
                   {!fuelPlan.needsStop ? (
                     <p className="fuel-ok">
                       <span className="fuel-ok__dot" aria-hidden="true" />
                       <span>
-                        One full tank covers this drive, arriving with about {(car.tankL - fuelPlan.tripFuelL).toFixed(1)} L.
+                        {electric
+                          ? `One full charge covers this drive, arriving with about ${Math.max(0, car.tankL - fuelPlan.tripFuelL).toFixed(1)} kWh (${Math.round(Math.max(0, 1 - fuelPlan.tripFuelL / car.tankL) * 100)}%).`
+                          : phev
+                            ? 'The battery and one full tank cover this drive.'
+                            : `One full tank covers this drive, arriving with about ${(car.tankL - fuelPlan.tripFuelL).toFixed(1)} L.`}
                       </span>
                     </p>
                   ) : (
                     <div className="fuel-warn" role="status">
                       <AlertIcon className="fuel-warn__icon" />
                       <div>
-                        <b>One tank is not enough</b>
+                        <b>{electric ? 'One charge is not enough' : 'One tank is not enough'}</b>
                         <p>
-                          This drive uses {fuelPlan.tripFuelL.toFixed(1)} L of {fuelPlan.fuelLabel}; the tank holds {car.tankL} L.
+                          {electric
+                            ? `This drive uses ${fuelPlan.tripFuelL.toFixed(1)} kWh; the battery holds ${car.tankL} kWh.`
+                            : `This drive uses ${fuelPlan.tripFuelL.toFixed(1)} L of ${fuelPlan.fuelLabel}; the tank holds ${car.tankL} L.`}
                         </p>
                         {fuelPlan.failure && <p>{fuelPlan.failure}</p>}
                         {!fuelPlan.failure && !stopsAccepted && (
                           <button className="btn btn--secondary btn--sm fuel-warn__btn" type="button" onClick={onShowStops}>
-                            Show the fuel stop plan
+                            {electric ? 'Show the charge stop plan' : 'Show the fuel stop plan'}
                           </button>
                         )}
                       </div>
@@ -399,7 +424,7 @@ export function DriveSheet({
 
                   {stopsAccepted && fuelPlan.stops.length > 0 && (
                     <>
-                      <ol className="stops" aria-label="Fuel stops">
+                      <ol className="stops" aria-label={electric ? 'Charge stops' : 'Fuel stops'}>
                         {fuelPlan.stops.map((stop, i) => (
                           <li key={`${stop.station.id}-${i}`} className="stop">
                             <span className="stop__num" aria-hidden="true">{i + 1}</span>
@@ -407,18 +432,23 @@ export function DriveSheet({
                               <span className="stop__name">{stop.station.name}</span>
                               <span className="stop__sub">{stop.station.address}</span>
                               <span className="stop__sub">
-                                {fuelPlan.fuelLabel} {formatCents(stop.price)} · {formatDistance(stop.alongM)} along ·{' '}
-                                {Math.round(stop.offRouteM)} m off route
+                                {electric
+                                  ? `${stop.price.toFixed(1)} c/kWh · ${formatDistance(stop.alongM)} along · arrive with ${stop.arriveFuelL.toFixed(1)} kWh`
+                                  : `${fuelPlan.fuelLabel} ${formatCents(stop.price)} · ${formatDistance(stop.alongM)} along · ${Math.round(stop.offRouteM)} m off route`}
                               </span>
                               <span className="stop__buy">
-                                Put in {stop.fillL.toFixed(1)} L for {formatAud(stop.costAud)}
+                                {electric
+                                  ? `Charge ${stop.fillL.toFixed(1)} kWh for ${formatAud(stop.costAud)}`
+                                  : `Put in ${stop.fillL.toFixed(1)} L for ${formatAud(stop.costAud)}`}
                               </span>
                             </div>
                           </li>
                         ))}
                       </ol>
                       <p className="t-caption">
-                        Fuel bought on the way: {formatAud(buyTotal)}. The car starts on a full tank.
+                        {electric
+                          ? `Estimated charging on the way: ${formatAud(buyTotal)} at ${(fuelPlan.chargePriceCents ?? 0).toFixed(1)} c/kWh. No charger data is saved on this phone, so stops are placed by distance along the route: the car leaves full, keeps a 10% reserve and charges to 80% at each stop.`
+                          : `Fuel bought on the way: ${formatAud(buyTotal)}. The car starts on a full tank.`}
                       </p>
                     </>
                   )}
@@ -465,7 +495,7 @@ export function DriveSheet({
         )}
         {needsPrimaryStop ? (
           <button className="btn btn--primary btn--lg" type="button" onClick={onShowStops}>
-            Plan the fuel stops
+            {electric ? 'Plan the charge stops' : 'Plan the fuel stops'}
           </button>
         ) : (
           <button className="btn btn--primary btn--lg" type="button" disabled={offline} onClick={onInvite}>

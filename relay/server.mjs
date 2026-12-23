@@ -1,8 +1,9 @@
 /**
  * Michi relay. Self-hosted, no database, no third-party runtime service: one
- * Node process keeps live group drives in memory while people are connected and
- * optional accounts in a small JSON file (relay/.data/accounts.json). Built-ins
- * only.
+ * Node process keeps live group drives in memory while people are connected,
+ * saves them to a small JSON file (GROUP_FILE, default relay/.data/groups.json)
+ * so a restart does not wipe an active drive, and keeps optional accounts in a
+ * small JSON file (relay/.data/accounts.json). Built-ins only.
  *
  *   GET  /api/health
  *   GET  /api/group/:room/events?client=&name=&role=   Server-Sent Events stream of the room state
@@ -39,6 +40,9 @@ const MAX_OPEN_REQUESTS = 12;
 const MAX_MEMBERS = 16;
 const HEARTBEAT_MS = 20_000;
 const CLEANUP_MS = 5 * 60_000;
+/** A saved room untouched for a day is dropped when the relay next starts. */
+const ROOM_MAX_AGE_MS = 24 * 60 * 60_000;
+const REQUEST_STATUSES = new Set(['open', 'accepted', 'declined']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -112,9 +116,11 @@ function inviteLinkFor(rawUrl, origin) {
   return `${origin}/#drive=${match[1]}`;
 }
 
-export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {} } = {}) {
+export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {}, group = {} } = {}) {
   /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, hostId, lastActive } */
   const rooms = new Map();
+  /** Where live group drives are saved so a relay restart keeps them. Null = memory only. */
+  const groupFile = group?.file ? path.resolve(group.file) : null;
   /** Optional accounts (email + password, Google, Facebook). Memory-only unless auth.file is set. */
   const accounts = createAuth(auth ?? {});
   /** Web Push subscriptions and keys; no disk writes unless push.file / push.vapidFile is set. */
@@ -146,6 +152,100 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     res.end(JSON.stringify(body));
   };
 
+  /**
+   * Saves every room, member position and request to the group file. Written to a
+   * temp file and renamed, so a crash mid-write cannot leave a half file behind.
+   */
+  function persistRooms() {
+    if (!groupFile) return;
+    try {
+      fs.mkdirSync(path.dirname(groupFile), { recursive: true });
+      const tmp = `${groupFile}.${process.pid}.tmp`;
+      const body = {
+        v: 1,
+        savedAt: Date.now(),
+        rooms: [...rooms.values()].map((room) => ({
+          id: room.id,
+          hostId: room.hostId,
+          lastActive: room.lastActive,
+          members: [...room.members.values()].map(({ res, ...member }) => member),
+          requests: [...room.requests.values()],
+        })),
+      };
+      fs.writeFileSync(tmp, JSON.stringify(body));
+      fs.renameSync(tmp, groupFile);
+    } catch {
+      // Read-only disk: live drives still work for this run.
+    }
+  }
+
+  /**
+   * Reads the saved rooms on start. Anything malformed is skipped rather than trusted,
+   * a member whose last position is older than the idle window is dropped (a restart
+   * must not show hours-old dots as live), and rooms untouched for a day are dropped.
+   */
+  function loadRooms() {
+    if (!groupFile) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(groupFile, 'utf8'));
+    } catch {
+      return;
+    }
+    if (!parsed || !Array.isArray(parsed.rooms)) return;
+    const t = Date.now();
+    for (const raw of parsed.rooms) {
+      if (!raw || typeof raw.id !== 'string' || !ROOM_RE.test(raw.id)) continue;
+      if (typeof raw.lastActive !== 'number' || !Number.isFinite(raw.lastActive) || t - raw.lastActive > ROOM_MAX_AGE_MS) continue;
+      const members = new Map();
+      for (const m of Array.isArray(raw.members) ? raw.members : []) {
+        if (!m || typeof m.id !== 'string' || !CLIENT_RE.test(m.id)) continue;
+        if (typeof m.at !== 'number' || !Number.isFinite(m.at) || t - m.at > idleMs) continue;
+        members.set(m.id, {
+          id: m.id,
+          name: cleanText(m.name, 20) || 'Guest',
+          role: m.role === 'host' ? 'host' : 'member',
+          lng: typeof m.lng === 'number' && Number.isFinite(m.lng) && Math.abs(m.lng) <= 180 ? m.lng : null,
+          lat: typeof m.lat === 'number' && Number.isFinite(m.lat) && Math.abs(m.lat) <= 90 ? m.lat : null,
+          at: m.at,
+          res: null,
+        });
+      }
+      const requests = new Map();
+      for (const r of Array.isArray(raw.requests) ? raw.requests : []) {
+        if (!r || typeof r.id !== 'string' || !REQUEST_RE.test(r.id)) continue;
+        if (typeof r.by !== 'string' || !CLIENT_RE.test(r.by)) continue;
+        if (!STOP_TYPES.has(r.type)) continue;
+        const lng = Number(r.lng);
+        const lat = Number(r.lat);
+        if (!Number.isFinite(lng) || Math.abs(lng) > 180 || !Number.isFinite(lat) || Math.abs(lat) > 90) continue;
+        const accept = (Array.isArray(r.votes?.accept) ? r.votes.accept : []).filter((c) => typeof c === 'string' && CLIENT_RE.test(c));
+        const decline = (Array.isArray(r.votes?.decline) ? r.votes.decline : []).filter((c) => typeof c === 'string' && CLIENT_RE.test(c));
+        const request = {
+          id: r.id,
+          by: r.by,
+          byName: cleanText(r.byName, 20) || 'Guest',
+          type: r.type,
+          lng,
+          lat,
+          status: REQUEST_STATUSES.has(r.status) ? r.status : 'open',
+          votes: { accept, decline },
+          createdAt: typeof r.createdAt === 'number' && Number.isFinite(r.createdAt) ? r.createdAt : t,
+        };
+        if (typeof r.decidedAt === 'number' && Number.isFinite(r.decidedAt)) request.decidedAt = r.decidedAt;
+        requests.set(r.id, request);
+      }
+      if (members.size === 0 && requests.size === 0) continue;
+      rooms.set(raw.id, {
+        id: raw.id,
+        members,
+        requests,
+        hostId: typeof raw.hostId === 'string' && CLIENT_RE.test(raw.hostId) ? raw.hostId : null,
+        lastActive: raw.lastActive,
+      });
+    }
+  }
+
   function snapshot(room) {
     return {
       room: room.id,
@@ -157,6 +257,7 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
 
   function broadcast(room) {
     room.lastActive = Date.now();
+    persistRooms();
     const frame = `event: state\ndata: ${JSON.stringify(snapshot(room))}\n\n`;
     for (const m of room.members.values()) {
       try {
@@ -214,8 +315,10 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     }
     room.lastActive = Date.now();
     settleRoom(room);
-    if (room.members.size === 0 && room.requests.size === 0) rooms.delete(room.id);
-    else broadcast(room);
+    if (room.members.size === 0 && room.requests.size === 0) {
+      rooms.delete(room.id);
+      persistRooms();
+    } else broadcast(room);
     return true;
   }
 
@@ -542,11 +645,21 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     sendJson(res, 404, { error: 'not found' });
   });
 
+  loadRooms();
+
   const cleanup = setInterval(() => {
     const now = Date.now();
+    let changed = false;
     for (const [id, room] of rooms) {
-      if (room.members.size === 0 && now - room.lastActive > idleMs) rooms.delete(id);
+      if (room.members.size === 0 && now - room.lastActive > idleMs) {
+        rooms.delete(id);
+        changed = true;
+      } else if (now - room.lastActive > ROOM_MAX_AGE_MS) {
+        rooms.delete(id);
+        changed = true;
+      }
     }
+    if (changed) persistRooms();
   }, CLEANUP_MS);
   cleanup.unref();
   server.on('close', () => clearInterval(cleanup));
@@ -560,18 +673,36 @@ if (isMain) {
   const host = process.env.HOST || '0.0.0.0';
   const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : null;
   const here = path.dirname(fileURLToPath(import.meta.url));
+  // Account emails (verification codes, password reset): POST them as JSON to
+  // MAIL_WEBHOOK_URL when set (an operator's own mail bridge), else print them so a
+  // self-hoster without a mail service can copy the code from the relay log.
+  const mailWebhook = process.env.MAIL_WEBHOOK_URL || '';
+  const mailToken = process.env.MAIL_WEBHOOK_TOKEN || '';
+  const mail = mailWebhook ? async (message) => {
+    const res = await fetch(mailWebhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(mailToken ? { Authorization: `Bearer ${mailToken}` } : {}) },
+      body: JSON.stringify(message),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`mail webhook replied ${res.status}`);
+  } : null;
   const auth = {
     file: process.env.ACCOUNTS_FILE ? path.resolve(process.env.ACCOUNTS_FILE) : path.join(here, '.data', 'accounts.json'),
     publicUrl: process.env.PUBLIC_URL || null,
     google: { clientId: process.env.GOOGLE_CLIENT_ID || '', clientSecret: process.env.GOOGLE_CLIENT_SECRET || '' },
     facebook: { clientId: process.env.FACEBOOK_CLIENT_ID || '', clientSecret: process.env.FACEBOOK_CLIENT_SECRET || '' },
+    mail,
   };
   const push = {
     file: process.env.PUSH_FILE ? path.resolve(process.env.PUSH_FILE) : path.join(here, '.data', 'push.json'),
     vapidFile: process.env.VAPID_FILE ? path.resolve(process.env.VAPID_FILE) : path.join(here, '.data', 'vapid.json'),
     subject: process.env.VAPID_SUBJECT || null,
   };
-  const server = createRelayServer({ staticDir, auth, push });
+  const group = {
+    file: process.env.GROUP_FILE ? path.resolve(process.env.GROUP_FILE) : path.join(here, '.data', 'groups.json'),
+  };
+  const server = createRelayServer({ staticDir, auth, push, group });
   server.listen(port, host, () => {
     const id = Boolean(auth.google.clientId && auth.google.clientSecret);
     const fb = Boolean(auth.facebook.clientId && auth.facebook.clientSecret);

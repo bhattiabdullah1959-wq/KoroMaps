@@ -66,6 +66,11 @@ function canonCar(car: Garage['cars'][number]) {
     tankL: car.tankL,
     ...(car.custom ? { custom: true } : {}),
     ...(car.officialL100 !== undefined ? { officialL100: car.officialL100 } : {}),
+    // Electric and plug-in figures must sync too, or the other device sees a petrol car.
+    ...(car.energy ? { energy: car.energy } : {}),
+    ...(car.kwh100 !== undefined ? { kwh100: car.kwh100 } : {}),
+    ...(car.batteryKwh !== undefined ? { batteryKwh: car.batteryKwh } : {}),
+    ...(car.electricRangeKm !== undefined ? { electricRangeKm: car.electricRangeKm } : {}),
     ...(car.nickname && car.nickname.trim() ? { nickname: car.nickname } : {}),
   };
 }

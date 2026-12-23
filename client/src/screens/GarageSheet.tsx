@@ -61,6 +61,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
   const tankRef = useRef<HTMLInputElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const yearRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -123,10 +124,12 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
 
   // Adding, removing or switching a car takes away the button that had focus (the add
   // form, the remove button or the Use button). Put focus back on "Close garage", where
-  // it starts, so Escape still closes the sheet. If a fuel popup opens over the sheet,
-  // that popup keeps focus for itself.
+  // it starts, so Escape still closes the sheet, and scroll the body back to the top so
+  // the changed car list is in view on a short screen. If a fuel popup opens over the
+  // sheet, that popup keeps focus for itself.
   const focusAfterChange = () => {
     requestAnimationFrame(() => {
+      bodyRef.current?.scrollTo({ top: 0 });
       if (document.querySelector('[role="alertdialog"]')) return;
       if (document.activeElement && document.activeElement !== document.body) return;
       closeRef.current?.focus();
@@ -365,7 +368,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
         </button>
       </div>
 
-      <div className="sheet__body">
+      <div ref={bodyRef} className="sheet__body">
         {syncLoading ? (
           syncError ? (
             <p className="info-line info-line--warn" role="alert">{syncError}</p>

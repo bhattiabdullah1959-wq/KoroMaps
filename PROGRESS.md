@@ -2532,6 +2532,32 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   (was 107), at 390 x 844 nothing changed (sheet 245 to 844, body 437). Screenshots checked
   and deleted. Not checked: the group drive sheet body at 568 x 320 (needs a live group
   drive), a real phone turned on its side, and touch scrolling.
+- Web pass 32, the Garage sheet's "Add your own car" form and the car list at 568 x 320, and
+  the same add and remove at 500 x 796. Opening the form: a wheel scrolled the body (363 px
+  of content in the 95 px window) and "Add your own car" at 195 to 243 hit-tested; the form
+  body is 738 px, the Year and Make inputs sit fully in view (170 to 222) with focus on Year,
+  and Model and Variant are below the edge. "Add to garage" with empty fields showed the
+  error "Enter a model year from 1900 to 2100." at 195 to 214, in view; the action buttons
+  moved down to 226 to 274, so their labels were below the body edge until a small scroll
+  (31 px more of range). Filling the form (2015, Holden, Commodore, 9.5 L/100 km, 70 L,
+  "Test car") and pressing "Add to garage" (195 to 243, hit-tested) added the row "Test car
+  (2015 Holden Commodore)", "Unleaded 91 · 9.5 L/100 km (your figure) · 70 L tank · about 737 km
+  on a full tank", buttons Edit, Use, Remove; SyncTest stayed active and focus returned to
+  "Close garage".
+- Bug found and fixed: after the add, the scrolling body stayed at its old bottom offset
+  (scrollTop 379), so on the short screen the view showed the end of the garage (the search
+  caption and "Add your own car" button) instead of the car list, and after a remove the
+  remaining car was also above the visible window. Fix in `client/src/screens/GarageSheet.tsx`:
+  a ref on `.sheet__body`, and `focusAfterChange` (runs after a car is added, removed or
+  switched with Use, and when the add form goes back) scrolls the body to the top.
+- Checked after the rebuild at 568 x 320: after the add scrollTop is 0 and the list starts at
+  the top (SyncTest 150 to 251, Test car 261 to 362); after a 112 px wheel the Test car
+  Remove button sat at 192 to 240 and hit-tested, and a real mouse click at (498, 216)
+  removed the car; after the remove scrollTop is 0 with the single car at 150 to 251 and
+  focus on "Close garage". A reload showed one car again, and the relay account file holds
+  no "Test car" (rev 15 after the test adds and removes). Screenshots checked and deleted.
+  Not checked: the Edit car form at 568 x 320, the photo picker on a real phone, and the
+  phone keyboard covering the lower fields.
 
 ## Next
 

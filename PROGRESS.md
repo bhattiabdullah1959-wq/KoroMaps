@@ -2777,6 +2777,38 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   plan. No console errors. Screenshots checked and deleted. Build ok (index-CKYeIkqr.js,
   index-D36mRIkd.css, SW michi-shell-26664d3da85f). Not checked: widths between 320 and 360
   px, real phone and touch.
+- Web pass 43, the group stop vote: Decline, the settle popup, Change vote and the history
+  row, with three tabs (tab 1 host, tab 2 requester, tab 3 joined later; client ids
+  x16c52bh0cok, i4jwss8n6pu5, nyg3y02puioh; group button "3"). Tab 2: Request a stop ->
+  picker ("Tap the map near the route to choose where the lookout goes.") -> click at
+  (284, 180) -> "Lookout | 310 m along the route | Cancel | Send request" -> Send request ->
+  its card read "Your request · 310 m along | 0 accepted · 0 declined · 1 waiting | Waiting
+  for the others to vote." Tab 1 at 568 x 320: vote card 16 to 552, 218 to 365 (536 x 147) in
+  the Group drive body 148 to 240 (92 px), so the Decline and Accept buttons (304 to 352)
+  were below the body edge; after a wheel to scrollTop 92 the card sat at 126 to 273 with
+  Decline 29 to 280 and Accept 288 to 539 at 212 to 260 (hit test "Decline"). Left as is
+  (the known vote-card papercut): at scrollTop 92 the buttons show 28 of 48 px and their
+  centre takes the tap; at scrollTop 120 they fit fully. A real click on Decline at (155,
+  236) with two members decided the request at once as declined: tab 2 (requester) got the
+  popup "Stop request declined | More people declined your Lookout stop than accepted it,
+  so it was dropped from the drive. | 1 declined, 0 accepted." (dialog 400 x 275 at 84 to
+  484, 23 to 298, OK 104 to 464, 232 to 280, focus "OK"); tab 1 got no popup and its card
+  went away; both showed the history row "Lookout · Declined | Test Driver · 1 declined, 0
+  accepted" (536 x 52, at 630 to 682 in a body with 442 px of scroll). Tab 3 joined after
+  the decline: no popup, history row shown. Change vote (needs 3 members) ran at the
+  default 500 x 796 because the size override lasts one call: card 468 x 147 in the body
+  188 to 716; wheel to scrollTop 63: Decline 29 to 246, Accept 254 to 471, at 298 to 346
+  (both hit tested). A real click on Decline at (138, 322) gave "0 accepted · 1 declined ·
+  1 waiting", "You declined. Waiting for the others." (200 x 38) and Change (234 x 48, hit
+  "BUTTON:Change"). A real click on Change brought the Decline and Accept buttons back with
+  the counts unchanged. A real click on Accept settled the request as accepted: card gone,
+  "No stop requests yet.", history "Lookout · Added to the route | Test Driver · 0 declined,
+  1 accepted". The requester also got the popup "Stop added to the route | Your Lookout stop
+  is now on the route for everyone in the drive. | 0 declined, 1 accepted." (dialog 400 x
+  275 at 23 to 298 at 568 x 320), and only the requester gets a popup. No console errors.
+  Screenshots checked and deleted. No code change from this pass. The relay kept 2 rooms
+  with decided requests until their idle sweep. Not checked: the voted state ("You declined."
+  plus Change) at 568 x 320, a decline with 3 members, real phone and touch.
 
 ## Next
 

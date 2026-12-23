@@ -2316,6 +2316,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   about 50 min. "Prefer back roads" switched on: 103 km, about 1 h 20 min, "No freeways on
   this route"; off: 74.0 km, about 51 min. No errors on the page. No code change from this
   pass.
+- Web pass 17, arrival and the offline data answer checked in a real browser with a stand-in
+  GPS watch and speech engine. Route to Flinders Street, Start, four off-route fixes made a
+  new 1.2 km route; a fix at the destination turned the banner to "Arrived · You have arrived
+  at your destination.", the bar to "Arrived · Trip complete" with a Done button, spoke "You
+  have arrived at your destination." (en-AU, rate 1.05) and cleared the position watch once.
+  Done closed guidance and showed the drive plan again. With the browser reporting itself
+  offline (`navigator.onLine` = false), the Data panel showed "Offline. Using the saved
+  copy." and Check for updates answered "You are offline. Using the saved copy." The real
+  network-dead case was checked in pass 11. No code change from this pass.
 
 ## Next
 

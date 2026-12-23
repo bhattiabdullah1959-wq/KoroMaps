@@ -2719,6 +2719,20 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   No console errors. Screenshots checked and deleted. Not checked: the head Start next to
   the group button at 568 x 320 (solo plan in this run), a long destination name in the head,
   a real phone and touch.
+- Web pass 40, the drive plan head with Start and the group button at 568 x 320, with a
+  second tab joined to the drive. Solo head: title and sub line 16 to 401, Start 413 to 500
+  (87 x 40), Close 512 to 560, gaps of 12 px. With the second tab in the drive: titles 16 to
+  329 (313 px; "Swanston Street" and "Road, Melbourne · 250 m from you" each on one line),
+  Start 341 to 428 (hit test "Start"), group button 440 to 500 (60 x 48, "2", hit on its
+  icon inside the button), Close 512 to 560, body 180 to 240 (60 px) and no sideways
+  overflow; a pointer test at (284, 40) on the search bar returned the search input. A real
+  click on Start at (384, 114) with a fake GPS fix started guidance (banner and bar, "350 m ·
+  about 1 min · Following your position · Voice on · End"); a real click on End at (522, 252,
+  hit test "End") went back to the plan with the same head. Closing the second tab's plan left
+  the group button at "1"; closing the first plan left the relay with 0 rooms. No console
+  errors in either tab. Screenshot checked and deleted. No code change from this pass. Not
+  checked: a long destination name in the head with the group button at 568 x 320, the head
+  at a narrow width below 568 px, a real phone and touch.
 
 ## Next
 

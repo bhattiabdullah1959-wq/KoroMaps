@@ -2425,6 +2425,28 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   a second live session, because this browser had signed out before the reset; it stays
   covered by the relay tests. Signed back in as Test Driver and closed the Account sheet; no
   console errors. No code change from this pass.
+- Web pass 27, live turn-by-turn guidance retested in a real browser on a long multi-turn
+  drive (Melbourne CBD to Geelong, Car, 73.4 km, about 50 min) with a stand-in GPS watch and
+  speech engine. The route had 10 steps: turn right at 60 m, turn left at 2.0 km, bear left,
+  bear right, turn right at 2.4 km, then bear right at 68.8 km and 71.7 km, turn left at
+  72.8 km, and arrival at 73.4 km. Before the first fix the bar read "73.4 km · about 50 min"
+  with "Waiting for a GPS fix…"; after the first fix it said "Following your position".
+  73 fixes along the route kept the car on the line (0 m off route): the banner moved to
+  each next step with its distance counting down (for example "60 m Turn right", then
+  "1.9 km Turn left", "410 m Turn left", "70 m Turn left", "80 m Bear left", "190 m Bear
+  right", "140 m Turn right", "66.3 km Bear right", "160 m Turn left", and "630 m to go
+  Arrive at your destination"), and the bar fell from "73.4 km · about 50 min" to "690 m ·
+  about 1 min". The speech engine received 17 lines, each once and in order: "In 60 metres,
+  turn right.", "Turn right.", "In 400 metres, turn left.", "In 70 metres, turn left.", "In 80
+  metres, bear left.", "Bear left.", "In 200 metres, bear right.", "In 150 metres, bear
+  right.", "Bear right.", "In 150 metres, turn right.", "In 150 metres, bear right.", "In 50
+  metres, bear right.", "In 150 metres, bear right.", "In 50 metres, bear right.", "In 150
+  metres, turn left.", "In 50 metres, turn left." and "You have arrived at your
+  destination." A Node run of the same guidance session over the same fixes gave the same
+  lines. At the end the banner read "Arrived" and "You have arrived at your destination.",
+  the bar read "Arrived · Trip complete" with a Done button, the position watch was cleared,
+  and Done closed guidance and showed the Geelong drive plan again. No off-route notice
+  appeared and no console errors. No code change from this pass.
 
 ## Next
 

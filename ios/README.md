@@ -112,9 +112,12 @@ running must not be written back by that decode, and a re-import the size-and-da
 cannot tell apart must not serve the old index. The cache takes its loader as a parameter
 only so the test can hold a decode open instead of hoping one is slow enough.
 
-The workflow compiles them: its `compile` job runs `xcodebuild build-for-testing` on every
-`ios/` change, so a test that stops type-checking fails the pull request that broke it.
-Nothing runs them yet — that needs a booted simulator, and no job has done it.
+The workflow compiles them: its `compile` job runs `xcodebuild build-for-testing` on
+`ios/` changes in pull requests and branch pushes, so a test that stops type-checking fails
+the pull request that broke it. Nothing runs them in CI yet — that needs a booted
+simulator, and no job has done it. The non-UI Swift files and all three test files also
+compile and pass on Linux with Swift 6.2 against stand-in modules (23 Dec 2026; see
+`../replica/test-plan.md`).
 
 Honest status: the `compile` job has not run, because it only exists on a branch. Until it
 has a green run, treat this as the check that will happen, not one that has happened.
@@ -216,9 +219,12 @@ Settings → Region packs → Import a pack folder.
 
 `.github/workflows/ios-ipa.yml` has four jobs: `asset-check` (Linux, the icon and launch
 colour, plus the check on this workflow's own shape), `compile` (macOS, `build-for-testing`
-for the app and its tests on every `ios/` change), `unsigned-ipa` (macOS, tags and manual
-runs, uploads the IPA) and `publish-pages` (Linux, after both, tags and manual runs, copies
-`site/` and the IPA to GitHub Pages and writes `build.json` with the date, size and SHA-256).
+for the app and its tests on branch pushes and pull requests under `ios/`; manual runs and
+tags are skipped because `unsigned-ipa` builds the same tree), `unsigned-ipa` (macOS, tags
+and manual runs, uploads the IPA) and `publish-pages` (Linux, tags and manual runs, needs
+`unsigned-ipa` only — which already waits for `asset-check` — copies `site/` and the IPA to
+GitHub Pages, writes `build.json` with the date, size and SHA-256, leaves `site/README.md`
+out, and queues behind any earlier Pages deployment).
 The download page is then at `https://<owner>.github.io/<repo>/`. Set repository Settings →
 Pages → Build and deployment → Source to **GitHub Actions** once before the first run; while
 Pages is off, the workflow fails at configure-pages and the IPA is still in the
@@ -262,16 +268,18 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 ## Honest status
 
 This tree was written and reviewed without a Mac: there is no Xcode, no simulator and
-no device in the environment that produced it. **It has not been compiled, and the
-layout has not been seen rendered.** The workflow jobs, including `publish-pages`, have not
-run on GitHub, and no IPA has been built yet. The API surfaces it uses were checked against the
-upstream sources — `valhalla-mobile`'s `Valhalla.swift` and `ValhallaConfig.swift`,
-MapLibre's PMTiles and SwiftUI documentation — but the first `xcodebuild` will almost
-certainly produce a handful of fixable errors, and `TEST-PROTOCOL.md` is the test that
-matters.
+no device in the environment that produced it. **It has not been compiled with Xcode, and
+the layout has not been seen rendered.** On 23 Dec 2026 the 16 non-UI Swift files and 3 test
+files were compiled and tested on Linux with Swift 6.2 against stand-in Apple modules: the
+build had no warnings or errors and all 14 tests passed. The SwiftUI views and the MapLibre,
+CoreLocation, AVFoundation, CryptoKit and Valhalla bindings were not compiled there; their
+API use was checked against Apple documentation, the MapLibre 7.1.0 headers and
+`valhalla-mobile` 0.6.6 sources. The first `xcodebuild` may still need fixes, and
+`TEST-PROTOCOL.md` is the test that matters. The workflow jobs, including `publish-pages`,
+have not run on GitHub, and no IPA has been built yet.
 
-The tests have never been run either — they are written for a simulator this environment
-does not have, so they are a description of the intended behaviour until someone runs them.
+The tests have not run in a simulator or on a device. The 14 tests that ran on Linux cover
+the report outbox, the place-index cache and the pack import ordering.
 
 Search is the newest and least proven part: `PlaceIndex` and `SearchScreen` have never been
 compiled or run, so the ranking is a written rule rather than an observed one. The report

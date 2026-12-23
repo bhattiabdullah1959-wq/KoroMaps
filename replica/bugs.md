@@ -1694,7 +1694,15 @@ reason.
 
 ## Verification summary
 
-The launch-page pass (22 Dec 2026) prepared the GitHub Pages download page (`site/`) and the
+The download-page, publish-job and Swift review pass (23 Dec 2026) simplified the workflow
+(`compile` skips manual runs and tags; `publish-pages` needs only `unsigned-ipa`, queues in a
+`pages` concurrency group and drops `site/README.md`), removed two unused page icons and
+fixed the apple-touch-icon path, and made small Swift changes (explicit Combine imports,
+direct ValhallaConfigModels 0.6.0 package, simpler LocationService error text, MapLibre
+docs polyline call, ReportOutbox default clock, deterministic pack-import test date). The
+Linux Swift 6.2 probe built 16 app files and 3 test files with 0 warnings and passed 14
+tests; the workflow helpers and assemble step passed. No Xcode/SwiftUI compile, real IPA or
+workflow run on GitHub was possible; see `replica/test-plan.md`. The launch-page pass (22 Dec 2026) prepared the GitHub Pages download page (`site/`) and the
 `publish-pages` job in `.github/workflows/ios-ipa.yml`, updated the workflow action versions
 to current majors, and found no app bug; it has not run on GitHub and no IPA was built here;
 see `replica/test-plan.md`. The own-car pass (22 Dec 2026) tested the own-car form, photos, catalogue edits and the fuel

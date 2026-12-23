@@ -35,7 +35,7 @@ Name ideas are in `replica/names.md`; none are checked for trademark or domain a
 | --- | --- |
 | Web client (`client/`) | Map with compass, zoom buttons and scale bar; search over Melbourne CBD streets, 2,416,234 Victorian street addresses, 1,188 cities/towns/suburbs/villages and 7,066 named trails (an exact name ranks first), saved Home and Work places, drive plan with distance, time and speed limits, ordered multi-stop routes (up to 20 stops, never reordered), "Prefer back roads", garage of real Australian cars, fuel range and cost, fuel-stop planner with popup, invite links, and live group drives through a self-hosted relay (`relay/server.mjs`): friends who open the invite link join a room, see each other's live position on the map, and vote on stop requests (lookout, fuel, food, stop) that pass or drop by vote; optional accounts (email + password, plus Google/Facebook when keys are set); dark mode; and five travel activities (Car, Mountain bike, Road bike, Walk, Public transport). Mountain bike, Road bike and Walk route over real OSM trails, cycleways, tracks and footpaths across Victoria; Public transport plans trains, trams, city and town buses and regional coaches from the saved timetable. Works fully offline from a saved copy after one online visit (service worker, including the address list); groups and accounts switch off offline. Installable PWA (manifest, 192/512/maskable icons, Apple touch icon). 97 Node tests pass; `npm run build` passes and writes `dist/sw.js`. |
 | Data (all open, all bundled as fixtures) | Melbourne CBD OSM extract (ODbL); Victorian main roads (motorway/trunk/primary/secondary + links + numbered connectors, 80,363 ways), 2,416,234 street addresses (OSM address nodes, 16 Dec 2026) and 1,188 cities, towns, suburbs and villages (OSM, ODbL, 15 Dec 2026); Victorian trails, cycleways, tracks and footpaths (OSM, ODbL, 286,719 ways + 7,066 named trail heads, 15 Dec 2026); Victorian public transport timetable (PTV GTFS Schedule, CC BY 4.0, 1,057 routes, 28,271 stops, 7,016 patterns incl. Melbourne and regional town buses, valid 9 Dec 2026 – 14 Mar 2027); fuel prices for 1,741 Victorian stations (State of Victoria via Service Victoria, CC BY 4.0, snapshot 14 Dec 2026, prices updated 13 Dec 2026); 22,732 car variants 1990–2026 (14,250 from the Australian Government Green Vehicle Guide API for 2004–2026 and 8,482 from the Fuel Consumption Guide 1986–2003 CSV filtered to 1990–2003, CC BY 4.0, retrieved 22 Dec 2026). |
-| iOS client (`ios/`) | SwiftUI tree written and reviewed, never compiled (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. A GitHub Pages download page (`site/`) and a `publish-pages` job in `.github/workflows/ios-ipa.yml` are ready to publish the unsigned IPA; the workflow has not run and no IPA was built here. |
+| iOS client (`ios/`) | SwiftUI tree written and reviewed; the 16 non-UI Swift files and 3 test files compile and pass 14 tests on Linux with Swift 6.2 against stand-in modules, but it has never been compiled with Xcode (no Mac in this environment). It does not have the garage, fuel stops, invites, group drives, accounts, dark mode, activities, trails or transit yet. A GitHub Pages download page (`site/`) and a `publish-pages` job in `.github/workflows/ios-ipa.yml` are ready to publish the unsigned IPA; the workflow has not run and no IPA was built here. |
 | Backend | A self-hosted relay (`relay/`, Node built-ins only): in-memory group rooms and optional accounts saved to `relay/.data/accounts.json` (git-ignored). No database, no third-party runtime request; Google/Facebook sign-in calls their OAuth endpoints only when the owner sets those keys. The full M0 backend (PostGIS, Valhalla, Photon, PMTiles) is not started. |
 
 Verified in the cloud browser at 390 × 844 (Chromium):
@@ -746,6 +746,23 @@ primary action or active state, no emoji, controls ≥ 48 px, stationary text �
   cancelled by the cloud browser proxy; the staged file was served at HTTP 200 with a
   matching SHA-256.
 
+### Download page, publish job and Swift review (23 Dec 2026)
+
+- `.github/workflows/ios-ipa.yml`: `compile` skips manual runs as well as tags (both use
+  `unsigned-ipa`); `publish-pages` needs only `unsigned-ipa` (which waits for `asset-check`),
+  has no duplicate `if`, adds a single `pages` concurrency group, uses `find ... -print -quit`
+  for the IPA and drops `site/README.md` from the artifact.
+- `site/`: the apple-touch-icon points at the existing 180 x 180 PNG; the unused
+  `icon-192.png` and `icon-512.png` were deleted.
+- Swift: explicit `import Combine` in six files; direct `ValhallaConfigModels` 0.6.0 package
+  in `ios/project.yml`; `LocationService` uses `error.localizedDescription`; `MapView` calls
+  `MLNPolyline(coordinates:count:)` as the MapLibre docs show; `ReportOutbox` default clock is
+  a closure; `PackStoreImportTests` stamps the installed file's modification date. The
+  non-UI Swift probe built with 0 warnings and passed 14 tests on Linux (Swift 6.2, stub Apple
+  modules); see `replica/test-plan.md`.
+- Not checked: Xcode/SwiftUI compile, simulator or device run, real IPA, or the workflow on
+  GitHub.
+
 ## 5. Final steps, in order
 
 | # | Step | Needs from the user | Why |
@@ -767,8 +784,9 @@ range. Nothing is invented to fill that gap.
 
 ## 6. Known limits and what was not verified
 
-- iOS: never compiled or run here (no macOS/Xcode/simulator). The new features are not in it.
-  A GitHub Pages download page (`site/`) and the `publish-pages` job that publishes the
+- iOS: never compiled with Xcode or run here (no macOS/Xcode/simulator); the non-UI Swift
+  files compile and pass 14 tests on Linux with stand-in modules. The new features are not in
+  it. A GitHub Pages download page (`site/`) and the `publish-pages` job that publishes the
   unsigned IPA with it are in the repo, but they have not run on GitHub here and no IPA has
   been built; GitHub Pages must be set to the GitHub Actions source once.
 - Live group drives use the new self-hosted relay (`relay/server.mjs`): rooms, positions and

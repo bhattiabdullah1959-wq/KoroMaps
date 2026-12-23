@@ -1280,6 +1280,34 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     custom or edited car syncing between two signed-in devices in the browser (relay
     validation, storage and `garageEqual` are in the Node tests); photos on another device
     (not synced by design).
+  - Download page, publish job and Swift review pass (23 Dec 2026, user request): simplified
+    `.github/workflows/ios-ipa.yml` — `compile` skips manual runs as well as tags (both use
+    `unsigned-ipa`); `publish-pages` needs only `unsigned-ipa` (which waits for `asset-check`),
+    has no duplicate `if`, adds a `pages` concurrency group with `cancel-in-progress: false`,
+    finds the IPA with `find ... -print -quit`, and drops `_site/README.md` from the artifact.
+    Page: the apple-touch-icon now points at the existing 180 x 180 `assets/apple-touch-icon.png`;
+    deleted unused `site/assets/icon-192.png` and `icon-512.png`. Swift: added explicit
+    `import Combine` to six files that use `ObservableObject`/`@Published` (`Settings`,
+    `Diagnostics`, `LocationService`, `NavigationSession`, `PackStore`, `RouterStore`); added
+    `ValhallaConfigModels` exact 0.6.0 as a direct package and target dependency in
+    `ios/project.yml` for the existing `import ValhallaConfigModels`; `LocationService` error
+    message now uses `error.localizedDescription`; `MapView` uses the documented
+    `MLNPolyline(coordinates: coordinates, count:)` call; `ReportOutbox` default clock is a
+    closure; `PackStoreImportTests` stamps the installed `places.json` modification date so the
+    test does not depend on `copyItem` preserving dates. None of these was proven to be a
+    current Xcode compile error; they remove reliance on transitive imports, warning-prone
+    forms and platform copy behaviour. Checks: Swift 6.2 Linux probe (16 non-UI app files and
+    3 test files with stub Apple modules) built with 0 warnings and passed 14 tests (9
+    `ReportOutboxTests`, 4 `PlaceIndexCacheTests`, 1 `PackStoreImportTests`);
+    `ios/tools/linux-probe.sh` passed its 9 `ReportOutboxTests`; PyYAML parsed both workflows;
+    `check-workflow.py` and `--self-test` passed; `make-app-icon.py --check` and `--self-test`
+    passed (Pillow/PyYAML in `/tmp/yamlvenv`). The workflow's assemble step ran in `/tmp` with a
+    dummy 41-byte IPA: `_site` had `Michi-unsigned.ipa`, `build.json` with matching SHA-256, no
+    `README.md`, every local `href`/`src` and anchor resolved, and no external references. Swift
+    API review against Apple docs, MapLibre 7.1.0 headers and valhalla-mobile 0.6.6 found no
+    further confirmed compile error. Not done: Xcode/SwiftUI compile or simulator/device run
+    (the views were reviewed only), real IPA, workflow run on GitHub; the page was not rendered
+    again (only the touch icon path changed).
   - Launch page and IPA download pass (22 Dec 2026, user request): added `site/`, a static
     iPhone download page in the Michi colours and local fonts (light and dark, no external
     requests). It has a direct download link for `Michi-unsigned.ipa`, install steps for
@@ -2058,11 +2086,11 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   steps. The copies are the real sources, so the probe cannot pass on a copy that has drifted.
   Run under Swift 6.2 on Ubuntu 24.04: 9 tests, 0 failures, and `--filter` is passed through.
   First real run of these tests — but not in a simulator, and SwiftUI still needs a Mac.
-- A `compile` job in `.github/workflows/ios-ipa.yml`: on every `ios/` change it generates the
-  project and runs `xcodebuild build-for-testing` on `macos-15` for the app and `MichiTests`,
-  unsigned, against a generic simulator destination that needs no booted device. Tags are
-  excluded because `unsigned-ipa` builds the same tree there; it needs `asset-check`, so a
-  stale icon still fails before a Mac is booked. This is what stops the uncompiled tree
+- A `compile` job in `.github/workflows/ios-ipa.yml`: on `ios/` changes in pull requests and
+  branch pushes it generates the project and runs `xcodebuild build-for-testing` on `macos-15`
+  for the app and `MichiTests`, unsigned, against a generic simulator destination that needs no
+  booted device. Tags and manual runs are excluded because `unsigned-ipa` builds the same tree
+  on both; it needs `asset-check`, so a stale icon still fails before a Mac is booked. This is what stops the uncompiled tree
   growing unnoticed — once it has run. It has not (see Broken), so today it is a check that
   will happen rather than one that has happened.
 
@@ -2090,12 +2118,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   cloud browser instead. On the user's machine, `npx playwright install --with-deps chromium` fixes it.
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
-- The iOS client has never been compiled: this environment has no macOS, no Xcode and no
-  simulator. The APIs it calls were checked against upstream sources, but the first `xcodebuild`
-  will surface fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
-  The pre-build review below fixed what reading can prove wrong; it cannot prove the rest compiles.
-  The `compile` job now on this branch is the first thing that would; until it has a green run,
-  nothing here has been compiled and no job has proved it can.
+- The iOS client has never been compiled with Xcode: this environment has no macOS, no Xcode
+  and no simulator. The 16 non-UI Swift files and 3 test files compile and pass 14 tests on Linux
+  with Swift 6.2 against stand-in Apple modules (23 Dec 2026), but SwiftUI, MapLibre,
+  CoreLocation, AVFoundation, CryptoKit and Valhalla bindings have not been compiled. The APIs
+  they call were checked against upstream sources, but the first `xcodebuild` may surface
+  fixable errors, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run. The pre-build
+  reviews fixed what reading can prove wrong; they cannot prove the rest compiles. The `compile`
+  job now on this branch is the first thing that would; until it has a green run, no job has
+  proved an Xcode build.
 - The iOS report loop has never run in a simulator: `ReportOutbox`'s rules pass under
   `ios/tools/linux-probe.sh` on Linux, with a stubbed CoreLocation, but the report sheet has
   never been rendered, so both the 390 pt layout and the two-tap flow are written rather than
@@ -2104,10 +2135,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   are written and reviewed only; the producer script does run, and its output matches the
   shape `IndexedPlace` decodes.
 - The schema has not been applied to a live Postgres; that happens at M0.
-- iOS: `import ValhallaConfigModels` is the library's own documented usage, but that module is a
-  dependency of valhalla-mobile rather than a product of it. If the first build reports "no such
-  module", add `valhalla-openapi-models-swift` to `project.yml` and depend on its
-  `ValhallaConfigModels` product.
+- iOS: `import ValhallaConfigModels` is the library's own documented usage. The 23 Dec 2026
+  pass added `valhalla-openapi-models-swift` (exact 0.6.0) and its `ValhallaConfigModels`
+  product to `ios/project.yml` directly, so the import does not rely on a transitive module;
+  that change has not been resolved with Xcode yet.
 - The 15 Dec 2026 web features have never run on iOS: the SwiftUI tree has no garage, fuel-stop
   planner or invite sheet, and it still cannot be compiled here.
 - Live group drives use a new self-hosted relay (`relay/server.mjs`) with rooms in memory: no

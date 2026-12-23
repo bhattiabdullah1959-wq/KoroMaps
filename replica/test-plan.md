@@ -2736,6 +2736,49 @@ compile or a real IPA (none available here: no git remote, gh, GitHub token, Swi
 Docker); Playwright `download.saveAs` failed with "canceled" in the cloud browser (the staged
 file served HTTP 200 with the matching SHA-256); physical iPhone or SideStore install.
 
+## Download page, publish job and Swift review pass (23 Dec 2026)
+
+1. Workflow (`.github/workflows/ios-ipa.yml`): `compile` now excludes manual runs as well as
+   tags, because `unsigned-ipa` compiles the same tree on both. `publish-pages` needs only
+   `unsigned-ipa` (which waits for `asset-check`), has no duplicate `if`, adds a `pages`
+   concurrency group (`cancel-in-progress: false`), finds the IPA with `find ... -print -quit`
+   and removes `_site/README.md` before upload. `site/assets/icon-192.png` and `icon-512.png`
+   were unused by the page and were deleted; the apple-touch-icon now points to the existing
+   180 x 180 `assets/apple-touch-icon.png`.
+2. Swift: added explicit `import Combine` to six files that use `ObservableObject`/`@Published`
+   (`Settings`, `Diagnostics`, `LocationService`, `NavigationSession`, `PackStore`,
+   `RouterStore`), added the `ValhallaConfigModels` package directly to `ios/project.yml`
+   (exact 0.6.0) for the existing `import ValhallaConfigModels`, simplified the
+   `LocationService` error text to `error.localizedDescription`, matched the MapLibre docs call
+   `MLNPolyline(coordinates: coordinates, count:)` in `MapView`, replaced the default `Date()`
+   argument in `ReportOutbox` with a closure, and set the installed `places.json` modification
+   date in `PackStoreImportTests` so the test does not depend on whether `copyItem` preserves
+   dates. None of these was proven to be a current Xcode compile error; they remove reliance
+   on transitive imports, warning-prone forms and platform copy behaviour.
+3. Checks: PyYAML parsed both workflows; `ios/tools/check-workflow.py` and `--self-test`
+   passed; `make-app-icon.py --check` and `--self-test` passed (Pillow and PyYAML in
+   `/tmp/yamlvenv`). The `publish-pages` assemble step ran in `/tmp` with a dummy 41-byte IPA:
+   `_site` had the page files, `Michi-unsigned.ipa` and `build.json` with matching SHA-256, no
+   `README.md`, and every local `href`/`src` and in-page anchor in `index.html` resolved with
+   no external references.
+4. Swift on Linux (Swift 6.2, stubbed Apple frameworks): a probe with the 16 non-UI app files
+   and 3 test files built with `swift build --build-tests` with 0 warnings and 0 errors;
+   `swift test` passed all 14 tests (9 `ReportOutboxTests`, 4 `PlaceIndexCacheTests`, 1
+   `PackStoreImportTests`). `./ios/tools/linux-probe.sh` passed its 9 `ReportOutboxTests`.
+5. Swift API review: the SwiftUI views and the MapLibre, CoreLocation, AVFoundation, CryptoKit
+   and Valhalla calls were checked against Apple documentation, the MapLibre 7.1.0 headers and
+   valhalla-mobile 0.6.6 sources; `.task` closures inherit the main actor from `View.body`,
+   `.topBarTrailing`/`.topBarLeading` are back-deployed before iOS 17, `ShareLink(item:label:)`
+   is iOS 16, `toolbarBackground(_:for:)` and `presentationBackground` are iOS 16/16.4, and
+   the target is iOS 16.4. No further confirmed compile error was found.
+
+Checks: `ios/tools/check-workflow.py` and `--self-test` pass; `make-app-icon.py --check` and
+`--self-test` pass; both workflows parse; the assemble step is checked as above.
+
+Not checked: an Xcode build, SwiftUI/MapLibre compile or simulator/device run (the views were
+not compiled, only reviewed); a real IPA; the workflow on GitHub; a physical iPhone. The page
+was not rendered again in this pass (only the touch icon path and unused assets changed).
+
 ## Not checked
 
 - Physical phone, touch, or small native browser UI.
@@ -2744,10 +2787,9 @@ file served HTTP 200 with the matching SHA-256); physical iPhone or SideStore in
   storage and one offline/online emulation were used; another device was a direct relay PUT).
 - Concurrent online sync against a relay that sends no revision (the browser then sends no
   revision and the last write wins).
-- IPA build or Swift tests (no Xcode/Swift/Docker in this VM).
+- Xcode build, simulator run or real IPA (the non-UI Swift files ran on Linux; see the 23 Dec
+  pass above).
 - Live traffic, temporary closures and lane guidance (not in Michi).
 - Live group drives in the browser through the current preview host (it needs an API key on
   every request and the local proxy that carries the app buffers responses, so the relay's
   event stream does not open; last browser-tested on 20 Dec 2026 on the earlier host).
-- Icon and workflow helper checks (Pillow/PyYAML absent after VM restore; no icon or workflow
-  file changed).

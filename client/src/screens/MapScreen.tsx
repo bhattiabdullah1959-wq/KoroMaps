@@ -1672,6 +1672,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onOpenGarage={openGarage}
           onInvite={openInvite}
           onShowStops={() => { setAlertOpen(false); setStopsAccepted(true); }}
+          onStart={activity === 'car' && !navActive ? startNavigation : undefined}
           onClose={closePlan}
         />
       )}

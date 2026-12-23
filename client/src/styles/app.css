@@ -288,6 +288,22 @@ body { overflow: hidden; }
 }
 .sheet__close:active { background: var(--surface-2); }
 .sheet__close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* Start for live guidance. On tall screens it floats above the drive sheet; on short
+   screens the sheet starts at 80 px, so a floating Start would sit on the search bar:
+   there Start is this button in the sheet head instead. */
+.sheet__start { display: none; }
+@media (max-height: 480px) {
+  .sheet__start {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+    height: 40px; margin: -8px 0 0; padding: 0 14px;
+    background: var(--primary); color: var(--on-primary);
+    border: 0; border-radius: var(--r-pill);
+    font: 600 15px/1 var(--font-sans); cursor: pointer;
+  }
+  .sheet__start:active { background: var(--primary-pressed); }
+  .sheet__start:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .sheet__start svg { color: var(--on-primary); }
+}
 .sheet__body {
   padding: 0 16px; display: grid; gap: 12px; align-content: start;
   overflow-y: auto; overscroll-behavior: contain;
@@ -896,6 +912,10 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
 .nav-start:active { background: var(--primary-pressed); }
 .nav-start:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .nav-start svg { color: var(--on-primary); }
+@media (max-height: 480px) {
+  /* Short screens: Start sits in the drive sheet head (see .sheet__start). */
+  .nav-start { display: none; }
+}
 
 /* The turn card sits under the search bar and above the map tools' old spot. */
 .nav-banner {

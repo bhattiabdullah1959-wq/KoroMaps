@@ -6,7 +6,7 @@ import type { RouteResult } from '../data/network';
 import type { StopType } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
 import { formatClock, formatYmdWeekday, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
-import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
+import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, LocateIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 
 type Props = {
@@ -44,6 +44,8 @@ type Props = {
   onOpenGarage: () => void;
   onInvite: () => void;
   onShowStops: () => void;
+  /** Starts live guidance. On short screens Start sits in this sheet's head instead of floating. */
+  onStart?: () => void;
   onClose: () => void;
 };
 
@@ -110,7 +112,7 @@ function rideTitle(leg: TransitRideLeg): string {
 export function DriveSheet({
   destination, route, activity, onChangeActivity, transit, leaveAt, onChangeLeaveAt, avoidBack, onToggleBack, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
-  onOpenGroup, onOpenGarage, onInvite, onShowStops, onClose,
+  onOpenGroup, onOpenGarage, onInvite, onShowStops, onStart, onClose,
 }: Props) {
   const profile = activityProfile(activity);
   const isCar = profile.id === 'car';
@@ -146,6 +148,12 @@ export function DriveSheet({
             {kindLine(destination)} · {formatDistance(destination.distance ?? 0)} from you
           </p>
         </div>
+        {onStart && (
+          <button className="sheet__start" type="button" onClick={onStart}>
+            <LocateIcon size={18} />
+            <span>Start</span>
+          </button>
+        )}
         {onOpenGroup && (
           <button
             className="sheet__group"

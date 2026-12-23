@@ -2686,6 +2686,39 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   Screenshots checked and deleted. Not checked: the phone photo picker and other formats
   such as HEIC, the four-photo limit at this size, a device where the photo store takes
   longer than one second.
+- Web pass 39, the "Add stop" search flow in the drive plan at 568 x 320. The Home plan's
+  body is 60 px tall (180 to 240, content 797 px); "Add stop" sat at 244 to 292, a 60 px
+  wheel brought it to 184 to 232, it hit-tested and a real click set the search bar to "Add a
+  stop" with focus (placeholder "Add a stop"). Typing "Flinders Street" showed "1 RESULT ·
+  © OpenStreetMap contributors · Cancel" with the result list at 164 to 320 and the row
+  "Flinders Street · Road · Melbourne · 340 m" (68 px list, no scroll). A real click on the
+  row picked it; the plan came back with "STOPS IN ORDER (1) · Add stop · 1 Flinders
+  Street" and the summary "970 m · about 1 min". The remove button ("Remove stop Flinders
+  Street", 500 to 548, 302 to 350) was below the body edge at scrollTop 0; a wheel to
+  scrollTop 116 brought it to 186 to 234 in the 60 px body, and a real click at (524, 210)
+  on the close icon inside it removed the stop: the plan then read "Stops stay in the order
+  you add them." and "350 m · about 1 min", focus went back to "Close drive plan", no
+  console errors.
+- Bug found and fixed: with the drive plan open at 568 x 320 the floating Start button
+  (`.nav-start`, placed `bottom: sheetH + 14` = 254 px) landed at 14 to 66, on top of the
+  search bar (12 to 68): the Start pill (226 to 342) covered the middle of the search input
+  (66 to 492), and a pointer test at (284, 40) and (330, 40) returned the Start button, so a
+  tap on the middle of the search bar started guidance. Fix: on screens up to 480 px tall
+  the floating Start is hidden, and Start is a button in the drive sheet head instead
+  (`.sheet__start`, rendered by `DriveSheet` through a new optional `onStart` prop that
+  `MapScreen` passes only for the car with a route and no active guidance). Taller screens
+  are unchanged.
+- Checked after the rebuild at 568 x 320: the plan head shows the title (16 to 401), Start
+  (413 to 500, 94 to 134, 87 x 40, hit test "Start"), then the group button when present and
+  Close (512 to 560); the search input receives the pointer at x 100, 284, 330 and 400 (y 40),
+  and no `.nav-start` is shown. A real click on Start at (457, 114) with a fake GPS fix
+  started guidance (banner and bar: "350 m · about 1 min · Following your position · Voice
+  on · End"), and a real click on End at (522, 252) went back to the plan with Start in the
+  head again and the search bar clear. At 500 x 796 the floating Start is back at 252 to 304
+  (117 x 52) above the sheet (top 318) and the sheet-head Start is display none, as before.
+  No console errors. Screenshots checked and deleted. Not checked: the head Start next to
+  the group button at 568 x 320 (solo plan in this run), a long destination name in the head,
+  a real phone and touch.
 
 ## Next
 

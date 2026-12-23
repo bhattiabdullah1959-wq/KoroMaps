@@ -2928,6 +2928,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   deleted. No code change from this pass. Not checked: dark mode after a reload (whether the
   choice is remembered), dark mode on the other sheets, contrast measured to a standard, a
   real phone and touch.
+- Web pass 50, theme memory and the auto theme at 568 x 320 (no code change). Start: saved
+  value michi.theme = light, data-theme light, theme-color #F2EFE7, body rgb(242, 239, 231).
+  A real click on the theme button at (526, 278): saved dark, data-theme dark, theme-color
+  #0E141B, body rgb(14, 20, 27). Reload: at DOMContentLoaded the page already had
+  data-theme dark and body rgb(14, 20, 27) (the inline head script used the saved choice
+  before first paint); after the reload the button read "Switch to light mode". A real click
+  back to light saved light; reload gave light again. With no saved value (auto) and the
+  device emulated as dark: the open light page stayed light (it does not switch live), and a
+  reload gave data-theme dark, theme-color #0E141B, body rgb(14, 20, 27), button "Switch to
+  light mode". Emulating the device as light gave light on reload. Seen and left as is: in
+  auto the theme follows the device at load, not live while the page is open; the toggle
+  only switches between light and dark (a tap saves a fixed choice; auto is the default
+  until the first tap). No console errors; no screenshots needed (colours read from the DOM).
+  Not checked: a real device switching its colour setting, contrast to a standard, a real
+  phone and touch.
 
 ## Next
 

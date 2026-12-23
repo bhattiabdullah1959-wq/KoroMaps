@@ -3175,6 +3175,33 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   deleted. No code change from this pass. The relay kept 5 rooms with decided requests
   until their idle sweep. Not checked: the group pill with 3 or more members at this
   width, a directory name longer than 27 characters, a real phone and touch.
+- Web pass 62, the group drive vote card on a narrow portrait screen, 320 x 568, three
+  members (host Test Driver plus two signed-out guests). Host on the Home plan: real click
+  "Invite friends to this drive" at (160, 527), invite link, real click on "Close invite" at
+  (288, 158). Guests joined; real click on the group pill at (222, 265) (hit "Group drive, 3
+  in the drive") opened the Group drive sheet (120 to 568: head 68 px, body 188 to 488 = 300
+  px, foot "Request a stop"; no sideways scroll). Real click on "Request a stop" at (160,
+  527): the picker covered the map with a top bar (12 to 215: "Request a stop | Cancel |
+  Lookout | Fuel station | Food | Stop | Tap the map near the route to place the stop.") and
+  a bottom Cancel; a real click on the map at (24, 214) selected a stop 230 m along
+  ("Lookout | 230 m along the route | Cancel | Send request") and Send request sent it. Host
+  card "Your request · 230 m along | 0 accepted · 0 declined · 2 waiting | Waiting for the
+  others to vote." (288 px wide, 116 px tall, no overflow). Guest A opened the sheet with a
+  real click and saw "Test Driver asks to stop here · 230 m along | 0 accepted · 0 declined ·
+  2 waiting | Decline | Accept": Decline (127 x 48 at 29 to 156) and Accept (127 x 48 at 164
+  to 291) sat side by side, both hit tests landed on the buttons. Real click on Decline at
+  (93, 224) (hit "Decline") gave "0 accepted · 1 declined · 1 waiting | You declined.
+  Waiting for the others. | Change": the text wrapped to 3 lines (110 px wide) beside Change
+  (144 x 48 at 147 to 291), no overlap and no card overflow. Host then read "0 accepted · 1
+  declined · 1 waiting"; Guest B saw Decline and Accept. No sideways scroll. One 401 per guest
+  context (the account check, expected). Screenshots checked and deleted. No code change
+  from this pass. Seen and left as is: when the voted card is scrolled into the body, its
+  summary line is cut at the body top (the known vote-card papercut); the picker at this
+  width keeps a strip of map between the top bar and the bottom bar to tap on. (My first
+  two tries could not click the Home chip because a stop picker from the first try was still
+  open over the map; I cancelled it and ran the flow again.) The relay kept 1 room with a
+  decided request until its idle sweep. Not checked: the group pill with 3 members next to a
+  long destination name, a real phone and touch.
 
 ## Next
 

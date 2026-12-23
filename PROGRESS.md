@@ -2754,6 +2754,29 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   No console errors. Screenshots checked and deleted. No code change from this pass. Seen and
   left as is: at 320 px the activity chips and the Invite buttons start below the fold of
   their scroll areas. Not checked: widths between 320 and 568 px, a real phone and touch.
+- Web pass 42, a narrow and short screen (320 x 480) with the short-screen rules active
+  (height 480 px or less). Map: the bottom bar is 82 px tall here (398 to 480) because the
+  map credit wraps to two lines at 320 px wide, but the Saved data pill used the fixed 64 px
+  short-screen offset: pill 368 to 404, bottom bar top 398, so the bottom 6 px of the pill
+  sat behind the scale and credit block. Bug fixed in client/src/styles/freshness.css: for
+  screens up to 480 px tall and up to 400 px wide the pill sits 82 px above the bottom edge
+  (panel max-height calc(100vh - 150px)). After the rebuild at 320 x 480: pill 350 to 386,
+  bottom bar top 398, gap 12 px, hit test "Data"; the opened panel 126 to 342 (216 px, all in
+  view, no inner scroll). At 360 x 480 and 400 x 480 the credit is one line again: bottom bar
+  412 to 480, pill 350 to 386, gap 26 px. At 568 x 320 unchanged: pill 208 to 244, bottom bar
+  top 252, gap 8 px. At 500 x 796 unchanged: pill centred at 380 to 416. The drive plan at
+  320 x 480 before the fix: sheet 80 to 480 (400 px), head 146 px (title "Swanston Street" on
+  two lines, sub line two lines, 16 to 153), Start in the head 165 to 252, 94 to 134 (hit
+  test "Start"), Close 264 to 312, all clear of each other, the floating Start is display
+  none; search bar probes at (100, 40), (160, 40), (240, 40) all returned the search input;
+  body 226 to 400 (174 px, content 998 px), foot 400 to 466, invite button 16 to 304 hit
+  tested. A real click on the head Start at (209, 114) with a fake GPS fix started guidance:
+  banner 12 to 308, 80 to 160 ("60 m Turn right"), bar 326 to 480 ("350 m · about 1 min ·
+  Following your position"), buttons "Voice on" 16 to 108 and "End" 116 to 177 at 388 to 436
+  ("End" hit tested), no Saved data pill; a real click on End at (147, 412) went back to the
+  plan. No console errors. Screenshots checked and deleted. Build ok (index-CKYeIkqr.js,
+  index-D36mRIkd.css, SW michi-shell-26664d3da85f). Not checked: widths between 320 and 360
+  px, real phone and touch.
 
 ## Next
 

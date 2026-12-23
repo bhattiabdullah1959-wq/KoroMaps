@@ -110,3 +110,14 @@
     overflow-y: auto;
   }
 }
+
+/* A short, narrow screen (320 x 480): the map credit wraps to two lines and the bottom
+   bar grows taller, so the pill sits higher to stay clear of it. */
+@media (max-height: 480px) and (max-width: 400px) {
+  .data-status {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 82px);
+  }
+  .data-status__panel {
+    max-height: calc(100vh - 150px);
+  }
+}

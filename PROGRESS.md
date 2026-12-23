@@ -3068,6 +3068,31 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   "Create account", not "Sign in". Not checked: a wrong password message in this screen,
   creating an account from inside a drive, signing out while in a drive, a real phone and
   touch.
+- Web pass 57, wrong password and sign-out from inside a group drive at 568 x 320. Guest
+  context (preview gate cookies only) joined by invite link, opened Account (real click at
+  (524, 40)) and the "Sign in" tab. Typed reset-flow@example.com with a wrong password,
+  scrolled the submit to 163 to 217 and clicked it at (284, 190) (hit "Sign in"): the form
+  showed "That email and password do not match an account." (role alert, 19 px tall at 163
+  to 182, above the Sign in button, in view in the body 148 to 306) and the top bar stayed
+  "Account" (signed out). Then signed in with the right password (submit real click at (284,
+  187)): view "Reset Tester | reset-flow@example.com · signed in with email … Sign out …",
+  top bar "Account: Reset Tester" RT. Scrolled and clicked "Sign out" at (421, 184) (hit
+  "Sign out"): after 4.5 s the Account sheet was the signed-out form again (Create account |
+  Sign in tab, Sign in selected, Email kept the typed address), top bar back to "Account"
+  with no initials, no "signed out" message. Closed with a real click on Close account at
+  (536, 118): the Drive plan was still open (group button "2", "You were invited to this
+  drive."). In the drive the guest kept the name "RT Reset Tester" after sign-out: the
+  guest's group sheet listed "TD Test Driver HOST" and "RT Reset Tester YOU", the host's
+  listed "TD Test Driver YOU HOST" and "RT Reset Tester" (the name does not go back to
+  "Guest"). One console error in the guest context: a 401 response (the account check,
+  expected when signed out). Screenshots checked and deleted. No code change from this
+  pass. Seen and left as is: after sign-out the name in the drive stays the account name,
+  the form keeps the email, and there is no "signed out" line; the error text stays above
+  the Sign in button and focus goes to the sheet, not to a control. (In a first try my test
+  clicked the "Sign in" tab instead of the submit button, so the form only cleared the
+  error; the submit was then targeted by selector.) The relay kept 3 rooms with decided
+  requests until their idle sweep. Not checked: creating an account from inside a drive, a
+  guest voting with three or more members, a real phone and touch.
 
 ## Next
 

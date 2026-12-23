@@ -21,6 +21,9 @@ struct PacksScreen: View {
     @State private var isImporting = false
     @State private var pendingDelete: InstalledPack?
     @State private var message: (text: String, level: Notice.Level)?
+    /// The pack whose copy to Files is running. The copy is hundreds of megabytes, so
+    /// it runs off the main thread and the Export button says "Exporting…" until it ends.
+    @State private var exporting: String?
 
     var body: some View {
         NavigationStack {
@@ -151,11 +154,13 @@ struct PacksScreen: View {
                     // the pack's name is the only thing that tells them apart.
                     .accessibilityLabel("Use \(pack.manifest.name) for routing")
                 }
-                Button("Export") { export(pack) }
+                Button(isExporting(pack) ? "Exporting…" : "Export") { export(pack) }
                     .buttonStyle(MichiButtonStyle(role: .secondary))
-                    .accessibilityLabel("Export \(pack.manifest.name)")
+                    .disabled(exporting != nil)
+                    .accessibilityLabel(isExporting(pack) ? "Exporting \(pack.manifest.name)" : "Export \(pack.manifest.name)")
                 Button("Delete") { pendingDelete = pack }
                     .buttonStyle(MichiButtonStyle(role: .ghost))
+                    .disabled(exporting != nil)
                     .accessibilityLabel("Delete \(pack.manifest.name)")
             }
         }
@@ -240,13 +245,25 @@ struct PacksScreen: View {
         }
     }
 
+    private func isExporting(_ pack: InstalledPack) -> Bool {
+        exporting == pack.id
+    }
+
+    /// The copy runs off the main thread: a synchronous copy of a pack froze the screen
+    /// and the Export button for its whole duration, and a second tap started a second
+    /// copy. Delete waits for the same reason: it must not remove the folder being copied.
     private func export(_ pack: InstalledPack) {
-        do {
-            let url = try packs.export(pack)
-            message = ("Exported to Files → On My iPhone → Michi → Michi Export → \(url.lastPathComponent).", .success)
-        } catch {
-            Diagnostics.shared.log("Pack: export failed — \(error.localizedDescription)")
-            message = (PackError.message(for: error, action: .exporting), .danger)
+        guard exporting == nil else { return }
+        exporting = pack.id
+        Task {
+            defer { exporting = nil }
+            do {
+                let url = try await packs.exportAsync(pack)
+                message = ("Exported to Files → On My iPhone → Michi → Michi Export → \(url.lastPathComponent).", .success)
+            } catch {
+                Diagnostics.shared.log("Pack: export failed — \(error.localizedDescription)")
+                message = (PackError.message(for: error, action: .exporting), .danger)
+            }
         }
     }
 }

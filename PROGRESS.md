@@ -2167,6 +2167,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   watcher dispatched manual run 51332398108, and an old watcher that was still watching the
   cancelled `3e200ac` run was stopped so only one watcher and one dispatch remain.
 
+- iOS pass 5 (23 Dec 2026): a late reroute answer, and export off the main thread.
+  Probing `NavigationSession` with a real `ValhallaRouter` and a canned engine reply
+  (`/tmp/michi-probe` only) found two bugs in the reroute completion: (1) ending a trip
+  while a reroute was in flight — the late success called `start(route:)` and brought the
+  trip back to `.running` with `route` set and the audio session active; (2) arriving
+  while a reroute was in flight — the late success restarted guidance after "You have
+  arrived". Fixed: `stop()` bumps `rerouteGeneration`, the completion acts only while
+  `status == .rerouting`, and the router is reached through a `requestReroute` closure
+  with a test seam (`configure(reroute:voiceEnabled:)`) so navigation tests answer a
+  reroute on demand. 7 new tests in `NavigationSessionTests.swift` (11 in that file).
+  Also: `PackStore.export` was called on the main actor from `PacksScreen`; it now has
+  `exportAsync` (the copy runs on a detached task under `Michi Export/<id>`) and the
+  screen shows "Exporting…" with Export and Delete disabled until it ends. New export
+  test in `PackStoreImportTests.swift` (3 in that file). Probe: 16 non-UI app files,
+  8 test files, 54 tests, 0 failures. `PacksScreen` is SwiftUI: compiled only by the CI
+  compile job.
+
 ## Next
 
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
@@ -2192,7 +2209,7 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
 - The iOS client has never been compiled with Xcode: this environment has no macOS, no Xcode
-  and no simulator. The 16 non-UI Swift files and 8 test files compile and pass 46 tests on Linux
+  and no simulator. The 16 non-UI Swift files and 8 test files compile and pass 54 tests on Linux
   with Swift 6.2 against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners have built
   the tree: `compile` (build-for-testing) passed on `995d07c` (run 51297493503) after earlier
   fixes, and `unsigned-ipa` archived, packaged and published the IPA for `bb367fe`

@@ -148,4 +148,40 @@ final class PackStoreImportTests: XCTestCase {
         XCTAssertFalse(PackStore.isSafeID(""))
         XCTAssertFalse(PackStore.isSafeID(".."))
     }
+
+    // MARK: Export
+
+    /// Export is the one path that survives deleting the app, so it must copy the whole
+    /// pack folder (every file, byte for byte) under the pack id. `exportAsync` is what
+    /// the packs screen calls: the copy runs off the main thread, so the screen stays
+    /// alive while a few hundred megabytes move.
+    @MainActor
+    func testExportCopiesTheWholePackUnderItsId() async throws {
+        let storeRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("michi-packs-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: storeRoot) }
+        let store = PackStore(directory: storeRoot, indexCache: PlaceIndexCache())
+
+        let id = "au-vic-export-test"
+        let folder = try makePackFolder(street: "Alpha Street", id: id)
+        let installed = try await store.importPack(from: folder)
+        addTeardownBlock { try? FileManager.default.removeItem(at: AppPaths.exports.appendingPathComponent(id, isDirectory: true)) }
+
+        let exported = try await store.exportAsync(installed)
+        XCTAssertEqual(exported.lastPathComponent, id)
+        XCTAssertEqual(exported.deletingLastPathComponent(), AppPaths.exports, "the copy lands in the Files-visible export folder")
+        for name in ["pack.json", "tiles.tar", "places.json"] {
+            let source = try Data(contentsOf: installed.directory.appendingPathComponent(name))
+            let copy = try Data(contentsOf: exported.appendingPathComponent(name))
+            XCTAssertEqual(copy, source, "\(name) must be copied byte for byte")
+        }
+
+        // Exporting again replaces the earlier copy instead of failing on it.
+        let again = try await store.exportAsync(installed)
+        XCTAssertEqual(again, exported)
+
+        // The same copy through the synchronous entry point gives the same folder.
+        let sync = try store.export(installed)
+        XCTAssertEqual(sync, exported)
+    }
 }

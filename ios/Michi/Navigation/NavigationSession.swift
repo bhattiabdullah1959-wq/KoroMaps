@@ -98,7 +98,15 @@ final class NavigationSession: ObservableObject {
     private var lastReroute = Date.distantPast
     private var lastFix: CLLocationCoordinate2D?
     private var destination: CLLocationCoordinate2D?
-    private var router: ValhallaRouter?
+    /// Asks for a route from the driver's position to the destination. Production
+    /// passes the Valhalla router's `route(from:to:completion:)`; tests pass a closure
+    /// so they can answer a pending reroute at the moment they choose.
+    private var requestReroute: (
+        CLLocationCoordinate2D, CLLocationCoordinate2D, @escaping (Result<Route, Error>) -> Void
+    ) -> Void = { _, _, completion in
+        completion(.failure(RouteError.engineFailed("no router")))
+    }
+    private var hasRouter = false
     private var rerouteGeneration = 0
 
     var voiceEnabled: Bool {
@@ -107,7 +115,26 @@ final class NavigationSession: ObservableObject {
     }
 
     func configure(router: ValhallaRouter?, voiceEnabled: Bool) {
-        self.router = router
+        guide.enabled = voiceEnabled
+        if let router {
+            requestReroute = { from, to, completion in
+                router.route(from: from, to: to, completion: completion)
+            }
+            hasRouter = true
+        } else {
+            hasRouter = false
+        }
+    }
+
+    /// Test seam: a reroute request the test answers itself, the way the router would.
+    func configure(
+        reroute: @escaping (
+            CLLocationCoordinate2D, CLLocationCoordinate2D, @escaping (Result<Route, Error>) -> Void
+        ) -> Void,
+        voiceEnabled: Bool
+    ) {
+        requestReroute = reroute
+        hasRouter = true
         guide.enabled = voiceEnabled
     }
 
@@ -138,6 +165,9 @@ final class NavigationSession: ObservableObject {
     }
 
     func stop(reason: String = "ended by user") {
+        // Any reroute still in flight belongs to the trip that is ending. Bumping the
+        // generation makes its answer arrive too late to start anything.
+        rerouteGeneration += 1
         guide.deactivate()
         guide.reset()
         status = .idle
@@ -283,7 +313,7 @@ final class NavigationSession: ObservableObject {
         lastReroute = Date()
         offRouteFixes = 0
 
-        guard let router, let destination else {
+        guard hasRouter, let destination else {
             failure = Failure(
                 reason: "Michi lost its routing engine. End the trip and plan it again.",
                 canRetry: false
@@ -295,8 +325,13 @@ final class NavigationSession: ObservableObject {
         let generation = rerouteGeneration
         Diagnostics.shared.log("Off route — rerouting from the current position")
 
-        router.route(from: coordinate, to: destination) { [weak self] result in
+        requestReroute(coordinate, destination) { [weak self] result in
             guard let self, generation == self.rerouteGeneration else { return }
+            // The answer only means something while this reroute is still what the
+            // driver is waiting for. If the trip was ended, or the driver arrived
+            // while the engine was thinking, the answer is dropped: a late success
+            // must not restart guidance after "You have arrived" or a tap on End.
+            guard self.status == .rerouting else { return }
             switch result {
             case .success(let route):
                 self.offRouteFixes = 0

@@ -238,12 +238,31 @@ final class PackStore: ObservableObject {
     /// Copies the active pack to the Files-visible export folder, so it survives a
     /// full app delete. The only path that can lose packs.
     func export(_ pack: InstalledPack) throws -> URL {
+        try Self.copyForExport(from: pack.directory, id: pack.manifest.id)
+    }
+
+    /// The same copy on a background task. A pack is hundreds of megabytes, and
+    /// copying it on the main actor freezes the packs screen, Export button included,
+    /// until the copy ends. `export` itself stays synchronous for callers already off
+    /// the main actor and for tests.
+    func exportAsync(_ pack: InstalledPack) async throws -> URL {
+        let source = pack.directory
+        let id = pack.manifest.id
+        return try await Task.detached(priority: .userInitiated) {
+            try Self.copyForExport(from: source, id: id)
+        }.value
+    }
+
+    /// The file copy behind both export paths. Static so the background task carries
+    /// only the folder to copy, not the store.
+    private static func copyForExport(from source: URL, id: String) throws -> URL {
+        let fileManager = FileManager.default
         try AppPaths.ensure()
-        let destination = AppPaths.exports.appendingPathComponent(pack.manifest.id, isDirectory: true)
+        let destination = AppPaths.exports.appendingPathComponent(id, isDirectory: true)
         if fileManager.fileExists(atPath: destination.path) {
             try fileManager.removeItem(at: destination)
         }
-        try fileManager.copyItem(at: pack.directory, to: destination)
+        try fileManager.copyItem(at: source, to: destination)
         return destination
     }
 

@@ -2558,6 +2558,28 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   no "Test car" (rev 15 after the test adds and removes). Screenshots checked and deleted.
   Not checked: the Edit car form at 568 x 320, the photo picker on a real phone, and the
   phone keyboard covering the lower fields.
+- Web pass 33, live guidance on a short landscape screen (568 x 320): the Home route (350 m)
+  with a fake GPS fix at the map origin, so the first fix reached the guidance watch. The
+  drive plan sat at top 80, height 240, with Start at 14 to 66. After Start the guidance
+  banner sat at 80 to 160 ("→ 60 m Turn right") and the guidance bar at 216 to 320 ("350 m ·
+  about 1 min", "Following your position", "Voice on" and "End" at 228 to 276, "©
+  OpenStreetMap contributors" on its own line under them), leaving a 56 px strip of map with
+  the route line and the position dot. The search pill stayed at the top, 0 px sideways
+  overflow, and the map tools and bottom bar were hidden.
+- Bug found and fixed: the Saved data pill was still rendered during guidance. On a short
+  screen its position is 208 to 244, so its top 8 px showed above the guidance bar (top 216)
+  as a cut-off pill behind the bar, where it takes no taps. The map tools and the bottom bar
+  already hide during guidance; the pill did not. Fix in `client/src/screens/MapScreen.tsx`:
+  `<DataStatus />` renders only when guidance is not active.
+- Checked after the rebuild at 568 x 320: in guidance no `.data-status` exists in the page;
+  the banner and bar are the same as before; End at (522, 252) hit-tested and a real mouse
+  click ended guidance, which showed the drive plan at once with focus on "Close drive plan".
+  The pill came back, and after closing the plan it sat at 208 to 244 (left 16 to 84). In
+  map mode at 568 x 320 the pill was at 208 to 244 as before, and at 500 x 796 it stayed at
+  380 to 416 (mid-left). No console errors. Screenshots checked and deleted.
+- Not checked: the arrival bar ("Trip complete") on a short screen, a real phone, real GPS.
+  Seen and left as is: in the guidance bar the "© OpenStreetMap contributors" line sits on
+  its own line under the controls at 568 x 320.
 
 ## Next
 

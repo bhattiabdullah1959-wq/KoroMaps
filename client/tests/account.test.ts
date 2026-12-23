@@ -715,33 +715,6 @@ test('password reset: same reply for any email, the mailed code sets a new passw
   }
 });
 
-test('account sync keeps a battery car and a plug-in hybrid as chargeable cars', async () => {
-  const { server, base } = await startRelay();
-  try {
-    const created = await post(base, '/api/auth/register', { name: 'Ev', email: 'ev@example.com', password: 'longenough' });
-    const cookie = cookieOf(created);
-    const ev = {
-      id: 'car-ev', year: 2024, make: 'Test', model: 'Volt', variant: '', fuel: 'EV', l100: 15.2, hybrid: false,
-      tankL: 60, energy: 'electric', batteryKwh: 60, electricRangeKm: 420,
-    };
-    const phev = {
-      id: 'car-phev', year: 2023, make: 'Test', model: 'Dual', variant: '', fuel: 'U91', l100: 2.1, hybrid: true,
-      tankL: 40, energy: 'phev', kwh100: 18.5, batteryKwh: 12.1, electricRangeKm: 60,
-    };
-    const saved = await put(base, '/api/auth/sync', { garage: { cars: [ev, phev], activeId: 'car-ev' } }, cookie);
-    assert.equal(saved.status, 200);
-    const got = (await (await fetch(base + '/api/auth/sync', { headers: { Cookie: cookie } })).json()) as { sync: { garage: { cars: Record<string, unknown>[] } } };
-    assert.deepEqual(got.sync.garage.cars, [ev, phev], 'every energy field survives the round trip');
-
-    const bad = await put(base, '/api/auth/sync', {
-      garage: { cars: [{ ...ev, id: 'car-bad', energy: 'steam' }], activeId: 'car-bad' },
-    }, cookie);
-    assert.equal(bad.status, 400, 'an unknown energy kind is refused');
-  } finally {
-    server.close();
-  }
-});
-
 test('account client wrappers call the verification and reset endpoints', async () => {
   const originalFetch = globalThis.fetch;
   const calls: { url: string; method: string; body: unknown }[] = [];

@@ -2,9 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  batteryRangeM, carFigureNote, CHARGE_RESERVE_SHARE, CHARGE_TO_SHARE, DEFAULT_ELECTRICITY_CENTS, EV_FUEL, fuelAlertToOpen,
-  fullTankRangeM, isElectricCar, isOlderTest, isPlugInHybrid, l100IsUser, litresFor, loadElectricityPriceCents, OLDER_TEST_LAST_YEAR,
-  planCharging, planFuel, pointAlongRoute, stationsOnRoute, type Car, type FuelFile, type Station,
+  carFigureNote, fuelAlertToOpen, fullTankRangeM, isOlderTest, l100IsUser, litresFor, OLDER_TEST_LAST_YEAR, planFuel, stationsOnRoute, type Car, type FuelFile, type Station,
 } from '../src/data/fuel.ts';
 import { buildGraph, route, type RoadFeature } from '../src/data/network.ts';
 import { metresBetween, type LngLat } from '../src/data/geo.ts';
@@ -187,138 +185,6 @@ test('the real fixtures: Mildura on 45 L needs a real Victorian P95 stop', () =>
     assert.ok(plan.rangeM > 400_000);
   }
   assert.ok(fuel.stations.every((s) => s.prices && Object.keys(s.prices).length > 0));
-});
-
-const evCar = (over: Partial<Car> = {}): Car => ({
-  id: 'ev-test', year: 2024, make: 'Testia', model: 'Volt', variant: '', fuel: EV_FUEL, l100: 15, hybrid: false, tankL: 60, energy: 'electric', ...over,
-});
-
-const phevCar = (over: Partial<Car> = {}): Car => ({
-  id: 'phev-test', year: 2024, make: 'Testia', model: 'Plug', variant: '', fuel: 'U91', l100: 6, hybrid: true, tankL: 40,
-  energy: 'phev', kwh100: 15, batteryKwh: 12, ...over,
-});
-
-test('an electric car measures range in kWh and battery size, not litres', () => {
-  const ev = evCar();
-  assert.equal(isElectricCar(ev), true);
-  assert.equal(isPlugInHybrid(ev), false);
-  assert.equal(batteryRangeM(ev), 400_000, '60 kWh / 15 kWh per 100 km = 400 km');
-  assert.equal(fullTankRangeM(ev), 400_000);
-  assert.equal(fullTankRangeM(evCar({ tankL: 0 })), 0);
-  assert.equal(loadElectricityPriceCents(), DEFAULT_ELECTRICITY_CENTS, '30 c/kWh when the driver has not set one');
-});
-
-test('a trip inside one charge plans no stop and costs electricity at the driver price', () => {
-  const ev = evCar();
-  const r = straightRoute(300); // 0.9 * 400 km = 360 km reachable on one charge
-  const charge = planCharging(r, ev, 30);
-  assert.equal(charge.needsStop, false);
-  assert.equal(charge.stops.length, 0);
-  assert.equal(charge.failure, null);
-  assert.ok(Math.abs(charge.tripKwh - 45) < 0.2);
-
-  const plan = planFuel(r, ev, []); // no stations: an EV does not need any
-  assert.equal(plan.needsStop, false);
-  assert.equal(plan.fuelCode, EV_FUEL);
-  assert.equal(plan.fuelLabel, 'Electric');
-  assert.equal(plan.cheapest, null);
-  assert.equal(plan.stationCount, 0);
-  assert.ok(plan.tripCostAud !== null && Math.abs(plan.tripCostAud - 13.5) < 0.1, '45 kWh at 30 c/kWh = $13.50');
-});
-
-test('a trip beyond one charge adds estimated stops on the route line, with no invented charger name', () => {
-  const ev = evCar();
-  const r = straightRoute(600);
-  const charge = planCharging(r, ev, 30);
-  assert.equal(charge.needsStop, true);
-  assert.equal(charge.failure, null);
-  assert.equal(charge.stops.length, 1, '360 km on the first charge, then 240 km left is inside the 280 km leg');
-  const stop = charge.stops[0];
-  assert.equal(stop.station.name, 'Charge stop 1 (estimated)');
-  assert.ok(stop.station.name.includes('estimated'), 'a stop must never read as a real charger');
-  assert.ok(Math.abs(stop.alongM - (1 - CHARGE_RESERVE_SHARE) * 400_000) < 200);
-  assert.ok(Math.abs(stop.fillL - (CHARGE_TO_SHARE - CHARGE_RESERVE_SHARE) * 60) < 0.001, 'charges 10% to 80% = 42 kWh');
-  assert.ok(Math.abs(stop.arriveFuelL - CHARGE_RESERVE_SHARE * 60) < 0.001, 'arrives with the 10% reserve');
-  assert.ok(Math.abs(stop.costAud - 12.6) < 0.001, '42 kWh at 30 c/kWh = $12.60');
-  const [a, b] = r.coordinates;
-  assert.ok(stop.station.lng > a[0] && stop.station.lng < b[0], 'the stop sits on the route, not at an invented place');
-  assert.ok(Math.abs(stop.station.lat - a[1]) < 1e-6);
-
-  // The same plan comes back through planFuel for the drive sheet and the map pins.
-  const plan = planFuel(r, ev, [stationOn(600, 100, 150)]);
-  assert.equal(plan.needsStop, true);
-  assert.equal(plan.failure, null);
-  assert.equal(plan.stops.length, 1);
-  assert.equal(plan.stops[0].station.name, 'Charge stop 1 (estimated)');
-  assert.equal(plan.chargePriceCents, DEFAULT_ELECTRICITY_CENTS);
-});
-
-test('a long electric drive chains charge stops and stays inside each leg', () => {
-  const r = straightRoute(1200);
-  const charge = planCharging(r, evCar(), 45);
-  assert.equal(charge.failure, null);
-  assert.deepEqual(charge.stops.map((s) => Math.round(s.alongM / 1000)), [360, 640, 920]);
-  let position = 0;
-  let share = 1;
-  for (const stop of charge.stops) {
-    assert.ok(stop.alongM - position <= (share - CHARGE_RESERVE_SHARE) * 400_000 + 200, 'the leg is inside the usable range');
-    assert.ok(Math.abs(stop.costAud - (stop.fillL * 45) / 100) < 1e-9);
-    position = stop.alongM;
-    share = CHARGE_TO_SHARE;
-  }
-  assert.ok(1200_000 - position <= (share - CHARGE_RESERVE_SHARE) * 400_000 + 200, 'the last leg reaches the destination');
-});
-
-test('an electric car with no usable range fails plainly instead of inventing stops', () => {
-  const r = straightRoute(100);
-  const charge = planCharging(r, evCar({ l100: 0 }), 30);
-  assert.equal(charge.needsStop, true);
-  assert.equal(charge.stops.length, 0);
-  assert.ok(charge.failure && charge.failure.includes('full charge'));
-  const plan = planFuel(r, evCar({ tankL: 0 }), []);
-  assert.equal(plan.stops.length, 0);
-  assert.ok(plan.failure);
-});
-
-test('a plug-in hybrid uses its battery range first and then plans fuel as usual', () => {
-  const phev = phevCar();
-  assert.equal(isElectricCar(phev), false);
-  assert.equal(isPlugInHybrid(phev), true);
-  // 12 kWh / 15 kWh per 100 km = 80 km electric, then 40 L / 6 L per 100 km = 666.7 km on fuel.
-  assert.ok(Math.abs(batteryRangeM(phev) - 80_000) < 1);
-  assert.ok(Math.abs(fullTankRangeM(phev) - (80_000 + (40 / 6) * 100 * 1000)) < 1);
-
-  const short = straightRoute(200);
-  const shortPlan = planFuel(short, phev, []);
-  assert.equal(shortPlan.needsStop, false);
-  assert.equal(shortPlan.failure, null);
-  assert.equal(shortPlan.electricRangeM, 80_000);
-  assert.ok(Math.abs((shortPlan.electricKwh ?? 0) - 12) < 0.01, 'the 80 km electric leg uses the 12 kWh battery');
-  assert.ok(Math.abs(shortPlan.tripFuelL - 7.2) < 0.05, 'the remaining 120 km uses 7.2 L');
-
-  const long = straightRoute(900); // electric 80 km + 666.7 km on fuel = 746.7 km < 900 km
-  const stations = [stationOn(900, 600, 180, { U91: 180 }), stationOn(900, 500, 170, { U91: 170 })];
-  const longPlan = planFuel(long, phev, stations);
-  assert.equal(longPlan.needsStop, true);
-  assert.equal(longPlan.failure, null);
-  assert.ok(longPlan.stops.length >= 1);
-  assert.ok(
-    Math.abs(longPlan.tripFuelL - litresFor(long.distanceM - 80_000, 6)) < 0.01,
-    'fuel is counted for the drive after the electric leg',
-  );
-  for (const stop of longPlan.stops) {
-    assert.ok(stop.alongM > 80_000, 'no fuel stop inside the electric leg');
-  }
-});
-
-test('a point along the route is interpolated on the right segment', () => {
-  const line: LngLat[] = [[144.96, -37.81], [144.97, -37.81], [144.97, -37.82]];
-  const first = pointAlongRoute(line, 0);
-  assert.deepEqual(first, line[0]);
-  const quarter = pointAlongRoute(line, 400); // the first segment is about 880 m long here
-  assert.ok(quarter && quarter[0] > line[0][0] && quarter[0] < line[1][0] && Math.abs(quarter[1] - (-37.81)) < 1e-9);
-  assert.deepEqual(pointAlongRoute(line, 1e9), line[line.length - 1], 'past the end clamps to the destination');
-  assert.equal(pointAlongRoute([], 10), null);
 });
 
 test('an answered fuel popup does not come back after a reconnect', () => {

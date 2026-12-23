@@ -2222,11 +2222,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   addresses: `fetch-victoria-addresses.py` reads closed ways with housenumber + street at the
   area centroid (shoelace, degenerate rings use the mean), same filters, deduped with nodes;
   `--self-test` added. (4) iOS hardware and (5) two-phone push/sync tests: not possible here; no
-  iOS code changed. (6) EV/PHEV: `fetch-vehicles.py` keeps electric and plug-in cars (energy,
-  kWh/100 km, battery, electric range); app supports them (kWh/100 km, battery kWh, editable
-  electricity price, EV/PHEV search words, charging stops placed by distance with cost, PHEV
-  electric leg first, form and plan text), plus the relay and client sync now keep those
-  fields. (7) Freshness: new `freshness.ts`, `DataStatus.tsx` panel in `App` (age of fuel and
+  iOS code changed. (6) EV/PHEV: removed again on the user's instruction ("no electric cars"):
+  the car catalogue, garage form and fuel plan are back to petrol, diesel, hybrid and LPG only;
+  the relay and client sync no longer carry energy fields. (7) Freshness: new `freshness.ts`, `DataStatus.tsx` panel in `App` (age of fuel and
   timetable, stale and timetable-end warnings, online check, update button), service worker
   makes fuel prices network-first and allows a timetable refresh, 17 new tests. (8) Email
   verification and password reset on the relay: single-use hashed codes, expiry, resend

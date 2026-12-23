@@ -12,9 +12,7 @@ keep working without a network. Group drives and accounts use a small self-hoste
 - Plan car routes with speed limits, "Prefer back roads", and a garage of real Australian cars
   with a fuel-stop planner using published fuel prices. Add your own car when the list has no
   match, edit any garage car (fuel use, tank, name and more), and attach up to 4 photos that
-  stay on this device. Electric and plug-in hybrid cars are supported: enter kWh/100 km, battery
-  size and an electricity price, and the plan shows estimated charge stops (locations of public
-  chargers are not in the offline data, so stops are placed by distance).
+  stay on this device.
 - Live turn-by-turn guidance on the web map for a car route: a Start button follows your GPS
   position, rotates the map to your heading, shows the next turn and the distance and time
   left, speaks prompts (with a Voice on/off switch), and plans a new route if you go off it.
@@ -121,11 +119,8 @@ full Waze or Google Maps replacement. Limits that matter:
 - Fuel prices are a snapshot, about 24 hours behind the pump. The Data status panel checks the
   site's fixture files when online, so a host must publish newer files for an update to be found;
   a newer copy takes effect after a reload.
-- Car list: 22,732 variants, model years 1990–2026 (petrol, diesel, hybrid and LPG). The fetch
-  script now keeps pure electric and plug-in hybrid cars with kWh/100 km, but the bundled
-  `vehicles.json` was not rebuilt yet (the government site refused the request here), so the
-  list in this copy has no electric rows. You can add your own electric or plug-in car in Garage.
-  Cars from 1990 to
+- Car list: 22,732 variants, model years 1990–2026 (petrol, diesel, hybrid and LPG; electric and
+  plug-in cars are left out because the fuel feed has no electricity price). Cars from 1990 to
   2003 come from the older Fuel Consumption Guide city/highway test: the combined figure is 55%
   city + 45% highway (city alone where no highway figure is published), and it is not directly
   comparable with 2004 and newer figures; Garage, the Drive plan and the fuel popup mark it

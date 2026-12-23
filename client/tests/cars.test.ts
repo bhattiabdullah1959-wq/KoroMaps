@@ -1,9 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  fold, isCarSearch, isElectricVehicle, isPlugInVehicle, searchVehicles, vehicleTitle, type Vehicle, type VehicleFile,
-} from '../src/data/cars.ts';
+import { fold, isCarSearch, searchVehicles, vehicleTitle, type VehicleFile } from '../src/data/cars.ts';
 import { isDestinationSearch, placeKindLabel, rankDestinations, toStreets, type Town, type TrailHead } from '../src/data/streets.ts';
 
 const fixture = (name: string) =>
@@ -15,7 +13,7 @@ test('the car catalogue has real Australian models and fuel figures', () => {
   assert.ok(catalogue.vehicles.length > 22_000);
   assert.ok(catalogue.licence.includes('CC BY'));
   assert.ok(catalogue.vehicles.every((v) => v.l100 > 0 && v.year >= 1990 && v.year <= 2026));
-  assert.ok(catalogue.vehicles.every((v) => ['U91', 'P95', 'P98', 'DSL', 'LPG', 'EV'].includes(v.fuel)));
+  assert.ok(catalogue.vehicles.every((v) => ['U91', 'P95', 'P98', 'DSL', 'LPG'].includes(v.fuel)));
   assert.ok(catalogue.vehicles.some((v) => v.make === 'Toyota' && v.model.toLowerCase().includes('hilux')));
   assert.ok(catalogue.vehicles.some((v) => v.make === 'Ford' && v.model.toLowerCase().includes('falcon')));
   // The guide does not carry tank capacity; the garage asks the driver.
@@ -113,48 +111,6 @@ test('garage search finds 1990s and 2000s cars by year and model', () => {
 
   // The older source has no 1991 model year rows; such a search finds nothing.
   assert.equal(searchVehicles(catalogue.vehicles, '1991 falcon').length, 0);
-});
-
-// The committed fixture was built before electric and plug-in cars were kept, so the
-// catalogue tests above only see the liquid-fuel rows. These records match what
-// scripts/fetch-vehicles.py now writes for an EV and a plug-in hybrid.
-const ev: Vehicle = {
-  id: 'ev-1', year: 2024, make: 'Testia', model: 'Volt', variant: 'Long Range',
-  fuel: 'EV', l100: 15.0, hybrid: false, energy: 'electric', electricRangeKm: 450,
-};
-const phev: Vehicle = {
-  id: 'phev-1', year: 2024, make: 'Testia', model: 'Hybrid', variant: 'Plug-in',
-  fuel: 'U91', l100: 5.5, hybrid: true, energy: 'phev', kwh100: 17.0, batteryKwh: 12.0, electricRangeKm: 70,
-};
-const hybrid: Vehicle = { id: 'h-1', year: 2022, make: 'Testia', model: 'Prius', variant: 'Hybrid', fuel: 'U91', l100: 4.2, hybrid: true };
-const petrol: Vehicle = { id: 'p-1', year: 2020, make: 'Testia', model: 'Sedan', variant: '', fuel: 'U91', l100: 8.0, hybrid: false };
-
-function searchFleet(query: string, limit = 30): Vehicle[] {
-  return searchVehicles([ev, phev, hybrid, petrol], query, limit);
-}
-
-test('electric and plug-in cars are found by electric, EV, plug-in and PHEV', () => {
-  assert.equal(isElectricVehicle(ev), true);
-  assert.equal(isElectricVehicle(phev), false);
-  assert.equal(isPlugInVehicle(phev), true);
-  assert.equal(isPlugInVehicle(hybrid), false);
-
-  const electric = searchFleet('electric');
-  assert.ok(electric.some((v) => v.id === 'ev-1'), 'an EV is found by "electric"');
-  assert.ok(electric.some((v) => v.id === 'phev-1'), 'a plug-in hybrid is found by "electric"');
-  assert.ok(!electric.some((v) => v.id === 'p-1'), 'a petrol car is not an electric match');
-
-  assert.deepEqual(searchFleet('ev').map((v) => v.id).includes('ev-1'), true, 'an EV is found by "ev"');
-  const plugin = searchFleet('plug-in');
-  assert.deepEqual(plugin.map((v) => v.id), ['phev-1'], 'plug-in finds the plug-in hybrid');
-  assert.deepEqual(searchFleet('phev').map((v) => v.id), ['phev-1'], 'phev finds the plug-in hybrid');
-  const hybrids = searchFleet('hybrid');
-  assert.ok(hybrids.some((v) => v.id === 'h-1'), 'an ordinary hybrid is still found');
-  assert.ok(hybrids.some((v) => v.id === 'phev-1'), 'a plug-in hybrid is a hybrid too');
-  assert.ok(!hybrids.some((v) => v.id === 'ev-1'), 'a battery car is not a hybrid');
-  const diesel = searchVehicles([petrol, { ...ev, id: 'ev-2' }], 'diesel');
-  assert.equal(diesel.length, 0);
-  assert.equal(vehicleTitle(ev), '2024 Testia Volt Long Range');
 });
 
 test('destination search folds case, accents and punctuation and mixes streets with towns', () => {

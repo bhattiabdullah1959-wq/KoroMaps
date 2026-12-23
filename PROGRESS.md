@@ -2868,6 +2868,31 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   a bug.) The relay kept 3 rooms with decided requests until their idle sweep. Not checked: a
   route where the switch changes the drive (one with motorway segments), the public
   transport departure picker at 568 x 320, a real phone and touch.
+- Web pass 47, public transport and the departure picker (Leave) at 568 x 320 on a 27 km
+  trip ("Amaroo Road Shared Use Path"). A real click on the Public transport chip at (474,
+  206) showed "about 1 h 24 min | arrive 08:49 | Leaves now at 07:25. Times are from the saved
+  Weekday, 15 Dec 2026 timetable…" and the itinerary "Walk 350 m to Flinders Street Station |
+  07:25–07:29 …". The Leave picker is 536 x 104 at 16 to 552: label "Leave" 16 to 52, date
+  input 62 to 496 (434 x 48, "24/12/2026"), calendar button 504 to 552; second row: minus 62
+  to 110 (disabled while leaving now), time input 118 to 496 (378 x 48, "07:25"), plus 504 to
+  552 (48 x 48). The body is 60 px tall (content 691 px) and one picker row is 48 px, so one
+  row shows at a time: with the picker top at 188 the date row sat 188 to 236 and the time
+  row at 244 to 292 behind the foot. Real clicks at the centre of each button once scrolled
+  10 px below the body top: "+" at (528, 214) replanned to "Leaves at 07:44 on Thu 24 Dec
+  2026.", summary "about 1 h 26 min | arrive 09:10", time input 07:44, minus enabled, a Now
+  button appeared in the row (65 x 48 at 487 to 552), focus stayed on "15 minutes later".
+  "Pick a date" at (528, 214) opened the calendar: 352 x 304 at 212 to 564, 8 to 312 (all on
+  screen), "December 2026", 31 days, selected and today "Thu 24 Dec 2026", focus on that
+  day, scrolls 18 px inside (content 320, box 302); the last week row "28 29 30 31" sits at
+  the bottom edge. A real click on "Fri 25 Dec 2026" at (437, 253) replanned to "Leaves at
+  07:44 on Fri 25 Dec 2026.", date input 25/12/2026, calendar closed and focus went back to
+  "Pick a date". A real click on Now at (519, 214) (hit test "BUTTON:Now") went back to
+  "Leaves now at 07:30.", summary "about 1 h 25 min | arrive 08:55", Now gone. The foot
+  button said "Invite friends to this trip" on this activity. No console errors. Screenshots
+  checked and deleted. No code change from this pass. Seen and left as is: the two picker
+  rows need a scroll each in the 60 px body, and the calendar's last week row sits at the
+  bottom edge of the popup. Not checked: typing a date or time by hand and the bad-input
+  hints, Escape with the calendar open, a real phone and touch.
 
 ## Next
 

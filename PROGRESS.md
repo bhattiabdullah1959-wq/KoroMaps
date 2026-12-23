@@ -2263,6 +2263,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   `navigator.onLine` as true, so the check ran the dead-network path, not the offline one;
   both paths are covered. The four console errors were the blocked network requests; no page
   error. No code change from this pass.
+- Web pass 12, account sync retested in a real browser against the real relay: signed in as
+  the test account, added a custom car (2006 Porsche Boxster, named SyncTest) in the Garage,
+  and the relay's account file showed the car with `rev 1`. Cleared all browser storage and
+  reloaded: the session cookie kept the account signed in, the Garage again showed the
+  SyncTest car, so the car came down from the account. Saved Home as Swanston Street; the
+  relay file then had one car, Home = Swanston Street, `rev 2`. Cleared storage and reloaded
+  again: the chip bar showed "Home" (saved) and "Add Work". A second browser (fresh context)
+  could not be used because the preview host answers 403 outside the Browser panel. No code
+  change from this pass.
 
 ## Next
 

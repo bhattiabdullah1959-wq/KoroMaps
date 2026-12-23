@@ -2493,6 +2493,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   with it back the button read "Voice on". End and Escape both ended guidance and returned to
   the drive plan (focus on "Close drive plan" after Escape); End called clearWatch with the
   watch id. No console errors. No code change from this pass.
+- Web pass 30, a short landscape screen (568 x 320, a phone on its side) checked in a real
+  browser with a viewport override: the open Data panel and the signed-in Account sheet. The
+  Data pill sat at the bottom left above the bottom bar (top 208, bottom 244 of 320). Its
+  panel opened upward: top 12, bottom 200, 300 px wide, max height 188 px, overflow-y auto.
+  With its longer message the content was 258 px tall, so the last line and the "Check for
+  updates" button started below the visible part; a mouse wheel inside the panel scrolled it
+  (scrollTop 72) and brought the whole button into view (143–187), the panel stayed open, and
+  pressing the button ran the check. A screenshot before and after the scroll showed the panel
+  text, Data pill, scale bar, attribution, car and moon buttons and the compass and zoom pill
+  with no overlap or cut text (the last line is clipped at the panel's scroll edge until
+  scrolled). The signed-in Account sheet opened at top 120, 200 px tall (head 68 px, body
+  118 px with 527 px of content, overflow-y auto, 0 px sideways overflow); a mouse wheel
+  scrolled the body to the end (scrollTop 409). The screenshot showed the title, the Close
+  button with its focus ring, the avatar, name and email line, the account note and the "Name
+  in group drives" label. No page errors. Screenshots checked and deleted. No code change from
+  this pass.
 
 ## Next
 

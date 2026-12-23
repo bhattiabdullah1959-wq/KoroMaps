@@ -3202,6 +3202,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   open over the map; I cancelled it and ran the flow again.) The relay kept 1 room with a
   decided request until its idle sweep. Not checked: the group pill with 3 members next to a
   long destination name, a real phone and touch.
+- Web pass 63, the group pill with 3 members next to the longest destination name found in
+  the map search at 320 x 568. The searches Trail, Path and Shared gave 21 cycleways and
+  tracks; the longest name was "Traralgon to Morwell Shared Path" (32 characters). Search
+  "Traralgon" gave 5 results; a real click on the shared path result at (160, 331) opened
+  the Drive plan (head 130 px, body 131 px; title 236 px wide in 2 lines). Real click on
+  "Invite friends to this drive" at (160, 527); two signed-out guests joined in two separate
+  contexts; the invite sheet was closed with a real click at (288, 158) (hit "Close
+  invite"). With the drive the host plan head was 176 px (227 to 403): title 164 px wide in
+  3 lines ("Traralgon to / Morwell / Shared Path", 249 to 339), group pill "3" (60 x 48 at
+  192 to 252, hit "Group drive, 3 in the drive"), close X (48 x 48 at 264 to 312, hit "Close
+  drive plan"); no pair of title, pill and close overlapped; subtitle "Cycleway, Victoria ·
+  136 km from you" wrapped to 2 lines. Body 403 to 488 = 85 px (content 929 px, no sideways
+  scroll); foot "Invite friends to this drive"; floating Start button hit "Start"; no
+  sideways page scroll. Screenshot checked and deleted. No code change from this pass. The
+  relay kept 1 room with a decided request until its idle sweep. Not checked: a pill with
+  10 or more members at this width, a destination name longer than 32 characters, a real
+  phone and touch.
 
 ## Next
 

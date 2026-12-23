@@ -2447,6 +2447,32 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   the bar read "Arrived · Trip complete" with a Done button, the position watch was cleared,
   and Done closed guidance and showed the Geelong drive plan again. No off-route notice
   appeared and no console errors. No code change from this pass.
+- Web pass 28, the Data panel's update check retested in a real browser on the built app served
+  by the relay, online this time (earlier passes only checked it with the network dead). The
+  panel read "Fuel prices are 8 days old.", "Prices may be out of date. Check for updates when
+  you have internet.", "Timetable is valid to 14 Mar 2027." and "Checked 2 h ago.". Pressing
+  "Check for updates" changed the button to "Checking…", sent GET /fixtures/fuel-prices.json
+  and HEAD /fixtures/victoria-transit.json, then said "You have the latest saved data." and
+  "Checked just now."; the saved record kept its dates and held no timetable tag. That showed
+  a real bug: the relay's own static server (`serveStatic` in `relay/server.mjs`) sent no
+  ETag and no Last-Modified (only Content-Type, Content-Length and Cache-Control), while the
+  freshness check learns the timetable's file tag from that HEAD. Served by the relay, the tag
+  stayed null, so a newer timetable put on the server could never be noticed (a host such as
+  nginx or GitHub Pages sends a tag; the Node tests had faked one). Fix: `serveStatic` now
+  sends `ETag` (file size and modification time) and `Last-Modified` on every static file.
+  New test in `client/tests/freshness.test.ts` starts the real relay with a temporary static
+  folder, runs `Freshness` against it, replaces the timetable with new bytes and time, and
+  checks that the second manual check reports "A newer timetable is saved. Reload Michi to
+  use it." and the new dates. Web tests 213 pass, 0 fail; build passes (24 files,
+  `michi-shell-36e0946dab2e`). Checked in the browser with the relay restarted on the fix:
+  curl showed ETag `"4e438a-1a2a3ba1190"` and Last-Modified for the timetable; after a reload
+  "Check for updates" saved that tag, and touching the served timetable file (new time, same
+  bytes) and pressing the button made the check send GET with `X-Michi-Refresh: 1`, save the
+  new tag, put the new copy in the service worker cache, and show "A newer timetable is
+  saved. Reload Michi to use it." No console errors. The relay was restarted with the same
+  test data; the browser session is still signed in as Test Driver. No real newer fuel or
+  timetable content existed here, so updated dates after a real timetable refresh were
+  checked only in the Node test.
 
 ## Next
 

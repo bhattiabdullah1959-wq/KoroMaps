@@ -1,5 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import type { AddressInfo } from 'node:net';
+import { createRelayServer } from '../../relay/server.mjs';
 import {
   AUTO_CHECK_MS, Freshness, REFRESH_HEADER, STORAGE_KEY, TIMETABLE_URL, FUEL_URL,
   formatCheckedAgo, formatDay, fuelRundown, localDay, overallLevel, parseCompactDay,
@@ -414,4 +419,47 @@ test('the automatic check comes due again after the cooldown', async () => {
   assert.equal(freshness.needsAutoCheck(), false);
   clock = startedAt + AUTO_CHECK_MS;
   assert.equal(freshness.needsAutoCheck(), true, 'due again after a full cooldown');
+});
+
+test('the relay static server tags the timetable, so a changed file on the relay is noticed', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'michi-fresh-'));
+  const fixtures = path.join(dir, 'fixtures');
+  mkdirSync(fixtures, { recursive: true });
+  writeFileSync(path.join(fixtures, 'fuel-prices.json'), fuel('2026-12-15'));
+  const timetableFile = path.join(fixtures, 'victoria-transit.json');
+  writeFileSync(timetableFile, transit('20270314'));
+  const server = createRelayServer({ staticDir: dir });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const head = await fetch(base + TIMETABLE_URL, { method: 'HEAD' });
+    assert.equal(head.status, 200);
+    assert.ok(head.headers.get('etag'), 'the relay sends an ETag for a static file');
+    assert.ok(head.headers.get('last-modified'), 'the relay sends Last-Modified for a static file');
+
+    const storage = fakeStorage({ [STORAGE_KEY]: stored({ timetableTag: null }) });
+    const fetchImpl = ((input: string | URL | Request, init?: RequestInit) =>
+      fetch(new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, base), init)) as typeof fetch;
+    const freshness = new Freshness({ fetchImpl, online: () => true, storage, now: () => NOW, timeoutMs: 5000 });
+
+    // The first check saves the tag the relay gave and calls nothing newer.
+    const first = await freshness.check({ manual: true });
+    assert.equal(first.status, 'up_to_date');
+    const savedTag = JSON.parse(storage.data.get(STORAGE_KEY)!).timetableTag;
+    assert.ok(savedTag, 'the tag from the relay was saved');
+
+    // Replace the timetable on the server as the operator would: new bytes and a new time.
+    writeFileSync(timetableFile, transit('20270630'));
+    const later = new Date(Date.now() + 5000);
+    utimesSync(timetableFile, later, later);
+
+    const second = await freshness.check({ manual: true });
+    assert.equal(second.status, 'updated', 'the changed file is noticed through the relay');
+    assert.equal(second.message, 'A newer timetable is saved. Reload Michi to use it.');
+    assert.equal(second.state.timetable.summary, 'Timetable is valid to 30 Jun 2027.');
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

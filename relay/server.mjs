@@ -603,10 +603,14 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
       }
       const ext = path.extname(file).toLowerCase();
       const noCache = file.endsWith('index.html') || file.endsWith('sw.js');
+      // The app's "Check for updates" reads the file tag from a HEAD to the timetable:
+      // without ETag or Last-Modified it cannot tell that a newer file was put here.
       res.writeHead(200, {
         'Content-Type': MIME[ext] ?? 'application/octet-stream',
         'Content-Length': stat.size,
         'Cache-Control': noCache ? 'no-cache' : 'public, max-age=3600',
+        'ETag': `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`,
+        'Last-Modified': stat.mtime.toUTCString(),
       });
       if (req.method === 'HEAD') {
         res.end();

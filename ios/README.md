@@ -123,11 +123,12 @@ has no step and arrives near the destination, and the spoken line comes from Val
 The workflow compiles them: its `compile` job runs `xcodebuild build-for-testing` on
 `ios/` changes in pull requests and branch pushes, so a test that stops type-checking fails
 the pull request that broke it. Nothing runs them in CI yet — that needs a booted
-simulator, and no job has done it. The non-UI Swift files and all six test files also
-compile and pass on Linux with Swift 6.2 against stand-in modules (35 tests: 9 report
-outbox, 9 route geometry (polyline decoding, nearest point, distance along), 7 place search,
-4 place-index cache, 2 pack import, 4 navigation session; 23 Dec 2026; see
-`../replica/test-plan.md`).
+simulator, and no job has done it. The non-UI Swift files and all eight test files also
+compile and pass on Linux with Swift 6.2 against stand-in modules (46 tests: 9 report
+outbox, 9 route geometry (polyline decoding, nearest point, distance along), 8 format
+(distance, duration, clock time), 7 place search, 4 place-index cache, 3 pack style
+(basemap token, cache, ground fallback), 2 pack import, 4 navigation session; 23 Dec 2026;
+see `../replica/test-plan.md`).
 
 Honest status: the `compile` job has not run, because it only exists on a branch. Until it
 has a green run, treat this as the check that will happen, not one that has happened.
@@ -313,11 +314,11 @@ CoreLocation, AVFoundation, CryptoKit and Valhalla bindings are compiled by thos
 the first Xcode build did need fixes, recorded in `../PROGRESS.md`.
 
 The tests compile in the `compile` job but have not run in a simulator or on a device. The
-non-UI Swift files and the six test files compile and pass on Linux with Swift 6.2 against
-stand-in Apple modules (35 tests), which covers the report outbox, the route line's polyline
-decoding and geometry, place search (folding, ranking, result limit, row subtitle), the
-place-index cache, the pack import ordering and pack id check, and the navigation session's
-step and distance logic. MapLibre
+non-UI Swift files and the eight test files compile and pass on Linux with Swift 6.2 against
+stand-in Apple modules (46 tests), which covers the report outbox, the route line's polyline
+decoding and geometry, distance and duration wording, place search (folding, ranking,
+result limit, row subtitle), the place-index cache, style resolution, the pack import
+ordering and pack id check, and the navigation session's step and distance logic. MapLibre
 rendering, Core Location, spoken audio and the Valhalla engine have only been compiled,
 not exercised; `TEST-PROTOCOL.md` is the test that matters.
 

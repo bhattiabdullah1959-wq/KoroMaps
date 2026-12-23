@@ -2152,6 +2152,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   `site/index.html` read cleanly against the published `build.json`; the page's guide links
   point at headings that exist. No app code change in this pass.
 
+- iOS pass 4 (23 Dec 2026): distance/duration wording and style resolution. Probing
+  `Format` found two small wording bugs: 995–999 m read as "1000 m" (and "1000 metres")
+  instead of "1.0 km", and whole hours read as "1 h 0 min" / "2 h 0 min" instead of "1 h" /
+  "2 h". Fixed in `RouteModels.swift` (`Format.distance`, `spokenDistance`, `duration`) and
+  pinned by new `MichiTests/FormatTests.swift` (8 tests), including the 9.949 km → "9.9 km"
+  and 9.95 km → "10 km" boundary. New `MichiTests/PackStyleTests.swift` (3 tests) pins the
+  pack style resolution: `{{BASEMAP}}` becomes `pmtiles://file://<pack>/basemap.pmtiles`, the
+  resolved copy goes to `engine/style-<id>.json`, the pack's own style.json is not changed,
+  `forget` re-reads a changed style, and a pack without a basemap or style yields the plain
+  `#0B0E0F` ground style with no sources. All passed against the real `PackStyle`; no bug
+  there. Probe: 16 non-UI app files and 8 test files, 46 tests, 0 failures. Also: the push
+  `compile` job for `6ad25b4` passed (all the SwiftUI edits from passes 1–3 compiled), the
+  watcher dispatched manual run 51332398108, and an old watcher that was still watching the
+  cancelled `3e200ac` run was stopped so only one watcher and one dispatch remain.
+
 ## Next
 
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
@@ -2177,7 +2192,7 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
 - The iOS client has never been compiled with Xcode: this environment has no macOS, no Xcode
-  and no simulator. The 16 non-UI Swift files and 6 test files compile and pass 35 tests on Linux
+  and no simulator. The 16 non-UI Swift files and 8 test files compile and pass 46 tests on Linux
   with Swift 6.2 against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners have built
   the tree: `compile` (build-for-testing) passed on `995d07c` (run 51297493503) after earlier
   fixes, and `unsigned-ipa` archived, packaged and published the IPA for `bb367fe`

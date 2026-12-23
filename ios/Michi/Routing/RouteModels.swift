@@ -216,20 +216,24 @@ enum Polyline {
 enum Format {
 
     static func distance(_ metres: Double) -> String {
-        if metres < 1000 {
-            return "\(Int((metres / 10).rounded()) * 10) m"
+        // Metres are shown to the nearest 10, but a value that rounds up to 1000 is
+        // shown in kilometres ("1.0 km", not "1000 m").
+        let rounded = Int((metres / 10).rounded()) * 10
+        if rounded < 1000 {
+            return "\(rounded) m"
         }
         let km = metres / 1000
-        return km < 10 ? String(format: "%.1f km", km) : "\(Int(km.rounded())) km"
+        return km < 9.95 ? String(format: "%.1f km", km) : "\(Int(km.rounded())) km"
     }
 
     /// The same distance written to be spoken: "320 metres", "1.2 kilometres".
     static func spokenDistance(_ metres: Double) -> String {
-        if metres < 1000 {
-            return "\(Int((metres / 10).rounded()) * 10) metres"
+        let rounded = Int((metres / 10).rounded()) * 10
+        if rounded < 1000 {
+            return "\(rounded) metres"
         }
         let km = metres / 1000
-        let value = km < 10 ? String(format: "%.1f", km) : "\(Int(km.rounded()))"
+        let value = km < 9.95 ? String(format: "%.1f", km) : "\(Int(km.rounded()))"
         return "\(value) kilometres"
     }
 
@@ -237,7 +241,9 @@ enum Format {
         let minutes = Int((seconds / 60).rounded())
         if minutes < 60 { return "\(minutes) min" }
         let hours = minutes / 60
-        return "\(hours) h \(minutes % 60) min"
+        let rest = minutes % 60
+        // On the hour it reads "1 h", not "1 h 0 min".
+        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
     }
 
     static func arrival(_ date: Date) -> String {

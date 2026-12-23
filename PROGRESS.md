@@ -2325,6 +2325,16 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   offline (`navigator.onLine` = false), the Data panel showed "Offline. Using the saved
   copy." and Check for updates answered "You are offline. Using the saved copy." The real
   network-dead case was checked in pass 11. No code change from this pass.
+- Web pass 18, screenshots of the app at 375 x 720 px showed a real layout bug: the floating
+  "Data" pill (fixed, z-index 6) was painted above the bottom sheets, because `.screen` is
+  `position: fixed` and so made its own stacking context. The pill covered the first search
+  result's place line, the drive plan's "City, Victoria · 65.0 km from you" line, and the
+  Account sheet's name field. Fix: `<DataStatus />` moved from `App.tsx` into the MapScreen
+  `<main className="screen">`, so it shares that stacking context and sits over the map
+  (z-index 6) but under result lists, sheets, guidance bar and scrims (z-index 20 and up).
+  Tests 212 pass, 0 fail; build passes. New screenshots at 375 x 720 px: the pill shows on
+  the map, the result list, drive plan and Account sheet are clean, and the open Data panel
+  still shows above the map. No other visual fault seen in the five screenshots.
 
 ## Next
 

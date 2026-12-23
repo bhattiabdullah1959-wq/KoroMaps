@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { DataStatus } from './components/DataStatus';
 import { MapScreen, type ScreenState } from './screens/MapScreen';
 
 /**
@@ -65,10 +64,5 @@ export function App() {
     };
   }, []);
 
-  return (
-    <>
-      <MapScreen state={state} />
-      <DataStatus />
-    </>
-  );
+  return <MapScreen state={state} />;
 }

@@ -48,6 +48,7 @@ import { DriveSheet, RouteStops } from './DriveSheet';
 import { FuelAlert } from './FuelAlert';
 import { GarageSheet } from './GarageSheet';
 import { InviteSheet } from './InviteSheet';
+import { DataStatus } from '../components/DataStatus';
 import { GroupSheet } from './GroupSheet';
 import { GroupAlert } from './GroupAlert';
 import { AccountSheet } from './AccountSheet';
@@ -1852,6 +1853,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onClose={dismissGroupAlert}
         />
       )}
+
+      {/* Inside .screen so it shares its stacking context: the pill sits over the map
+          and under every sheet, result list and guidance bar (z-index 6 vs 20 and up). */}
+      <DataStatus />
     </main>
   );
 }

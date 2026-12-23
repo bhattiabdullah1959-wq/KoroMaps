@@ -2356,6 +2356,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   partly cut at the edge is the scroller), the Start button and the Invite button. No page
   had horizontal overflow. The drive plan's close button showed its blue keyboard focus
   ring, which is the normal focus style after Escape. No fault seen; no code change.
+- Web pass 21, account error messages checked in a real browser against the real relay:
+  signing in with a wrong password showed "That email and password do not match an account.";
+  creating an account with an email that already exists showed "An account with that email
+  already exists. Sign in instead."; a 5-character password showed "The password needs at
+  least 8 characters."; Forgot password with an email that has no account showed the same
+  generic line as a real account, "If an account uses that email address, a reset code is on
+  its way. It works for 15 minutes.", so the form does not reveal which emails have accounts.
+  Signing in again with the right password opened the account (Account: Test Driver). None of
+  the messages showed a raw code or error number. No code change from this pass.
 
 ## Next
 

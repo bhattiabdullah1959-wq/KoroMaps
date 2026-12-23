@@ -2272,6 +2272,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   again: the chip bar showed "Home" (saved) and "Add Work". A second browser (fresh context)
   could not be used because the preview host answers 403 outside the Browser panel. No code
   change from this pass.
+- Web pass 13, voice checked in a real browser with a stand-in speech engine (a fake
+  `speechSynthesis` that records what would be spoken; the cloud browser has no sound).
+  Planned a route to Flinders Street, tapped Start, and fed positions through a stand-in
+  GPS watch: off-route positions stayed silent, the fourth off-route fix found a new route
+  (1.2 km), and the next on-route fix 290 m before the turn spoke "In 300 metres, turn left."
+  (lang en-AU, rate 1.05). "Voice on" changed to "Voice off", saved `michi.voice.muted` = 1
+  and cancelled speech; after End and Start again the same fix stayed silent. "Voice off"
+  changed back to "Voice on", saved 0, and the same fix spoke the line again. Real audio
+  output was not heard and still needs a check on a phone or computer with sound.
 
 ## Next
 

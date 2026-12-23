@@ -3271,6 +3271,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   on Done at (269, 500) ended guidance and went back to the map with the Drive plan open.
   Screenshots checked and deleted. No code change from this pass. Not checked: the
   off-route notice, voice audio, a real phone and touch.
+- Web pass 67, automatic reroute off the route at 320 x 568. Page geolocation patched (reused
+  from pass 66); real click on Start at (160, 187). With fixes half way along the Home route
+  the banner read "80 m to go | Arrive at your destination", bar "80 m · about 1 min".
+  Then fixes about 210 m west of the route (-37.8175, 144.9660), 5 to 6 in a row half a
+  second apart: the banner changed to "70 m | Bear left", bar "270 m · about 1 min"; a
+  MutationObserver on the whole page saw no further change and no off-route notice, so
+  nothing visible happened at that offset. Then fixes about 440 m west (-37.8175,
+  144.9640), 6 in a row: the bar changed to "780 m · about 1 min" and the banner to "50 m |
+  Turn left", with the route line redrawn from the new position (a new 780 m route replaced
+  the 350 m route: the automatic reroute works). The notice "You are off the route. Finding
+  a new way…" did not appear in the DOM at any point: the local recalculation is fast, so
+  the notice is set and cleared before a paint. No console errors; banner (80 to 160) and
+  bar fit the screen; no sideways scroll. Real click on End went back to the map with the
+  Drive plan open. Screenshot checked and deleted. No code change from this pass. Seen and
+  left as is: the off-route notice is not visible when the reroute resolves at once. The
+  relay had no open rooms. Not checked: the notice when the map data cannot be loaded (the
+  offline message), voice audio, a real phone and touch.
 
 ## Next
 

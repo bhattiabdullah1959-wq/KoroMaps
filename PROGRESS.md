@@ -3238,8 +3238,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   in the page (not from the app), the panel was capped at 250 px (310 to 560, inside the
   screen), scrolled 36 px inside, and after the scroll the button (503 to 547) hit at its
   centre and ran the check. Test text removed, panel closed. Screenshots checked and
-  deleted. Not checked: a narrow screen with the panel open and the keyboard up, a real
+  deleted.   Not checked: a narrow screen with the panel open and the keyboard up, a real
   phone and touch.
+- Web pass 65, live guidance on a narrow portrait screen, 320 x 568. Real click on the
+  Home place button at (64, 102) (96 x 48 at 16 to 112, 78 to 126, hit "Home") opened the
+  Drive plan with the floating Start (117 x 52 at 102 to 218, 161 to 213, hit "Start").
+  Real click on Start at (160, 187) closed the plan and started guidance: banner at 12 to
+  308, 80 to 160 (296 x 80) reading "60 m | Turn right"; bottom bar at 0 to 320, 414 to 568
+  (154 px) reading "350 m · about 1 min | Waiting for a GPS fix… | Voice on | End | ©
+  OpenStreetMap contributors", with Voice on (92 x 48 at 16 to 108, hit "Voice on") and End
+  (61 x 48 at 116 to 177, hit "End") on one row. Banner and bar both fit the screen; no
+  sideways page scroll. After 8 s the same waiting state (this fresh page had no simulated
+  position; live tracking was checked at 568 x 320 in earlier passes). Real click on End at
+  (146, 500) ended guidance and went back to the map with the Drive plan open (Start
+  visible, nav bar gone). Screenshots checked and deleted. No code change from this pass.
+  Not checked: guidance at this width with a moving position (next turn, off route, arrived,
+  voice on), a real phone and touch.
 
 ## Next
 

@@ -2619,6 +2619,30 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   rooms. No console errors. Screenshots checked and deleted.
 - Not checked: a friend marker over the search bar in plain group driving (same layer order,
   same fix), sending a stop request and voting from this picker at 568 x 320, a real phone.
+- Web pass 36, sending a group stop request and voting on it at 568 x 320 with two tabs (the
+  same account in both). Tab 1 opened the picker from its Group drive sheet and tapped the
+  map strip at (284, 196): the top panel stayed at 12 to 159 and the pick foot grew to 179
+  to 320 (141 px: "Lookout · 340 m along the route", Cancel 16 to 279 and "Send request" 289
+  to 552 at 256 to 304), leaving a 20 px strip of map; the Saved data pill was absent and
+  there was no sideways overflow. A real click on "Send request" at (421, 280) opened the
+  Group drive sheet at 80 to 320 with "Lookout · Your request · 340 m along · 0 accepted ·
+  0 declined · 1 waiting · Waiting for the others to vote." and focus on "Close group drive".
+  Tab 2's Group drive sheet: body 148 to 240 (92 px) holding 510 px; at scrollTop 0 the vote
+  card (218 to 365) showed only its top 22 px below the caption. At scrollTop 130 the card's
+  Decline and Accept buttons sat at 174 to 222 inside the body, Accept hit-tested on the
+  button, and a real click at (414, 198) accepted: the open card went away and the decided
+  list showed "Lookout · Added to the route · Test Driver · 0 declined, 1 accepted" (both
+  tabs carry the name Test Driver). Tab 1's sheet showed the same decided row and no open
+  request; its Drive plan then had one group stop pin on the map. No console errors in
+  either tab. Seen and left as is: the 147 px vote card is taller than the 92 px body, so on
+  this size the card's title is above the fold while its buttons are in view; the buttons
+  are fully visible at scrollTop 112 to 156. A first try closed tab 1's plan before the
+  vote; that left the drive and removed the request, so the vote was repeated with the plan
+  open (closing the plan leaves the group drive). After both tabs closed their plans and
+  reloaded, the relay still listed 1 room: the relay keeps a room that has a decided stop
+  request in its history until its idle sweep (30 min with no members, every 5 min).
+  Screenshots checked and deleted. No code change from this pass. Not
+  checked: the Decline path and a changed vote at 568 x 320, a real phone and touch.
 
 ## Next
 

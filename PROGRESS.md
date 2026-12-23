@@ -2281,6 +2281,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   and cancelled speech; after End and Start again the same fix stayed silent. "Voice off"
   changed back to "Voice on", saved 0, and the same fix spoke the line again. Real audio
   output was not heard and still needs a check on a phone or computer with sound.
+- Web pass 14, group drive tested in a real browser with two tabs against the real relay (a
+  second tab in the same browser gets its own client id). Tab 1 planned a route to Flinders
+  Street and pressed Invite: the link carried room code `7z2ndw1jdzrz`. Tab 2 opened the link:
+  the drive plan showed "You were invited to this drive." and the group button showed
+  "Group drive, 2 in the drive". Both tabs' Group drive sheet listed two live members
+  (Test Driver as host and as you) with no warning. Tab 2 pressed Request a stop, picked the
+  map on the route and sent a Lookout request: tab 1 showed "Test Driver asks to stop here ·
+  170 m along · 0 accepted · 0 declined · 1 waiting" with Decline and Accept. Tab 1 pressed
+  Accept: both tabs showed "Lookout · Added to the route · 0 declined, 1 accepted", and tab 1's
+  drive plan gained "STOPS FROM THE GROUP · Lookout · 170 m along · asked by Test Driver".
+  The relay's group file held the accepted request (1 accept, 0 decline). Pressing on a
+  background tab needs `bringToFront` first, or the click waits; that was a test-setup issue,
+  not an app fault. No code change from this pass.
 
 ## Next
 

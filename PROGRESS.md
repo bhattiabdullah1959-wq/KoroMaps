@@ -2335,6 +2335,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   Tests 212 pass, 0 fail; build passes. New screenshots at 375 x 720 px: the pill shows on
   the map, the result list, drive plan and Account sheet are clean, and the open Data panel
   still shows above the map. No other visual fault seen in the five screenshots.
+- Web pass 19, four more screenshots at 375 x 720 px with the fixed build: live guidance
+  (turn banner "290 m Turn left", bottom bar "1.2 km · about 2 min / Following your position /
+  Voice on / End", the Data pill clear of the bar), the Invite friends sheet (drive line, note,
+  wrapped invite link, Copy link and Share, notification form), the Garage sheet (SyncTest car
+  with ACTIVE and YOUR CAR badges, Edit and Remove, search field, Add your own car) and the
+  home map in dark mode (dark map, sun toggle, Data pill with a red dot because fuel prices
+  are 8 days old). No overlap, cut text or missing control seen in these four. No code change
+  from this pass.
 
 ## Next
 

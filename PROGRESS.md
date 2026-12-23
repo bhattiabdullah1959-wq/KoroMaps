@@ -3041,6 +3041,33 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   until their idle sweep. Not checked: signing in from the invite screen, a guest voting
   with three or more members (the "You accepted. Waiting for the others." state), a real
   phone and touch.
+- Web pass 56, a signed-out guest signs in from inside a group drive at 568 x 320. The
+  guest (fresh context, preview gate cookies only) joined by invite link, then a real click
+  on the Account button at (524, 40) (hit "circle:Account") opened the Account sheet (80 to
+  320; head 68 px, body 148 to 306 = 158 px, content 652 px, no foot; the sheet overlays the
+  drive). Signed out it opened on the "Create account" tab: intro line "An account keeps
+  your garage, Home and Work, and your name in group drives…", tabs "Create account" (20 to
+  282) and "Sign in" (286 to 548) at 196 to 244, fields Your name, Email, Password, submit
+  "Create account", "or continue with": Google ("not set up on this relay") and Facebook.
+  A real click on the "Sign in" tab at (417, 220) selected it: Email, Password, submit "Sign
+  in" at 436 to 490, "Forgot password?". Typed reset-flow@example.com and its password,
+  scrolled the submit to 163 to 217 and clicked it at (284, 190) (hit "Sign in"): after 6 s
+  the sheet showed the signed-in view "RT | Reset Tester | reset-flow@example.com · signed in
+  with email | Your garage, Home and Work are saved to this account… | Name in group drives
+  | Save name | Sign out | DRIVE NOTIFICATIONS… | APPEARANCE", focus "Close account", and
+  the top bar button read "Account: Reset Tester" with initials RT. A real click on Close
+  account at (536, 118) went back to the Drive plan: the invited drive was still open (group
+  button "2", notice "You were invited to this drive."), avatar RT. The guest's group sheet
+  then listed "TD Test Driver HOST" and "RT Reset Tester YOU"; the host's group sheet listed
+  "TD Test Driver YOU HOST" and "RT Reset Tester" (the guest's name in the drive became the
+  account name instead of "Guest"). One console error in the guest context: a 401 response
+  (the account check, expected when signed out). Screenshots checked and deleted. No code
+  change from this pass. (The Reset Tester account was used for the sign-in so the Test
+  Driver account of the host was not touched.) The relay kept 3 rooms with decided requests
+  until their idle sweep. Seen and left as is: when signed out the Account sheet opens on
+  "Create account", not "Sign in". Not checked: a wrong password message in this screen,
+  creating an account from inside a drive, signing out while in a drive, a real phone and
+  touch.
 
 ## Next
 

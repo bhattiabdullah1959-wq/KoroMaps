@@ -199,21 +199,44 @@ python3 scripts/make-place-index.py client/public/fixtures/melbourne.geojson pla
 
 ### Building a pack (on a host with Docker)
 
+Get an extract for the region (for Victoria: `victoria-latest.osm.pbf` from
+[Geofabrik](https://download.geofabrik.de/australia-oceania/australia/victoria-latest.osm.pbf)), then:
+
 ```bash
-# 1. Valhalla tiles for the extract
-valhalla_build_config --mjolnir-tile-dir /tiles --mjolnir-tile-extract /out/tiles.tar …
-valhalla_build_tiles -c valhalla.json victoria.osm.pbf
-tar -cf tiles.tar -C /tiles .
-
-# 2. Basemap
-tippecanoe -o basemap.pmtiles -Z0 -z14 --no-tile-compression victoria.osm.pbf
-
-# 3. Manifest + checksums
-sha256sum tiles.tar basemap.pmtiles style.json
+scripts/build-region-pack.sh \
+  --pbf data/victoria-latest.osm.pbf \
+  --id au-vic --name Victoria \
+  --out out/packs
 ```
+
+The builder builds one image (`deploy/pack/Dockerfile`) and runs it. The image pins
+Valhalla 3.9.3 (the official `ghcr.io/valhalla/valhalla:3.9.3` image) and tippecanoe
+2.79.0 (built from source), and adds osmium-tool. `deploy/pack/build_pack.py` runs the
+steps inside it:
+
+1. `osmium export` turns the extract into GeoJSON lines and polygons.
+2. `places.json` is written from the named streets with a `highway` tag, same rule as
+   `scripts/make-place-index.py`.
+3. `style.json` is written with the `{{BASEMAP}}` token and the six road classes.
+4. `tippecanoe` writes `basemap.pmtiles` (zoom 0 to 14, uncompressed, layer `osm`).
+5. Valhalla builds admin data, timezone data, routing tiles and `tiles.tar`.
+6. `pack.json` is written last with the extract's own bounds and the SHA-256 of every
+   file.
+
+Allow disk room of roughly 10 times the `.osm.pbf`, and network once: Valhalla downloads
+its timezone shapefile during the build. The pack lands in `out/packs/au-vic/`.
 
 Copy the folder to the phone (AirDrop to Files, or `xcrun devicectl device copy`), then
 Settings → Region packs → Import a pack folder.
+
+The parts that need no external tools can be checked on any machine:
+
+```bash
+python3 deploy/pack/build_pack.py --self-test
+```
+
+Not yet tried with Docker: the image has not been built or run, because the machine that
+wrote it had no Docker. The first real build is the check.
 
 ## GitHub Actions cost
 
@@ -261,7 +284,9 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 | `Michi/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
 | `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `Michi/Assets.xcassets`; `--check` fails CI when the PNG is stale or has alpha, when `Contents.json` does not list it, when the target stops naming `ASSETCATALOG_COMPILER_APPICON_NAME`, or when the `LaunchBackground` colourset drifts from `Theme.bg`; `--proof DIR` writes 20/29/40/60 proofs; `--self-test` proves the check's rules on fixtures, including a lossless palette PNG |
 | `MichiTests/` | unit tests for the place-index cache (including a decode held open while its pack is forgotten), the store-level import ordering, and the report outbox |
-| `../scripts/make-place-index.py` | writes a pack's `places.json` from an OSM extract's named streets, so search has something real to read before the pack builder exists |
+| `../deploy/pack/` | region pack builder: `Dockerfile` (Valhalla 3.9.3, tippecanoe 2.79.0, osmium-tool) and `build_pack.py` (places index, style, manifest, checksums; `--self-test` checks the built-in rules) |
+| `../scripts/build-region-pack.sh` | host wrapper: builds the pack image and runs it over an `.osm.pbf` extract |
+| `../scripts/make-place-index.py` | writes a pack's `places.json` from the dev fixture's named streets; the pack builder applies the same rule to a whole extract |
 | `tools/check-workflow.py` | asserts `.github/workflows/ios-ipa.yml` keeps the asset gate in one job and that `unsigned-ipa` declares `needs: asset-check`, so a later edit cannot drop the dependency or quietly re-duplicate the step; `--self-test` proves each of those rules fires |
 | `../site/` | static download page published to GitHub Pages with the unsigned IPA by the `publish-pages` job (`../site/README.md`) |
 

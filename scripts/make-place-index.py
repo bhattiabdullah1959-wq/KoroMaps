@@ -8,8 +8,9 @@ midpoint, because that is where MapLibre labels it — so both clients offer the
 
     python3 scripts/make-place-index.py client/public/fixtures/melbourne.geojson places.json
 
-This is the stand-in until the pack builder writes the same document for a whole region at
-M0. Standard library only, so it runs wherever `python3` does.
+The pack builder (`deploy/pack/build_pack.py`) applies the same rule to a whole region's
+extract; this script stays for the small dev fixture. Standard library only, so it runs
+wherever `python3` does.
 """
 
 import json

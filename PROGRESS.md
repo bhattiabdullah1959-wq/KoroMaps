@@ -2133,6 +2133,25 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   and 5 test files, 28 tests, 0 failures. The sheet change was not compiled here (no Mac);
   the push `compile` job and the manual `unsigned-ipa` run are the check.
 
+- iOS pass 3 (23 Dec 2026): place search tests and a builder/site check from upstream
+  sources. New `MichiTests/PlaceIndexTests.swift` (7 tests) pins what `SearchScreen` promises:
+  one letter or blank/punctuation queries return nothing, case/punctuation/accents fold
+  ("st kilda", "ST KILDA", "st. kilda", "eglise"), a match at the start of a name beats a
+  nearer one in the middle, nearer wins ties, alphabetical without a fix, at most 8 rows,
+  and the subtitle picks address over kind over "Street". All passed against the real
+  `PlaceIndex`; no bug found. Probe: 16 non-UI app files and 6 test files, 35 tests, 0
+  failures. Checked without Docker against upstream sources: `ghcr.io/valhalla/valhalla:3.9.3`
+  exists (amd64/arm64), is Ubuntu 24.04 and already carries python3, curl, spatialite-bin and
+  unzip (so `valhalla_build_timezones` has what it needs); `valhalla_build_config` has the
+  `mjolnir.concurrency`, `tile_dir`, `tile_extract`, `admin` and `timezone` keys the builder
+  passes; `valhalla_build_extract` reads `mjolnir.tile_extract` and takes `-c` and `-v`;
+  tippecanoe 2.79.0 supports `.pmtiles` output, `--force` and `--no-tile-compression`, and its
+  build needs only g++/make/libsqlite3-dev/zlib1g-dev, as the Dockerfile installs.
+  `scripts/make-place-index.py` and the web client's `toStreets` still agree on the dev
+  fixture (all 1013 features are LineStrings, 997 named). `site/assets/page.js` and
+  `site/index.html` read cleanly against the published `build.json`; the page's guide links
+  point at headings that exist. No app code change in this pass.
+
 ## Next
 
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
@@ -2158,7 +2177,7 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
 - The iOS client has never been compiled with Xcode: this environment has no macOS, no Xcode
-  and no simulator. The 16 non-UI Swift files and 5 test files compile and pass 28 tests on Linux
+  and no simulator. The 16 non-UI Swift files and 6 test files compile and pass 35 tests on Linux
   with Swift 6.2 against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners have built
   the tree: `compile` (build-for-testing) passed on `995d07c` (run 51297493503) after earlier
   fixes, and `unsigned-ipa` archived, packaged and published the IPA for `bb367fe`

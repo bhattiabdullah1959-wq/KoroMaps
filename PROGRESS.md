@@ -2957,6 +2957,25 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   has no freeway. No console errors. Screenshots of the switch on checked and deleted. No
   code change from this pass. Not checked: the map route line itself before and after the
   switch, a real phone and touch.
+- Web pass 52, the Walk, Road bike and Mountain bike plans at 568 x 320, on Home (350 m) and
+  on "Amaroo Road Shared Use Path" (27 km). Home, Car: "350 m | about 1 min", head Start
+  present, foot "Invite friends to this drive". Real clicks on the activity chips (row
+  scrolled sideways to bring each chip into view): Walk -> "350 m | about 4 min", note "Time
+  assumes a 5 km/h walking pace…", block "WALK | Average pace 5 km/h | Off-road 0 m", foot
+  "Invite friends to this walk"; Road bike -> "about 1 min", "ROAD BIKE | Average pace 22
+  km/h | Off-road 0 m", foot "Invite friends to this ride"; Mountain bike -> "about 1 min",
+  "MOUNTAIN BIKE | Average pace 16 km/h | Off-road 0 m", same foot; Car again -> the car plan
+  back with head Start and its own foot. For the three non-car activities the head Start and
+  the floating Start were both absent (Start is a car feature), focus stayed on the chip,
+  no warning or status line, no console error. On the 27 km destination: Car "27.2 km |
+  about 26 min"; Walk "27.6 km | about 5 h 31 min" with "Off-road 5.9 km"; Road bike "27.7
+  km | about 1 h 16 min" with "Off-road 8.2 km"; Mountain bike "28.1 km | about 1 h 45 min"
+  with "Off-road 10.0 km". Each time matches its profile pace. Screenshots of the walk and
+  road bike plans checked (selected chip outlined, the row scrolls sideways, foot label
+  changes per activity) and deleted. No code change from this pass. Seen and left as is:
+  switching activity scrolls the chip row so Car is partly or fully off to the left. Not
+  checked: a destination with no walk or ride route (the "No … route" message), a real
+  phone and touch.
 
 ## Next
 

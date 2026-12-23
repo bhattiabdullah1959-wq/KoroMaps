@@ -2375,6 +2375,18 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   beside the host, and shows Live for the host. Also seen while rejoining: the member first
   says "Waiting for their position" and turns Live about 4 s later, when the route start is
   sent.
+- Web pass 23, theme and the Garage retested in a real browser against the real relay.
+  Theme: Switch to dark saved `michi.theme` = dark, set `data-theme=dark` and page colour
+  rgb(14, 20, 27); a reload kept dark mode; Switch to light saved light again. Garage:
+  search "Porsche" listed 30 cars from the official list (first: 2025 Porsche 911 Carrera,
+  Premium 98, 10.6 L/100 km). Adding that car with the tank size empty showed "Enter the tank
+  size in litres, from 5 to 400."; with 64 L and the name Germany it was added without
+  becoming active (the custom SyncTest car stayed ACTIVE). Use made it ACTIVE and SyncTest
+  lost the badge. Edit opened EDIT CAR with Year 2025, Make Porsche, Model 911, Variant
+  Carrera, fuel Premium 98 (P98), 10.6 L/100 km, tank 64.0 L and the name; saving the name as
+  TestEdit updated the row. Remove deleted the car and SyncTest became ACTIVE again. The
+  footer said the garage is synced to the account; the relay's account file ended with one
+  car (SyncTest, active) at rev 6. No code change from this pass.
 
 ## Next
 

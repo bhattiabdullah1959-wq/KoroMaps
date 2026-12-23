@@ -2120,6 +2120,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   and the next `unsigned-ipa` run are the check. `ios/README.md` honest status updated for
   the 23 Dec Xcode build and published IPA.
 
+- iOS pass 2 (23 Dec 2026): guidance and route-line tests on the Linux probe. New
+  `MichiTests/RouteGeometryTests.swift` (9 tests) pins Valhalla's six-digit polyline decoding
+  against an independent encoder (plus the five-digit reference sample) and the geometry the
+  session asks on every fix: nearest vertex index, distance along the line, distance off it,
+  the projection of a point beyond the destination, the single-point line, and the
+  look-ahead interpolation. All passed with the real `Polyline` and `RouteGeometry`, no bug
+  found there. One UI bug fixed in `RoutePreviewSheet.swift`: opening the route sheet before
+  the first GPS fix showed "Michi does not have a location fix yet" and stayed on it even
+  after a fix arrived, because `.task { plan() }` runs once. It now remembers that it is
+  waiting for a fix and plans again when the first fix arrives. Probe: 16 non-UI app files
+  and 5 test files, 28 tests, 0 failures. The sheet change was not compiled here (no Mac);
+  the push `compile` job and the manual `unsigned-ipa` run are the check.
+
 ## Next
 
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
@@ -2145,7 +2158,7 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
 - The iOS client has never been compiled with Xcode: this environment has no macOS, no Xcode
-  and no simulator. The 16 non-UI Swift files and 4 test files compile and pass 19 tests on Linux
+  and no simulator. The 16 non-UI Swift files and 5 test files compile and pass 28 tests on Linux
   with Swift 6.2 against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners have built
   the tree: `compile` (build-for-testing) passed on `995d07c` (run 51297493503) after earlier
   fixes, and `unsigned-ipa` archived, packaged and published the IPA for `bb367fe`

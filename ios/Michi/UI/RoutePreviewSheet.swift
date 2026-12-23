@@ -24,6 +24,9 @@ struct RoutePreviewSheet: View {
     @State private var route: Route?
     @State private var isLoading = true
     @State private var error: String?
+    /// True while the sheet is only waiting for a first fix; a fix that arrives then
+    /// starts the plan again instead of leaving the driver to close and reopen the sheet.
+    @State private var waitingForFix = false
 
     private var activePack: InstalledPack? { settings.activePack(in: packs.packs) }
 
@@ -63,6 +66,13 @@ struct RoutePreviewSheet: View {
         }
         .padding(Theme.s4)
         .task { plan() }
+        .onChange(of: location.location?.timestamp) { _ in
+            guard waitingForFix, location.location != nil else { return }
+            waitingForFix = false
+            isLoading = true
+            error = nil
+            plan()
+        }
     }
 
     private var header: some View {
@@ -165,6 +175,7 @@ struct RoutePreviewSheet: View {
     /// Checks everything that can stop a route before asking the engine, so the sheet
     /// shows a specific reason rather than an empty failure.
     private func plan() {
+        waitingForFix = false
         guard let pack = activePack else {
             isLoading = false
             error = "No region pack is active. Import one in Settings → Region packs."
@@ -172,6 +183,7 @@ struct RoutePreviewSheet: View {
         }
         guard let origin = location.location?.coordinate else {
             isLoading = false
+            waitingForFix = true
             error = location.isDenied
                 ? "Location is off, so there is no starting point. Turn it on for Michi in iOS Settings."
                 : "Michi does not have a location fix yet. Wait for the map to find you."

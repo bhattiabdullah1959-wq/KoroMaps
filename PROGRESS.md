@@ -2852,6 +2852,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   change from this pass. The relay kept 3 rooms with decided requests until their idle
   sweep. Not checked: names longer than 27 characters (none found in the dev map), a real
   phone and touch.
+- Web pass 46, the "Prefer back roads" switch on a 27 km car drive ("Amaroo Road Shared Use
+  Path", 27.2 km · about 26 min) at 568 x 320. Toggle row 16 to 552, 511 to 572 (61 px):
+  label "Prefer back roads" on one line, sub "Avoids motorways where the map has another way
+  through." on one line (both 448 px wide), switch 52 x 32 at 488 to 540, 526 to 558 (12 px
+  gap from the text). Speed line "40, 50, 60, 70, 80 km/h". The body is 60 px tall (content
+  797 px); the row is 1 px taller than the body. Scrolled so the switch sat fully in view
+  (scrollTop 331: switch 195 to 227, hit test "BUTTON:switch:toggle"). A real click on the
+  switch at (514, 211): aria-checked false to true, focus stayed on the switch, scrollTop
+  stayed 331, no replan notice or error; the summary stayed "27.2 km | about 26 min" and the
+  speed limits stayed the same (this route did not change; the map line was not compared). A
+  real click again: aria-checked back to false, the same summary. No console errors.
+  Screenshots checked and deleted. No code change from this pass. (A test click on (514, 117)
+  hit the sheet Close button when the row was scrolled out of view; that was a test slip, not
+  a bug.) The relay kept 3 rooms with decided requests until their idle sweep. Not checked: a
+  route where the switch changes the drive (one with motorway segments), the public
+  transport departure picker at 568 x 320, a real phone and touch.
 
 ## Next
 

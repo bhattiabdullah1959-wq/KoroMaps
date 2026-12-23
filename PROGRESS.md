@@ -2473,6 +2473,26 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   test data; the browser session is still signed in as Test Driver. No real newer fuel or
   timetable content existed here, so updated dates after a real timetable refresh were
   checked only in the Node test.
+- Web pass 29, live guidance error and fallback states checked in a real browser on the built
+  app with a stand-in GPS watch (the cloud browser has no GPS or sound). The Home chip gave
+  the Swanston Street drive plan (350 m, about 1 min) and Start showed the banner "60 m Turn
+  right" with the bar "350 m · about 1 min / Waiting for a GPS fix…". A GPS error code 2 put
+  "Michi cannot get a GPS fix right now. Move somewhere with a view of the sky." in the banner
+  as an alert while the bar stayed "Waiting for a GPS fix…"; the next good fix cleared the
+  notice and the bar said "Following your position". An error code 3 showed "Still waiting for
+  a GPS fix. Keep the screen on and stay where the sky is visible."; the next fix cleared it
+  and moved the banner to "30 m Turn right" and the bar to "320 m · about 1 min". With
+  `navigator.geolocation` removed, Start left the drive plan open and showed the top notice
+  "Live guidance needs your location / This browser cannot share your location, so live
+  guidance is not available." with Close, and no guidance started; with it back, Start worked
+  and cleared the notice. A permission refusal (error code 1) ended guidance, cleared the
+  watch, brought the Home and Work chips back and showed "Location permission was refused, so
+  live guidance stopped. Allow location for this site in your browser, then start again.";
+  Close removed it, and tapping Home opened the same drive plan with Start again. With
+  `speechSynthesis` removed the button read "No voice" and was disabled while guidance ran;
+  with it back the button read "Voice on". End and Escape both ended guidance and returned to
+  the drive plan (focus on "Close drive plan" after Escape); End called clearWatch with the
+  watch id. No console errors. No code change from this pass.
 
 ## Next
 

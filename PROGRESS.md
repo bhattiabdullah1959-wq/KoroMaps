@@ -2387,6 +2387,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   TestEdit updated the row. Remove deleted the car and SyncTest became ACTIVE again. The
   footer said the garage is synced to the account; the relay's account file ended with one
   car (SyncTest, active) at rev 6. No code change from this pass.
+- Web pass 24, invite link round trip in a real browser with two tabs against the real relay.
+  Host tab: route to Geelong, switched to Walk (81.6 km, about 16 h 19 min), added the stop
+  Flinders Street (82.3 km, about 16 h 28 min, walking pace note), pressed Invite. A tab with
+  the hosted-room list hidden (standing in for a friend's browser) opened the link and got
+  the same plan: Geelong, Walk selected, STOPS IN ORDER (1) with Flinders Street, 82.3 km,
+  about 16 h 28 min, "You were invited to this drive." and "Group drive, 2 in the drive".
+  So the link carries the destination, the walk activity, the via stop and the room code.
+  No code change from this pass.
 
 ## Next
 

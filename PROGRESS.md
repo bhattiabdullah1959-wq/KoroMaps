@@ -2294,6 +2294,14 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   The relay's group file held the accepted request (1 accept, 0 decline). Pressing on a
   background tab needs `bringToFront` first, or the click waits; that was a test-setup issue,
   not an app fault. No code change from this pass.
+- Pass 15, the manual IPA run `51356107182` on `694ac87` succeeded on attempt 3 (the first
+  two attempts were cancelled with no runner): `unsigned-ipa` passed in 14 steps and
+  `publish-pages` passed in 9. The download page now serves that build: `build.json` shows
+  builtAt 2026-12-23T15:13:05Z, sha 694ac87, ipaSize 6640061, sha256 0274e5ca…69f. I
+  downloaded `Michi-unsigned.ipa` from the page: 6,640,061 bytes, the same sha256, 89 entries
+  under `Payload/Michi.app/` including the 9.5 MB Mach-O `Michi` binary, `Assets.car` and
+  `Info.plist`. `git diff 694ac87..origin/main` touches only `PROGRESS.md`, so the IPA holds
+  the current app code. The IPA is unsigned and was not installed or run on a phone.
 
 ## Next
 

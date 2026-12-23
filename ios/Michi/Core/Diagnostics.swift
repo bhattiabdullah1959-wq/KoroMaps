@@ -44,11 +44,12 @@ final class Diagnostics: ObservableObject {
         // fixes are what matters when the screen is locked.
         guard fixes % 10 == 1 else { return }
         let speed = Int((max(0, fix.speed) * 3.6).rounded())
-        log(
-            "fix \(fixes)  \(String(format: "%.5f", fix.latitude)),\(String(format: "%.5f", fix.longitude))"
-            + "  ±\(Int(fix.horizontalAccuracy))m  \(speed) km/h  step \(step + 1)"
-            + "  \(Format.distance(remaining)) left" + (offRoute ? "  OFF ROUTE" : "")
-        )
+        let latitude = String(format: "%.5f", fix.latitude)
+        let longitude = String(format: "%.5f", fix.longitude)
+        let line = "fix \(fixes)  \(latitude),\(longitude)  ±\(Int(fix.horizontalAccuracy))m  \(speed) km/h  step \(step + 1)"
+        let remainingText = "  \(Format.distance(remaining)) left"
+        let offRouteText = offRoute ? "  OFF ROUTE" : ""
+        log(line + remainingText + offRouteText)
     }
 
     func enteredBackground() {

@@ -54,7 +54,7 @@ struct SearchScreen: View {
         .task { await load() }
         // `task(id:)` rather than `onChange(of:perform:)`: the latter is deprecated in
         // the iOS 17 SDK, and its replacement is iOS 17 only. This target is 16.4.
-        .task(id: query) { await refreshResults() }
+        .task(id: query) { refreshResults() }
         .onAppear { typing = true }
     }
 

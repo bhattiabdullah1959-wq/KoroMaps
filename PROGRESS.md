@@ -3160,6 +3160,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   kept 4 rooms with decided requests until their idle sweep. Not checked: a walk or cycle
   route to this destination, the group button next to this long name, the result row with
   a longer name, a real phone and touch.
+- Web pass 61, the group button next to the long destination name at 320 x 568. Tab: search
+  "Amaroo", real click on the result, Drive plan opened (head 130 px, body 131 px, title
+  236 px wide in 2 lines). Real click on "Invite friends to this drive" at (160, 527),
+  invite link copied, invite sheet closed by a real click at (288, 158) (hit "Close
+  invite"). A signed-out guest joined by the link. The host's plan head grew to 176 px (227
+  to 403): title 164 px wide in 3 lines ("Amaroo / Road Shared / Use Path", 249 to 339),
+  group pill "2" (60 x 48 at 192 to 252, 241 to 289, hit "Group drive, 2 in the drive"),
+  close X (48 x 48 at 264 to 312, hit "Close drive plan"); no pair of title, group pill and
+  close overlapped. Subtitle "Cycleway, Victoria · 26.0 km from you" wrapped to 2 lines. Body
+  403 to 488 = 85 px (content 897 px, no sideways scroll), so the activity row is visible
+  and the rest scrolls; foot "Invite friends to this drive". Floating Start button (117 x 52
+  at 102 to 218, 161 to 213) hit "Start"; no sideways page scroll. Screenshot checked and
+  deleted. No code change from this pass. The relay kept 5 rooms with decided requests
+  until their idle sweep. Not checked: the group pill with 3 or more members at this
+  width, a directory name longer than 27 characters, a real phone and touch.
 
 ## Next
 

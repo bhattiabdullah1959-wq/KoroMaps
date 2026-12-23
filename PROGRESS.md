@@ -3144,6 +3144,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   on the group button.) The relay kept 4 rooms with decided requests until their idle
   sweep. Not checked: a request declined while the requester is offline, a real phone and
   touch.
+- Web pass 60, narrow portrait 320 x 568 with a long destination name. Search "Amaroo"
+  gave one result ("Amaroo Road Shared Use Path | Cycleway · Victoria | 26.0 km"; the name is
+  cut with an ellipsis in the 320 px result row); a real click on the result at (160, 520)
+  opened the Drive plan (sheet 227 to 568). The head was 130 px tall: the title wrapped to
+  two lines ("Amaroo Road / Shared Use Path", 236 px wide, 249 to 309, no cut), the close X
+  at the right did not overlap it, and the line under read "Cycleway, Victoria · 26.0 km
+  from you". The floating Start button (117 x 52 at 102 to 218, 161 to 213) was above the
+  sheet and a hit test hit "Start". Body 357 to 488 (131 px, content 851 px, no sideways
+  scroll): activity row with Car selected, then Mountain bike and the start of Road bike
+  (sideways row), "STOPS IN ORDER + Add stop", route "27.2 km | about 26 min | No freeways
+  on this route."; foot "Invite friends to this drive". No sideways page scroll (0).
+  Screenshots checked and deleted. No code change from this pass. (My activity chip click
+  did not find the chip at this width, so the route was the default Car route.) The relay
+  kept 4 rooms with decided requests until their idle sweep. Not checked: a walk or cycle
+  route to this destination, the group button next to this long name, the result row with
+  a longer name, a real phone and touch.
 
 ## Next
 

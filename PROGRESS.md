@@ -3254,6 +3254,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   visible, nav bar gone). Screenshots checked and deleted. No code change from this pass.
   Not checked: guidance at this width with a moving position (next turn, off route, arrived,
   voice on), a real phone and touch.
+- Web pass 66, live guidance at 320 x 568 with a moving position. The page geolocation was
+  patched live; fixes were fed by hand from the origin [144.969, -37.8165] toward Home
+  [-37.818551, 144.967831]. Real click on Start at (160, 187) (plan was open): banner "60 m
+  | Turn right", bar "350 m · about 1 min | Waiting for a GPS fix… | Voice on | End". After
+  the first fixes the bar read "Following your position", banner still "60 m | Turn
+  right". About half way (-37.8175255, 144.9684155): banner "70 m | Turn left", bar "190 m ·
+  about 1 min". About 200 m west of the route (-37.8175, 144.9660): banner "70 m | Bear
+  left", bar "270 m · about 1 min"; no off-route notice appeared (no claim about that
+  state). Back on the route: banner "80 m to go | Arrive at your destination", bar "80 m ·
+  about 1 min". At Home: banner 96 px tall (12 to 308, 80 to 176) "Arrived | You have
+  arrived at your destination."; bar 104 px tall (0 to 320, 464 to 568) "Arrived | Trip
+  complete | Voice on | Done | © OpenStreetMap contributors", Voice on (92 x 48 at 134 to
+  226) and Done (70 x 48 at 234 to 304, hit "Done") side by side at the right. Banner and
+  bar fit the screen at every step; no sideways page scroll; no notice overflow. Real click
+  on Done at (269, 500) ended guidance and went back to the map with the Drive plan open.
+  Screenshots checked and deleted. No code change from this pass. Not checked: the
+  off-route notice, voice audio, a real phone and touch.
 
 ## Next
 

@@ -126,6 +126,8 @@ final class ValhallaRouter {
 
     /// Built as a dictionary and serialised, rather than with the generated request
     /// types: the JSON is the contract the server also speaks, so it stays visible.
+    /// Units and language sit at the top level, as the pinned RouteRequest model
+    /// encodes them; the old `directions_options` wrapper is deprecated in Valhalla.
     private static func requestJSON(
         origin: CLLocationCoordinate2D,
         destination: CLLocationCoordinate2D,
@@ -137,10 +139,8 @@ final class ValhallaRouter {
                 ["lat": destination.latitude, "lon": destination.longitude],
             ],
             "costing": costing,
-            "directions_options": [
-                "units": "kilometers",
-                "language": "en-GB",
-            ],
+            "units": "kilometers",
+            "language": "en-GB",
         ]
         guard
             let data = try? JSONSerialization.data(withJSONObject: body),

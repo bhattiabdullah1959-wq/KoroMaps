@@ -49,7 +49,7 @@ final class VoiceGuide {
 
     func reset() {
         announced.removeAll()
-        synthesizer.stopSpeaking(at: .immediate)
+        _ = synthesizer.stopSpeaking(at: .immediate)
     }
 }
 

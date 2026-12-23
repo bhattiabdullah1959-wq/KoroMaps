@@ -3288,6 +3288,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   left as is: the off-route notice is not visible when the reroute resolves at once. The
   relay had no open rooms. Not checked: the notice when the map data cannot be loaded (the
   offline message), voice audio, a real phone and touch.
+- Web pass 68, a far destination (Traralgon to Morwell Shared Path, 136 km away) at 568 x
+  320 in Car, Walk and Road bike. Search "Traralgon", real click on the shared path result
+  at (284, 237): Drive plan opened (80 to 320; head 100 px with "Start" in it, body 60 px).
+  Car: "155 km | about 1 h 35 min | Uses 121 km of freeway…", foot "Invite friends to this
+  drive". Real click on the Walk chip at (422, 206) (hit "Walk"): a 161 km walk route was
+  found, "about 32 h 14 min | Time assumes a 5 km/h walking pace. Uses footpaths, shared
+  paths, hiking tracks and roads, and leaves out motorways… | WALK | Average pace | 5 km/h
+  | Off-road | 49.0 km", foot "Invite friends to this walk"; the head had no Start button
+  (guidance is for Car only). Real click on the Road bike chip at (311, 206) (hit "Road
+  bike"): a 160 km ride route, "about 7 h 17 min | Time assumes a 22 km/h average… | ROAD
+  BIKE | Average pace | 22 km/h | Off-road | 34.4 km", foot "Invite friends to this ride".
+  No "No route on this map" state appeared for any of the three modes (routing covered the
+  whole 136 km), so that error block is still unchecked. No sideways scroll; the activity
+  row is the whole visible body at first (route summary below the fold). Screenshots checked
+  and deleted. No code change from this pass. The relay had no open rooms. Not checked: the
+  "No route on this map" block, the far-route map view (map is at the origin end), a real
+  phone and touch.
 
 ## Next
 

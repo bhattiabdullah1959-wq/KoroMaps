@@ -2509,6 +2509,29 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   button with its focus ring, the avatar, name and email line, the account note and the "Name
   in group drives" label. No page errors. Screenshots checked and deleted. No code change from
   this pass.
+- Web pass 31, the same short landscape screen (568 x 320) for three more things not yet
+  checked at this size: the search results list, the Garage sheet and the Invite friends
+  sheet. Search for "Geelong": the results sheet took the bottom 230 px (top 90, below the
+  search pill), the list scrolled inside itself (388 px of content in 142 px, scrolled to
+  its end), the first result was on top and hit its own row, 6 results, 0 px sideways
+  overflow, and Escape closed the list and cleared the search.
+- Bug found and fixed: on a 320 px tall screen the map sheets could only grow to 200 px
+  (`max-height: calc(100% - 120px)`), and only the drive plan had the short-screen rule
+  (`calc(100% - 80px)`). The Garage sheet's fixed source note (51 px) and its 68 px head
+  left the scrolling body only 55 px tall, less than one 101 px car card, so the card was
+  cut through its badges and Edit and Remove buttons and hid the search field and the "Add
+  your own car" button. The Invite and Account sheet bodies were 118 px. The fix in
+  `client/src/styles/app.css` gives every sheet the same short-screen cap as the drive plan
+  (`@media (max-height: 480px) { .sheet, .sheet--drive { max-height: calc(100% - 80px); } }`).
+  Checked after the rebuild: at 568 x 320 the Garage sheet now starts at 80 (search pill
+  still fully visible above it), its body is 148 to 243 (95 px), the whole car card content
+  shows (badges, name, fuel line, Edit and Remove at 177 to 225, Edit hit-tested), with only
+  the card's bottom 8 px padding below the edge; the source note stays at 255 to 306. The
+  Invite body is 158 px (was 118), the Account body 158 px (was 118), and the drive plan is
+  unchanged (top 80, head 100, body 60, foot 66). At 740 x 360 the Garage body is 152 px
+  (was 107), at 390 x 844 nothing changed (sheet 245 to 844, body 437). Screenshots checked
+  and deleted. Not checked: the group drive sheet body at 568 x 320 (needs a live group
+  drive), a real phone turned on its side, and touch scrolling.
 
 ## Next
 

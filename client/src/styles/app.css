@@ -265,9 +265,10 @@ body { overflow: hidden; }
 }
 /* The drive plan keeps the top of the map visible; its body scrolls instead. */
 .sheet--drive { max-height: 60%; }
-/* A phone on its side is short: keep enough height for the plan body to scroll. */
+/* A phone on its side is short: keep the search pill visible above the sheet, and give every
+   sheet body (Garage, Invite, Account, Group, Drive plan) the height it needs to scroll. */
 @media (max-height: 480px) {
-  .sheet--drive { max-height: calc(100% - 80px); }
+  .sheet, .sheet--drive { max-height: calc(100% - 80px); }
 }
 .sheet__head {
   display: flex; align-items: flex-start; gap: 12px;

@@ -2236,6 +2236,12 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   road, address and vehicle fixtures were not rebuilt (no pyosmium, PBF too large, government
   site refused), so shipped routing/address/car data keeps the old content until those scripts
   are run; no browser, GPS, audio or phone test ran.
+- Web/relay pass 9, retesting the freshness check. One bug fixed: `Freshness.runCheck` saved
+  `lastAttemptAt` before it looked at the network, so a check made offline (or one that
+  failed on a dead network) started the six-hour automatic-check cooldown. The app then
+  never checked by itself when the phone got its network back, even though it listened for
+  the `online` event. Offline checks now return before touching the cooldown, and a failed
+  check restores the previous attempt time. Freshness tests: 18 pass, 0 fail; build passes.
 
 ## Next
 

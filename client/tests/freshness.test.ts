@@ -237,7 +237,7 @@ test('the saved record is kept across instances, so the next launch knows the da
 // ---------- the check ----------
 
 test('offline: the check says so, makes no request and keeps the saved data', async () => {
-  const { freshness, net } = setup({}, { online: false });
+  const { freshness, net, setOnline } = setup({}, { online: false });
   const before = freshness.state();
   assert.equal(before.online, false);
   assert.equal(freshness.needsAutoCheck(), false, 'no automatic checks without a network');
@@ -249,6 +249,12 @@ test('offline: the check says so, makes no request and keeps the saved data', as
   assert.equal(outcome.state.online, false);
   assert.equal(outcome.state.fuel.summary, before.fuel.summary, 'the saved fuel date is unchanged');
   assert.equal(outcome.state.timetable.summary, before.timetable.summary);
+
+  // The check must not start the six-hour cooldown: getting the network back has to
+  // let the next automatic check run at once.
+  assert.equal(freshness.needsAutoCheck(), false);
+  setOnline(true);
+  assert.equal(freshness.needsAutoCheck(), true, 'back online, the automatic check is due');
 });
 
 test('a dead network never throws and reports that the check failed', async () => {
@@ -259,6 +265,7 @@ test('a dead network never throws and reports that the check failed', async () =
   assert.ok(net.calls.length >= 1);
   assert.equal(outcome.state.fuel.summary, 'Fuel prices are 8 days old.', 'the saved dates stay');
   assert.equal(outcome.state.timetable.summary, 'Timetable is valid to 14 Mar 2027.');
+  assert.equal(freshness.needsAutoCheck(), true, 'a failed check does not start the cooldown');
 });
 
 test('a check with no newer data says the saved data is the latest', async () => {

@@ -370,12 +370,14 @@ export class Freshness {
   }
 
   private async runCheck(manual: boolean, nowMs: number): Promise<CheckOutcome> {
-    this.record.lastAttemptAt = nowMs;
-    this.save();
-
     if (!this.isOnline()) {
+      // Do not start the automatic-check cooldown while offline: the app has to be free
+      // to check the moment the phone gets a network back.
       return { status: 'offline', message: 'You are offline. Using the saved copy.', state: this.state() };
     }
+    const previousAttemptAt = this.record.lastAttemptAt;
+    this.record.lastAttemptAt = nowMs;
+    this.save();
 
     // `reached` means the server (or the HTML cache in front of it) answered. A saved
     // copy handed back by the service worker on a dead network does not count: it marks
@@ -473,6 +475,9 @@ export class Freshness {
     }
 
     if (reached) this.record.lastCheckAt = nowMs;
+    // A failed check (dead network, or a saved copy handed back by the service worker)
+    // does not start the cooldown, so coming back online tries again at once.
+    else this.record.lastAttemptAt = previousAttemptAt;
     this.save();
     const state = this.state();
 

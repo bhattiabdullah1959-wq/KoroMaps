@@ -2809,6 +2809,27 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   Screenshots checked and deleted. No code change from this pass. The relay kept 2 rooms
   with decided requests until their idle sweep. Not checked: the voted state ("You declined."
   plus Change) at 568 x 320, a decline with 3 members, real phone and touch.
+- Web pass 44, the group stop vote with three members in one call at 568 x 320, to close the
+  pass 43 leftover. Tab 2 requested a Lookout stop (Send request at (421, 280), hit
+  "BUTTON:Send request"); tab 3 joined (client id xl5uak8x8ttr) and its group sheet read "0
+  accepted · 0 declined · 2 waiting · Decline | Accept"; tab 1 showed group button "3". Tab 1
+  at 568 x 320: card 218 to 365 (536 x 147), body 148 to 240 (92 px); wheel to scrollTop 92
+  put the card at 126 to 273 with Decline 29 to 280 and Accept 288 to 539 at 212 to 260 (hit
+  tests "Decline" and "Accept"). In the screenshot the lower 20 px of the buttons were cut
+  by the foot at scrollTop 92; scrollTop 112 to 156 shows them fully (the known vote-card
+  papercut). A real click on Decline at (155, 236): counts became "0 accepted · 1 declined ·
+  1 waiting" and the request stayed open; the card showed "You declined. Waiting for the
+  others." (234 x 19, at 227 to 246) and Change (268 x 48, at 271 to 539, 212 to 260), both
+  cut at the bottom by the foot at that scroll; hit test at (405, 236) returned
+  "BUTTON:Change". A real click on Change at (405, 236) brought Decline and Accept back with
+  the counts unchanged. A real click on Accept at (414, 236) settled the request as accepted:
+  card gone, history row "Lookout · Added to the route | Test Driver · 0 declined, 1
+  accepted" (536 x 52, at 538 to 590 in a body with 442 px of scroll). Tab 2 (requester) got
+  the popup "Stop added to the route | Your Lookout stop is now on the route for everyone in
+  the drive. | 0 declined, 1 accepted."; tab 3 got no popup and saw the same history row. No
+  console errors. Screenshots checked and deleted. No code change from this pass. The relay
+  kept 3 rooms with decided requests until their idle sweep. Not checked: the voted row at a
+  scroll where it is fully in view, real phone and touch.
 
 ## Next
 

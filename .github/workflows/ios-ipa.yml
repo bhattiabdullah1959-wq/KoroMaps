@@ -8,9 +8,9 @@ name: iOS unsigned IPA
 # personal build. The sideload tool signs with the user's own Apple ID at install time,
 # which is also what makes the 7-day refresh work.
 #
-# Four jobs: asset-check (Linux, seconds), compile (macOS, every ios/ change),
-# unsigned-ipa (macOS, tags and manual runs) and publish-pages (Linux, tags and manual
-# runs, deploys the download page and the IPA to GitHub Pages).
+# Four jobs: asset-check (Linux, seconds), compile (macOS, pull requests and branch
+# pushes under ios/), unsigned-ipa (macOS, tags and manual runs) and publish-pages
+# (Linux, tags and manual runs, deploys the download page and the IPA to GitHub Pages).
 #
 # Cost, for a PRIVATE repo: GitHub Free includes $12 of compute a month and a macOS
 # minute bills at about $0.062, so roughly 193 macOS minutes. compile is a few of those
@@ -74,14 +74,14 @@ jobs:
           python ios/tools/check-workflow.py --self-test
 
   compile:
-    # Compiles the app and its tests on every ios/ change, unsigned, on a simulator SDK.
-    # Nothing else in this repo can build Swift: before this job, a type error could sit in
-    # the tree until someone tagged a release. build-for-testing is what makes it cover
-    # MichiTests as well as the app.
+    # Compiles the app and its tests on ios/ changes in pull requests and branch pushes,
+    # unsigned, on a simulator SDK. Nothing else in this repo can build Swift: before this
+    # job, a type error could sit in the tree until someone tagged a release.
+    # build-for-testing is what makes it cover MichiTests as well as the app.
     needs: asset-check
-    # Tags are deliberately excluded: unsigned-ipa builds the same tree on a tag, and two
-    # macOS jobs on one release would pay for the compile twice.
-    if: "!startsWith(github.ref, 'refs/tags/')"
+    # Tags and manual runs are excluded: unsigned-ipa builds the same tree on both, and a
+    # second macOS job on the same run would pay for the compile twice.
+    if: "github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')"
     # Same runner and Xcode as the archive job, so a green compile means something about
     # the build that ships.
     runs-on: macos-15
@@ -152,8 +152,8 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      # The two Swift packages are binary XCFrameworks; caching their checkouts turns a
-      # cold 3-4 minute resolve into seconds and cuts the macOS minutes we pay for.
+      # The Swift packages include large binary XCFrameworks; caching their checkouts
+      # turns a cold 3-4 minute resolve into seconds and cuts the macOS minutes we pay for.
       - name: Cache Swift packages
         uses: actions/cache@v6
         with:
@@ -220,12 +220,16 @@ jobs:
 
   publish-pages:
     # Publishes the download page in site/ with the unsigned IPA at a stable address:
-    # https://<owner>.github.io/<repo>/ and ./Michi-unsigned.ipa. Runs only after the
-    # archive succeeded. GitHub Pages must use the GitHub Actions source (Settings, Pages).
-    needs: [asset-check, unsigned-ipa]
-    if: "github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')"
+    # https://<owner>.github.io/<repo>/ and ./Michi-unsigned.ipa. Needs unsigned-ipa, which
+    # already waits for asset-check and only runs on tags and manual runs; a skipped or
+    # failed job skips this one. GitHub Pages must use the GitHub Actions source.
+    needs: unsigned-ipa
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One Pages deployment at a time: two overlapping runs queue instead of one failing.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       actions: read
       contents: read
@@ -253,10 +257,11 @@ jobs:
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
           set -euo pipefail
-          IPA="$(find _ipa -maxdepth 1 -name '*.ipa' | head -n 1)"
+          IPA="$(find _ipa -maxdepth 1 -name '*.ipa' -print -quit)"
           test -n "$IPA"
           rm -rf _site
           cp -R site _site
+          rm _site/README.md
           cp "$IPA" _site/Michi-unsigned.ipa
           python3 - <<'PY'
           import hashlib, json, os

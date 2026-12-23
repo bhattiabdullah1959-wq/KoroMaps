@@ -1,3 +1,4 @@
+import Combine
 import CoreLocation
 import Foundation
 
@@ -103,8 +104,8 @@ extension LocationService: CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        let message = (error as? CLError)?.errorUserInfo[NSLocalizedDescriptionKey] as? String
-            ?? error.localizedDescription
+        // CLError is a struct, not an NSError subclass, so read the sentence from Error.
+        let message = error.localizedDescription
         DispatchQueue.main.async { self.lastError = message }
     }
 }

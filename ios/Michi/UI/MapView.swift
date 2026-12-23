@@ -166,8 +166,8 @@ struct MapView: UIViewRepresentable {
                 style.addSource(source)
             }
 
-            var coordinates = route.shape
-            source.shape = MLNPolyline(coordinates: &coordinates, count: UInt(coordinates.count))
+            let coordinates = route.shape
+            source.shape = MLNPolyline(coordinates: coordinates, count: UInt(coordinates.count))
             addLayers(to: style, source: source)
 
             if map.userTrackingMode == .none {

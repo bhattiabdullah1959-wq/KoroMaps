@@ -16,6 +16,12 @@ packages:
   ValhallaMobile:
     url: https://github.com/Rallista/valhalla-mobile
     exactVersion: 0.6.6
+  # ValhallaConfigModels arrives transitively through ValhallaMobile, and ValhallaRouter.swift
+  # imports it for ValhallaConfig. Name it here so the import never relies on the build
+  # system exposing a transitive module.
+  ValhallaConfigModels:
+    url: https://github.com/Rallista/valhalla-openapi-models-swift
+    exactVersion: 0.6.0
   MapLibre:
     url: https://github.com/maplibre/maplibre-gl-native-distribution
     exactVersion: 7.1.0
@@ -55,6 +61,8 @@ targets:
     dependencies:
       - package: ValhallaMobile
         product: Valhalla
+      - package: ValhallaConfigModels
+        product: ValhallaConfigModels
       - package: MapLibre
         product: MapLibre
     info:

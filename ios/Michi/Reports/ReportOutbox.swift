@@ -81,7 +81,7 @@ actor ReportOutbox {
     /// are the product's, so they are constants rather than parameters nobody passes.
     init(
         fileURL: URL = AppPaths.reports,
-        now: @escaping @Sendable () -> Date = Date.init
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.fileURL = fileURL
         self.now = now

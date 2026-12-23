@@ -84,6 +84,9 @@ final class PackStoreImportTests: XCTestCase {
         let firstFolder = try makePackFolder(street: "Alpha Street")
         let first = try await store.importPack(from: firstFolder)
         let placesURL = try XCTUnwrap(first.placesURL, "the fixture pack declares places.json")
+        // Stamp the installed copy too: copyItem does not promise to keep the file's date
+        // on every platform, and this test needs both versions to share one key.
+        try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: placesURL.path)
         let warm = try await cache.index(for: placesURL, packID: first.id)
         XCTAssertFalse(warm.fromCache, "nothing is cached for a pack imported for the first time")
         XCTAssertEqual(warm.index.search("Street", near: nil).map(\.name), ["Alpha Street"])
@@ -93,6 +96,7 @@ final class PackStoreImportTests: XCTestCase {
         let secondFolder = try makePackFolder(street: "Bravo Street")
         let second = try await store.importPack(from: secondFolder)
         let replacedURL = try XCTUnwrap(second.placesURL, "the re-imported pack declares places.json")
+        try FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: replacedURL.path)
         let after = try attributes(of: replacedURL)
         XCTAssertEqual(after.size, before.size, "same byte count or the key cannot collide and this proves nothing")
         XCTAssertEqual(after.modified, before.modified, "same date or the key cannot collide and this proves nothing")

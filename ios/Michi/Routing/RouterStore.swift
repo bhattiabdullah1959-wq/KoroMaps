@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// One Valhalla engine per installed pack, built once and shared.

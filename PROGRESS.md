@@ -2943,6 +2943,20 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   until the first tap). No console errors; no screenshots needed (colours read from the DOM).
   Not checked: a real device switching its colour setting, contrast to a standard, a real
   phone and touch.
+- Web pass 51, "Prefer back roads" on a drive where it changes the route, at 568 x 320.
+  "Haileybury College Trail" (45.6 km · about 30 min): the plan read "Uses 42.2 km of
+  freeway. Time is worked out from road speed limits. No live traffic.", speed limits "40,
+  50, 60, 80, 100 km/h", switch off. After a wheel, a real click on the switch at (514, 211)
+  (hit "BUTTON:switch:toggle") turned it on and replanned within 300 ms: summary "45.1 km
+  | about 37 min", speed limits "40, 50, 60, 70, 80, 90 km/h", caption "No freeways on
+  this route. Time is worked out from road speed limits. No live traffic.", no notice,
+  scrollTop stayed 331, focus stayed on the switch. A real click again went back to "45.6
+  km | about 30 min" and "40, 50, 60, 80, 100 km/h". "Amaroo Road Shared Use Path" (27.2
+  km · about 26 min): caption "No freeways on this route." before and after; the switch
+  saved on and off with the same summary, the same speed limits and no notice, as its route
+  has no freeway. No console errors. Screenshots of the switch on checked and deleted. No
+  code change from this pass. Not checked: the map route line itself before and after the
+  switch, a real phone and touch.
 
 ## Next
 

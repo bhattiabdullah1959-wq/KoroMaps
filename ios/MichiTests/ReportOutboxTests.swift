@@ -179,6 +179,19 @@ final class ReportOutboxTests: XCTestCase {
         XCTAssertTrue(pending.isEmpty, "undo has to reach the file, not just the cache")
     }
 
+    // MARK: Order
+
+    /// Newest first, and a report added in the same second as the one before it stays
+    /// above it: the sheet shows what was just added at the top.
+    func testAReportAddedInTheSameSecondIsListedFirst() async throws {
+        let (outbox, _, _) = try makeOutbox()
+        _ = try await outbox.add(kind: .traffic, subtype: "Stopped", at: cbd)
+        _ = try await outbox.add(kind: .hazard, subtype: "On the road", at: cbd)
+
+        let pending = try await outbox.pending()
+        XCTAssertEqual(pending.map(\.kind), [.hazard, .traffic], "the report just added is at the top")
+    }
+
     func testTheQueueKeepsTheNewestTwoHundredReports() async throws {
         let (outbox, _, clock) = try makeOutbox()
         var firstID: UUID?

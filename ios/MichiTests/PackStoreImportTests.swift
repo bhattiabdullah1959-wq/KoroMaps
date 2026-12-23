@@ -184,4 +184,49 @@ final class PackStoreImportTests: XCTestCase {
         let sync = try store.export(installed)
         XCTAssertEqual(sync, exported)
     }
+
+    // MARK: Replacing a pack
+
+    /// A re-import over the same id copies into a hidden staging folder and swaps it in.
+    /// A replace that fails before the copy must leave the working pack as it was, and a
+    /// replace that succeeds must leave no hidden folder behind for `reload` to trip on.
+    @MainActor
+    func testAReplacementKeepsTheOldPackOnFailureAndLeavesNoStagingFolder() async throws {
+        let storeRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("michi-packs-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: storeRoot) }
+        let store = PackStore(directory: storeRoot, indexCache: PlaceIndexCache())
+
+        let first = try await store.importPack(from: try makePackFolder(street: "Alpha Street"))
+
+        // A broken re-import: the manifest promises tiles the folder does not have.
+        let broken = try makePackFolder(street: "Bravo Street")
+        try FileManager.default.removeItem(at: broken.appendingPathComponent("tiles.tar"))
+        do {
+            _ = try await store.importPack(from: broken)
+            XCTFail("a folder missing its tiles must not replace the installed pack")
+        } catch let error as PackError {
+            guard case .missingFile = error else {
+                return XCTFail("expected missingFile, got \(error)")
+            }
+        }
+
+        XCTAssertEqual(store.packs.map(\.id), [packID], "the working pack is still installed")
+        let firstPlaces = try XCTUnwrap(first.placesURL)
+        XCTAssertEqual(
+            try PlaceIndex.load(from: firstPlaces).search("Street", near: nil).map(\.name),
+            ["Alpha Street"],
+            "the working pack keeps its own contents after a failed replace"
+        )
+
+        // A good re-import swaps in the new copy and cleans up after itself.
+        let second = try await store.importPack(from: try makePackFolder(street: "Bravo Street"))
+        XCTAssertEqual(second.id, packID)
+        XCTAssertEqual(
+            try PlaceIndex.load(from: XCTUnwrap(second.placesURL)).search("Street", near: nil).map(\.name),
+            ["Bravo Street"]
+        )
+        let entries = try FileManager.default.contentsOfDirectory(atPath: storeRoot.path)
+        XCTAssertEqual(entries, [packID], "no hidden staging or backup folder may be left behind")
+    }
 }

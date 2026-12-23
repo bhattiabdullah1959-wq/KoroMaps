@@ -26,6 +26,21 @@ struct AppSettings: Codable {
     /// synthesised decoder would otherwise throw on the missing key and silently reset
     /// Home and Work. Read it through `?? true`.
     var policeReports: Bool? = nil
+
+    init() {}
+
+    /// Written by hand: the synthesised decoder throws on any missing key, so a file
+    /// from an older build or a hand-edited one would reset Home, Work and the active
+    /// pack. Every key falls back to its default instead.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        activePackID = try container.decodeIfPresent(String.self, forKey: .activePackID)
+        home = try container.decodeIfPresent(SavedPlace.self, forKey: .home)
+        work = try container.decodeIfPresent(SavedPlace.self, forKey: .work)
+        voiceEnabled = try container.decodeIfPresent(Bool.self, forKey: .voiceEnabled) ?? true
+        avoidHighways = try container.decodeIfPresent(Bool.self, forKey: .avoidHighways) ?? false
+        policeReports = try container.decodeIfPresent(Bool.self, forKey: .policeReports)
+    }
 }
 
 /// Settings live in `Application Support/Michi/settings.json`, next to the packs, so
@@ -36,8 +51,13 @@ final class SettingsStore: ObservableObject {
         didSet { save() }
     }
 
-    init() {
-        if let data = try? Data(contentsOf: AppPaths.settings),
+    /// The file this store reads and writes. Injected so a test never touches the
+    /// phone's real settings; every production path takes the default.
+    private let fileURL: URL
+
+    init(fileURL: URL = AppPaths.settings) {
+        self.fileURL = fileURL
+        if let data = try? Data(contentsOf: fileURL),
            let decoded = try? JSONDecoder().decode(AppSettings.self, from: data) {
             settings = decoded
         } else {
@@ -57,7 +77,14 @@ final class SettingsStore: ObservableObject {
 
     func save() {
         guard let data = try? JSONEncoder().encode(settings) else { return }
-        try? AppPaths.ensure()
-        try? data.write(to: AppPaths.settings, options: .atomic)
+        if fileURL == AppPaths.settings {
+            try? AppPaths.ensure()
+        } else {
+            try? FileManager.default.createDirectory(
+                at: fileURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+        }
+        try? data.write(to: fileURL, options: .atomic)
     }
 }

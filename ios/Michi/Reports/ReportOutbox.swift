@@ -135,9 +135,17 @@ actor ReportOutbox {
 
     // MARK: Reading
 
-    /// Newest first: the sheet shows what was just added at the top.
+    /// Newest first: the sheet shows what was just added at the top. Two reports added
+    /// in the same second keep the later one first, because the sort alone does not
+    /// promise to keep the order of equal dates.
     func pending() throws -> [QueuedReport] {
-        try load().sorted { $0.at > $1.at }
+        try load()
+            .enumerated()
+            .sorted { left, right in
+                if left.element.at != right.element.at { return left.element.at > right.element.at }
+                return left.offset > right.offset
+            }
+            .map { $0.element }
     }
 
     func count() throws -> Int {

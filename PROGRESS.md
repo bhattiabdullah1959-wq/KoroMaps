@@ -2184,6 +2184,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   8 test files, 54 tests, 0 failures. `PacksScreen` is SwiftUI: compiled only by the CI
   compile job.
 
+- Pass 6 (23 Dec 2026): tested the untested pieces on the Linux probe — settings file,
+  active-pack fallback, pack replace, report order. Three fixes. (1) `PackStore.importPack`
+  deleted the installed pack before copying the new one, so a copy that failed half way
+  (full phone, folder pulled from Files) left no pack at all. It now copies into a hidden
+  `.import-<id>-<token>` folder beside the pack, moves the old pack to `.replace-…`, moves
+  the copy in, then removes the backup; a failure restores the old pack. (2) `AppSettings`
+  decoded with the synthesised decoder, which throws on any missing key, so a file from an
+  older build or hand-edited one reset Home, Work and the active pack to defaults. It now
+  has a hand-written `init(from:)` with `decodeIfPresent` for every key, and `SettingsStore`
+  takes an injectable file URL for tests. (3) `ReportOutbox.pending()` sorted by date only,
+  so two reports added in the same second could list the older one first; ties now keep the
+  later-added report on top. New tests: 4 in `SettingsTests.swift` (new file), 1 in
+  `PackStoreImportTests.swift` (4 in that file), 1 in `ReportOutboxTests.swift` (10 in that
+  file). Probe: 16 non-UI app files, 9 test files, 60 tests, 0 failures.
+
 ## Next
 
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
@@ -2209,7 +2224,7 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
 - The iOS client has never been compiled with Xcode: this environment has no macOS, no Xcode
-  and no simulator. The 16 non-UI Swift files and 8 test files compile and pass 54 tests on Linux
+  and no simulator. The 16 non-UI Swift files and 9 test files compile and pass 60 tests on Linux
   with Swift 6.2 against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners have built
   the tree: `compile` (build-for-testing) passed on `995d07c` (run 51297493503) after earlier
   fixes, and `unsigned-ipa` archived, packaged and published the IPA for `bb367fe`

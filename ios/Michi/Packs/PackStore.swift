@@ -214,15 +214,37 @@ final class PackStore: ObservableObject {
             }
         }
 
+        // Copy beside the installed pack, then swap it in. Removing the old pack before
+        // the copy meant a copy that failed half way (a full phone, a folder pulled from
+        // Files) left nothing on disk: the pack that worked was gone. The staging and
+        // backup folders start with a dot, so `reload()` never lists them as packs.
         let destination = directory.appendingPathComponent(manifest.id, isDirectory: true)
+        let token = UUID().uuidString
+        let staging = directory.appendingPathComponent(".import-\(manifest.id)-\(token)", isDirectory: true)
         do {
-            if fileManager.fileExists(atPath: destination.path) {
-                try fileManager.removeItem(at: destination)
-            }
-            try fileManager.copyItem(at: source, to: destination)
+            try fileManager.copyItem(at: source, to: staging)
         } catch {
+            try? fileManager.removeItem(at: staging)
             throw PackError.copyFailed(error.localizedDescription)
         }
+
+        let backup = directory.appendingPathComponent(".replace-\(manifest.id)-\(token)", isDirectory: true)
+        let hadOld = fileManager.fileExists(atPath: destination.path)
+        do {
+            if hadOld {
+                try fileManager.moveItem(at: destination, to: backup)
+            }
+            try fileManager.moveItem(at: staging, to: destination)
+        } catch {
+            // A failed replace is not a delete: put the working pack back.
+            if hadOld, !fileManager.fileExists(atPath: destination.path),
+               fileManager.fileExists(atPath: backup.path) {
+                try? fileManager.moveItem(at: backup, to: destination)
+            }
+            try? fileManager.removeItem(at: staging)
+            throw PackError.copyFailed(error.localizedDescription)
+        }
+        try? fileManager.removeItem(at: backup)
 
         reload()
         guard let installed = packs.first(where: { $0.id == manifest.id }) else {

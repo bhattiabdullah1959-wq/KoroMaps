@@ -12,7 +12,12 @@ enum ProvisioningProfile {
     static func expirationDate() -> Date? {
         let url = Bundle.main.bundleURL.appendingPathComponent("embedded.mobileprovision")
         guard let data = try? Data(contentsOf: url) else { return nil }
+        return expirationDate(in: data)
+    }
 
+    /// Reads the expiry from the bytes of `embedded.mobileprovision`, with no file or
+    /// bundle involved, so the parser can be tested without a signed build.
+    static func expirationDate(in data: Data) -> Date? {
         // Pull the XML plist out of the CMS envelope rather than parsing the signature.
         guard
             let start = data.range(of: Data("<?xml".utf8)),
@@ -28,11 +33,18 @@ enum ProvisioningProfile {
         return dictionary["ExpirationDate"] as? Date
     }
 
-    /// Whole days left, floored. Nil when the app was built with a development profile
-    /// that carries no embedded provision (a local Xcode build).
+    /// Whole days left, floored, so 0 means "less than a day left" and any negative
+    /// number means the profile has run out. Truncation would turn 12 hours left into 0
+    /// and -12 hours into 0 too, and the screen reads 0 as close and below 0 as expired.
+    static func daysRemaining(until expiration: Date, now: Date = Date()) -> Int {
+        Int(floor(expiration.timeIntervalSince(now) / 86_400))
+    }
+
+    /// Nil when the app was built with a development profile that carries no embedded
+    /// provision (a local Xcode build).
     static func daysRemaining(now: Date = Date()) -> Int? {
         guard let expiration = expirationDate() else { return nil }
-        return Int(expiration.timeIntervalSince(now) / 86_400)
+        return daysRemaining(until: expiration, now: now)
     }
 
     static func expirationText() -> String {

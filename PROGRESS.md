@@ -2198,6 +2198,17 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   later-added report on top. New tests: 4 in `SettingsTests.swift` (new file), 1 in
   `PackStoreImportTests.swift` (4 in that file), 1 in `ReportOutboxTests.swift` (10 in that
   file). Probe: 16 non-UI app files, 9 test files, 60 tests, 0 failures.
+- Phase 3 iOS pass 7: provisioning profile and report types. New tests for two pieces that
+  had none: `ProvisioningProfile` (the expiry plist inside the CMS envelope, and whole days
+  left) and `ReportKind` (the police switch, subtypes and default, JSON round trip). One
+  fix. `ProvisioningProfile.daysRemaining()` truncated toward zero, and the Settings screen
+  read `days <= 0` as "This build has expired", so a profile with 11 hours left showed
+  as expired. Days are now floored (0 = less than a day, below 0 = expired), the parser is
+  split into `expirationDate(in:)` so it can be tested without a signed build, and the
+  Settings text has a separate line for the last day. New tests: 6 in
+  `ProvisioningProfileTests.swift` (new file), 4 in `ReportKindTests.swift` (new file).
+  Probe: 16 non-UI app files, 11 test files, 70 tests, 0 failures. The Settings text change
+  is SwiftUI: compiled only by the GitHub `compile` job.
 
 ## Next
 
@@ -2224,7 +2235,7 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
 - The iOS client has never been compiled with Xcode: this environment has no macOS, no Xcode
-  and no simulator. The 16 non-UI Swift files and 9 test files compile and pass 60 tests on Linux
+  and no simulator. The 16 non-UI Swift files and 11 test files compile and pass 70 tests on Linux
   with Swift 6.2 against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners have built
   the tree: `compile` (build-for-testing) passed on `995d07c` (run 51297493503) after earlier
   fixes, and `unsigned-ipa` archived, packaged and published the IPA for `bb367fe`

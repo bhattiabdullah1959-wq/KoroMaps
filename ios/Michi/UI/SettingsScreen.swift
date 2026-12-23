@@ -120,10 +120,14 @@ struct SettingsScreen: View {
                 // "Expires" on its own is a label with no value attached.
                 .accessibilityElement(children: .combine)
                 if let days = ProvisioningProfile.daysRemaining() {
+                    // 0 is a profile with hours left, not an expired one: the text must not
+                    // say the build has expired while it still opens.
                     Text(
-                        days <= 0
+                        days < 0
                             ? "This build has expired. Re-sign it from your computer or SideStore to open it again."
-                            : "A free Apple ID signs this app for 7 days. Re-signing keeps your packs and settings."
+                            : days == 0
+                                ? "This build expires in less than a day. Re-sign it from your computer or SideStore to keep your packs and settings."
+                                : "A free Apple ID signs this app for 7 days. Re-signing keeps your packs and settings."
                     )
                     .font(Typography.caption)
                     .foregroundStyle(days <= 1 ? Theme.warning : Theme.textFaint)

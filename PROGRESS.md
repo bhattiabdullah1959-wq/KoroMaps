@@ -3219,6 +3219,27 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   relay kept 1 room with a decided request until its idle sweep. Not checked: a pill with
   10 or more members at this width, a destination name longer than 32 characters, a real
   phone and touch.
+- Web pass 64, the Saved data panel on a narrow portrait screen, 320 x 568. The pill
+  (stale, red dot) sat at 16 to 84, 266 to 302; a real click at (50, 284) opened the panel
+  at 16 to 304, 310 to 526 (288 x 216, no scroll): "Saved data | Fuel prices are 8 days
+  old. | Prices may be out of date. Check for updates when you have internet. | Timetable
+  is valid to 14 Mar 2027. | Checked 5 h ago. | Check for updates". The panel is drawn over
+  the bottom bar; the button (150 x 44 at 31 to 181, 469 to 513) hit at its centre (106,
+  491) and the rest state fit the screen. A real click on it showed "Checking…" for about
+  1.2 s, then "Checked just now." and the message "A newer timetable is saved. Reload Michi
+  to use it." (fuel row still stale). BUG: that message made the panel 260 px tall (310 to
+  570), so its bottom 2 px (padding and rounded corners) were cut off at the bottom of the
+  568 px screen; the button stayed in view. Fix in client/src/styles/freshness.css:
+  @media (max-width: 400px) and (min-height: 481px) { .data-status__panel { max-height:
+  calc(50vh - 34px); overflow-y: auto; } } (short screens keep their own rule). After the
+  build (sw.js michi-shell-4a1fe7dbf154) and reload: opened panel 310 to 526, max-height
+  250 px, overflow auto; a check then returned "You have the latest saved data." and the
+  panel 310 to 552 fit the screen. With the old two-line message added again as test text
+  in the page (not from the app), the panel was capped at 250 px (310 to 560, inside the
+  screen), scrolled 36 px inside, and after the scroll the button (503 to 547) hit at its
+  centre and ran the check. Test text removed, panel closed. Screenshots checked and
+  deleted. Not checked: a narrow screen with the panel open and the keyboard up, a real
+  phone and touch.
 
 ## Next
 

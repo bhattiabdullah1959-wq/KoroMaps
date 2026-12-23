@@ -96,6 +96,15 @@
 .data-status__btn:focus-visible { outline: 2px solid var(--primary-ink); outline-offset: 2px; }
 .data-status__btn:disabled { opacity: 0.6; cursor: default; }
 
+/* A narrow, tall screen (320 x 568): the pill sits at mid-height and the panel opens below
+   it, so cap the panel there and scroll inside it when the message adds lines. */
+@media (max-width: 400px) and (min-height: 481px) {
+  .data-status__panel {
+    max-height: calc(50vh - 34px);
+    overflow-y: auto;
+  }
+}
+
 /* Short screens (a phone on its side): open upward and scroll inside the panel. */
 @media (max-height: 480px) {
   .data-status {

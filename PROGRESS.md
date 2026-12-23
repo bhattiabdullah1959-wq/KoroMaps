@@ -2343,6 +2343,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   home map in dark mode (dark map, sun toggle, Data pill with a red dot because fuel prices
   are 8 days old). No overlap, cut text or missing control seen in these four. No code change
   from this pass.
+- Web pass 20, more screenshots and a check of the stop-result dialog, two tabs, real relay.
+  The guest tab, after the host accepted its Lookout request, showed a dimmed overlay with the
+  dialog "Stop added to the route · Your Lookout stop is now on the route for everyone in the
+  drive. · 0 declined, 1 accepted. · OK", centred and fully readable; OK closed it. The host's
+  Group drive sheet showed both live members (Test Driver YOU HOST and Test Driver), the name
+  field, "DECIDED · Lookout · Added to the route · Test Driver · 0 declined, 1 accepted" and
+  Request a stop, with no overlap. Two more screenshots of the fixed build (the preview set
+  the page to 500 x 796 px, not the requested 320 x 640): the home map with Home and Add Work
+  chips, compass, zoom, Data pill, attribution (wraps to two lines) and the bottom buttons,
+  and the drive plan for Flinders Street with the activity chips row scrolling sideways (Walk
+  partly cut at the edge is the scroller), the Start button and the Invite button. No page
+  had horizontal overflow. The drive plan's close button showed its blue keyboard focus
+  ring, which is the normal focus style after Escape. No fault seen; no code change.
 
 ## Next
 

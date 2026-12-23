@@ -2254,6 +2254,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   every function the app modules export and fails if a source file calls one without importing
   or declaring it; it fails when the import is taken out again. Web tests 212 pass, 0 fail;
   build passes.
+- Web pass 11, retested in a real browser with the network cut (the preview app, service worker
+  active with 24 cached files): after going offline and reloading, the app opened from the
+  saved copy, search for Geelong still returned results from the cached towns, and the route
+  still planned (73.4 km, about 50 min) from the cached roads. The Data panel showed the
+  saved ages; "Check for updates" with the network dead answered "Could not check for updates.
+  Try again when you have internet." and kept the saved data. Here the browser still reported
+  `navigator.onLine` as true, so the check ran the dead-network path, not the offline one;
+  both paths are covered. The four console errors were the blocked network requests; no page
+  error. No code change from this pass.
 
 ## Next
 

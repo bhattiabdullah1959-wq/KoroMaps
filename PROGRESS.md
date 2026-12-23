@@ -2994,6 +2994,31 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   __Host-freebuff-cloud-preview cookies only.) Not checked: the group sheet and a stop
   request from a signed-out member, the name shown for the visitor, signing in from the
   invite screen, a real phone and touch.
+- Web pass 54, a signed-out guest in the group drive at 568 x 320: group sheet, stop request,
+  vote and popup. The guest context again held only the preview gate cookies. Host: Home
+  plan, Invite link, invite sheet closed. Guest opened the link (11 s), then a real click on
+  the group button "2" at (470, 118) opened the Group drive sheet (80 to 320; head 68 px,
+  body 92 px, content 287 px; foot "Request a stop"). The sheet read "No stop requests yet."
+  and "IN THIS DRIVE | TD Test Driver HOST | GU Guest YOU", both "Shown on everyone's map |
+  Live"; the name field held "Guest" (the default name for a signed-out visitor, no Host
+  badge). A real click on "Request a stop" at (284, 279) (hit "BUTTON:Request a stop") opened
+  the picker; a click on the map at (284, 180) gave "Lookout | 310 m along the route |
+  Cancel | Send request"; Send request gave the guest card "Your request · 310 m along | 0
+  accepted · 0 declined · 1 waiting | Waiting for the others to vote." The host tab showed
+  group button "2" and its group sheet card "Lookout | Guest asks to stop here · 310 m along
+  | 0 accepted · 0 declined · 1 waiting | Decline | Accept". After a wheel, a real click on
+  Accept at (414, 236) (hit button "Accept"; the button sat at 212 to 260 in the body 148 to
+  240) settled the request as accepted: host history row "Lookout · Added to the route |
+  Guest · 0 declined, 1 accepted". The guest got the popup "Stop added to the route | Your
+  Lookout stop is now on the route for everyone in the drive. | 0 declined, 1 accepted. |
+  OK" (400 x 275 at 84 to 484, 23 to 298; OK 232 to 280; focus "OK") and the same history
+  row. One console error in the guest context: a 401 response (the account check, expected
+  when signed out). Screenshots checked and deleted. No code change from this pass. (In a
+  first try the Accept click did not fire because my test gate rejected the button whose
+  bottom 20 px sit behind the foot at that scroll; it is the known vote-card papercut.) The
+  relay kept 1 room with a decided request until its idle sweep. Not checked: the guest
+  renaming themselves, the guest voting on someone else's request, signing in from the
+  invite screen, a real phone and touch.
 
 ## Next
 

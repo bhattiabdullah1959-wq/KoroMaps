@@ -45,8 +45,10 @@ body { overflow: hidden; }
 }
 
 /* ---------- top floating controls ---------- */
+/* Above the projected map labels (friends at 6, stops 5, waypoints 4), so a friend pin
+   never covers the search bar or the stop picker; below results, sheets and guidance. */
 .top {
-  position: absolute; left: 0; right: 0; top: 0;
+  position: absolute; left: 0; right: 0; top: 0; z-index: 7;
   padding: max(12px, env(safe-area-inset-top)) 16px 0;
   display: grid; gap: 10px;
   pointer-events: none;

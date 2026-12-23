@@ -2593,6 +2593,32 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   after the plan closed, sat at 208 to 244. Screenshots checked and deleted. No code change
   from this pass. Not checked: the arrival bar with the voice muted or unavailable at this
   size, arrival on a route with more than one turn, a real phone, real GPS.
+- Web pass 35, the group drive at 568 x 320 with two tabs: the first tab made an invite link
+  from the Home drive plan, the second tab (the same account) opened the link and joined the
+  drive as member 2. The first tab's drive plan then showed "Group drive, 2 in the drive".
+  The Group drive sheet sat at 80 to 320 (head 80 to 148, body 148 to 240, 92 px with 379 px
+  of content, scrolled to its end, foot 240 to 306 with "Request a stop" at 252 to 306
+  hit-tested and enabled), 0 px sideways overflow; the members list showed both tabs as
+  "Test Driver" (the same account twice).
+- Two bugs found in the stop picker that "Request a stop" opens, both fixed:
+  1. The Saved data pill (208 to 244) stayed in place behind the pick foot (top 234), so its
+     bottom 10 px were hidden and its top part looked stuck on the pick foot. Fix in
+     `client/src/screens/MapScreen.tsx`: the pill now also steps aside while a stop is picked
+     on the map (`!navActive && !picking`).
+  2. A friend's map marker (the projected labels layer, z-index 6) drew over the top
+     "Request a stop" panel (inside `.top`, no z-index): the "TD" dot and name covered the
+     "Food" chip. Fix in `client/src/styles/app.css`: `.top` gets `z-index: 7`, above the
+     map labels (friends 6, group stops 5, waypoints 4) and below results, sheets and
+     guidance.
+- Checked after the rebuild at 568 x 320: in the picker no `.data-status` exists, the panel
+  spans 12 to 159 and the pick foot 234 to 320 (86 px, hint and Cancel, focus on Cancel), the
+  friend pin at (307, 96) is under the panel, a hit test on the middle of the "Food" chip
+  returns its span inside the panel, `.top` computes to z-index 7, 0 px sideways overflow.
+  Cancel went back to the drive plan with the pill back (absent while the plan was open,
+  then 208 to 244 after closing it); closing the second tab's plan left the relay with 0
+  rooms. No console errors. Screenshots checked and deleted.
+- Not checked: a friend marker over the search bar in plain group driving (same layer order,
+  same fix), sending a stop request and voting from this picker at 568 x 320, a real phone.
 
 ## Next
 

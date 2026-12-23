@@ -1857,9 +1857,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
       {/* Inside .screen so it shares its stacking context: the pill sits over the map
           and under every sheet, result list and guidance bar (z-index 6 vs 20 and up).
-          Live guidance is a focused screen: like the map tools and the bottom bar, the
-          pill steps aside so nothing sits behind the guidance bar. */}
-      {!navActive && <DataStatus />}
+          Live guidance and picking a stop on the map are focused screens: like the map
+          tools, the pill steps aside so nothing sits behind the guidance bar or the
+          pick foot. */}
+      {!navActive && !picking && <DataStatus />}
     </main>
   );
 }

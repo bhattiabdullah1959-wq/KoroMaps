@@ -2830,6 +2830,28 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   console errors. Screenshots checked and deleted. No code change from this pass. The relay
   kept 3 rooms with decided requests until their idle sweep. Not checked: the voted row at a
   scroll where it is fully in view, real phone and touch.
+- Web pass 45, a long destination name in the drive plan head at 568 x 320, solo and with a
+  second tab in the drive. Search: "Hospital", "University", "Gardens", "College", "Museum"
+  and 20 more words returned trails only (the dev map holds Melbourne data); the longest
+  names found were "Amaroo Road Shared Use Path" (27 characters, picked from "Roads", 27.2 km
+  · about 26 min) and "Haileybury College Trail" (picked from "College", 45.6 km · about 30
+  min). Solo with "Haileybury College Trail": head 80 to 180 (100 px), title on one line in
+  16 to 401, Start 413 to 500, Close 512 to 560 (hit test "Start"), body 180 to 240 (60 px,
+  content 797 px), foot 240 to 306, invite button 536 x 54 hit tested, search bar at (284,
+  40) took the pointer, no sideways overflow. Solo with "Amaroo Road Shared Use Path": the
+  same head (title on one line). With a second tab joined (group button "2") and "Amaroo Road
+  Shared Use Path": the title wrapped to two lines (60 px, lines at 102 and 132) in 16 to
+  329, the sub line stayed on one line, the head grew to 130 px (80 to 210); Start 341 to
+  428, group 440 to 500 (60 x 48), Close 512 to 560, 12 px gaps, no overlap; hit tests on
+  three points of each button landed inside Start (icon path, "Start", "Start"), inside the
+  group button ("2", icon, "2") and inside Close. The body shrank to 30 px (210 to 240,
+  content 797 px) so only the top of the activity chips showed and their labels were cut at
+  the foot edge; the foot (240 to 306) and its invite button stayed whole. Seen and left as
+  is: with a long name and the group button on a 568 x 320 screen the body is a 30 px
+  scroller (it still scrolls). No console errors. Screenshots checked and deleted. No code
+  change from this pass. The relay kept 3 rooms with decided requests until their idle
+  sweep. Not checked: names longer than 27 characters (none found in the dev map), a real
+  phone and touch.
 
 ## Next
 

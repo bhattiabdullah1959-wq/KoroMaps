@@ -2643,6 +2643,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   request in its history until its idle sweep (30 min with no members, every 5 min).
   Screenshots checked and deleted. No code change from this pass. Not
   checked: the Decline path and a changed vote at 568 x 320, a real phone and touch.
+- Web pass 37, the Edit car form at 568 x 320. The Garage list's Edit button (400 to 453,
+  177 to 225) hit-tested and a real click opened the form: "Edit car · SyncTest (2006
+  Porsche Boxster)", caption "Your own car. Change any detail that is wrong.", fields
+  prefilled 2006, Porsche, Boxster, blank variant, U91, 9.8, 55.0 and SyncTest, focus on
+  Year, body 148 to 243 (95 px) holding 722 px, scrolled to 129. A wheel scrolled to the
+  end (scrollTop 627) and the actions sat at 195 to 243, in view; "Save changes" hit-tested.
+  Clearing Year and pressing "Save changes" showed "Enter a model year from 1900 to 2100."
+  at 195 to 214, in view; the buttons moved to 226 to 274, so their labels were below the
+  body edge until a small scroll (31 px more of range), the same as the add form in pass 32.
+  Year back to 2006 and the name to "SyncTest 2": a real click on "Save changes" (421, 219,
+  hit-tested) saved it, the list showed "SyncTest 2 (2006 Porsche Boxster) · Active · Your
+  car" with scrollTop 0 and focus on "Close garage", and Edit reopened with the title
+  "SyncTest 2 (2006 Porsche Boxster)" and the name prefilled. The name was then set back to
+  "SyncTest" the same way: the list shows "SyncTest (2006 Porsche Boxster)" with scrollTop 0,
+  and the relay account file has no "SyncTest 2" (rev 17). No console errors. Screenshots
+  checked and deleted. No code change from this pass. Seen and left as is: the relay still
+  lists 1 room from pass 36, the decided-request room waiting for its idle sweep. Not
+  checked: the Edit form's photo buttons at 568 x 320, a real phone and the phone keyboard.
 
 ## Next
 

@@ -2893,6 +2893,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   rows need a scroll each in the 60 px body, and the calendar's last week row sits at the
   bottom edge of the popup. Not checked: typing a date or time by hand and the bad-input
   hints, Escape with the calendar open, a real phone and touch.
+- Web pass 48, typed date and time in the Leave picker and Escape with the calendar open, at
+  568 x 320 on the same 27 km public transport trip (Melbourne time on the test day was
+  Thu 24 Dec 2026, about 07:35). Bad time "25:99": aria-invalid true, red field border,
+  hint "Use day/month/year and 24-hour time, like 19/12/2026 and 14:30.", plan unchanged
+  ("Leaves now at 07:35"); on blur the field went back to "07:35" and the hint went away.
+  Past time "00:10": aria-invalid true, hint "Choose a date and time from now on.", no
+  replan; blur put back 07:35. Time "09:15": replanned to "Leaves at 09:15 on Thu 24 Dec
+  2026.", "about 1 h 26 min | arrive 10:41". Bad date "31/02/2027": aria-invalid true, the
+  first hint; blur put back 24/12/2026. Past date "01/12/2026": the second hint; blur put
+  back 24/12/2026. Date "31/12/2026": replanned to "Leaves at 09:15 on Thu 31 Dec 2026." Then
+  a real click on the calendar button opened the calendar (focus "Thu 31 Dec 2026"); Escape
+  closed only the calendar: plan still open, focus back on "Pick a date". No console errors.
+  Screenshots checked and deleted. No code change from this pass. Seen and left as is: the
+  hint line (16 px) sits just below the 60 px body (at 246 to 262 for the time row, 302 to
+  318 for the date row) behind the foot, so after a bad entry the red field shows at once
+  and the hint needs a short scroll; the body content grows by 24 px to make room. Not
+  checked: typing a date with the calendar open, a real phone keyboard and touch.
 
 ## Next
 

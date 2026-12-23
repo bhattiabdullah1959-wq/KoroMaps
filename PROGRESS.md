@@ -3019,6 +3019,28 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   relay kept 1 room with a decided request until its idle sweep. Not checked: the guest
   renaming themselves, the guest voting on someone else's request, signing in from the
   invite screen, a real phone and touch.
+- Web pass 55, a signed-out guest renames themselves and votes on the host's stop request at
+  568 x 320. Guest (fresh context with only the preview gate cookies) joined by the invite
+  link: members "TD Test Driver HOST" and "GU Guest YOU", name field "Guest". Typed "Sam"
+  into the name field and left the field: the guest's member row became "SA Sam YOU", the
+  name field held "Sam", and the host's group sheet member list showed "TD Test Driver YOU
+  HOST" and "SA Sam" (the rename reached the host). The host requested a Lookout stop (real
+  click "Request a stop" at (284, 279), map click at (284, 180), Send request): host card
+  "Your request · 310 m along | 0 accepted · 0 declined · 1 waiting | Waiting for the others
+  to vote." The guest's card read "Lookout | Test Driver asks to stop here · 310 m along | 0
+  accepted · 0 declined · 1 waiting | Decline | Accept". A wheel moved the guest body to
+  scrollTop 92 (Accept 288 to 539, 212 to 260); a real click on Accept at (414, 236) (hit
+  button "Accept") settled the request at once (two members): the card went away and the
+  guest saw history "Lookout · Added to the route | Test Driver · 0 declined, 1 accepted"
+  and no popup. The host (requester) got the popup "Stop added to the route | Your Lookout
+  stop is now on the route for everyone in the drive. | 0 declined, 1 accepted. | OK" (400 x
+  275 at 84 to 484, 23 to 298; focus "OK") and the same history row. After leaving the name
+  field, focus sat on the sheet (not on a control). One console error in the guest context:
+  a 401 response (the account check, expected when signed out). Screenshots checked and
+  deleted. No code change from this pass. The relay kept 2 rooms with decided requests
+  until their idle sweep. Not checked: signing in from the invite screen, a guest voting
+  with three or more members (the "You accepted. Waiting for the others." state), a real
+  phone and touch.
 
 ## Next
 

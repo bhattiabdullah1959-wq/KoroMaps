@@ -2580,6 +2580,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
 - Not checked: the arrival bar ("Trip complete") on a short screen, a real phone, real GPS.
   Seen and left as is: in the guidance bar the "© OpenStreetMap contributors" line sits on
   its own line under the controls at 568 x 320.
+- Web pass 34, the arrival state on a short landscape screen (568 x 320): the Home route
+  (Swanston Street, -37.818551, 144.967831) was started with a fake GPS fix at the map
+  origin, then the fix jumped to the saved Home point. The first fix gave the guidance banner
+  at 80 to 160 ("60 m Turn right") and the bar at 216 to 320 with the Saved data pill absent.
+  The fix at Home, sent once, gave the arrival state: banner at 80 to 160 ("Arrived", "You
+  have arrived at your destination."), bar at 216 to 320 ("Arrived", "Trip complete", "Voice
+  on" at 382 to 474, "Done" at 482 to 552, "© OpenStreetMap contributors" on its own line
+  below), the Saved data pill still absent, 0 px sideways overflow and no console errors. A
+  real mouse click on Done at (517, 252) hit-tested on the Done button, ended guidance, and
+  showed the drive plan at once with focus on "Close drive plan"; the pill came back and,
+  after the plan closed, sat at 208 to 244. Screenshots checked and deleted. No code change
+  from this pass. Not checked: the arrival bar with the voice muted or unavailable at this
+  size, arrival on a route with more than one turn, a real phone, real GPS.
 
 ## Next
 

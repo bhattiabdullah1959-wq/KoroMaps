@@ -2405,6 +2405,26 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   uses that email address."; with the signed-in account's own email it said "That is your own
   account. Enter your friend's email." A real send to another account with notifications on
   was not tested. No code change from this pass.
+- Web pass 26, email verification and password reset retested end to end in a real browser
+  against the real relay (the relay prints account mail to its log). Signed out, then created
+  a new account (Reset Tester, reset-flow@example.com). The Account sheet showed VERIFY EMAIL
+  with "Send verification code". Pressing it showed "A 6-digit code is on its way to
+  reset-flow@example.com. It works for 10 minutes.", the button changed to "Send a new code",
+  the mail printed in the relay log, and the code field appeared with "Verify email" disabled
+  while it was empty or held 5 digits. Code 000000 showed "That code is not right. Check the
+  email and try again."; the code from the log showed "Email verified. You can reset your
+  password by email if you forget it.", the VERIFY EMAIL section went away, and the relay
+  file then had emailVerified true. Signed out, chose Sign in and Forgot password?, typed
+  reset-flow@example.com and Send reset code: "If an account uses that email address, a reset
+  code is on its way. It works for 15 minutes.", and the reset mail printed in the relay log.
+  The code with password "short" showed "The password needs at least 8 characters."; the code
+  with a new password showed "Password changed. Sign in with your new password." and the Sign
+  in tab was selected. Signing in with the old password failed ("That email and password do
+  not match an account."); the new password signed in as Reset Tester. The relay file then
+  had the reset code removed. The claim that a reset signs every device out was not seen with
+  a second live session, because this browser had signed out before the reset; it stays
+  covered by the relay tests. Signed back in as Test Driver and closed the Account sheet; no
+  console errors. No code change from this pass.
 
 ## Next
 

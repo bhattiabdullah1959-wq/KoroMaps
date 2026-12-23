@@ -2302,6 +2302,20 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   under `Payload/Michi.app/` including the 9.5 MB Mach-O `Michi` binary, `Assets.car` and
   `Info.plist`. `git diff 694ac87..origin/main` touches only `PROGRESS.md`, so the IPA holds
   the current app code. The IPA is unsigned and was not installed or run on a phone.
+- Web pass 16, search and travel modes checked in a real browser against the built app:
+  searching "265 Swanston Street" returned one address, "265-267 Swanston Street · Address ·
+  Melbourne 3000", so numbered addresses work in the search. To that address: Car 930 m,
+  about 1 min; Walk 780 m, about 9 min (5 km/h); Road bike 780 m, about 2 min (22 km/h);
+  Mountain bike 780 m, about 3 min (16 km/h); Public transport about 9 min with the note
+  "Walking is quicker than waiting for a train, tram, bus or coach for this short trip."
+  To Geelong by Public transport: about 3 h 37 min, arrive 06:02, walk 1.8 km to Southern
+  Cross Station, train towards Waurn Ponds Station boarding 04:46 and off 05:51 at Geelong
+  Station (12 stops, 65 min, 74.1 km), walk 850 m to Geelong, with the saved Weekday,
+  15 Dec 2026 timetable named. Car to Geelong with the stop Flinders Street added: 74.0 km,
+  about 51 min (74.0 km with 59.9 km of freeway); removing the stop went back to 73.4 km,
+  about 50 min. "Prefer back roads" switched on: 103 km, about 1 h 20 min, "No freeways on
+  this route"; off: 74.0 km, about 51 min. No errors on the page. No code change from this
+  pass.
 
 ## Next
 

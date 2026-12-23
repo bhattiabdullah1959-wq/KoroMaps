@@ -2910,6 +2910,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   318 for the date row) behind the foot, so after a bad entry the red field shows at once
   and the hint needs a short scroll; the body content grows by 24 px to make room. Not
   checked: typing a date with the calendar open, a real phone keyboard and touch.
+- Web pass 49, dark mode at 568 x 320: map, Home plan and live guidance. Light start:
+  data-theme light, tokens --surface #fff, --text #14212e, --bg #f2efe7, body background
+  rgb(242, 239, 231), white search bar. A real click on the theme button at (526, 278) (hit
+  "Switch to dark mode") switched to data-theme dark, color-scheme dark, theme-color
+  #0E141B, tokens --surface #161f29, --text #eef3f8, --bg #0e141b, body background rgb(14,
+  20, 27), search bar rgb(22, 31, 41); the button label became "Switch to light mode" and kept
+  focus; no sideways overflow. Home plan in dark: sheet rgb(22, 31, 41), title rgb(238, 243,
+  248), sub line rgb(182, 194, 206), selected activity chip rgb(26, 46, 77). A real click on
+  the head Start at (457, 114) started guidance in dark (banner "60 m Turn right", bar "350
+  m · about 1 min | Following your position" with Voice on and End); a real click on End at
+  (522, 252) went back to the plan. After closing the plan a real click on the button at
+  (526, 278) ("Switch to light mode") went back to data-theme light and body background
+  rgb(242, 239, 231). Screenshots of the dark map, plan bar and light map checked: text,
+  buttons, chips and attribution all readable; the Saved data dot was red (stale data) in
+  both themes, which is the data state, not the theme. No console errors. Screenshots
+  deleted. No code change from this pass. Not checked: dark mode after a reload (whether the
+  choice is remembered), dark mode on the other sheets, contrast measured to a standard, a
+  real phone and touch.
 
 ## Next
 

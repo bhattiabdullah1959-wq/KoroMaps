@@ -2661,6 +2661,31 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   checked and deleted. No code change from this pass. Seen and left as is: the relay still
   lists 1 room from pass 36, the decided-request room waiting for its idle sweep. Not
   checked: the Edit form's photo buttons at 568 x 320, a real phone and the phone keyboard.
+- Web pass 38, the photos in the Edit car form at 568 x 320. Edit for SyncTest, wheel to the
+  Photos section: "Photos" label at 178 to 196 and "Add photos" at 204 to 252 in the 95 px
+  body window (content 722 px). A 96 x 64 PNG picked through the real file input
+  (#car-photo-input) was added after about 2.5 s: one photo item (204 to 451, stored as a
+  JPEG data URL, "Remove photo 1" at 403 to 451), "Add photos" moved to 459 to 507, body
+  977 px, no error. Wheel to the end and a real click on "Save changes" (421, 219, hit-tested)
+  saved it: the Garage row showed the photo thumbnail at the left (29 to 93, 176 to 224), the
+  title, badges and Edit / Remove stayed in view in the 101 px row, list back at scrollTop 0.
+- Bug found and fixed: after that save the keyboard focus was lost to the body instead of
+  going back to "Close garage", and so Escape no longer closed the Garage sheet. A save
+  with photos waits for the photo store, so the form was still on screen when the single
+  frame in `focusAfterChange` ran and its check saw the "Save changes" button, not the body.
+  Fix in `client/src/screens/GarageSheet.tsx`: `focusAfterChange` looks again on each
+  following frame (up to 60) while the active element is still inside the form, then puts
+  focus on "Close garage" and scrolls the body to the top.
+- Checked after the rebuild at 568 x 320: after saving a photo the active element is the
+  "Close garage" button, scrollTop is 0, and Escape closed the sheet. Edit reopened with the
+  photo (item 584 to 831, "Remove photo 1" at 783 to 831, body 977 px); scrolled to the
+  button (191 to 239, hit-tested "Remove") and a real click removed the photo (list empty,
+  body 722 px); wheel to the end and a real click on "Save changes" gave the row without a
+  photo (plain car icon), focus on "Close garage", scrollTop 0, and Escape closed the sheet.
+  No console errors; the test photo was deleted from the device and the account is unchanged.
+  Screenshots checked and deleted. Not checked: the phone photo picker and other formats
+  such as HEIC, the four-photo limit at this size, a device where the photo store takes
+  longer than one second.
 
 ## Next
 

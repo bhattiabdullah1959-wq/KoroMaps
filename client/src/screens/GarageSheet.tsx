@@ -125,15 +125,27 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
   // Adding, removing or switching a car takes away the button that had focus (the add
   // form, the remove button or the Use button). Put focus back on "Close garage", where
   // it starts, so Escape still closes the sheet, and scroll the body back to the top so
-  // the changed car list is in view on a short screen. If a fuel popup opens over the
-  // sheet, that popup keeps focus for itself.
+  // the changed car list is in view on a short screen. A save with photos waits for the
+  // photo store, so the form can still be on screen when the first frame runs: in that
+  // case look again on the next frames, until the form is gone. If a fuel popup opens
+  // over the sheet, that popup keeps focus for itself.
   const focusAfterChange = () => {
-    requestAnimationFrame(() => {
+    let tries = 0;
+    const settle = () => {
       bodyRef.current?.scrollTo({ top: 0 });
       if (document.querySelector('[role="alertdialog"]')) return;
-      if (document.activeElement && document.activeElement !== document.body) return;
+      const active = document.activeElement;
+      if (active && active !== document.body && active.closest('.caredit')) {
+        // The form is still up; a save is in flight. Try again next frame, for up to a second.
+        tries += 1;
+        if (tries < 60) requestAnimationFrame(settle);
+        return;
+      }
+      if (active && active !== document.body) return;
       closeRef.current?.focus();
-    });
+      bodyRef.current?.scrollTo({ top: 0 });
+    };
+    requestAnimationFrame(settle);
   };
 
   const choose = (vehicle: Vehicle) => {

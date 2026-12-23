@@ -2733,6 +2733,27 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   errors in either tab. Screenshot checked and deleted. No code change from this pass. Not
   checked: a long destination name in the head with the group button at 568 x 320, the head
   at a narrow width below 568 px, a real phone and touch.
+- Web pass 41, a narrow portrait phone (320 x 568, the width of an iPhone SE 1st gen): map,
+  Home drive plan, Garage and Invite friends. Map: search bar 16 to 308 (292 px), chips Home
+  16 to 112 and Work 120 to 212 at 78 to 126, compass 252 to 304 (78 to 130, clear of the
+  chips) with the zoom pill below, Saved data pill 266 to 302, bottom bar 486 to 568 with the
+  scale, "© OpenStreetMap contributors" on two lines, car 190 to 242 and moon 252 to 304
+  buttons 500 to 552; no sideways overflow. Drive plan: the sheet took 60% (227 to 568, 341
+  px); head 100 px (title "Swanston Street" and the sub line each fit one line in 16 to 252,
+  Close 264 to 312); the floating Start sat at 102 to 218, 161 to 213, above the sheet and
+  below the search bar; the head Start was display none (screen 568 tall). Body 327 to 488
+  (161 px, content 998 px), scrolled to its end; the activity row scrolls sideways by design
+  (618 px of chips in 292 px) and the sheet body itself has scrollWidth = clientWidth = 320,
+  so the body does not move sideways; foot 488 to 554 with "Invite friends to this drive" 288
+  px wide, no wrap, no overflow. Garage: sheet 120 to 568 (448 px); the car row is 176 px
+  tall (title over two lines, Active and Your car badges, spec line three lines) with Edit
+  (305 to 353) and Remove fully in view inside the body (188 to 474); source note 68 px. Invite
+  friends: body 366 px (content 644 px); the link textarea (288 px) wraps the link and has no
+  sideways scroll; Copy link and Share sat at 535 to 583 (cut at the body edge at scrollTop
+  0); after a wheel to scrollTop 278, "Send notification" sat at 506 to 554 and hit-tested.
+  No console errors. Screenshots checked and deleted. No code change from this pass. Seen and
+  left as is: at 320 px the activity chips and the Invite buttons start below the fold of
+  their scroll areas. Not checked: widths between 320 and 568 px, a real phone and touch.
 
 ## Next
 

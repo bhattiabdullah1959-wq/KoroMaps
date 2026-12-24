@@ -11,8 +11,9 @@ name: Hosted web app
 #   push (main)        the web app, the download page or its scripts changed
 #   iOS unsigned IPA   a new IPA was built: publish it together with the pages
 #   schedule           every day: rebuild the fuel prices (about 24 hours behind the pump);
-#                      on the second day of each month: rebuild the roads, addresses and
-#                      fuel. Run the web tests on the new data, commit it, then publish
+#                      on the second day of each month: rebuild the roads, addresses, the
+#                      public transport timetable and the fuel. Run the web tests on the
+#                      new data, commit it, then publish
 #   workflow_dispatch  publish now; tick refresh_data to rebuild all data, or refresh_fuel
 #                      to rebuild only the fuel prices
 #
@@ -103,6 +104,12 @@ jobs:
       - name: Rebuild the addresses
         if: steps.scope.outputs.full == 'true'
         run: python3 scripts/fetch-victoria-addresses.py
+
+      # The PTV GTFS Schedule feed (about 280 MB, updated weekly) gives the rolling
+      # timetable window. The fixture keeps one weekday, Saturday and Sunday inside it.
+      - name: Rebuild the public transport timetable
+        if: steps.scope.outputs.full == 'true'
+        run: python3 scripts/build-pt-fixture.py
 
       - name: Rebuild the fuel prices
         env:

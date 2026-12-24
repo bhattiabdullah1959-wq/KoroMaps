@@ -24,6 +24,36 @@ export const TICKET_SOURCE = {
 
 export type TicketKind = 'none' | 'myki' | 'vline' | 'mixed';
 
+export type TicketOptions = {
+  /** Concession myki: half the adult cap. */
+  concession?: boolean;
+};
+
+/**
+ * Victorian public holidays for the timetable window and the Easter after it, from
+ * Business Victoria (checked December 2026): Christmas Day 25 Dec 2026, Boxing Day
+ * 26 Dec 2026 and its extra day on Mon 28 Dec 2026, New Year's Day 1 Jan 2027,
+ * Australia Day 26 Jan 2027, Labour Day 8 Mar 2027, and Easter 26-29 Mar 2027.
+ * The weekend cap applies on these days, as it does on a Saturday or Sunday.
+ */
+export const VIC_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
+  '20261225',
+  '20261226',
+  '20261228',
+  '20270101',
+  '20270126',
+  '20270308',
+  '20270326',
+  '20270327',
+  '20270328',
+  '20270329',
+]);
+
+/** True for a Victorian public holiday on the built-in list (YYYYMMDD). */
+export function isPublicHoliday(ymd: string): boolean {
+  return VIC_PUBLIC_HOLIDAYS.has(ymd);
+}
+
 export type TicketInfo = {
   kind: TicketKind;
   title: string;
@@ -48,10 +78,15 @@ export function isHalfPrice(when: FareDay): boolean {
   return /^\d{8}$/.test(when.ymd) && when.ymd <= HALF_PRICE_LAST_DAY;
 }
 
+/** True when the weekend cap applies: a Saturday, a Sunday or a public holiday. */
+export function usesWeekendCap(when: FareDay): boolean {
+  return isWeekendDay(when.weekday) || isPublicHoliday(when.ymd);
+}
+
 /** Adult myki daily cap in dollars for the day, from the date. */
 export function dailyCapAud(when: FareDay): number {
   const caps = isHalfPrice(when) ? CAP_HALF_PRICE : CAP_AFTER_HALF_PRICE;
-  return isWeekendDay(when.weekday) ? caps.weekend : caps.weekday;
+  return usesWeekendCap(when) ? caps.weekend : caps.weekday;
 }
 
 /** The fare day for a YYYYMMDD date. */
@@ -74,16 +109,20 @@ function aud(value: number): string {
 }
 
 /** Ticket and cap lines for a plan, worked from its ride legs and the travel day. */
-export function ticketFor(plan: TransitPlan, when: FareDay): TicketInfo {
+export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptions = {}): TicketInfo {
   const rides = plan.legs.filter((l): l is TransitRideLeg => l.kind === 'ride');
   if (plan.walkOnly || rides.length === 0) {
     return { kind: 'none', title: 'No ticket needed', capAud: null, lines: ['Walking only.'] };
   }
 
-  const weekend = isWeekendDay(when.weekday);
+  const concession = options.concession === true;
+  const weekend = usesWeekendCap(when);
+  const holiday = isPublicHoliday(when.ymd);
   const half = isHalfPrice(when);
-  const dayWord = weekend ? 'weekend' : 'weekday';
-  const cap = dailyCapAud(when);
+  const dayWord = isWeekendDay(when.weekday) ? 'weekend' : holiday ? 'public holiday' : 'weekday';
+  const adultCap = dailyCapAud(when);
+  const cap = concession ? Math.round(adultCap * 50) / 100 : adultCap;
+  const capName = concession ? 'concession myki daily cap' : 'myki daily cap';
   const metro = rides.filter((r) => r.mode !== 'coach');
   const coach = rides.filter((r) => r.mode === 'coach');
   const hasMetro = metro.length > 0;
@@ -112,24 +151,31 @@ export function ticketFor(plan: TransitPlan, when: FareDay): TicketInfo {
       capAud: 0,
       lines: [
         'This tram trip stays inside the Melbourne Free Tram Zone. No fare and no touch on needed.',
-        `If you travel outside the zone, touch on with myki: the adult daily cap is ${aud(cap)} (${dayWord}).`,
+        `If you travel outside the zone, touch on with myki: the ${concession ? 'concession' : 'adult'} daily cap is ${aud(cap)} (${dayWord}).`,
       ],
     };
   }
 
+  const share = concession ? 0.5 : 1;
   const capLine = half
-    ? `myki daily cap: ${aud(cap)} (${dayWord}). Half price until 31 Dec 2026; from 1 Jan 2027 it is ${aud(CAP_AFTER_HALF_PRICE.weekday)} on a weekday and ${aud(CAP_AFTER_HALF_PRICE.weekend)} on a weekend.`
-    : `myki daily cap: ${aud(cap)} (${dayWord}).`;
+    ? `${capName}: ${aud(cap)} (${dayWord}). Half price until 31 Dec 2026; from 1 Jan 2027 it is ${aud(CAP_AFTER_HALF_PRICE.weekday * share)} on a weekday and ${aud(CAP_AFTER_HALF_PRICE.weekend * share)} on a weekend.`
+    : `${capName}: ${aud(cap)} (${dayWord}).`;
   const lines: string[] = [capLine];
 
   lines.push('Touch on before you board and touch off after you get off. The one daily cap covers every metropolitan train, tram and bus you take that day.');
-  if (!weekend) lines.push('Public holidays use the weekend cap. This app does not read the public holiday calendar, so check before a holiday.');
-  lines.push('Concession myki cards cost less. Check if you are eligible before you travel.');
+  if (holiday) lines.push('A Victorian public holiday: the weekend cap applies all day.');
+  else if (!weekend) lines.push('Public holidays use the weekend cap (Victorian public holidays are built in).');
+  lines.push(
+    concession
+      ? 'Concession myki: half the adult cap. Check that you are eligible (for example a Health Care Card or a student card) before you travel.'
+      : 'Concession myki cards cost half the adult cap. Switch to Concession on this card if you are eligible.',
+  );
   if (hasCoach) lines.push(coachLine);
 
+  const mykiTitle = concession ? 'Concession myki card' : 'myki card';
   return {
     kind: hasCoach ? 'mixed' : 'myki',
-    title: hasCoach ? 'myki card and a V/Line coach ticket' : 'myki card',
+    title: hasCoach ? `${mykiTitle} and a V/Line coach ticket` : mykiTitle,
     capAud: cap,
     lines,
   };

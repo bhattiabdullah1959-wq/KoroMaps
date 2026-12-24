@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CLASS_LABEL, TRAIL_KIND_LABEL, placeKindLabel, type Destination } from '../data/streets';
 import { carFigureNote, carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
@@ -8,6 +8,7 @@ import { activityProfile, type Activity } from '../data/activity';
 import { formatClock, formatYmd, formatYmdWeekday, melbourneTime, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
 import { fareDay, ticketFor, TICKET_SOURCE } from '../data/fares';
 import type { LiveUpdate } from '../data/ptlive';
+import { loadConcession, saveConcession } from '../data/ptMode';
 import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, LocateIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 
@@ -165,13 +166,18 @@ export function liveText(u: LiveUpdate): string {
  * as live: a step only says "Live" when the PTV check matched it.
  */
 function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; leaveAt: LeaveAt | null }) {
+  const [concession, setConcession] = useState<boolean>(() => loadConcession());
+  const chooseConcession = (on: boolean) => {
+    saveConcession(on);
+    setConcession(on);
+  };
   const status = live?.status ?? 'idle';
   const isLive = status === 'live';
   const updates = new Map<number, LiveUpdate>();
   if (isLive && live) for (const u of live.updates) updates.set(u.legIndex, u);
   const todayYmd = melbourneTime().ymd;
   const dayYmd = leaveAt?.ymd ?? todayYmd;
-  const ticket = ticketFor(plan, fareDay(dayYmd));
+  const ticket = ticketFor(plan, fareDay(dayYmd), { concession });
   // The cap follows the travel day, so say which day it is for when it is not today.
   const capText = (aud: number) => (dayYmd === todayYmd ? `Up to $${aud.toFixed(2)} today` : `Up to $${aud.toFixed(2)} on ${formatYmd(dayYmd)}`);
   const rides = plan.legs.map((leg, i) => ({ leg, i })).filter((x): x is { leg: TransitRideLeg; i: number } => x.leg.kind === 'ride');
@@ -279,7 +285,29 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
         )}
       </ol>
       <section className="pt-ticket" aria-label="Ticket">
-        <span className="t-micro faint">Ticket</span>
+        <div className="pt-ticket__top">
+          <span className="t-micro faint">Ticket</span>
+          {ticket.kind !== 'none' && (
+            <div className="seg seg--sm" role="group" aria-label="Ticket type">
+              <button
+                type="button"
+                className="seg__btn"
+                aria-pressed={!concession}
+                onClick={() => chooseConcession(false)}
+              >
+                Adult
+              </button>
+              <button
+                type="button"
+                className="seg__btn"
+                aria-pressed={concession}
+                onClick={() => chooseConcession(true)}
+              >
+                Concession
+              </button>
+            </div>
+          )}
+        </div>
         <div className="pt-ticket__head">
           <span className="pt-ticket__title">{ticket.title}</span>
           {ticket.capAud != null && (

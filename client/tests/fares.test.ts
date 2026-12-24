@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CAP_AFTER_HALF_PRICE, CAP_HALF_PRICE, TICKET_SOURCE, dailyCapAud, fareDay, inFreeTramZone, ticketFor,
+  CAP_AFTER_HALF_PRICE, CAP_HALF_PRICE, TICKET_SOURCE, dailyCapAud, fareDay, inFreeTramZone, isPublicHoliday, ticketFor,
+  usesWeekendCap,
   type FareDay,
 } from '../src/data/fares.ts';
 import type { TransitLeg, TransitMode, TransitPlan, TransitRideLeg, TransitStop, TransitWalkLeg } from '../src/data/transit.ts';
@@ -46,10 +47,63 @@ test('daily caps follow the 2026 half price period and the 2027 caps', () => {
   assert.equal(dailyCapAud(fareDay('20261219')), 4);
   assert.equal(dailyCapAud(fareDay('20261220')), 4);
   assert.equal(dailyCapAud(fareDay('20261231')), 5.7, '31 Dec 2026 is still half price');
-  assert.equal(dailyCapAud(fareDay('20270101')), 11.4, 'the cap from 1 Jan 2027');
+  assert.equal(dailyCapAud(fareDay('20270101')), 8, 'New Year\'s Day 2027: public holiday, weekend cap from 2027');
   assert.equal(dailyCapAud(fareDay('20270102')), 8, 'weekend cap from 2027');
   assert.equal(dailyCapAud(fareDay('20270104')), CAP_AFTER_HALF_PRICE.weekday);
   assert.equal(TICKET_SOURCE.url, 'https://transport.vic.gov.au/tickets-and-payments');
+});
+
+test('Victorian public holidays use the weekend cap on a weekday', () => {
+  // Business Victoria list, checked December 2026.
+  for (const ymd of ['20261225', '20261226', '20261228', '20270101', '20270126', '20270308']) {
+    assert.ok(isPublicHoliday(ymd), `${ymd} is a public holiday`);
+    assert.ok(usesWeekendCap(fareDay(ymd)), `${ymd} uses the weekend cap`);
+  }
+  assert.ok(!isPublicHoliday('20261224'), 'Christmas Eve 2026 is not a public holiday');
+  assert.ok(!isPublicHoliday('20270127'), 'the day after Australia Day is a normal weekday');
+
+  const christmas = ticketFor(trip([ride('train', 'Frankston', OUT_A, OUT_B)]), fareDay('20261225'));
+  assert.equal(christmas.capAud, 4, '25 Dec 2026 (half price, weekend cap)');
+  assert.ok(christmas.lines[0].includes('$4.00'));
+  assert.ok(christmas.lines[0].includes('public holiday'));
+  assert.ok(christmas.lines.join(' ').includes('public holiday: the weekend cap applies'));
+
+  const australia = ticketFor(trip([ride('train', 'Frankston', OUT_A, OUT_B)]), fareDay('20270126'));
+  assert.equal(australia.capAud, 8, '26 Jan 2027 is after the half price period');
+  assert.ok(australia.lines[0].includes('$8.00'));
+  assert.ok(!australia.lines.join(' ').includes('Half price'));
+
+  const eve = ticketFor(trip([ride('train', 'Frankston', OUT_A, OUT_B)]), fareDay('20261224'));
+  assert.equal(eve.capAud, 5.7, 'Christmas Eve is a normal weekday');
+  assert.ok(eve.lines[0].includes('weekday'));
+});
+
+test('concession myki pays half the adult cap', () => {
+  const plan = trip([ride('train', 'Frankston', OUT_A, OUT_B)]);
+  const dec = ticketFor(plan, fareDay('20261215'), { concession: true });
+  assert.equal(dec.capAud, 2.85, 'half of $5.70');
+  assert.equal(dec.title, 'Concession myki card');
+  assert.ok(dec.lines[0].includes('concession myki daily cap: $2.85 (weekday)'));
+  assert.ok(dec.lines[0].includes('$5.70'));
+  assert.ok(dec.lines[0].includes('$4.00'));
+  assert.ok(dec.lines.join(' ').includes('half the adult cap'));
+
+  const weekend = ticketFor(plan, fareDay('20261219'), { concession: true });
+  assert.equal(weekend.capAud, 2, 'half of $4.00');
+
+  const jan = ticketFor(plan, fareDay('20270104'), { concession: true });
+  assert.equal(jan.capAud, 5.7, 'half of $11.40 from 1 Jan 2027');
+  assert.ok(jan.lines[0].includes('$5.70 (weekday)'));
+  const janSat = ticketFor(plan, fareDay('20270102'), { concession: true });
+  assert.equal(janSat.capAud, 4, 'half of $8.00 on a weekend in 2027');
+  assert.ok(janSat.lines[0].includes('$4.00 (weekend)'));
+
+  const holiday = ticketFor(plan, fareDay('20261225'), { concession: true });
+  assert.equal(holiday.capAud, 2, 'concession on a public holiday');
+
+  const adult = ticketFor(plan, fareDay('20261215'), { concession: false });
+  assert.equal(adult.capAud, 5.7, 'an explicit adult choice keeps the full cap');
+  assert.equal(adult.title, 'myki card');
 });
 
 test('the Free Tram Zone is the CBD grid and the Docklands edge', () => {

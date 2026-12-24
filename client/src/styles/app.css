@@ -1085,3 +1085,7 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
 .pt-ticket__lines { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
 .pt-ticket__lines li { font-size: var(--caption-size); line-height: 17px; color: var(--text-muted); }
 .pt-ticket__src { font-size: var(--caption-size); line-height: 17px; color: var(--primary-ink); }
+
+.pt-ticket__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; }
+.seg--sm { padding: 2px; }
+.seg--sm .seg__btn { min-height: 34px; padding: 0 12px; font-size: 13px; }

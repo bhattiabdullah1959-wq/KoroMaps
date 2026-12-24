@@ -20,3 +20,22 @@ export function savePtMode(on: boolean): void {
     // Private mode: the choice lasts for this visit only.
   }
 }
+
+/** Concession myki choice for the ticket card. Saved in this browser only. */
+export const CONCESSION_KEY = 'michi.concession';
+
+export function loadConcession(): boolean {
+  try {
+    return localStorage.getItem(CONCESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveConcession(on: boolean): void {
+  try {
+    localStorage.setItem(CONCESSION_KEY, on ? '1' : '0');
+  } catch {
+    // Private mode: the choice lasts for this visit only.
+  }
+}

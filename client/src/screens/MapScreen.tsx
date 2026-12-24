@@ -1768,9 +1768,18 @@ export function MapScreen({ state }: { state: ScreenState }) {
             </button>
           </div>
           <div className="sheet__body">
-            <RouteStops stops={viaStops} onAddStop={startAddStop} onRemoveStop={removeStop} maxStops={MAX_ROUTE_STOPS} />
-            {/* A missing route for one mode is often fine in another (no driving road, but a trail or a bus). */}
-            <ActivityRow activity={activity} onChange={changeActivity} />
+            {!ptMode && (
+              <RouteStops stops={viaStops} onAddStop={startAddStop} onRemoveStop={removeStop} maxStops={MAX_ROUTE_STOPS} />
+            )}
+            {ptMode ? (
+              <div className="pt-modebar">
+                <span className="pt-modebar__badge"><TransitIcon size={16} /> Public transport planner</span>
+                <button className="btn btn--ghost btn--sm" type="button" onClick={() => changePtMode(false)}>Turn off</button>
+              </div>
+            ) : (
+              /* A missing route for one mode is often fine in another (no driving road, but a trail or a bus). */
+              <ActivityRow activity={activity} onChange={changeActivity} />
+            )}
             {activity === 'pt' && <LeavePicker leaveAt={leaveAt} onChange={changeLeaveAt} />}
             {routeError ? (
               <div className="fuel-warn" role="status">

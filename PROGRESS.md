@@ -3514,6 +3514,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     `appUrl('/favicon.svg')` (inside the app folder).
   - Not checked: a real PTV key (live matching against real PTV replies), the planner
     on a real phone, list of iOS default (web only).
+- Web pass 80, retest of public transport mode:
+  - Checked: the mode survives a reload (chip "Public transport on", garage button
+    hidden); a far regional trip (Geelong, 65 km) planned walk, Alamein train, change
+    at Southern Cross, Geelong train, walk (about 1 h 33 min) with the myki ticket;
+    the dark theme planner is readable (route chips pick white or dark ink from the
+    line colour); no sideways overflow. Screenshots checked and deleted.
+  - BUG: with public transport mode on and a place that has no stop within 2.5 km
+    (Wattle Path Spur Road), the "No public transport route" sheet still showed the
+    old tabs (Car, Mountain bike, Road bike, Walk) and "Stops in order / Add stop".
+    A tap on Car would plan a car route inside public transport mode. Fixed in
+    MapScreen: the fallback sheet now shows the planner bar and "Turn off" instead of
+    the tabs, and no stop list. Recheck: the sheet shows only the planner bar, the
+    leave picker and the error text; no mode buttons.
 
 ## Next
 

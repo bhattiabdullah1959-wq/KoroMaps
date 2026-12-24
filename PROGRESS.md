@@ -5262,3 +5262,36 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Screenshots viewed.
   - No page errors; closing left 0 sheets and the 4 chips.
   - Limits: desktop browser at phone sizes; real iPhone, rotation and real GPS not tested.
+- Pass 138, self-hosted relay smoke test with curl (25 Dec 2026, live `66f0bd3`; no app
+  change):
+  - Started `PORT=8791 HOST=127.0.0.1 STATIC_DIR=client/dist node relay/server.mjs` with
+    the data files in a temp folder. Health `{"ok":true,"rooms":0}`. The built app was
+    served: `/` 200 2170 B with title "Koro Maps", the hashed JS asset 200,
+    `/fixtures/victoria-towns.geojson` 200 185,735 B, `/manifest.webmanifest` 200,
+    `/sw.js` 200. Data files accounts.json, groups.json and vapid.json were written to
+    the temp folder (the repo's relay/.data was not touched).
+  - Auth: `/api/auth/config` gave `{"ok":true,"local":true,"google":false,
+    "facebook":false}`. `/api/auth/me` without a cookie: 401 "not signed in". Register
+    with padded name and mixed-case email: 201, name "Test User", email
+    "test.user@example.com", emailVerified false, cookie HttpOnly, SameSite=Lax, 30
+    days. `/api/auth/me` with the cookie worked; PATCH name gave "Test Rider". A second
+    register with the same email in upper case: 409 "An account with that email already
+    exists. Sign in instead." Wrong password: 401 "That email and password do not match
+    an account."; right password with an upper-case email: 200.
+  - Account sync: GET `/api/auth/sync` gave rev 0 and null garage/places; PUT gave
+    rev 1; a second PUT with rev 0 gave 409 "the account copy changed on another
+    device".
+  - Password reset: `forgot` gave the generic 200 message and the relay printed a
+    6-digit code (15 minutes) to its output; `reset` with the code gave 200; the old
+    password then gave 401, the new one 200; the old session cookie gave 401 and the
+    new cookie worked.
+  - Group drive: with 6+ character client ids, a host and a member opened the events
+    stream and each got `state` events with the members and their positions. Status
+    `joined:true, members:2`; location 200; request 200; vote gave
+    `{"ok":true,"status":"accepted"}`; after both left, status `joined:false,
+    members:0`. A 4-character client id gave 400 "bad client" and an unknown room gave
+    404 "no such group drive".
+  - Stopped the relay; temp files removed. No repo files changed by this test.
+  - Limits: curl only, no browser session against the local relay (the cloud browser
+    cannot reach the VM's localhost); no Google/Facebook sign-in (no keys); no PTV key;
+    push notifications not tested.

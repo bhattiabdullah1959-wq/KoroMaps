@@ -3374,6 +3374,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   stepper (11:45). No sideways scroll. Screenshot checked and deleted. No code change from
   this pass. The relay had no open rooms. Not checked: the "no stop within 2.5 km" message,
   a real phone and touch.
+- Web pass 74, the "no stop within 2.5 km" message at 568 x 320. Public transport stayed
+  selected from the last pass. A real click on the result Wattle Path Spur Road (Track,
+  61.5 km away) showed the warning "No public transport route | No train, tram, coach or bus
+  stop within 2.5 km of Wattle Path Spur Road on the saved timetable." (536 x 83 at 16 to
+  552; no overflow). The plan had no foot; the body grew to 126 px (180 to 306, content 245
+  px); scrolled to the end the whole warning sat at 223 to 306 in view, above it the LEAVE
+  time stepper (11:55). No sideways scroll. Screenshot checked and deleted. No code change
+  from this pass. The relay had no open rooms. Not checked: distance errors from the start
+  point (home or work more than 2.5 km from a stop), a real phone and touch.
 
 ## Next
 

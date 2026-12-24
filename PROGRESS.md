@@ -4539,3 +4539,42 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     the message, code or link. Breadcrumbs are kept only while the SOS screen is open in the
     tab. The field guide was written for this pass from widely taught Australian practice and
     has not been reviewed by a clinician.
+- Pass 110, Safety reachable while planning and driving (24 Dec 2026):
+  - Gap found: the Safety chip is hidden whenever a sheet is open (`sheetOpen`) or live
+    guidance is running (`navActive`), and the map tools hide too, so SOS and the field guide
+    could not be opened from a drive plan or while following a route.
+  - Drive plan footer (`0798416`): a 48 px secondary button with the alert icon
+    (`aria-label="Safety and SOS"`, `.safety-foot`) next to the invite / fuel buttons. It
+    opens the Safety sheet; closing it returns to the drive plan.
+  - Public transport plans (`3c298a7`): the footer used to be hidden in `ptMode`, which hid
+    the new button too. The footer now always renders; in `ptMode` the invite and fuel
+    buttons are left out and the Safety button sits at the right (`margin-left: auto`).
+  - Live guidance (`0798416`): a red 48 px SOS button (`.nav-banner__sos`) on the right of
+    the guidance banner. It opens the Safety sheet; closing it leaves guidance running
+    (nav banner and nav bar stay, the route keeps its state), and an active SOS resumes with
+    the same code when the sheet is opened again from the banner.
+  - MapScreen: `openSafety(back)` and `safetyReturn` ('auto' | 'drive' | 'none') decide where
+    closing the Safety sheet goes: the drive plan, the map, or (for the chip and `#sos=`
+    links) the drive plan when a destination is set, else the map.
+  - `readActiveSos` now removes the breadcrumb trail as well as the code when the stored SOS
+    has expired; `sos.test.ts` checks that both keys are gone.
+  - Live checks at 360 x 740 (light theme), with the same fixed fake position for GPS:
+    - Drive plan to Geelong: footer buttons "Invite friends to this drive" x16-286 and
+      "Safety and SOS" x296-344, both y672-726 inside the 360 wide sheet; the Safety button
+      opened "Safety" and closing returned to the Geelong plan.
+    - Guidance: banner 12-348 x 80-160; SOS button x284-332, y96-144 inside it; instruction
+      text ended at x153 (131 px gap). SOS from the banner opened "Safety"; "Lost or
+      off-track" started SOS `K1.AQRrLVGc_b8CoAij9hwAIVUw` (27 chars). Closing the sheet kept
+      the guidance banner and bar and the stored SOS; reopening from the banner showed
+      "SOS active" with the same code; ending the SOS cleared storage; End on the nav bar
+      returned to the Geelong drive plan.
+    - Public transport plan (PT chip on, Geelong): footer had only "Safety and SOS"
+      x296-344, y672-726; sheet 266-740, body 366-660; it opened "Safety" and closing
+      returned to the PT plan. PT mode was turned off again afterwards.
+    - No page errors in either run. Checks on the live app: `sos`, `imports`, `release`,
+      `service-worker`, `fieldGuide`: 25 pass, 0 fail on `0798416`; `sos`, `imports`,
+      `release`: 16 pass on `3c298a7`. Web client checks and Hosted web app passed on
+      `0798416`; `build.json` reported `3c298a7`.
+  - Limits: same as pass 109 (fake position, desktop browser at phone size, not a real
+    iPhone, no real 000 call or real share sheet). The guidance check used a fixed position
+    at Melbourne with a route to Geelong; a moving drive was not simulated.

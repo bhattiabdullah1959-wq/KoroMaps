@@ -88,7 +88,8 @@ of the same feed.
 - Map controls: compass (tap to put north back at the top and return to the whole-state home
   view), zoom buttons, scale bar, locate, garage, light/dark theme, and saved Home and Work
   places.
-- Safety (the **Safety** chip on the map): emergency SOS with six presets (snake bite, crash or
+- Safety (the **Safety** chip on the map, the alert button in a drive plan footer, or the red
+  SOS button on the guidance banner): emergency SOS with six presets (snake bite, crash or
   injury, stranded or bogged, lost or off-track, medical/heat/water, and general SOS behind a
   3-second cancel countdown) and a pinned Call 000 button. The SOS code is 27 characters
   (`K1.…`, 18 bytes) and carries the category, start time, position, elevation, battery and a

@@ -3364,6 +3364,16 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   showed the expected failed request and one 401 for the signed-out account call. Screenshot
   checked and deleted. No code change from this pass. The relay had no open rooms. Not
   checked: a real phone and touch.
+- Web pass 73, public transport to a far trail with no nearby stop at 568 x 320: House Creek
+  Pathway (252 km away). Car planned first; a real click on the Public transport chip at (474,
+  206) (hit "Public transport") showed the warning "No public transport route | No public
+  transport route to House Creek Pathway at this time on the saved timetable. It covers
+  trains, trams, city and town buses, and regional coaches." (536 x 83 at 16 to 552; no
+  overflow). The plan had no foot; the body grew to 126 px (180 to 306, content 245 px);
+  scrolled to the end the whole warning sat at 223 to 306 in view, above it the LEAVE time
+  stepper (11:45). No sideways scroll. Screenshot checked and deleted. No code change from
+  this pass. The relay had no open rooms. Not checked: the "no stop within 2.5 km" message,
+  a real phone and touch.
 
 ## Next
 

@@ -37,6 +37,9 @@ type Props = {
   /** Chosen departure date and time for public transport; null means leave now. */
   leaveAt: LeaveAt | null;
   onChangeLeaveAt: (next: LeaveAt | null) => void;
+  /** True when the chosen time is the latest arrival ("Arrive by"), not the departure. */
+  arriveBy?: boolean;
+  onChangeArriveBy?: (next: boolean) => void;
   avoidBack: boolean;
   onToggleBack: () => void;
   car: Car | null;
@@ -332,7 +335,7 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
 }
 
 export function DriveSheet({
-  destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, avoidBack, onToggleBack, car, fuelPlan,
+  destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
   onOpenGroup, onOpenGarage, onInvite, onShowStops, onStart, onClose,
 }: Props) {
@@ -340,6 +343,14 @@ export function DriveSheet({
   const isCar = profile.id === 'car';
   const isPt = profile.id === 'pt';
   const plan = isPt ? transit ?? null : null;
+  // The plan caption says when the trip leaves; with "Arrive by" it also names the target.
+  const ptLead = !plan || plan.walkOnly
+    ? ''
+    : arriveBy && leaveAt
+      ? `Arrives by ${formatClock(leaveAt.minutes)} on ${formatYmdWeekday(leaveAt.ymd)}. Leaves at ${formatClock(plan.startMin)}`
+      : leaveAt
+        ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}`
+        : `Leaves now at ${formatClock(plan.startMin)}`;
   const fuelName = car ? fuelLabel(car.fuel) : '';
   const buyTotal = fuelPlan ? fuelPlan.stops.reduce((sum, s) => sum + s.costAud, 0) : 0;
   const stopPlanReady = Boolean(fuelPlan && fuelPlan.needsStop && !fuelPlan.failure && fuelPlan.stops.length > 0);
@@ -443,13 +454,13 @@ export function DriveSheet({
               ? 'Walking is quicker than waiting for a train, tram, bus or coach for this short trip. About ' +
                 `${Math.max(1, Math.round(route.durationS / 60))} min at 4.8 km/h; a straight-line estimate, not a footpath route.`
               : live?.status === 'live'
-                ? `${leaveAt ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}` : `Leaves now at ${formatClock(plan.startMin)}`}. ` +
+                ? `${ptLead}. ` +
                   `Departures are checked live on the PTV timetable API against the saved ${plan.dayLabel} timetable. ` +
                   'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes.'
                 : live?.status === 'checking'
-                  ? `${leaveAt ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}` : `Leaves now at ${formatClock(plan.startMin)}`}. ` +
+                  ? `${ptLead}. ` +
                     `Checking live PTV departures; the times below are from the saved ${plan.dayLabel} timetable.`
-                  : `${leaveAt ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}` : `Leaves now at ${formatClock(plan.startMin)}`}. ` +
+                  : `${ptLead}. ` +
                     `Times are from the saved ${plan.dayLabel} timetable, not a live feed. ` +
                     'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes.'}
           </p>
@@ -457,7 +468,14 @@ export function DriveSheet({
           <p className="t-caption">{profile.note}</p>
         )}
 
-        {isPt && <LeavePicker leaveAt={leaveAt} onChange={onChangeLeaveAt} />}
+        {isPt && (
+          <LeavePicker
+            leaveAt={leaveAt}
+            onChange={onChangeLeaveAt}
+            mode={arriveBy ? 'arrive' : 'leave'}
+            onModeChange={onChangeArriveBy ? (m) => onChangeArriveBy(m === 'arrive') : undefined}
+          />
+        )}
 
         {isCar && (
           <p className="speed-limits">

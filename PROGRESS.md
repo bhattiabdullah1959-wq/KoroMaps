@@ -3647,6 +3647,30 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   - Note: the daily 03:23 UTC fuel schedule (on `main` since 02:50 UTC) had not produced a
     `schedule` run by 04:55 UTC; GitHub can delay scheduled runs. Only manual and push
     runs have been seen so far.
+- Web pass 88, an "Arrive by" search in public transport mode:
+  - `planArriveByTransit(net, from, via, to, arrive, destName, originName, viaNames, notBefore)`
+    in `client/src/data/transit.ts`: uses the normal planner as the oracle inside a window
+    of 8 hours before the arrival time and binary-searches the minutes for the latest
+    departure that still arrives by the target (arrival only moves later as departure
+    moves later). `notBefore` (the live clock from MapScreen) stops it offering a departure
+    that has already gone. Error: "No public transport route arrives by 16:16 on Thu 24 Dec
+    2026 on the saved timetable, leaving after 16:12. Try a later arrival time."
+  - `LeavePicker` (TravelControls) has a "Leave at / Arrive by" switch (`seg seg--sm`), the
+    label and input names change, "Now" hides in arrive mode. `DriveSheet` caption:
+    "Arrives by 17:45 on Thu 24 Dec 2026. Leaves at 16:18. Times are from the saved …".
+    `MapScreen` keeps `arriveBy`, plans with `planArriveByTransit`, seeds an arrival target
+    90 minutes ahead (rounded up to 5 minutes) when none is chosen, and returns to "leave
+    now" when switching back to "Leave at" with a time that has gone. Reset on a new
+    destination, close and leaving public transport mode.
+  - Bug found while checking: the first version searched departures 8 hours back without
+    looking at the clock, so "arrive by 17:10" at 16:08 gave a trip leaving at 15:49 (in the
+    past). Fixed with `notBefore`; unit test and browser check.
+  - Checked in the browser (local build, `michi-shell-218b451f5b87`, Geelong): Leave now at
+    16:11 arrives 17:36; Arrive by seeds 17:45 and leaves 16:18, arrives 17:44; arrival
+    18:00 leaves 16:33, arrives 17:56; arrival 16:16 shows the error sheet with "Public
+    transport plan"; "Leave at" with 16:16 leaves at 16:16.
+  - Tests: `tests/transit.test.ts` 23 (3 new: last trip that arrives in time, nothing in
+    time, never a past departure).
 
 ## Next
 

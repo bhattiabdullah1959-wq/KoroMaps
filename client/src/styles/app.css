@@ -834,6 +834,7 @@ select.field__input { padding-right: 30px; }
 /* ---------- departure date and time for public transport ---------- */
 .leave-picker { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: start; }
 .leave-picker__label { padding-top: 16px; }
+.leave-picker__modes { grid-column: 1 / -1; }
 .leave-picker__fields { display: grid; gap: 8px; min-width: 0; }
 .leave-picker__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .leave-picker__input {

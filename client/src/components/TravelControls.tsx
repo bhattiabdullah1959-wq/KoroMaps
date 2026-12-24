@@ -165,7 +165,14 @@ function CalendarPopup({ dateYmd, todayYmd, anchorRef, pickerRef, onPick, onClos
  * Text inputs show Australian order (dd/mm/yyyy) and 24-hour time on every device.
  * A small calendar popup and the 15-minute minus/plus buttons pick without typing.
  */
-export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; onChange: (next: LeaveAt | null) => void }) {
+export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }: {
+  leaveAt: LeaveAt | null;
+  onChange: (next: LeaveAt | null) => void;
+  /** "arrive" means the chosen date and time is the latest arrival, not the departure. */
+  mode?: 'leave' | 'arrive';
+  onModeChange?: (mode: 'leave' | 'arrive') => void;
+}) {
+  const arrive = mode === 'arrive';
   const now = melbourneTime();
   const dateYmd = leaveAt?.ymd ?? now.ymd;
   const minutes = leaveAt?.minutes ?? now.minutes;
@@ -200,14 +207,26 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
   };
 
   return (
-    <div className="leave-picker" role="group" aria-label="Departure date and time" ref={pickerRef}>
-      <span className="leave-picker__label t-micro faint">Leave</span>
+    <div className="leave-picker" role="group" aria-label={arrive ? 'Arrival date and time' : 'Departure date and time'} ref={pickerRef}>
+      {onModeChange && (
+        <div className="leave-picker__modes">
+          <div className="seg seg--sm" role="group" aria-label="Leave at or arrive by">
+            <button type="button" className="seg__btn" aria-pressed={!arrive} onClick={() => onModeChange('leave')}>
+              Leave at
+            </button>
+            <button type="button" className="seg__btn" aria-pressed={arrive} onClick={() => onModeChange('arrive')}>
+              Arrive by
+            </button>
+          </div>
+        </div>
+      )}
+      <span className="leave-picker__label t-micro faint">{arrive ? 'Arrive by' : 'Leave'}</span>
       <div className="leave-picker__fields">
         <div className="leave-picker__row">
           <input
             className="leave-picker__input"
             type="text"
-            aria-label="Departure date"
+            aria-label={arrive ? 'Arrival date' : 'Departure date'}
             placeholder="dd/mm/yyyy"
             value={dateText}
             autoComplete="off"
@@ -249,7 +268,7 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
           <input
             className="leave-picker__input leave-picker__input--time"
             type="text"
-            aria-label="Departure time"
+            aria-label={arrive ? 'Arrival time' : 'Departure time'}
             placeholder="HH:MM"
             value={timeText}
             autoComplete="off"
@@ -274,7 +293,7 @@ export function LeavePicker({ leaveAt, onChange }: { leaveAt: LeaveAt | null; on
           >
             <PlusIcon />
           </button>
-          {leaveAt && (
+          {leaveAt && !arrive && (
             <button className="btn btn--ghost btn--sm" type="button" onClick={() => onChange(null)}>
               Now
             </button>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   calendarCells, departureOnDate, formatClock, formatMonthYear, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
-  isPastDeparture, melbourneTime, melbourneTimeOn, planToRoute, planTransit, shiftMonth, stepDeparture, toTransitNetwork,
+  isPastDeparture, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransit, shiftMonth, stepDeparture, toTransitNetwork,
   ymdToInputDate, type TransitFile, type TransitPlan, type TransitRideLeg, type TransitWalkLeg,
 } from '../src/data/transit.ts';
 
@@ -359,6 +359,79 @@ test('a direct ride still wins over a faster chain with two changes', () => {
     // The chain would arrive about 14 minutes sooner, but a direct ride exists: no second change is tried.
     assert.equal(res.plan.rides, 1);
     assert.equal(rides(res.plan)[0].route.short, 'D');
+  }
+});
+
+test('arrive by: leaves on the last trip that still arrives in time', () => {
+  // One line, 30 minutes end to end, leaving at 09:00, 10:00 and 11:00. Stops 2.6 km apart,
+  // so only stop 0 is near the start and only stop 1 is near the end.
+  const net = network({
+    stops: [[144.96, -37.81], [145.05, -37.81]],
+    routes: [['5', 'Line 5', 'train']],
+    patterns: [{ route: 0, stops: [[0, 0], [1, 30]], wd: [540, 600, 660] }],
+  });
+  const from: Pt = [144.9605, -37.81];
+  const to: Pt = [145.0495, -37.81];
+  // Arrive by 10:35: the 10:00 train arrives 10:30, so the walk (about 0.8 min) starts at 09:59.
+  const res = planArriveByTransit(net, from, [], to, { ymd: '20261215', minutes: 10 * 60 + 35 }, 'End');
+  assert.ok(res.ok, res.ok ? '' : res.error);
+  if (res.ok) {
+    const rs = rides(res.plan);
+    assert.equal(rs.length, 1);
+    assert.equal(rs[0].departMin, 600);
+    assert.equal(rs[0].arriveMin, 630);
+    assert.equal(res.plan.startMin, 599, 'leaves the start one walk before 10:00');
+    assert.ok(res.plan.arriveMin <= 10 * 60 + 35, 'arrives by the chosen time');
+  }
+  // Arrive by 10:20: the 10:00 train is too late, so the 09:00 train is the last one in time.
+  const early = planArriveByTransit(net, from, [], to, { ymd: '20261215', minutes: 10 * 60 + 20 }, 'End');
+  assert.ok(early.ok, early.ok ? '' : early.error);
+  if (early.ok) {
+    assert.equal(rides(early.plan)[0].departMin, 540);
+    assert.equal(rides(early.plan)[0].arriveMin, 570);
+    assert.equal(early.plan.startMin, 539);
+    assert.equal(early.plan.dateNote, null, 'a date inside the timetable window carries no note');
+  }
+});
+
+test('arrive by: says so when nothing in the window arrives in time', () => {
+  const net = network({
+    stops: [[144.96, -37.81], [145.05, -37.81]],
+    routes: [['5', 'Line 5', 'train']],
+    patterns: [{ route: 0, stops: [[0, 0], [1, 30]], wd: [540, 600, 660] }],
+  });
+  const from: Pt = [144.9605, -37.81];
+  const to: Pt = [145.0495, -37.81];
+  // Arrive by 08:20: the first train leaves at 09:00.
+  const res = planArriveByTransit(net, from, [], to, { ymd: '20261215', minutes: 8 * 60 + 20 }, 'End');
+  assert.equal(res.ok, false);
+  if (!res.ok) {
+    assert.match(res.error, /No public transport route arrives by 08:20 on Tue 15 Dec 2026 on the saved timetable, leaving after 00:20\. Try a later arrival time\./);
+  }
+});
+
+test('arrive by: never offers a departure that has already gone', () => {
+  // One line, 30 minutes end to end, leaving at 09:00, 10:00 and 11:00.
+  const net = network({
+    stops: [[144.96, -37.81], [145.05, -37.81]],
+    routes: [['5', 'Line 5', 'train']],
+    patterns: [{ route: 0, stops: [[0, 0], [1, 30]], wd: [540, 600, 660] }],
+  });
+  const from: Pt = [144.9605, -37.81];
+  const to: Pt = [145.0495, -37.81];
+  // At 09:00, arrive by 10:35: the 10:00 train still works and the walk starts at 09:59.
+  const ok = planArriveByTransit(net, from, [], to, { ymd: '20261215', minutes: 10 * 60 + 35 }, 'End', 'your start point', [], { ymd: '20261215', minutes: 9 * 60 });
+  assert.ok(ok.ok, ok.ok ? '' : ok.error);
+  if (ok.ok) {
+    assert.equal(ok.plan.startMin, 599);
+    assert.equal(rides(ok.plan)[0].departMin, 600);
+  }
+  // At 10:20, arrive by 10:35: the walk to the stop takes until 10:21, so the 10:00 train has
+  // gone and the next one arrives 11:30. Nothing works, and the message starts from 10:20.
+  const late = planArriveByTransit(net, from, [], to, { ymd: '20261215', minutes: 10 * 60 + 35 }, 'End', 'your start point', [], { ymd: '20261215', minutes: 10 * 60 + 20 });
+  assert.equal(late.ok, false);
+  if (!late.ok) {
+    assert.match(late.error, /No public transport route arrives by 10:35 on Tue 15 Dec 2026 on the saved timetable, leaving after 10:20\. Try a later arrival time\./);
   }
 });
 

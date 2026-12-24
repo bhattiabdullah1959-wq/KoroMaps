@@ -823,6 +823,76 @@ export function planTransitVia(
   };
 }
 
+const DAY_MS = 86_400_000;
+
+/** Whole days since 1 Jan 1970 for a YYYYMMDD date. */
+function dayNumber(ymd: string): number {
+  return Math.floor(Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8))) / DAY_MS);
+}
+
+function ymdFromDayNumber(n: number): string {
+  const d = new Date(n * DAY_MS);
+  return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** How far back an "arrive by" search looks for a departure, in minutes. */
+export const ARRIVE_BY_WINDOW_MIN = 8 * 60;
+
+/**
+ * Plans the latest trip that arrives on or before `arrive` (Melbourne time). It uses the
+ * normal planner (direct rides first, then one change, then two) for departure times
+ * inside a window of ARRIVE_BY_WINDOW_MIN minutes before the arrival time. Arrival only
+ * moves later as the departure moves later, so a binary search over the minutes finds
+ * the last departure that still arrives in time. `notBefore` is the current time, so a
+ * departure that has already gone is never offered. Returns an error when nothing in the
+ * window arrives in time.
+ */
+export function planArriveByTransit(
+  net: TransitNetwork,
+  from: LngLat,
+  via: LngLat[],
+  to: LngLat,
+  arrive: LeaveAt,
+  destName = 'this place',
+  originName = 'your start point',
+  viaNames: string[] = [],
+  notBefore: LeaveAt | null = null,
+): TransitResult {
+  const target = dayNumber(arrive.ymd) * 1440 + arrive.minutes;
+  const clockOf = (abs: number) => ((abs % 1440) + 1440) % 1440;
+  const tryAt = (abs: number): { res: TransitResult; arrives: number } => {
+    const res = planTransitVia(net, from, via, to, melbourneTimeOn(ymdFromDayNumber(Math.floor(abs / 1440)), clockOf(abs)), destName, originName, viaNames);
+    return { res, arrives: res.ok ? abs + (res.plan.arriveMin - res.plan.startMin) : Infinity };
+  };
+  const earliest = Math.max(target - ARRIVE_BY_WINDOW_MIN, notBefore ? dayNumber(notBefore.ymd) * 1440 + notBefore.minutes : -Infinity);
+  const first = tryAt(earliest);
+  if (!first.res.ok || first.arrives > target) {
+    const outside = net.meta.validFrom && net.meta.validTo && (arrive.ymd < net.meta.validFrom || arrive.ymd > net.meta.validTo)
+      ? ` The saved timetable covers ${formatYmd(net.meta.validFrom)} to ${formatYmd(net.meta.validTo)}.`
+      : '';
+    return {
+      ok: false,
+      error:
+        `No public transport route arrives by ${formatClock(arrive.minutes)} on ${formatYmdWeekday(arrive.ymd)} ` +
+        `on the saved timetable, leaving after ${formatClock(clockOf(earliest))}. Try a later arrival time.${outside}`,
+    };
+  }
+  let lo = earliest;
+  let hi = target - 1;
+  let best = first;
+  while (lo <= hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const t = tryAt(mid);
+    if (t.res.ok && t.arrives <= target) {
+      best = t;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return best.res;
+}
+
 /** Wraps a plan in the route shape the sheet, map and invite link already use. */
 export function planToRoute(plan: TransitPlan): RouteResult {
   return {

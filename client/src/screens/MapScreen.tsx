@@ -11,7 +11,7 @@ import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voice
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
 import { buildFastGraph, releaseFeatures, routeFastVia, type FastGraph } from '../data/fastgraph';
 import {
-  loadTransit, melbourneTime, melbourneTimeOn, planToRoute, planTransitVia,
+  isPastDeparture, loadTransit, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransitVia,
   type LeaveAt, type TransitNetwork, type TransitPlan,
 } from '../data/transit';
 import { fuelAlertToOpen, planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
@@ -152,6 +152,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   /** Departure chosen in the public transport sheet; null means leave now. */
   const [leaveAt, setLeaveAt] = useState<LeaveAt | null>(null);
   const leaveAtRef = useRef<LeaveAt | null>(null);
+  /** True when the chosen date and time is the latest arrival ("Arrive by"), not the departure. */
+  const [arriveBy, setArriveBy] = useState(false);
+  const arriveByRef = useRef(false);
 
   // ---- activity, theme, account ------------------------------------------
   // Public transport mode: every trip is planned with trains, trams, buses and coaches.
@@ -423,16 +426,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
         if (!current()) return;
         const chosen = leaveAtRef.current;
         const when = chosen ? melbourneTimeOn(chosen.ymd, chosen.minutes) : melbourneTime();
-        const res = planTransitVia(
-          net,
-          ORIGIN,
-          stops.map((s): LngLat => [s.lng, s.lat]),
-          [dest.lng, dest.lat],
-          when,
-          dest.name,
-          'your start point',
-          stops.map((s) => s.name),
-        );
+        const viaPoints = stops.map((s): LngLat => [s.lng, s.lat]);
+        const res = arriveByRef.current && chosen
+          ? planArriveByTransit(net, ORIGIN, viaPoints, [dest.lng, dest.lat], chosen, dest.name, 'your start point', stops.map((s) => s.name), melbourneTime())
+          : planTransitVia(net, ORIGIN, viaPoints, [dest.lng, dest.lat], when, dest.name, 'your start point', stops.map((s) => s.name));
         if (!current()) return;
         if (!res.ok) {
           setTransitPlan(null);
@@ -717,6 +714,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setRouteResult(null);
     leaveAtRef.current = null;
     setLeaveAt(null);
+    arriveByRef.current = false;
+    setArriveBy(false);
     setPanel('drive');
     void plan(dest, avoid, act, []);
   }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, stopNavigation, pushSyncSection, syncLockedNow]);
@@ -777,12 +776,42 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [plan, panel, activity, leaveAt]);
 
+  /**
+   * Switches between "Leave at" and "Arrive by". With no date and time chosen yet,
+   * "Arrive by" starts from 90 minutes ahead rounded up to five minutes, so most trips
+   * have a target that works. Back on "Leave at", a time that has already gone (for
+   * example 04:30 picked as an arrival time) returns to leaving now. The open trip is
+   * planned again.
+   */
+  const changeArriveBy = useCallback((next: boolean) => {
+    if (next === arriveByRef.current) return;
+    arriveByRef.current = next;
+    setArriveBy(next);
+    const now = melbourneTime();
+    if (next && leaveAtRef.current === null) {
+      const seeded = { ymd: now.ymd, minutes: Math.min(1439, Math.ceil((now.minutes + 90) / 5) * 5) };
+      leaveAtRef.current = seeded;
+      setLeaveAt(seeded);
+    }
+    if (!next && leaveAtRef.current && isPastDeparture(leaveAtRef.current, now)) {
+      leaveAtRef.current = null;
+      setLeaveAt(null);
+    }
+    if (destinationRef.current && activityRef.current === 'pt') {
+      void plan(destinationRef.current, avoidBackRef.current, 'pt');
+    }
+  }, [plan]);
+
   /** Turns public transport mode on or off, saves it, and replans the open trip. */
   const changePtMode = useCallback((next: boolean) => {
     savePtMode(next);
     ptModeRef.current = next;
     setPtMode(next);
     const act: Activity = next ? 'pt' : 'car';
+    if (!next && arriveByRef.current) {
+      arriveByRef.current = false;
+      setArriveBy(false);
+    }
     if (next) {
       setAvoidBack(false);
       avoidBackRef.current = false;
@@ -860,6 +889,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setTransitPlan(null);
     leaveAtRef.current = null;
     setLeaveAt(null);
+    arriveByRef.current = false;
+    setArriveBy(false);
     setPlanning(false);
     setStopsAccepted(false);
     setAlertOpen(false);
@@ -929,6 +960,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
       setTransitPlan(null);
       leaveAtRef.current = null;
       setLeaveAt(null);
+      arriveByRef.current = false;
+      setArriveBy(false);
       alertedKeyRef.current = null;
       setGroupAlerts([]);
       seenResultsRef.current = new Set();
@@ -1746,6 +1779,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onTogglePtMode={changePtMode}
           leaveAt={leaveAt}
           onChangeLeaveAt={changeLeaveAt}
+          arriveBy={arriveBy}
+          onChangeArriveBy={changeArriveBy}
           avoidBack={avoidBack}
           onToggleBack={toggleBackRoads}
           car={activeCar}
@@ -1807,7 +1842,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
               /* A missing route for one mode is often fine in another (no driving road, but a trail or a bus). */
               <ActivityRow activity={activity} onChange={changeActivity} />
             )}
-            {activity === 'pt' && <LeavePicker leaveAt={leaveAt} onChange={changeLeaveAt} />}
+            {activity === 'pt' && (
+              <LeavePicker
+                leaveAt={leaveAt}
+                onChange={changeLeaveAt}
+                mode={arriveBy ? 'arrive' : 'leave'}
+                onModeChange={(m) => changeArriveBy(m === 'arrive')}
+              />
+            )}
             {routeError ? (
               <div className="fuel-warn" role="status">
                 <AlertIcon className="fuel-warn__icon" />

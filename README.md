@@ -41,7 +41,8 @@ of the same feed.
 - Add up to 20 stops in the order you choose, remove stops, and see numbered waypoint pins.
   Stops work for all five activities and travel in invite links. Stops are never reordered.
 - Ride (mountain bike, road bike), walk, or take public transport (trains, trams, buses,
-  coaches) from the saved PTV timetable, with a departure date and time picker.
+  coaches) from the saved PTV timetable, with a date and time picker: pick "Leave at" for a
+  departure or "Arrive by" for the latest trip that still arrives in time.
 - Public transport mode (Account, Settings, or the Public transport chip on the map): every
   trip becomes a public transport plan. Each step shows the line with its colour, where to
   board, the times, how many stops, and where to get off. A "leave now" plan is worked out
@@ -155,7 +156,9 @@ full Waze or Google Maps replacement. Limits that matter:
 - Public transport plans come from a saved timetable (one weekday, Saturday and Sunday inside
   the PTV GTFS feed's date window; the monthly refresh rebuilds it, so the window follows the
   newest feed, about three months ahead). A direct or one-change trip always wins on
-  earliest arrival; a second change is tried only when neither finds a route. Walking legs are
+  earliest arrival; a second change is tried only when neither finds a route. "Arrive by"
+  plans the latest trip that arrives by the chosen date and time: it looks up to 8 hours
+  back and never offers a departure that has already gone. Walking legs are
   straight-line estimates, not footpaths. The live check needs a relay with `PTV_DEV_ID` and
   `PTV_API_KEY`; it looks at departures within 600 m of the start and marks a ride only when a
   live departure matches its stop, route and time (±12 min). A ride with no match, the hosted

@@ -80,6 +80,7 @@ Evidence: 50 quotes, 8 source sites, 7 products; unreliable live departures 20 q
 - [x] Cancellations and delays shown plainly: a cancelled ride is struck through with a red notice, a late ride shows "Live: N min late, now HH:MM", and the summary carries a note.
 - [x] Say when live data is not available: no relay, no PTV key, offline, or a failed check each show their own message instead of guessing.
 - [x] Ticket card: myki daily cap for the travel day (half price until 31 Dec 2026, new caps from 1 Jan 2027), Victorian public holidays on the weekend cap (2026–27 dates built in), an Adult / Concession switch at half the adult cap, Free Tram Zone, V/Line paper-ticket rule, link to Transport Victoria (source checked December 2026). Checked in the browser on 25 Dec 2026: adult $4.00, concession $2.00.
+- [x] "Arrive by": the date and time can be the latest arrival instead of the departure (`planArriveByTransit` in `client/src/data/transit.ts`, the Leave at / Arrive by switch on the picker). Checked in the browser on 24 Dec 2026: Geelong arrive by 18:00 leaves 16:33 and arrives 17:56; arrive by 16:16 (4 minutes ahead) says nothing arrives in time.
 - [x] Timetable rebuilt monthly by the page workflow; the saved window follows the newest PTV GTFS feed (17 Dec 2026 – 21 Mar 2027 after run 51504630717), and a date outside it plans with a note.
 - [x] No ads, no account needed, no paywall: public transport mode works signed out.
 - [x] Works offline from the saved timetable; the live check is skipped and the plan says so.

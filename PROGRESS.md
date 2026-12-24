@@ -4256,3 +4256,55 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   pin and speed ring; `success` green confirms fuel coverage. Map terrain colours stay in
   `client/src/map/style.ts`; UI roles live in `replica/design/tokens.json`. The destination pin is
   a projected DOM element, like the position dot and stop badges.
+
+- Pass 104, PMTiles vector basemap and north-up boot (24 Dec 2026):
+  - Problem: the web map fetched a 94 MB road GeoJSON after first paint, so the rest of
+    Victoria (and the sea) stayed blank for seconds, and the map did not state its bearing.
+  - New data: `client/public/fixtures/victoria-basemap.pmtiles` (15,004,599 bytes, PMTiles v3,
+    5,174 tiles, zoom 0-12, MVT, tile compression gzip 2, internal compression none 1;
+    root 23 B, leaves 41,185 B, meta 206 B), built by `scripts/build-victoria-basemap.py`
+    from the OSM PBF and the elevation grid. Layers: water (sea from the terrain grid plus
+    OSM lakes and reservoirs), rivers and canals, parks and forests (5 ha and more), built-up
+    areas, and roads in four classes. Zoom 0-10 tiles hold the base layers; zoom 11-12 tiles
+    hold roads only (motorways and primary roads from z4, secondary from z7, local streets in
+    the z12 tiles). `scripts/test-victoria-basemap.py` walks every tile and parses it: PASS.
+  - Marine parks: OSM `boundary=protected_area` includes marine national parks and
+    sanctuaries, which painted 2,100 km2 and smaller green blocks in Port Phillip Bay and
+    the ocean. `drop_marine_parks` samples each park polygon on a 16 x 16 grid (or its
+    vertices for small ones) against the terrain grid and drops it when half or more of the
+    samples are sea cells: 40 polygons removed, none on land. The first live check on 0decc39
+    showed the biggest block (bbox 143.5 to 144.0, -39.35 to -38.91); the filter was
+    widened and the archive rebuilt for `af83bc3`.
+  - Reader: `client/src/map/pmtiles.ts` (no new dependency): header, root and leaf
+    directories, Hilbert tile ids, gzip tiles via `DecompressionStream`, whole archive in
+    memory. 12 Node tests in `client/tests/pmtiles.test.ts` pass, including the real
+    fixture (z6 Melbourne tile has roads and water, z12 CBD tile has roads).
+  - Map: `useMap.ts` registers the `koro-pmtiles://` protocol once with `addProtocol`, loads
+    the archive once, and `showBasemap` adds two vector sources on the same URL (`basemap`
+    maxzoom 10, `basemap-roads` maxzoom 12) and `basemapLayers`: water, parks, urban, rivers,
+    then casing and fill for local (from z11), secondary (from z6), primary and motorway
+    (from z4). All 12 layers repaint with the theme through `LAYER_PAINTS` (new palette
+    entries `urban` and `river` for light and dark). Layers go under the hillshade, contours,
+    CBD streets, 4WD tracks and route. `MapScreen.tsx` no longer fetches the road GeoJSON on
+    open; the route-view `highwayLayers` is back to primary and motorway only (4 layers), and
+    the map source is filtered to those two classes. The loading note now reads
+    "Loading the map…" until the archive is open.
+  - North-up boot: `Map` is created with `bearing: 0, pitch: 0` and the home `fitBounds`
+    states `bearing: 0`; the compass needle is at `rotate(0deg)` on first load.
+  - Checks: `npm run build` passes (sw.js caches 30 files incl. the archive, cache
+    `michi-shell-65164fdfe44d`, dist about 161 MB); `mapview.test.ts` rewritten (3 tests:
+    highway layers, basemap layer ids and filters, theme repaint of basemap and highway
+    layers) and passes with `pmtiles.test.ts`, `map`, `release`, `imports` and
+    `service-worker` tests: 26 pass, 0 fail.
+  - Live hosted app, 1600 x 900: first open fetches `victoria-basemap.pmtiles` (200) and no
+    `victoria-highways.geojson`; from the service worker cache the archive read takes 392 ms
+    and the loading note is gone at 2.5 s. Whole Victoria draws at once: Port Phillip Bay,
+    Western Port, the coast, rivers, parks, urban areas, orange motorways and primary roads,
+    secondary roads and local streets at 5 km scale. Dark and light themes both repaint the
+    basemap; compass returns home north-up after drags and zooms; deep zoom over the bay
+    (1 km scale, no z11-12 tiles there) gives no console error. Mobile 390 x 844: whole state
+    fitted, scale 200 km, compass needle 0 deg. No page errors; only the by-design auth 404s.
+  - Performance note: in the cloud browser (software WebGL, no GPU) a 15-step drag at the
+    home view still reports 32 long tasks, about 10.2 s in total, and at zoom 6 about 18.6 s;
+    these are software-rendering numbers and were not measured on a real GPU. The startup
+    cost of the 94 MB GeoJSON fetch is gone.

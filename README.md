@@ -5,7 +5,7 @@ It is an offline-first web app (PWA): after one online visit a service worker ke
 map data, addresses, fuel prices and timetable on the device, so search and route planning
 keep working without a network. Group drives and accounts use a small self-hosted relay.
 The **Data** pill on the map opens the saved data panel: fuel price and timetable dates,
-**Check for updates**, the size of the saved copy (about 146 MB, mostly the road map) with
+**Check for updates**, the size of the saved copy (about 161 MB, mostly the road map and the state basemap) with
 **Clear and save a new copy**, and an **Install Koro Maps** button when the browser offers one.
 
 The app was called Michi, then OffGrid, and is now Koro Maps (24 December 2026). Some internal
@@ -74,9 +74,13 @@ of the same feed.
   export GPX 1.1 files. The browser records while the tab stays open (it asks to keep the
   screen awake where supported); the iPhone app records in the background with the screen
   locked.
-- The map opens on the whole of Victoria. The state road map loads on first open: motorways
-  and primary roads at every zoom, secondary roads from zoom 6 and local streets from zoom 12.
-  A note at the bottom left says "Loading the road map…" until it is drawn.
+- The map opens north-up (0° bearing) on the whole of Victoria, drawn from a vector tile
+  basemap (`victoria-basemap.pmtiles`, 15 MB, 5,174 tiles, zoom 0–12): Port Phillip Bay and
+  the coast, lakes and reservoirs, parks and forests, built-up areas, rivers, and roads
+  (motorways and primary roads from zoom 4, secondary from zoom 6, local streets from zoom
+  12, overzoomed above). A note at the bottom left says "Loading the map…" until it arrives.
+  The 94 MB road GeoJSON is no longer fetched on open; it loads only when a long route needs
+  the road graph.
 - Map controls: compass (tap to put north back at the top and return to the whole-state home
   view), zoom buttons, scale bar, locate, garage, light/dark theme, and saved Home and Work
   places.
@@ -153,6 +157,7 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 
 | Data | Source | Licence |
 | --- | --- | --- |
+| State basemap: water, parks, built-up areas, rivers and roads, PMTiles vector tiles (`scripts/build-victoria-basemap.py`) | OpenStreetMap and the elevation grid (sea derived from it) | ODbL 1.0; terrain attribution on screen |
 | Melbourne CBD streets | OpenStreetMap | ODbL 1.0 |
 | Victorian main roads, places, trails and addresses | OpenStreetMap, extracted with `scripts/fetch-victoria-*.py` | ODbL 1.0 |
 | Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py` | CC BY 4.0 |
@@ -173,8 +178,13 @@ full Waze or Google Maps replacement. Limits that matter:
 - Victoria only. `victoria-highways.geojson` holds the main roads and the local streets
   (tertiary, unclassified, residential, living streets); the router uses a local street at
   50 km/h when no sign is tagged. The file is about 94 MB (about 13 MB compressed on the wire)
-  and the first long route in a tab takes a few seconds while the browser builds the road
-  graph. Roads outside Victoria are not in the file. Times use speed limits, not live traffic.
+  and is fetched only when a long route needs the road graph, not on open; the first long
+  route in a tab takes a few seconds while the browser builds the road graph. Roads outside
+  Victoria are not in the file. Times use speed limits, not live traffic.
+- The basemap shows water, parks of 5 ha and more, built-up areas, rivers and canals
+  (streams are left out) and roads in four classes; small parks, creeks, buildings and
+  house numbers are not drawn. Marine parks are left out of the parks layer. Map data stops
+  at the state bounding box, so land and sea beyond it are plain ground.
 - Addresses come from OpenStreetMap address points and from closed ways (building outlines and
   other addressed areas) at the polygon's centre, about 2.7 million rows. OSM coverage varies
   by area.

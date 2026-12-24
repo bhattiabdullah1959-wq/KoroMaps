@@ -1097,13 +1097,29 @@ def build_sea(work):
     return out
 
 
+def _point_in_ring(x, y, ring):
+    """Ray-casting test: is (x, y) inside the flat [lon, lat, ...] ring?"""
+    inside = False
+    n = len(ring) // 2
+    j = n - 1
+    for i in range(n):
+        xi, yi = ring[2 * i], ring[2 * i + 1]
+        xj, yj = ring[2 * j], ring[2 * j + 1]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
 def drop_marine_parks(parks):
     """Drops park polygons that sit in the sea (marine national parks and sanctuaries).
 
     The park list comes from OSM tags, so it includes protected areas that lie wholly
     or mostly in coastal water; painted green they look like blocks in the bay and
-    ocean. A polygon is dropped when at least 60% of sample points (up to 48 vertices
-    plus the centroid) fall on sea cells (elevation below 0 m) of the terrain grid.
+    ocean. Polygons of 20 km2 or more, and any polygon near the coast, are sampled on
+    a 16 x 16 grid inside the ring and dropped when at least half of the land-or-sea
+    sample points fall on sea cells (elevation below 0 m) of the terrain grid. Small
+    parks are dropped when 60% of their vertices and centroid are sea cells.
     """
     meta = json.load(open(os.path.join(FIXTURES, "victoria-elevation.json"), "r", encoding="utf-8"))
     rows, cols, sp = meta["rows"], meta["cols"], meta["spacing"]
@@ -1111,23 +1127,46 @@ def drop_marine_parks(parks):
     with gzip.open(os.path.join(FIXTURES, "victoria-elevation.bin.gz"), "rb") as f:
         raw = f.read()
     grid = np.frombuffer(raw, dtype="<i2").reshape(rows, cols)
+
+    def is_sea(x, y):
+        c = int((x - west) / sp)
+        r = int((north - y) / sp)
+        return 0 <= r < rows and 0 <= c < cols and grid[r, c] < 0
+
     kept = []
     dropped = 0
     for rings, bb in parks:
         outer = rings[0]
+        w, s, e, n_ = bb
+        area_km2 = (e - w) * 111.0 * (n_ - s) * 88.0
         n = len(outer) // 2
         step = max(1, n // 48)
         xs = [outer[2 * i] for i in range(0, n, step)]
         ys = [outer[2 * i + 1] for i in range(0, n, step)]
         xs.append(sum(xs) / len(xs))
         ys.append(sum(ys) / len(ys))
-        sea = 0
-        for x, y in zip(xs, ys):
-            c = int((x - west) / sp)
-            r = int((north - y) / sp)
-            if 0 <= r < rows and 0 <= c < cols and grid[r, c] < 0:
-                sea += 1
-        if sea >= 0.6 * len(xs):
+        sea = sum(1 for x, y in zip(xs, ys) if is_sea(x, y))
+        frac = sea / len(xs)
+        if area_km2 >= 20.0 and (e - w) >= 0.01 and (n_ - s) >= 0.01:
+            N = 16
+            tot = inside_sea = 0
+            for i in range(N):
+                x = w + (e - w) * (i + 0.5) / N
+                for j in range(N):
+                    y = s + (n_ - s) * (j + 0.5) / N
+                    if not _point_in_ring(x, y, outer):
+                        continue
+                    tot += 1
+                    if is_sea(x, y):
+                        inside_sea += 1
+            if tot >= 6:
+                frac = inside_sea / tot
+                if frac >= 0.5:
+                    dropped += 1
+                    continue
+                kept.append((rings, bb))
+                continue
+        if frac >= 0.6:
             dropped += 1
             continue
         kept.append((rings, bb))

@@ -3632,6 +3632,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     ride). `tests/stress.test.ts` 11 still pass (29 together).
   - Not changed: the app plans from one fixed start point in the Melbourne CBD, so from
     that start no destination needed two changes before or after this pass.
+- Web pass 87, a "leave now" public transport plan refreshes when the app comes back:
+  - Reviews in `replica/pt-feedback.md` name stale times ("it told me to leave at 9:12 am…
+    I went on the app again and it completely showed a different list of routes"). A plan
+    made for "leave now" kept its first "Leaves now at HH:MM" while the app sat in the
+    background, so a bus could already have gone.
+  - `MapScreen.tsx`: when `visibilitychange` fires and the page is visible again, and the
+    open trip is a public transport plan with no chosen departure (`leaveAt` null), the
+    trip is planned again from the live clock. A chosen date and time is left alone.
+  - Checked in the browser (local build, `michi-shell-c1412a734706`, Geelong): plan opened
+    at 15:58 said "Leaves now at 15:58."; at 15:59:02 with the page made visible again it
+    said "Leaves now at 15:59.". With 20:00 chosen it said "Leaves at 20:00 on Thu 24 Dec
+    2026." and stayed the same after the same event.
+  - Note: the daily 03:23 UTC fuel schedule (on `main` since 02:50 UTC) had not produced a
+    `schedule` run by 04:55 UTC; GitHub can delay scheduled runs. Only manual and push
+    runs have been seen so far.
 
 ## Next
 

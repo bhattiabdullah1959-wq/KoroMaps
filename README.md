@@ -44,7 +44,9 @@ of the same feed.
   coaches) from the saved PTV timetable, with a departure date and time picker.
 - Public transport mode (Account, Settings, or the Public transport chip on the map): every
   trip becomes a public transport plan. Each step shows the line with its colour, where to
-  board, the times, how many stops, and where to get off. A ticket card shows the myki daily
+  board, the times, how many stops, and where to get off. A "leave now" plan is worked out
+  again from the live clock when the app comes back to the screen; a chosen date and time
+  stays as picked. A ticket card shows the myki daily
   cap for the travel day (with a switch for a concession myki at half the adult cap, and
   Victorian public holidays on the weekend cap), the Free Tram Zone rule and the V/Line
   paper-ticket rule. When the app is online

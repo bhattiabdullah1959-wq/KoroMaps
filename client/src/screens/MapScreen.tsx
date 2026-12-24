@@ -762,6 +762,21 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (destination) void plan(destination, avoidBack, activity);
   }, [destination, avoidBack, activity, plan]);
 
+  // A "leave now" public transport plan is worked out from the clock when it is made.
+  // When the phone has been locked or the app was in the background, plan again from
+  // the live clock as the screen comes back, so the times are not stale or already gone.
+  // A chosen departure date and time is left alone.
+  useEffect(() => {
+    if (panel !== 'drive' || activity !== 'pt' || leaveAt !== null) return;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const dest = destinationRef.current;
+      if (dest) void plan(dest, avoidBackRef.current, 'pt', viaStopsRef.current);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [plan, panel, activity, leaveAt]);
+
   /** Turns public transport mode on or off, saves it, and replans the open trip. */
   const changePtMode = useCallback((next: boolean) => {
     savePtMode(next);

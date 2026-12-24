@@ -5562,3 +5562,21 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: desktop browser at phone sizes; the confirm needs a scroll in landscape
     (the sheet body is only 120 px tall); real iPhone, real rotation and real GPS not
     tested.
+- Pass 151, landing page lower sections at 360 and the app's dark theme on the map
+  (25 Dec 2026, live `66f0bd3`; no app change):
+  - Landing page at 360×740, full height 5186 px: no element outside the viewport, no
+    horizontal scrollers, docSw 360; scrolled to the bottom (y 4447 of 4446 max), still
+    no wide elements. Screenshots of "Install in three steps" (three numbered cards),
+    "What's inside" (On-device routing, Turn-by-turn guidance, Offline map and packs),
+    "Good to know" (first question open, three closed) and the footer viewed: Koro Maps,
+    "A self-hosted, open-data map for Victoria.", the OpenStreetMap/Valhalla/MapLibre/MIT
+    credits and "Built by GitHub Actions on 24 Dec 2026 from main (66f0bd3)."
+  - App dark theme via the map button: `data-theme` dark, `michi.theme` "dark", chips
+    rgb(22,31,41) with light text rgb(238,243,248), bottom buttons dark, the button label
+    becomes "Switch to light mode", the dark map tiles draw with a dark background; the
+    search results panel was rgb(22,31,41) with light text ("6 RESULTS", 360 wide).
+    Screenshot viewed. Switching back restored "light", white chips and the light map;
+    docSw 360 throughout, no page errors.
+  - Limits: desktop browser at phone size; the landing page was measured and
+    screenshotted, not read aloud or put through a screen reader; real iPhone and real
+    GPS not tested.

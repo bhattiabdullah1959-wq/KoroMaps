@@ -1097,6 +1097,44 @@ def build_sea(work):
     return out
 
 
+def drop_marine_parks(parks):
+    """Drops park polygons that sit in the sea (marine national parks and sanctuaries).
+
+    The park list comes from OSM tags, so it includes protected areas that lie wholly
+    or mostly in coastal water; painted green they look like blocks in the bay and
+    ocean. A polygon is dropped when at least 60% of sample points (up to 48 vertices
+    plus the centroid) fall on sea cells (elevation below 0 m) of the terrain grid.
+    """
+    meta = json.load(open(os.path.join(FIXTURES, "victoria-elevation.json"), "r", encoding="utf-8"))
+    rows, cols, sp = meta["rows"], meta["cols"], meta["spacing"]
+    west, south, east, north = meta["bbox"]
+    with gzip.open(os.path.join(FIXTURES, "victoria-elevation.bin.gz"), "rb") as f:
+        raw = f.read()
+    grid = np.frombuffer(raw, dtype="<i2").reshape(rows, cols)
+    kept = []
+    dropped = 0
+    for rings, bb in parks:
+        outer = rings[0]
+        n = len(outer) // 2
+        step = max(1, n // 48)
+        xs = [outer[2 * i] for i in range(0, n, step)]
+        ys = [outer[2 * i + 1] for i in range(0, n, step)]
+        xs.append(sum(xs) / len(xs))
+        ys.append(sum(ys) / len(ys))
+        sea = 0
+        for x, y in zip(xs, ys):
+            c = int((x - west) / sp)
+            r = int((north - y) / sp)
+            if 0 <= r < rows and 0 <= c < cols and grid[r, c] < 0:
+                sea += 1
+        if sea >= 0.6 * len(xs):
+            dropped += 1
+            continue
+        kept.append((rings, bb))
+    log(f"  parks: dropped {dropped} sea polygons (marine parks and sanctuaries), kept {len(kept)}")
+    return kept
+
+
 # ---------------------------------------------------------------------------
 # Tiles
 # ---------------------------------------------------------------------------
@@ -1304,6 +1342,7 @@ def main(argv=None):
         with open(os.path.join(WORK, "sea.pkl"), "rb") as f:
             sea = pickle.load(f)
     if args.stage in ("all", "tiles"):
+        osm["polys"]["parks"] = drop_marine_parks(osm["polys"]["parks"])
         only = None
         if args.zooms:
             only = {int(v) for v in args.zooms.split(",")}

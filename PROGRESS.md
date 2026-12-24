@@ -3777,6 +3777,23 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     message; arrive by 00:40 on the Saturday table finds the 00:13 train, arriving 00:33.
     With the fixture: stress 11, ptlive 8, fares 11 pass.
   - Not checked: live PTV times (no key), iOS app (no transit mode), real phone.
+- Web pass 93, touch targets on the map screen and in the drive plan:
+  - Measured every shown button, link, summary, switch and input in the browser at
+    390 x 844 (local build `michi-shell-05b8245ea190`). Home screen: one control was under
+    44 px, the "Data" pill (`summary.data-status__toggle`, 68 x 36). Drive plan (car,
+    Geelong): one element rect under 44 px, the "Prefer back roads" switch (52 x 32), but
+    its hit area is larger: `.toggle::before` in `tokens.css` extends it by 9 px above and
+    below and 4 px each side (60 x 50), so it was left as is.
+  - `client/src/styles/freshness.css`: the Data pill has `min-height: 44px` and 14 px side
+    padding. The panel moved down to match the taller pill (`top: 52px`; short-screen
+    offsets 44 -> 52 px, max-height caps 34 -> 42, 132 -> 140, 150 -> 158).
+  - Re-measured after the rebuild: home screen has no control under 44 px; the pill is
+    72 x 44; the open panel starts 8 px below the pill, ends at 832 px of an 844 px screen,
+    and scrolls inside (378 px visible of 428 px).
+  - Not checked: the 320 x 568 size, other sheets (account, garage, invite), a real phone.
+  - Also checked for the record: GitHub has run the hosted workflow on `schedule` zero times
+    (`actions/runs?event=schedule` total_count 0; the workflow is active). The live fuel
+    file shows `prices_updated` 2026-12-22 and `fetched` 2026-12-24.
 
 ## Next
 

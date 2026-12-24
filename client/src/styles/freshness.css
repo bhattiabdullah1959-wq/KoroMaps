@@ -13,8 +13,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
-  padding: 0 12px;
+  min-height: 44px; /* full touch target on a phone */
+  padding: 0 14px;
   background: var(--surface);
   color: var(--text-muted);
   border-radius: var(--r-pill);
@@ -42,7 +42,7 @@
 .data-status__panel {
   position: absolute;
   left: 0;
-  top: 44px;
+  top: 52px;
   width: min(300px, calc(100vw - 32px));
   padding: 12px 14px;
   display: grid;
@@ -106,7 +106,7 @@
    it, so cap the panel there and scroll inside it when the message adds lines. */
 @media (max-width: 400px) and (min-height: 481px) {
   .data-status__panel {
-    max-height: calc(50vh - 34px);
+    max-height: calc(50vh - 42px);
     overflow-y: auto;
   }
 }
@@ -125,8 +125,8 @@
   }
   .data-status__panel {
     top: auto;
-    bottom: 44px;
-    max-height: calc(100vh - 132px);
+    bottom: 52px;
+    max-height: calc(100vh - 140px);
     overflow-y: auto;
   }
 }
@@ -138,6 +138,6 @@
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 82px);
   }
   .data-status__panel {
-    max-height: calc(100vh - 150px);
+    max-height: calc(100vh - 158px);
   }
 }

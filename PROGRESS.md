@@ -4827,3 +4827,29 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     single-car list.
   - No page errors. Limits: desktop browser at phone sizes; photos and account sync were
     not tested.
+- Pass 120, map header cards covering the tool column; fixes (25 Dec 2026, live `f084056`):
+  - Bug found: the header cards span the full width of the top area, which sits over the
+    right-hand map tool column (x292-344 at 360 wide). `elementFromPoint` at the centre of
+    "Zoom out" hit the SOS resume banner, and at the centre of "Zoom out" and "Map layers"
+    it hit the offline notice, so those buttons could not be tapped while a card showed.
+    At 320 wide the Safety chip (second chip row) also covered the centre of "Zoom in".
+  - Fix (`f8067ca`): in `safety.css`, `header.top > .notice` and `header.top > .sos-resume`
+    stop 64 px short of the right edge, and the map copy of `.sos-resume--map` gets
+    `width: auto` (the sheet style's `width: 100%` had kept it full width). In `app.css`
+    the chip row gets `max-width: calc(100vw - 86px)` (first tried 92 px, which wrapped
+    the Safety chip onto a third line at 360, fixed in `f084056`).
+  - Live check at 360x740 with a stored SOS: chips in two rows (Home 16-112, Add Work
+    120-241, Public transport 16-181, Safety 189-288), banner "Your Stranded or bogged
+    SOS is still active. Open it." x16-280, y192-252 (two lines). All five tool buttons
+    (compass, zoom in, zoom out, layers, record) had their own centre hit; all four chips
+    too. With the offline notice also shown: notice x16-280, y262-403, tools still clear.
+    Offline alone after ending the SOS: notice x16-280, y192-333, tools clear. No
+    horizontal overflow. The screenshot showed the banner left of the tool column.
+  - Live check at 320x568 with a stored SOS: chips in three rows (Home, Add Work / Public
+    transport / Safety 16-116), banner x16-244, y248-308, all five tools clear and all
+    chips tappable. `?state=denied` at 360: "Location is off" notice x16-280, "Open
+    settings" button 141-271, all five tools clear.
+  - The first `Hosted web app` run for `f8067ca` failed on the known transient "No
+    artifacts named github-pages" error; a rerun deployed. Focused tests (imports,
+    release, service-worker) pass; build ok. No page errors. Limits: desktop browser at
+    phone sizes; real iPhone not tested.

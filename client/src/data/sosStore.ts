@@ -123,8 +123,10 @@ export function readActiveSos(now = Date.now()): SosSignal | null {
   if (!code) return null;
   const signal = decodeSos(code);
   if (!signal || isSosExpired(signal, now)) {
+    // The SOS is over (or unreadable): drop both its code and its breadcrumb trail.
     try {
       store.removeItem(SOS_ACTIVE_KEY);
+      if (signal) store.removeItem(SOS_TRAIL_KEY);
     } catch {
       /* storage can be full or blocked; nothing to do */
     }

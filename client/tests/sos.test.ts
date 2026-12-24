@@ -231,11 +231,12 @@ test('active SOS and trail persist on the device and an expired code is cleared 
     assert.equal(readActiveSos(MADE), null, 'nothing stored yet');
     writeActiveSos(base);
     assert.deepEqual(readActiveSos(MADE + 1000), base);
+    const trail = addTrailPoint(newTrail(base), { lat: -37.1, lng: 145.1, acc: 9 }, MADE, 30);
+    writeSosTrail(trail);
     assert.equal(readActiveSos(sosExpiresAt(base)), null, 'expired codes are not resumed');
-    assert.equal(store.size, 0, 'the expired active code is removed');
+    assert.equal(store.size, 0, 'the expired active code and its trail are removed');
 
     writeActiveSos(base);
-    const trail = addTrailPoint(newTrail(base), { lat: -37.1, lng: 145.1, acc: 9 }, MADE, 30);
     writeSosTrail(trail);
     assert.deepEqual(readSosTrail(), trail);
     clearSos();

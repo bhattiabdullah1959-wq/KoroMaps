@@ -64,6 +64,8 @@ type Props = {
   maxStops?: number;
   onOpenGroup?: () => void;
   onOpenGarage: () => void;
+  /** Opens the Safety sheet (SOS and field guide) from the plan footer. */
+  onOpenSafety: () => void;
   onInvite: () => void;
   onShowStops: () => void;
   /** Starts live guidance. On short screens Start sits in this sheet's head instead of floating. */
@@ -343,7 +345,7 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
 export function DriveSheet({
   destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
-  onOpenGroup, onOpenGarage, onInvite, onShowStops, onStart, onClose, trackWarnings = [], elevation = null,
+  onOpenGroup, onOpenGarage, onOpenSafety, onInvite, onShowStops, onStart, onClose, trackWarnings = [], elevation = null,
 }: Props) {
   const profile = activityProfile(activity);
   const isCar = profile.id === 'car';
@@ -844,6 +846,15 @@ export function DriveSheet({
             <UsersIcon size={18} /> Invite friends to this {profile.verb}
           </button>
         )}
+        <button
+          className="btn btn--secondary btn--lg safety-foot"
+          type="button"
+          onClick={onOpenSafety}
+          aria-label="Safety and SOS"
+          title="Safety and SOS"
+        >
+          <AlertIcon size={20} />
+        </button>
       </div>
       )}
     </section>

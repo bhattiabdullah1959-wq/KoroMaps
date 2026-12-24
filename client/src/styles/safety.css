@@ -3,6 +3,19 @@
 .chip--safety { font-weight: 600; }
 .chip--safety svg { color: var(--danger); }
 
+/* Safety stays reachable while a drive plan or live guidance is on screen. */
+.sheet__foot .btn.safety-foot { flex: 0 0 auto; width: 48px; padding: 0; }
+.safety-foot svg { color: var(--danger); }
+.nav-banner__sos {
+  flex: 0 0 auto; width: 48px; height: 48px; margin-left: auto;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: var(--danger-fill); color: var(--danger-ink); cursor: pointer;
+}
+.nav-banner__sos:active { filter: brightness(0.92); }
+.nav-banner__sos:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.nav-banner__sos svg { color: var(--danger-ink); }
+
 .sheet--safety { max-height: calc(100% - 84px); }
 
 .safety-back {

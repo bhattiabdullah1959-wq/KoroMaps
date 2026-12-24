@@ -121,6 +121,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [panel, setPanel] = useState<Panel>('none');
   /** An SOS decoded from a `#sos=` link, shown when the safety sheet opens. */
   const [receivedSos, setReceivedSos] = useState<SosSignal | null>(null);
+  /** Where closing the safety sheet goes back to: the drive plan, the map, or the usual place. */
+  const [safetyReturn, setSafetyReturn] = useState<'auto' | 'drive' | 'none'>('auto');
 
   // ---- live guidance ----------------------------------------------------
   const [navActive, setNavActive] = useState(false);
@@ -1053,6 +1055,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       if (!found) return;
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
       setReceivedSos(found);
+      setSafetyReturn('auto');
       setPanel('safety');
     };
     applySosLink();
@@ -1506,6 +1509,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setPanel(destination ? 'drive' : 'none');
   }, [destination]);
 
+  // Safety (SOS and the field guide) is reachable from the map chips, the drive plan
+  // footer and the guidance banner. Closing it returns to where it was opened from.
+  const openSafety = useCallback((back: 'auto' | 'drive' | 'none') => {
+    setReceivedSos(null);
+    setSafetyReturn(back);
+    setPanel('safety');
+  }, []);
+
   // ---- group drive actions -----------------------------------------------
 
   const openInvite = useCallback(() => {
@@ -1811,7 +1822,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                         className="chip chip--safety"
                         role="listitem"
                         type="button"
-                        onClick={() => { setReceivedSos(null); setPanel('safety'); }}
+                        onClick={() => openSafety('auto')}
                       >
                         <AlertIcon /> Safety
                       </button>
@@ -1877,6 +1888,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 {navSnap.arrived ? 'You have arrived at your destination.' : navSnap.next?.instruction ?? ''}
               </span>
             </div>
+            <button
+              className="nav-banner__sos"
+              type="button"
+              onClick={() => openSafety('none')}
+              aria-label="Open Safety and SOS"
+              title="Safety and SOS"
+            >
+              <AlertIcon size={22} />
+            </button>
           </div>
           {navNotice && <p className="nav-banner__notice" role="alert">{navNotice}</p>}
           <span className="sr-only" aria-live="polite">
@@ -1999,6 +2019,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           maxStops={MAX_ROUTE_STOPS}
           onOpenGroup={!ptMode && groupRoom && !offline ? () => setPanel('group') : undefined}
           onOpenGarage={openGarage}
+          onOpenSafety={() => openSafety('drive')}
           onInvite={openInvite}
           onShowStops={() => { setAlertOpen(false); setStopsAccepted(true); }}
           onStart={activity === 'car' && !navActive ? startNavigation : undefined}
@@ -2133,7 +2154,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       {panel === 'safety' && (
         <SafetySheet
           initialReceived={receivedSos}
-          onClose={() => { setReceivedSos(null); setPanel(destination ? 'drive' : 'none'); }}
+          onClose={() => { setReceivedSos(null); setPanel(safetyReturn === 'auto' ? (destination ? 'drive' : 'none') : safetyReturn); }}
         />
       )}
 

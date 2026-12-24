@@ -198,6 +198,11 @@ jobs:
         run: npm run build
 
       - name: Take the unsigned IPA from the iOS run that called this workflow
+        id: take_ipa
+        # A branch push runs the iOS workflow without its archive job, so that run can be
+        # green and still have no IPA. Let this step fail softly; the next one then keeps
+        # the IPA that is already on the site.
+        continue-on-error: true
         if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
         uses: actions/download-artifact@v8
         with:
@@ -207,7 +212,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Otherwise keep the IPA already on the site
-        if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success'
+        if: steps.take_ipa.outcome != 'success'
         run: |
           set -euo pipefail
           mkdir -p _ipa

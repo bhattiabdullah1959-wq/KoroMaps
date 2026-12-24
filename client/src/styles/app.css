@@ -83,9 +83,13 @@ body { overflow: hidden; }
 .searchbar__account--in { color: var(--on-primary); }
 .searchbar__account:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
-.chips-wrap { display: grid; gap: 8px; }
+/* The wrapper spans the top band of the screen, over the compass and zoom controls.
+   It must let clicks pass through its empty space; only the chips and hints take a tap. */
+.chips-wrap { display: grid; gap: 8px; justify-items: start; pointer-events: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips > * { pointer-events: auto; }
 .chips-hint {
+  pointer-events: auto;
   margin: 0; max-width: min(42ch, calc(100vw - 92px));
   padding: 10px 14px;
   background: var(--surface);

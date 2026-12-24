@@ -3,6 +3,8 @@
  * keys and each signed-in account's browser subscriptions; the service worker
  * shows the notification and opens the invite when it is tapped.
  */
+import { appUrl } from './base.ts';
+
 export type NotificationState = 'on' | 'off' | 'blocked' | 'unsupported';
 export type InviteNotifyResult = { ok: true } | { ok: false; error: string };
 
@@ -29,7 +31,7 @@ function pushSupported(): boolean {
 }
 
 async function postJson(path: string, body: unknown): Promise<Response> {
-  return fetch(path, {
+  return fetch(appUrl(path), {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
@@ -74,7 +76,7 @@ export async function enableDriveNotifications(): Promise<{ ok: true } | { ok: f
     }
   }
   try {
-    const keyResponse = await fetch('/api/push/key', { credentials: 'same-origin' });
+    const keyResponse = await fetch(appUrl('/api/push/key'), { credentials: 'same-origin' });
     const keyData = (await keyResponse.json().catch(() => ({}))) as { key?: unknown };
     if (!keyResponse.ok || typeof keyData.key !== 'string') {
       return { ok: false, error: 'Drive notifications are not available on this relay right now.' };

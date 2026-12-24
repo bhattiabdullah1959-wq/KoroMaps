@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { appUrl } from './data/base';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
@@ -21,7 +22,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   });
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register('/sw.js', { updateViaCache: 'none' })
+      .register(appUrl('/sw.js'), { updateViaCache: 'none' })
       .then((registration) => registration.update())
       .catch((err) => {
         console.error('Michi service worker did not register:', err);

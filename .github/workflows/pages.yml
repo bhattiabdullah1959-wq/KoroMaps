@@ -1,0 +1,229 @@
+name: Hosted web app
+
+# One GitHub Pages site serves both halves of Michi:
+#   https://<owner>.github.io/<repo>/        the iPhone download page with ./Michi-unsigned.ipa
+#   https://<owner>.github.io/<repo>/app/    the web app (map, routes, fuel, garage; it keeps
+#                                            working offline once the page has loaded)
+# Accounts, group drives and push notifications need the self-hosted relay: the hosted copy
+# has no server behind /api.
+#
+# Triggers:
+#   push (main)        the web app, the download page or its scripts changed
+#   iOS unsigned IPA   a new IPA was built: publish it together with the pages
+#   schedule           once a month: rebuild the roads, addresses and fuel, run the web
+#                      tests on the new data, commit it, then publish
+#   workflow_dispatch  publish now; tick refresh_data to rebuild the data first
+#
+# Needs GitHub Pages enabled once: repository Settings, Pages, Build and deployment,
+# Source: GitHub Actions. The push that commits refreshed data uses the workflow token,
+# which does not start another run, so the deploy job reads main after the data job.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "client/**"
+      - "site/**"
+      - "scripts/**"
+      - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: ["iOS unsigned IPA"]
+    types:
+      - completed
+  schedule:
+    # 03:23 UTC on the second day of each month.
+    - cron: "23 3 2 * *"
+  workflow_dispatch:
+    inputs:
+      refresh_data:
+        description: "Rebuild the road, address and fuel data before publishing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: read
+
+jobs:
+  data:
+    # Monthly, or when asked from the Actions tab: rebuild the fixtures from the newest
+    # sources. The OSM extract is about 270 MB and the address pass wants a few GB of RAM;
+    # a standard public-repo runner has both. Fuel prices use the official Service
+    # Victoria API when the MICHI_FAIR_FUEL_CONSUMER_ID secret is set, else the daily
+    # public archive of the same feed.
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_data)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install pyosmium
+        run: python -m pip install --quiet --disable-pip-version-check osmium
+
+      - name: Rebuild the roads and places
+        run: python3 scripts/fetch-victoria-roads.py
+
+      - name: Rebuild the addresses
+        run: python3 scripts/fetch-victoria-addresses.py
+
+      - name: Rebuild the fuel prices
+        env:
+          MICHI_FAIR_FUEL_CONSUMER_ID: ${{ secrets.MICHI_FAIR_FUEL_CONSUMER_ID }}
+        run: python3 scripts/fetch-fuel-prices.py
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Check the web client against the new data
+        working-directory: client
+        run: npm test
+
+      - name: Commit the refreshed data
+        run: |
+          set -euo pipefail
+          git add client/public/fixtures
+          if git diff --cached --quiet; then
+            echo "The fixtures did not change."
+            exit 0
+          fi
+          git -c user.name="Michi Builder" -c user.email="builder@michi.local" commit -q -m "Refresh the road, address and fuel data
+
+          Built by the monthly data refresh in .github/workflows/pages.yml.
+
+          🤖 Generated with Freebuff
+          Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+  deploy:
+    needs: data
+    if: >-
+      always() &&
+      (needs.data.result == 'success' || needs.data.result == 'skipped') &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One Pages deployment at a time: two overlapping runs queue instead of one failing.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Build the web app and service worker
+        working-directory: client
+        run: npm run build
+
+      - name: Take the unsigned IPA from the iOS run that called this workflow
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: michi-unsigned-ipa
+          path: _ipa
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Otherwise keep the IPA already on the site
+        if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success'
+        run: |
+          set -euo pipefail
+          mkdir -p _ipa
+          repo="${GITHUB_REPOSITORY#*/}"
+          owner="$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          url="https://${owner}.github.io/${repo}/Michi-unsigned.ipa"
+          if curl -fsSL --retry 3 --retry-delay 2 -o _ipa/Michi-unsigned.ipa "$url"; then
+            echo "Kept the published IPA from $url"
+          else
+            echo "::warning::No published IPA was found at $url; this deploy has none."
+            rm -f _ipa/Michi-unsigned.ipa
+          fi
+
+      - name: Assemble the site
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          cp -R site _site
+          rm -f _site/README.md
+          mkdir -p _site/app
+          cp -R client/dist/. _site/app/
+          IPA="$(find _ipa -maxdepth 1 -name '*.ipa' -print -quit 2>/dev/null || true)"
+          if [ -n "$IPA" ]; then
+            cp "$IPA" _site/Michi-unsigned.ipa
+          fi
+          python3 - <<'PY'
+          import hashlib, json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          ipa_path = Path("_site/Michi-unsigned.ipa")
+          info = {
+              "builtAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+              "ref": os.environ.get("REF_NAME", ""),
+              "sha": os.environ.get("COMMIT_SHA", ""),
+              "run": os.environ.get("RUN_URL", ""),
+              "repo": os.environ.get("REPO_URL", ""),
+              "ipaFile": "Michi-unsigned.ipa",
+          }
+          if ipa_path.exists():
+              ipa = ipa_path.read_bytes()
+              info["ipaSize"] = len(ipa)
+              info["ipaSha256"] = hashlib.sha256(ipa).hexdigest()
+          else:
+              info["ipaFile"] = None
+          Path("_site/build.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+          PY
+          du -sh _site _site/app
+          ls -lh _site/index.html _site/app/index.html _site/Michi-unsigned.ipa _site/build.json 2>/dev/null || true
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

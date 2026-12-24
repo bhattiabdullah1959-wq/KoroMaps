@@ -5,6 +5,25 @@ It is an offline-first web app (PWA): after one online visit a service worker ke
 map data, addresses, fuel prices and timetable on the device, so search and route planning
 keep working without a network. Group drives and accounts use a small self-hosted relay.
 
+## Hosted copy
+
+`.github/workflows/pages.yml` publishes to GitHub Pages:
+
+- `https://bhattiabdullah1959-wq.github.io/Michi/app/`: the web app. Map, routes, fuel prices,
+  public transport, trails and the garage work in the browser, and offline after the first
+  visit. Accounts, group drives and push notifications need the self-hosted relay below, so
+  they are off on the hosted copy.
+- `https://bhattiabdullah1959-wq.github.io/Michi/`: the iPhone download page with
+  `Michi-unsigned.ipa`.
+
+The workflow runs on a push to `main`, when the iOS workflow finishes, and once a month.
+The monthly run rebuilds the road, place, address and fuel fixtures with the scripts in
+`scripts/`, runs the web tests on the new data, commits the files when they changed, and
+publishes the result. To refresh by hand: Actions → Hosted web app → Run workflow → tick
+`refresh_data`. Set the repository secret `MICHI_FAIR_FUEL_CONSUMER_ID` to use the official
+Service Victoria fuel API in that run; without it the script reads the daily public archive
+of the same feed.
+
 ## What it does
 
 - Search Melbourne CBD streets, 2.4 million Victorian street addresses (with a house number),

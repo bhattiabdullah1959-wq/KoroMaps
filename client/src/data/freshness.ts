@@ -9,8 +9,10 @@
  * removes the saved copy.
  */
 
-export const FUEL_URL = '/fixtures/fuel-prices.json';
-export const TIMETABLE_URL = '/fixtures/victoria-transit.json';
+import { appUrl } from './base.ts';
+
+export const FUEL_URL = appUrl('/fixtures/fuel-prices.json');
+export const TIMETABLE_URL = appUrl('/fixtures/victoria-transit.json');
 export const STORAGE_KEY = 'michi-freshness-v1';
 /** The header that asks the service worker for the live timetable instead of the saved copy. */
 export const REFRESH_HEADER = 'X-Michi-Refresh';

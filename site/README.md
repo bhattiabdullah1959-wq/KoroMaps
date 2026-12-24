@@ -1,8 +1,8 @@
-# Michi iPhone download page
+# Michi download page
 
-Static page published to GitHub Pages with the unsigned IPA by the `publish-pages` job in
-`.github/workflows/ios-ipa.yml`. It loads only local files: no trackers, no remote fonts, no
-external scripts.
+Static page published to GitHub Pages with the unsigned IPA and the hosted web app (at
+`./app/`) by `.github/workflows/pages.yml`. It loads only local files: no trackers, no remote
+fonts, no external scripts.
 
 ## Files
 
@@ -15,22 +15,28 @@ external scripts.
 
 ## How it is published
 
+The **Hosted web app** workflow (`.github/workflows/pages.yml`) deploys this page together
+with the web app. It runs on a push to `main` that touches `client/`, `site/` or `scripts/`,
+when the **iOS unsigned IPA** workflow finishes, once a month, and from Actions → Run
+workflow.
+
 1. In the GitHub repository (public is simplest; on a private repo GitHub Pages needs a
    plan that includes it), open **Settings → Pages → Build and deployment** and set
    **Source** to **GitHub Actions** once.
-2. Run the **iOS unsigned IPA** workflow (Actions → Run workflow), or push a tag such as
-   `ios-v1.0.0`.
-3. After `unsigned-ipa` (which waits for `asset-check`) and `publish-pages` pass, the page
-   is at `https://<owner>.github.io/<repo>/` and the IPA is at
-   `https://<owner>.github.io/<repo>/Michi-unsigned.ipa`.
+2. Run the **Hosted web app** workflow, push to `main`, or run the **iOS unsigned IPA**
+   workflow (Actions → Run workflow) or a tag such as `ios-v1.0.0`.
+3. The page is at `https://<owner>.github.io/<repo>/`, the IPA at
+   `https://<owner>.github.io/<repo>/Michi-unsigned.ipa`, and the web app at
+   `https://<owner>.github.io/<repo>/app/`.
 
-The job copies `site/`, adds `Michi-unsigned.ipa` from the `michi-unsigned-ipa` artifact, and
-writes `build.json` with the date, ref, commit, run URL, repository URL, file size and
-SHA-256. On a tag run the workflow also keeps the dated IPA in the run's
-`michi-unsigned-ipa` artifact for 14 days.
+The deploy job builds the web client into `app/`, copies `site/`, adds `Michi-unsigned.ipa`
+(from the `michi-unsigned-ipa` artifact of the iOS run that called it, else the IPA that is
+already published), and writes `build.json` with the date, ref, commit, run URL, repository
+URL, file size and SHA-256. Pull requests do not deploy.
 
-Pull requests do not deploy. A manual run that fails in `asset-check` or `unsigned-ipa` does
-not deploy either, because `publish-pages` needs `unsigned-ipa`, which needs `asset-check`.
+The same workflow's `data` job rebuilds the road, address and fuel fixtures on the monthly
+schedule (or on a manual run with `refresh_data` ticked), runs the web tests, and commits
+the new files to `main` when they changed.
 
 ## Local preview
 

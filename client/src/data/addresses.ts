@@ -9,6 +9,7 @@
  * only for the streets a query matches, so a search touches a few hundred rows
  * and the loaded copy stays small enough for a phone.
  */
+import { appUrl } from './base.ts';
 import { metresBetween, type LngLat } from './geo.ts';
 
 export type AddressPlace = {
@@ -272,7 +273,7 @@ let indexCache: Promise<AddressIndex> | null = null;
  * decompresses it with DecompressionStream and keeps the parsed index in memory.
  */
 export function loadAddressIndex(): Promise<AddressIndex> {
-  indexCache ??= fetch('/fixtures/victoria-addresses.bin.gz')
+  indexCache ??= fetch(appUrl('/fixtures/victoria-addresses.bin.gz'))
     .then(async (r) => {
       if (!r.ok) throw new Error(`addresses ${r.status}`);
       if (!r.body) throw new Error('address fixture has no body');

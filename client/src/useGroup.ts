@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FULL_RETRY_MS, makeRequestId, nextRetryMs, RETRY_FIRST_MS, type GroupMember, type GroupState, type Role, type StopRequest, type StopType, type Vote } from './data/group.ts';
+import { appUrl } from './data/base.ts';
 import type { LngLat } from './data/geo.ts';
 
 export type GroupStatus = 'off' | 'connecting' | 'live' | 'reconnecting' | 'full';
@@ -18,7 +19,7 @@ const NO_REQUESTS: StopRequest[] = [];
  * "Live" and counts as a vote that has not come in yet.
  */
 function sendLeave(room: string, clientId: string): void {
-  const url = `/api/group/${encodeURIComponent(room)}/leave`;
+  const url = appUrl(`/api/group/${encodeURIComponent(room)}/leave`);
   const body = JSON.stringify({ client: clientId });
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
@@ -66,7 +67,7 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
     setState(null);
     setStatus('connecting');
     const query = new URLSearchParams({ client: clientId, name, role });
-    const url = `/api/group/${encodeURIComponent(room)}/events?${query.toString()}`;
+    const url = appUrl(`/api/group/${encodeURIComponent(room)}/events?${query.toString()}`);
     let source: EventSource | null = null;
     let retryTimer: number | null = null;
     let stopped = false;
@@ -109,7 +110,7 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
         };
         // A full room refuses the stream with a 409. That is not a relay error:
         // ask the relay so the person sees that the drive is full.
-        void fetch(`/api/group/${encodeURIComponent(room)}/status?client=${encodeURIComponent(clientId)}`)
+        void fetch(appUrl(`/api/group/${encodeURIComponent(room)}/status?client=${encodeURIComponent(clientId)}`))
           .then((response) => (response.ok ? (response.json() as Promise<{ full?: boolean }>) : null))
           .then((info) => {
             if (stopped) return;
@@ -159,7 +160,7 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
       // Skip updates smaller than about a metre (0.00001 degrees).
       if (sent && Math.abs(sent[0] - lngLat[0]) < 1e-5 && Math.abs(sent[1] - lngLat[1]) < 1e-5) return;
       sent = lngLat;
-      void fetch(`/api/group/${encodeURIComponent(room)}/location`, {
+      void fetch(appUrl(`/api/group/${encodeURIComponent(room)}/location`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ client: clientId, lng: lngLat[0], lat: lngLat[1] }),
@@ -193,7 +194,7 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
     async (action: string, body: Record<string, unknown>): Promise<{ ok: boolean; error: string | null }> => {
       if (!room || !enabled) return { ok: false, error: null };
       try {
-        const response = await fetch(`/api/group/${encodeURIComponent(room)}/${action}`, {
+        const response = await fetch(appUrl(`/api/group/${encodeURIComponent(room)}/${action}`), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ client: clientId, ...body }),

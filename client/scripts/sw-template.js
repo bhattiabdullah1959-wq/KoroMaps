@@ -1,7 +1,11 @@
 /* Michi service worker template. scripts/build-sw.mjs fills in the cache version and file list. */
 const CACHE = 'michi-shell-__VERSION__';
 const PRECACHE = __PRECACHE__;
-const SHELL = '/index.html';
+// Folder the app is served from: "/" at the host root, "/app/" in a folder under it.
+// Every path below lives inside that folder. Test stubs have no scope and get "/".
+const SCOPE = (self.registration && self.registration.scope) ? new URL(self.registration.scope).pathname : '/';
+const SHELL = SCOPE + 'index.html';
+const inScope = (path) => SCOPE + String(path).replace(/^\/+/, '');
 
 /** The saved app page; null when the cache has none. ignoreVary: proxies add "Vary: Origin", which must not hide the saved copy. */
 const savedShell = () => caches.open(CACHE).then((cache) => cache.match(SHELL, { ignoreVary: true }));
@@ -23,7 +27,8 @@ self.addEventListener('install', (event) => {
   };
   const saveAll = async () => {
     const cache = await caches.open(CACHE);
-    for (const url of PRECACHE) {
+    for (const path of PRECACHE) {
+      const url = inScope(path);
       let lastError = null;
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
@@ -58,7 +63,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   // The live group relay (events stream, positions, votes) is never saved or
   // served from the cache: it only works online.
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith(SCOPE + 'api/')) return;
 
   // Fuel prices change without a new app build. When the network answers, use and
   // save the fresh copy; when it does not (offline, or a dead proxy), serve the
@@ -75,7 +80,7 @@ self.addEventListener('fetch', (event) => {
     marked.headers.set('X-Michi-Cached', '1');
     return marked;
   };
-  if (url.pathname === '/fixtures/fuel-prices.json') {
+  if (url.pathname === SCOPE + 'fixtures/fuel-prices.json') {
     event.respondWith(
       caches.open(CACHE).then((cache) =>
         fetch(new Request(url.href, { cache: 'no-store' }))
@@ -95,7 +100,7 @@ self.addEventListener('fetch', (event) => {
   // A check for a newer timetable sends X-Michi-Refresh from the page: this one
   // request goes to the network, what comes back is saved, and a failed download
   // keeps the saved timetable in place.
-  if (url.pathname === '/fixtures/victoria-transit.json' && request.headers.get('X-Michi-Refresh')) {
+  if (url.pathname === SCOPE + 'fixtures/victoria-transit.json' && request.headers.get('X-Michi-Refresh')) {
     event.respondWith(
       caches.open(CACHE).then((cache) =>
         fetch(new Request(url.href, { cache: 'no-store' }))
@@ -155,7 +160,7 @@ self.addEventListener('push', (event) => {
   }
   const title = typeof data.title === 'string' && data.title ? data.title : 'Michi';
   const body = typeof data.body === 'string' && data.body ? data.body : 'Open Michi for the latest drive update.';
-  let url = '/';
+  let url = SCOPE;
   if (typeof data.url === 'string' && data.url) {
     try {
       const target = new URL(data.url, self.location.origin);
@@ -166,8 +171,8 @@ self.addEventListener('push', (event) => {
   }
   event.waitUntil(self.registration.showNotification(title, {
     body,
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
+    icon: SCOPE + 'icons/icon-192.png',
+    badge: SCOPE + 'icons/icon-192.png',
     data: { url },
   }));
 });
@@ -175,9 +180,9 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const raw = event.notification.data && event.notification.data.url;
-  let target = self.location.origin + '/';
+  let target = self.location.origin + SCOPE;
   try {
-    const parsed = new URL(typeof raw === 'string' ? raw : '/', self.location.origin);
+    const parsed = new URL(typeof raw === 'string' ? raw : SCOPE, self.location.origin);
     if (parsed.origin === self.location.origin) target = parsed.href;
   } catch {
     // Keep the home page fallback.

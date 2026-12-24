@@ -1,3 +1,4 @@
+import { appUrl } from './base.ts';
 import type { Garage } from './garage.ts';
 import type { SavedPlaces } from './savedPlaces.ts';
 import type { SyncData } from './sync.ts';
@@ -37,7 +38,7 @@ export const AUTH_ERRORS: Record<string, string> = {
 
 async function request<T>(path: string, init?: { method?: string; body?: unknown; signal?: AbortSignal }): Promise<ApiResult<T>> {
   try {
-    const res = await fetch(path, {
+    const res = await fetch(appUrl(path), {
       method: init?.method ?? 'GET',
       credentials: 'same-origin',
       headers: init?.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
@@ -134,7 +135,7 @@ export async function pushAccountSync(
 }
 
 export function oauthStartUrl(provider: 'google' | 'facebook', next: string): string {
-  return `/api/auth/oauth/${provider}/start?next=${encodeURIComponent(next)}`;
+  return appUrl(`/api/auth/oauth/${provider}/start?next=${encodeURIComponent(next)}`);
 }
 
 /** Local key that tells other open tabs to read the account again after an account change. */

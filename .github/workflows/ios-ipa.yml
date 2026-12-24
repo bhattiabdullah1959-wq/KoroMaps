@@ -1,16 +1,16 @@
 name: iOS unsigned IPA
 
-# Produces an unsigned .ipa for sideloading with SideStore, AltStore or Sideloadly, and
-# (on tags and manual runs) publishes it with a download page to GitHub Pages.
+# Produces an unsigned .ipa for sideloading with SideStore, AltStore or Sideloadly. The
+# download page and the hosted web app are published to GitHub Pages by pages.yml, which
+# runs when this workflow finishes.
 #
 # It is unsigned on purpose. Signing needs a certificate tied to one Apple ID, and
 # putting that in CI would mean storing a private key and a password for the sake of a
 # personal build. The sideload tool signs with the user's own Apple ID at install time,
 # which is also what makes the 7-day refresh work.
 #
-# Four jobs: asset-check (Linux, seconds), compile (macOS, pull requests and branch
-# pushes under ios/), unsigned-ipa (macOS, tags and manual runs) and publish-pages
-# (Linux, tags and manual runs, deploys the download page and the IPA to GitHub Pages).
+# Three jobs: asset-check (Linux, seconds), compile (macOS, pull requests and branch
+# pushes under ios/), and unsigned-ipa (macOS, tags and manual runs).
 #
 # Cost, for a PRIVATE repo: GitHub Free includes $12 of compute a month and a macOS
 # minute bills at about $0.062, so roughly 193 macOS minutes. compile is a few of those
@@ -18,9 +18,8 @@ name: iOS unsigned IPA
 # tags and manual runs. Public repos are unmetered on standard runners. See ios/README.md
 # for the fallbacks (public repo, self-hosted Mac runner, or build locally).
 #
-# The download page needs GitHub Pages enabled once: repository Settings, Pages, Build and
-# deployment, Source: GitHub Actions. Until then publish-pages fails at configure-pages and
-# the IPA is still on the workflow run as the michi-unsigned-ipa artifact.
+# The IPA is kept on the workflow run as the michi-unsigned-ipa artifact for 14 days and,
+# after a tag or manual run, is published with the download page by pages.yml.
 
 on:
   workflow_dispatch:
@@ -217,80 +216,3 @@ jobs:
           name: archive-log
           path: ios/build/archive.log
           retention-days: 7
-
-  publish-pages:
-    # Publishes the download page in site/ with the unsigned IPA at a stable address:
-    # https://<owner>.github.io/<repo>/ and ./Michi-unsigned.ipa. Needs unsigned-ipa, which
-    # already waits for asset-check and only runs on tags and manual runs; a skipped or
-    # failed job skips this one. GitHub Pages must use the GitHub Actions source.
-    needs: unsigned-ipa
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # One Pages deployment at a time: two overlapping runs queue instead of one failing.
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    permissions:
-      actions: read
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-
-      - name: Download the unsigned IPA
-        uses: actions/download-artifact@v8
-        with:
-          name: michi-unsigned-ipa
-          path: _ipa
-
-      - name: Assemble the download page
-        env:
-          REF_NAME: ${{ github.ref_name }}
-          COMMIT_SHA: ${{ github.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-        run: |
-          set -euo pipefail
-          IPA="$(find _ipa -maxdepth 1 -name '*.ipa' -print -quit)"
-          test -n "$IPA"
-          rm -rf _site
-          cp -R site _site
-          rm _site/README.md
-          cp "$IPA" _site/Michi-unsigned.ipa
-          python3 - <<'PY'
-          import hashlib, json, os
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          ipa = Path("_site/Michi-unsigned.ipa").read_bytes()
-          info = {
-              "builtAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
-              "ref": os.environ.get("REF_NAME", ""),
-              "sha": os.environ.get("COMMIT_SHA", ""),
-              "run": os.environ.get("RUN_URL", ""),
-              "repo": os.environ.get("REPO_URL", ""),
-              "ipaFile": "Michi-unsigned.ipa",
-              "ipaSize": len(ipa),
-              "ipaSha256": hashlib.sha256(ipa).hexdigest(),
-          }
-          Path("_site/build.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
-          PY
-          ls -lh _site/Michi-unsigned.ipa _site/build.json
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v6
-
-      - name: Upload the page
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: _site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5

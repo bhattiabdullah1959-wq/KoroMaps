@@ -11,6 +11,7 @@
  * fixtures use, so buildGraph and route work unchanged.
  */
 import type { Feature, LineString } from 'geojson';
+import { appUrl } from './base.ts';
 import type { LngLat } from './geo.ts';
 import type { RoadFeature, RoadProps } from './network.ts';
 
@@ -120,7 +121,7 @@ let trailsCache: Promise<Trails> | null = null;
 
 /** Loads and decodes the trail network once per page. */
 export function loadTrails(): Promise<Trails> {
-  trailsCache ??= fetch('/fixtures/victoria-trails.json')
+  trailsCache ??= fetch(appUrl('/fixtures/victoria-trails.json'))
     .then((r) => {
       if (!r.ok) throw new Error(`trails ${r.status}`);
       return r.json() as Promise<TrailFile>;

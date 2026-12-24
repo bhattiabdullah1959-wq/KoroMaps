@@ -15,7 +15,7 @@ test('the web app has an installable manifest, icons and touch icon wired in the
   const manifest = JSON.parse(readFileSync(publicFile('manifest.webmanifest'), 'utf8'));
   assert.equal(manifest.name, 'Michi — open map and route planner');
   assert.equal(manifest.short_name, 'Michi');
-  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.start_url, './');
   assert.equal(manifest.display, 'standalone');
   assert.ok(manifest.description.length > 20);
   assert.match(manifest.background_color, /^#[0-9A-F]{6}$/i);
@@ -26,7 +26,7 @@ test('the web app has an installable manifest, icons and touch icon wired in the
   assert.ok(icons.some((i) => i.sizes === '512x512' && i.purpose === 'any'));
   assert.ok(icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
   for (const icon of icons) {
-    const file = publicFile(icon.src.replace(/^\//, ''));
+    const file = publicFile(icon.src.replace(/^\.?\//, ''));
     assert.ok(existsSync(file), `${icon.src} exists`);
     const { width, height } = pngSize(file);
     assert.equal(`${width}x${height}`, icon.sizes, `${icon.src} is ${icon.sizes}`);

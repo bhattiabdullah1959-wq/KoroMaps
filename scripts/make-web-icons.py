@@ -107,7 +107,7 @@ def check() -> list[str]:
                 raise ValueError("no icons")
             for icon in icons:
                 src = str(icon.get("src", ""))
-                file = PUBLIC / src.lstrip("/")
+                file = PUBLIC / src.removeprefix("./").lstrip("/")
                 if not file.exists():
                     problems.append(f"manifest icon missing on disk: {src}")
                 want = str(icon.get("sizes", ""))

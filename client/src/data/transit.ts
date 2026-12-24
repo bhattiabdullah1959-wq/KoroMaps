@@ -8,6 +8,7 @@
  * (straight-line distance plus 20% at 4.8 km/h), not a footpath route. There
  * are no live delays.
  */
+import { appUrl } from './base.ts';
 import { metresBetween, type LngLat } from './geo.ts';
 import type { RouteResult } from './network.ts';
 
@@ -790,7 +791,7 @@ let transitCache: Promise<TransitNetwork> | null = null;
 
 /** Loads and indexes the saved timetable once per page. */
 export function loadTransit(): Promise<TransitNetwork> {
-  transitCache ??= fetch('/fixtures/victoria-transit.json')
+  transitCache ??= fetch(appUrl('/fixtures/victoria-transit.json'))
     .then((r) => {
       if (!r.ok) throw new Error(`transit ${r.status}`);
       return r.json() as Promise<TransitFile>;

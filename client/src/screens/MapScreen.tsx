@@ -4,6 +4,7 @@ import {
   alreadyOnDriveText, findOnDrive, loadFixture, loadTrailHeads, loadTowns, rankDestinations, toStreets,
   type Destination, type Street, type Town, type TrailHead,
 } from '../data/streets';
+import { appUrl } from '../data/base';
 import { buildGraph, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteResult } from '../data/network';
 import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
 import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voiceAvailable } from '../data/voice';
@@ -341,7 +342,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const ensureHighways = useCallback(async (): Promise<RoadFeature[]> => {
     if (highwayFeaturesRef.current) return highwayFeaturesRef.current;
     if (!highwayPromiseRef.current) {
-      highwayPromiseRef.current = fetch('/fixtures/victoria-highways.geojson')
+      highwayPromiseRef.current = fetch(appUrl('/fixtures/victoria-highways.geojson'))
         .then(async (r) => {
           if (!r.ok) throw new Error(`highways ${r.status}`);
           const json = await r.json();
@@ -984,7 +985,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const ensureFuel = useCallback(async (): Promise<FuelFile> => {
     if (fuelRef.current) return fuelRef.current;
     if (!fuelPromiseRef.current) {
-      fuelPromiseRef.current = fetch('/fixtures/fuel-prices.json')
+      fuelPromiseRef.current = fetch(appUrl('/fixtures/fuel-prices.json'))
         .then(async (r) => {
           if (!r.ok) throw new Error(`fuel prices ${r.status}`);
           const data = (await r.json()) as FuelFile;
@@ -1009,7 +1010,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (panel !== 'garage' || vehicles || vehiclesFailed) return;
     let alive = true;
     if (!vehiclesPromiseRef.current) {
-      vehiclesPromiseRef.current = fetch('/fixtures/vehicles.json')
+      vehiclesPromiseRef.current = fetch(appUrl('/fixtures/vehicles.json'))
         .then(async (r) => {
           if (!r.ok) throw new Error(`vehicles ${r.status}`);
           return (await r.json()) as VehicleFile;

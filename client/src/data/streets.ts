@@ -1,4 +1,5 @@
 import type { Feature, Point } from 'geojson';
+import { appUrl } from './base.ts';
 import { metresBetween } from './geo.ts';
 import { searchAddresses, type AddressIndex } from './addresses.ts';
 import type { RoadFeature } from './network.ts';
@@ -90,7 +91,7 @@ let trailHeadCache: Promise<TrailHead[]> | null = null;
  * geocoding service is wired at M1. Same result shape, honest source.
  */
 export function loadFixture(): Promise<RoadFixture> {
-  roadCache ??= fetch('/fixtures/melbourne.geojson').then((r) => {
+  roadCache ??= fetch(appUrl('/fixtures/melbourne.geojson')).then((r) => {
     if (!r.ok) throw new Error(`fixture ${r.status}`);
     return r.json();
   });
@@ -98,7 +99,7 @@ export function loadFixture(): Promise<RoadFixture> {
 }
 
 export function loadTowns(): Promise<Town[]> {
-  townCache ??= fetch('/fixtures/victoria-towns.geojson').then((r) => {
+  townCache ??= fetch(appUrl('/fixtures/victoria-towns.geojson')).then((r) => {
     if (!r.ok) throw new Error(`towns ${r.status}`);
     return r.json();
   });
@@ -107,7 +108,7 @@ export function loadTowns(): Promise<Town[]> {
 
 /** Named off-road trails for search, loaded from the small heads fixture. */
 export function loadTrailHeads(): Promise<TrailHead[]> {
-  trailHeadCache ??= fetch('/fixtures/victoria-trail-heads.json').then((r) => {
+  trailHeadCache ??= fetch(appUrl('/fixtures/victoria-trail-heads.json')).then((r) => {
     if (!r.ok) throw new Error(`trail heads ${r.status}`);
     return r.json() as Promise<TrailHeadFixture>;
   });

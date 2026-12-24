@@ -9,6 +9,9 @@ const relay = process.env.MICHI_RELAY ?? 'http://127.0.0.1:8787';
 // __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS (comma separated) rather than being
 // written into this file or replaced by a wildcard.
 export default defineConfig({
+  // Relative asset URLs: the same build works at the host root (the relay's STATIC_DIR
+  // or a user site) and in a folder under it (https://<owner>.github.io/<repo>/app/).
+  base: './',
   server: {
     host: true,
     port: 5173,

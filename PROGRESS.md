@@ -5663,3 +5663,36 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Screenshot viewed. Closed: 0 sheets, 4 chips, bookmarks back to ["snake-bite"],
     track name restored, garage 1 car, no page errors.
   - Limits: desktop browser at phone size; real iPhone and real GPS not tested.
+- Pass 155, long drive plan to Mildura with a small tank: fuel alert, "Plan the stops" and
+  "Not now" (25 Dec 2026, live `66f0bd3`; no app change):
+  - Search "Mildura" gave one result ("Mildura City · Victoria 476 km"). The Car plan
+    opened: heading "Mildura / City, Victoria · 476 km from you", "STOPS IN ORDER / Add
+    stop", 542 km, about 5 h 24 min, "Uses 118 km of freeway… No live traffic",
+    elevation block (climb 1609 m, descent 1574 m, steepest 10.9%, high point 596 m),
+    speed limits, scenic option, and the car block "2019 Toyota 86 GTS · Premium 98 ·
+    9.5 L/100 km · 30 L tank", "Fuel stops must sell Premium 98.", "Range on a full
+    tank 316 km", "Fuel this drive uses 51.5 L".
+  - Fuel alert: "One tank is not enough — Your 2019 Toyota 86 GTS holds 30 L and uses
+    about 9.5 L/100 km, so a full tank goes about 316 km. The drive to Mildura is 542 km
+    and uses 51.5 L of Premium Unleaded 98. Koro Maps found a station selling Premium
+    Unleaded 98 on the way that is within reach on the fuel left, and plans one fill-up
+    there." with "Not now" and "Plan the stops" [40,505,320,553].
+  - "Plan the stops" closed the alert and added one fuel stop: "1 BP Wycheproof · 432
+    Broadway, Wycheproof, 3527 · Premium 98 232.9 c/L · 276 km along · 38 m off route ·
+    Put in 26.2 L for $61.03", "Fuel bought on the way: $61.03. The car starts on a full
+    tank.", the yellow "1" marker appeared on the map, and the footer no longer shows
+    "Plan the fuel stops". The fuel source line reads "Updated 2026-12-22; about 24 hours
+    behind the pump." Totals stayed 542 km, about 5 h 24 min. Screenshots viewed.
+  - "Not now" closed the alert alone: the amber block stayed with "This drive uses
+    51.5 L of Premium Unleaded 98; the tank holds 30 L." and the "Show the fuel stop
+    plan" button, plus "Cheapest Premium Unleaded 98 on this route: 209.9 c/L at Shell
+    Ascot Vale. The fuel this drive uses would cost about $108.14 at that price."; the
+    footer kept "Plan the fuel stops" and Invite. Screenshot viewed.
+  - Closed the plan: 0 sheets, 4 chips, garage still 1 car, no page errors.
+  - Observations (not fixed): after a stop plan is accepted the amber "One tank is not
+    enough" text stays above the planned stop; and the default Car route to Mildura
+    carries short off-road pieces (265 m of track closed to public vehicles, 123 m of
+    grade-4 track, 466 m of grade 3, 2.1 km unrated) from the routing data, which the
+    sheet warns about ("Not suitable for a standard SUV", "Check before you drive it").
+  - Limits: desktop browser at phone size; prices are the stored timetable copy, not a
+    live pump; real iPhone and real GPS not tested.

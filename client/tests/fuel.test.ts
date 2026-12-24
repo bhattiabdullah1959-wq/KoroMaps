@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  carFigureNote, fuelAlertToOpen, fullTankRangeM, isOlderTest, l100IsUser, litresFor, OLDER_TEST_LAST_YEAR, planFuel, stationsOnRoute, type Car, type FuelFile, type Station,
+  acceptedFuelCodes, carFigureNote, effectiveL100, fuelAlertToOpen, fuelRequirement, fullTankRangeM, isOlderTest, l100IsUser, litresFor, loadPct, OLDER_TEST_LAST_YEAR, planFuel, RESERVE_FRACTION, stationsOnRoute, type Car, type FuelFile, type Station,
 } from '../src/data/fuel.ts';
 import { buildGraph, route, type RoadFeature } from '../src/data/network.ts';
 import { metresBetween, type LngLat } from '../src/data/geo.ts';
@@ -140,7 +140,7 @@ test('no published price near the route means no stop is invented', () => {
   const plan = planFuel(r, car(), [stationOn(600, 100, 120, { DSL: 120 }), stationOn(600, 200, 0)]);
   assert.equal(plan.needsStop, true);
   assert.equal(plan.stops.length, 0);
-  assert.ok(plan.failure && plan.failure.includes('Premium 95'));
+  assert.ok(plan.failure && plan.failure.includes('95 or 98 petrol'));
   assert.equal(plan.cheapest, null);
   assert.equal(plan.tripCostAud, null);
 });
@@ -197,4 +197,140 @@ test('an answered fuel popup does not come back after a reconnect', () => {
   const newCar = 'town-ballarat|143.86,-37.56|f|car-2|60';
   assert.deepEqual(fuelAlertToOpen(key, newCar), { alertedKey: newCar, open: true }, 'a different car opens it again');
   assert.deepEqual(fuelAlertToOpen(null, null), { alertedKey: null, open: false }, 'no plan: closed');
+});
+
+test('a minimum octane locks petrol cars to higher grades only', () => {
+  assert.deepEqual(acceptedFuelCodes({ fuel: 'U91' }), ['U91', 'E10', 'P95', 'P98']);
+  assert.deepEqual(acceptedFuelCodes({ fuel: 'P95' }), ['P95', 'P98']);
+  assert.deepEqual(acceptedFuelCodes({ fuel: 'P98' }), ['P98']);
+  assert.deepEqual(acceptedFuelCodes({ fuel: 'U91', minOctane: 98 }), ['P98']);
+  assert.deepEqual(acceptedFuelCodes({ fuel: 'U91', minOctane: 95 }), ['P95', 'P98']);
+  assert.deepEqual(acceptedFuelCodes({ fuel: 'DSL' }), ['DSL', 'PDSL']);
+  assert.deepEqual(acceptedFuelCodes({ fuel: 'DSL', premiumDiesel: true }), ['PDSL']);
+  assert.equal(fuelRequirement({ fuel: 'P98' }), 'Premium 98');
+
+  // The route is 300 km; the car (45 L at 9 L/100 km) needs a stop. A 98-only car must skip
+  // the cheap stations that sell only 91/E10 and 95, and stop at the P98 station.
+  const r = straightRoute(300); // needs one stop: 300 km * 0.09 = 27 L < 45? No: covered, so use 600 km
+  const r600 = straightRoute(600);
+  const stations = [
+    stationOn(600, 100, 150, { U91: 150, E10: 148 }), // cheap, no 98
+    stationOn(600, 200, 170, { P95: 170 }), // mid, only 95
+    stationOn(600, 300, 205, { P98: 205 }), // the only P98 station
+    stationOn(600, 420, 199, { P98: 199 }),
+  ];
+  const p98 = planFuel(r600, car({ fuel: 'U91', minOctane: 98 }), stations);
+  assert.equal(p98.failure, null);
+  assert.deepEqual(p98.fuelCodes, ['P98']);
+  assert.equal(p98.fuelLabel, 'Premium 98');
+  assert.ok(p98.stops.length >= 1);
+  for (const stop of p98.stops) assert.equal(stop.fuelCode, 'P98');
+  assert.equal(p98.cheapest?.station.name, 'Station 420 km');
+  // The same car without the lock can use the cheap 91/E10 station first.
+  const open = planFuel(r600, car({ fuel: 'U91' }), stations);
+  assert.equal(open.failure, null);
+  assert.ok(open.stops.length >= 1);
+  assert.ok(open.stops[0].fuelCode === 'E10' || open.stops[0].fuelCode === 'U91' || open.stops[0].fuelCode === 'P95');
+  void r;
+});
+
+test('a premium-diesel car only plans stops at PDSL pumps', () => {
+  const r = straightRoute(600);
+  const stations = [
+    stationOn(600, 150, 160, { DSL: 160 }),
+    stationOn(600, 300, 190, { DSL: 180, PDSL: 190 }),
+  ];
+  const plan = planFuel(r, car({ fuel: 'DSL', premiumDiesel: true }), stations);
+  assert.equal(plan.failure, null);
+  assert.equal(plan.fuelLabel, 'Premium diesel');
+  assert.ok(plan.stops.length >= 1);
+  for (const s of plan.stops) {
+    assert.equal(s.fuelCode, 'PDSL');
+    assert.equal(s.station.name, 'Station 300 km');
+  }
+});
+
+test('chosen brands limit the stations the plan may use', () => {
+  const r = straightRoute(600);
+  const stations = [
+    { ...stationOn(600, 150, 150), brand: 'Ampol' },
+    { ...stationOn(600, 300, 190), brand: 'BP' },
+  ];
+  const bpOnly = planFuel(r, car({ brands: ['BP'] }), stations);
+  assert.equal(bpOnly.failure, null);
+  assert.equal(bpOnly.stationCount, 1);
+  assert.ok(bpOnly.stops.length >= 1);
+  assert.ok(bpOnly.stops.every((s) => s.station.brand === 'BP'));
+  assert.equal(bpOnly.cheapest?.station.name, 'Station 300 km');
+  // With only Ampol stations allowed, the plan fails and says why rather than picking BP.
+  const none = planFuel(r, car({ brands: ['Ampol', 'Shell'] }), [stations[1]]);
+  assert.equal(none.needsStop, true);
+  assert.equal(none.stops.length, 0);
+  assert.ok(none.failure && none.failure.includes('Ampol, Shell'));
+});
+
+test('roof load and towing raise fuel use and shorten the range', () => {
+  const base = car({ l100: 10, tankL: 60 }); // 600 km range
+  assert.equal(loadPct(base), 0);
+  assert.equal(effectiveL100(base), 10);
+  assert.equal(fullTankRangeM(base), 600_000);
+  const camper = car({ l100: 10, tankL: 60, load: 'camper' }); // +25% -> 12.5 L/100 km
+  assert.equal(loadPct(camper), 25);
+  assert.ok(Math.abs(effectiveL100(camper) - 12.5) < 1e-9);
+  assert.equal(fullTankRangeM(camper), 480_000);
+  const r = straightRoute(300);
+  const plan = planFuel(r, camper, [stationOn(300, 100, 190)]);
+  // 300 km at 12.5 L/100 km uses 37.5 L, not 30 L.
+  assert.ok(Math.abs(plan.tripFuelL - 37.5) < 0.1);
+  const heavy = planFuel(straightRoute(500), camper, []); // 500 km > 480 km range
+  assert.equal(heavy.needsStop, true);
+  assert.equal(heavy.failure !== null, true);
+});
+
+test('a reserve of 15% of the tank is kept and short arrivals are flagged', () => {
+  assert.equal(RESERVE_FRACTION, 0.15);
+  // 480 km at 9 L/100 km uses 43.2 L of a 45 L tank: covered, but 1.8 L left is below the 6.75 L reserve.
+  const tight = planFuel(straightRoute(480), car(), [stationOn(480, 100, 190)]);
+  assert.equal(tight.needsStop, false);
+  assert.ok(Math.abs((tight.arriveFuelL ?? 0) - (45 - tight.tripFuelL)) < 1e-6);
+  assert.ok(Math.abs((tight.arriveFuelL ?? 0) - 1.8) < 0.1);
+  assert.ok(Math.abs(tight.reserveL - 6.75) < 0.01);
+  assert.equal(tight.belowReserve, true);
+  assert.ok(Math.abs(tight.safeRangeM - 425_000) < 1000, `safe range ${tight.safeRangeM}`);
+  // 400 km leaves 9 L: above the reserve.
+  const easy = planFuel(straightRoute(400), car(), [stationOn(400, 100, 190)]);
+  assert.equal(easy.needsStop, false);
+  assert.equal(easy.belowReserve, false);
+  // A planned stop fills to reach the destination with the reserve left. Here the tank is
+  // refilled to full at 250 km, so the 600 km drive arrives with what is left of the 350 km leg.
+  const planned = planFuel(straightRoute(600), car(), [stationOn(600, 250, 180)]);
+  assert.equal(planned.failure, null);
+  assert.equal(planned.belowReserve, false);
+  assert.ok(Math.abs((planned.arriveFuelL ?? 0) - (45 - (planned.tripFuelL - 250 * 0.09))) < 0.2, `arrive ${planned.arriveFuelL}`);
+  assert.ok((planned.arriveFuelL ?? 0) >= planned.reserveL - 0.05);
+});
+
+test('point of no return: gaps longer than the safe range are flagged', () => {
+  // 800 km with stations at 100 km and 600 km: the 500 km stretch between them is longer
+  // than the 425 km safe range (45 L tank, 9 L/100 km, 15% reserve).
+  const r = straightRoute(800);
+  const plan = planFuel(r, car(), [stationOn(800, 100, 180), stationOn(800, 600, 185)]);
+  assert.equal(plan.gaps.length, 1);
+  const gap = plan.gaps[0];
+  assert.equal(gap.from, 'Station 100 km');
+  assert.equal(gap.to, 'Station 600 km');
+  assert.ok(Math.abs(gap.lengthM - 500_000) < 1000);
+  assert.equal(plan.noReturn?.nextName, 'Station 600 km');
+  assert.equal(plan.noReturn?.nextAtM, gap.toM);
+  assert.ok(Math.abs((plan.noReturn?.atM ?? 0) - gap.fromM - plan.safeRangeM) < 1, `at ${plan.noReturn?.atM}`);
+  // A 700 km drive with stations at 150, 300 and 500 km has no gap over 425 km.
+  const fine = planFuel(straightRoute(700), car(), [stationOn(700, 150, 180), stationOn(700, 300, 180), stationOn(700, 500, 180)]);
+  assert.equal(fine.gaps.length, 0);
+  assert.equal(fine.noReturn, null);
+  // No station at all: the whole drive is one gap from the start to the finish.
+  const empty = planFuel(straightRoute(600), car(), []);
+  assert.equal(empty.gaps.length, 1);
+  assert.equal(empty.gaps[0].from, 'the start');
+  assert.equal(empty.gaps[0].to, 'the finish');
+  assert.ok(Math.abs((empty.noReturn?.atM ?? 0) - empty.safeRangeM) < 1);
 });

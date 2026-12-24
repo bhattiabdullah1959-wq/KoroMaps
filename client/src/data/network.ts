@@ -49,6 +49,8 @@ export type Edge = {
   noWalk?: boolean;
   /** Off-road trail, shared path or track. */
   offroad?: boolean;
+  /** How winding the road is, 0 (straight) to 1 (very twisty); used by scenic routes. */
+  winding?: number;
 };
 
 export type Graph = {
@@ -69,6 +71,17 @@ export type RouteOptions = {
   freewayPenalty?: number;
   /** Leaves motorway and motorway-link edges out entirely (bikes, walking). */
   noMotorways?: boolean;
+  /**
+   * Scenic weighting for car routes ("scenic / back roads"): winding roads and climbing
+   * roads cost less time, straight roads cost a little more, and motorways cost more
+   * again on top of `freewayPenalty`. It changes which roads win, never the drawn time.
+   */
+  scenic?: boolean;
+  /**
+   * Height in metres at a point, for the climbing bonus of scenic routes. Return null
+   * where no height is known. Without it, scenic routes still favour winding roads.
+   */
+  elevation?: (lng: number, lat: number) => number | null;
   /**
    * Fixed average speed in km/h for the whole trip, for modes whose time comes
    * from a stated pace instead of road speed limits. The route then takes the
@@ -190,6 +203,13 @@ export function buildGraph(features: RoadFeature[], options: { twoWay?: boolean 
     const speed = speedMps(props);
     const speedKph = Math.round(speed * 3.6);
     const freeway = String(props.highway ?? props.class ?? '').startsWith('motorway');
+    // Sinuosity of the whole road feature: winding roads score near 1, straight ones 0.
+    // Measured on the whole feature, because each graph edge is only one short step.
+    let featureLen = 0;
+    for (let i = 0; i < coords.length - 1; i++) featureLen += metresBetween(coords[i], coords[i + 1]);
+    const endToEnd = metresBetween(coords[0], coords[coords.length - 1]);
+    const sinuosity = endToEnd > 30 ? featureLen / endToEnd : 1;
+    const winding = Math.min(1, Math.max(0, (sinuosity - 1.03) / 0.45));
     const oneway = props.oneway === true;
     const flags = {
       ...(props.rough === true ? { rough: true } : {}),
@@ -208,9 +228,10 @@ export function buildGraph(features: RoadFeature[], options: { twoWay?: boolean 
       if (!coordinates.has(kb)) coordinates.set(kb, b);
       const metres = metresBetween(a, b);
       const seconds = metres / speed;
-      add(ka, { to: kb, metres, seconds, freeway, speedKph, ...flags });
-      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, ...flags });
-      else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, against: true, ...flags });
+      const windingPart = winding > 0 ? { winding } : {};
+      add(ka, { to: kb, metres, seconds, freeway, speedKph, ...windingPart, ...flags });
+      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, ...windingPart, ...flags });
+      else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, against: true, ...windingPart, ...flags });
     }
   }
 
@@ -400,6 +421,8 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   const fixedMps = options.fixedSpeedKph && options.fixedSpeedKph > 0 ? options.fixedSpeedKph / 3.6 : null;
   const noMotorways = options.noMotorways === true || profile !== 'car';
   const penalty = options.freewayPenalty ?? 1;
+  // Scenic weighting is for car routes only; fixed-pace rides and walks keep minimising distance.
+  const scenic = options.scenic === true && !fixedMps;
   const approachSpeed = fixedMps ?? APPROACH_SPEED_MPS;
   const approachCost = (metres: number) => (fixedMps ? metres : metres / APPROACH_SPEED_MPS);
 
@@ -450,7 +473,32 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     for (const edge of graph.adjacency.get(key) ?? []) {
       if (!edgeAllowed(edge, profile, noMotorways)) continue;
       // A fixed-pace trip minimises distance, because time is distance over that pace.
-      const weight = fixedMps ? edge.metres : edge.freeway ? edge.seconds * penalty : edge.seconds;
+      let weight = fixedMps ? edge.metres : edge.freeway ? edge.seconds * penalty : edge.seconds;
+      if (scenic) {
+        if (edge.freeway) {
+          // A second penalty on top of freewayPenalty: scenic routes only use a motorway when there is no other way.
+          weight *= 1.5;
+        } else {
+          const windy = edge.winding ?? 0;
+          weight *= 1 - 0.7 * windy;
+          if (options.elevation) {
+            const a = graph.coordinates.get(key);
+            const b = graph.coordinates.get(edge.to);
+            if (a && b) {
+              const e0 = options.elevation(a[0], a[1]);
+              const em = options.elevation((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+              const e1 = options.elevation(b[0], b[1]);
+              if (e0 !== null && em !== null && e1 !== null) {
+                const climb = Math.max(0, em - e0) + Math.max(0, e1 - em);
+                const climbPerKm = climb / Math.max(edge.metres / 1000, 0.05);
+                weight *= 1 - 0.3 * Math.min(1, climbPerKm / 35);
+              }
+            }
+          }
+          // Straight roads cost more, so a twisting road wins over a straight run at a similar pace.
+          if (windy < 0.08) weight *= 1.5;
+        }
+      }
       const next = cost + weight;
       if (next < (best.get(edge.to) ?? Infinity)) {
         best.set(edge.to, next);

@@ -46,7 +46,12 @@ function isCar(value: unknown): value is Car {
     (c.nickname === undefined || typeof c.nickname === 'string') &&
     (c.custom === undefined || typeof c.custom === 'boolean') &&
     (c.officialL100 === undefined ||
-      (typeof c.officialL100 === 'number' && Number.isFinite(c.officialL100) && c.officialL100 > 0 && c.officialL100 <= 200))
+      (typeof c.officialL100 === 'number' && Number.isFinite(c.officialL100) && c.officialL100 > 0 && c.officialL100 <= 200)) &&
+    (c.minOctane === undefined || c.minOctane === 91 || c.minOctane === 95 || c.minOctane === 98) &&
+    (c.premiumDiesel === undefined || typeof c.premiumDiesel === 'boolean') &&
+    (c.brands === undefined ||
+      (Array.isArray(c.brands) && c.brands.length <= 30 && c.brands.every((b) => typeof b === 'string' && b.length > 0 && b.length <= 60))) &&
+    (c.load === undefined || c.load === 'roof' || c.load === 'loaded' || c.load === 'camper' || c.load === 'caravan')
   );
 }
 

@@ -278,3 +278,59 @@ test('a residential street with no highway tag still gets the 50 km/h default, a
   assert.ok(signed);
   assert.deepEqual(signed.speedLimits.map((l) => l.kph), [40], 'a signed 40 km/h limit is kept over the default');
 });
+
+test('the scenic option picks a twisty road over a straight one', () => {
+  const a: LngLat = [144.96, -37.8];
+  const b: LngLat = [144.99, -37.8];
+  // Straight primary road at 100 km/h.
+  const straight = way(200, [a, b], { highway: 'primary', class: 'primary', maxspeed: '100' });
+  // Twisting 60 km/h road between the same points: eight short zig-zag legs.
+  const zig: LngLat[] = [a];
+  for (let i = 1; i < 8; i++) zig.push([144.96 + 0.00375 * i, -37.8 + (i % 2 === 1 ? 0.0025 : -0.0025)]);
+  zig.push(b);
+  const twisty = way(201, zig, { highway: 'secondary', class: 'secondary', maxspeed: '60' });
+  const graph = buildGraph([straight, twisty]);
+  const fastest = route(graph, a, b);
+  const scenic = route(graph, a, b, { scenic: true });
+  assert.ok(fastest && scenic);
+  assert.ok(fastest.durationS < scenic.durationS, 'the straight road is faster in real time');
+  assert.deepEqual(fastest.speedLimits.map((l) => l.kph), [100], 'fastest takes the straight road');
+  assert.deepEqual(scenic.speedLimits.map((l) => l.kph), [60], 'scenic takes the twisting road');
+  // A motorway on the straight line is avoided even more: freeway penalty plus the scenic penalty.
+  const freeway = way(202, [a, b], { highway: 'motorway', class: 'motorway', oneway: true, maxspeed: '100' });
+  const g2 = buildGraph([freeway, twisty]);
+  const withPenalty = route(g2, a, b, { freewayPenalty: 4, scenic: true });
+  assert.ok(withPenalty && withPenalty.freewayM === 0, 'scenic leaves the motorway out when a twisting road exists');
+});
+
+test('the scenic option adds a bonus for a climbing road when heights are known', () => {
+  const a: LngLat = [144.96, -37.8];
+  const b: LngLat = [144.99, -37.8];
+  const zig = (dy: number): LngLat[] => {
+    const out: LngLat[] = [a];
+    for (let i = 1; i < 8; i++) out.push([144.96 + 0.00375 * i, -37.8 + (i % 2 === 1 ? dy : -dy)]);
+    out.push(b);
+    return out;
+  };
+  // Road A bends ±0.0008 degrees, road B bends ±0.0012 degrees. B wins on bends alone.
+  const roadA = way(300, zig(0.0008), { highway: 'secondary', class: 'secondary', maxspeed: '60' });
+  const roadB = way(301, zig(0.0012), { highway: 'secondary', class: 'secondary', maxspeed: '60' });
+  const graph = buildGraph([roadA, roadB]);
+  const flat = route(graph, a, b, { scenic: true });
+  assert.ok(flat);
+  const usesB = flat.coordinates.some((c) => Math.abs(c[1] - (-37.8 + 0.0012)) < 5e-5);
+  assert.ok(usesB, 'without heights the road with more bends wins');
+  // Now give road A's high points a height of 300 m: A climbs and gets the scenic climbing bonus.
+  const heights = (lng: number, lat: number): number | null => {
+    void lng;
+    return Math.abs(lat - (-37.8 + 0.0008)) < 5e-5 ? 300 : 0;
+  };
+  const hill = route(graph, a, b, { scenic: true, elevation: heights });
+  assert.ok(hill);
+  const usesA = hill.coordinates.some((c) => Math.abs(c[1] - (-37.8 + 0.0008)) < 5e-5);
+  assert.ok(usesA, 'with heights the climbing road wins');
+  // A null height is ignored: the route falls back to bends and the flat result stands.
+  const unknown = route(graph, a, b, { scenic: true, elevation: () => null });
+  assert.ok(unknown);
+  assert.ok(unknown.coordinates.some((c) => Math.abs(c[1] - (-37.8 + 0.0012)) < 5e-5));
+});

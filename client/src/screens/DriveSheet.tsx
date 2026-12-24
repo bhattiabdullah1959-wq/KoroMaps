@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CLASS_LABEL, TRAIL_KIND_LABEL, placeKindLabel, type Destination } from '../data/streets';
-import { carFigureNote, carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
+import { carFigureNote, carTitle, effectiveL100, fuelLabel, fuelRequirement, loadLabel, FUEL_NAMES, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
 import type { TrackWarning } from '../data/tracks4wd';
@@ -522,8 +522,8 @@ export function DriveSheet({
         {isCar && (
           <div className="toggle-row">
             <div className="toggle-row__text">
-              <span className="toggle-row__label" id="back-roads-label">Prefer back roads</span>
-              <span className="toggle-row__sub">Avoids motorways where the map has another way through.</span>
+              <span className="toggle-row__label" id="back-roads-label">Scenic / back roads</span>
+              <span className="toggle-row__sub">Favours winding and hilly roads over straight runs, and avoids motorways where the map has another way through.</span>
             </div>
             <button
               className="toggle"
@@ -639,11 +639,18 @@ export function DriveSheet({
                 <div className="car-line__main">
                   <span className="car-line__title">{carTitle(car)}</span>
                   <span className="car-line__sub">
-                    {fuelName} · {car.l100.toFixed(1)} L/100 km{carFigureNote(car)} · {car.tankL} L tank
+                    {fuelName} · {car.l100.toFixed(1)} L/100 km{carFigureNote(car)}
+                    {car.load ? ` · with ${loadLabel(car)} about ${effectiveL100(car).toFixed(1)} L/100 km` : ''} · {car.tankL} L tank
                   </span>
                 </div>
                 <button className="btn btn--ghost btn--sm" type="button" onClick={onOpenGarage}>Garage</button>
               </div>
+              {((car.minOctane ?? 91) > 91 || car.premiumDiesel === true || (car.brands?.length ?? 0) > 0) && (
+                <p className="t-caption">
+                  Fuel stops must sell {fuelRequirement(car)}
+                  {car.brands && car.brands.length > 0 ? ` and be ${car.brands.join(', ')}` : ''}.
+                </p>
+              )}
 
               {fuelFailed ? (
                 <p className="fuel-warn" role="status">
@@ -671,7 +678,8 @@ export function DriveSheet({
                     <p className="fuel-ok">
                       <span className="fuel-ok__dot" aria-hidden="true" />
                       <span>
-                        One full tank covers this drive, arriving with about {(car.tankL - fuelPlan.tripFuelL).toFixed(1)} L.
+                        One full tank covers this drive, arriving with about{' '}
+                        {(fuelPlan.arriveFuelL ?? Math.max(0, car.tankL - fuelPlan.tripFuelL)).toFixed(1)} L.
                       </span>
                     </p>
                   ) : (
@@ -692,11 +700,56 @@ export function DriveSheet({
                     </div>
                   )}
 
+                  {fuelPlan.belowReserve && !fuelPlan.needsStop && (
+                    <p className="fuel-warn" role="status">
+                      <AlertIcon className="fuel-warn__icon" />
+                      <span>
+                        That is below your {fuelPlan.reserveL.toFixed(1)} L reserve (15% of the tank). Fill up before you leave.
+                      </span>
+                    </p>
+                  )}
+
+                  {fuelPlan.gaps.length > 0 && (
+                    <div className="fuel-warn" role="status">
+                      <AlertIcon className="fuel-warn__icon" />
+                      <div>
+                        <b>Point of no return</b>
+                        <p>
+                          No station selling {fuelPlan.fuelLabel} with a published price for{' '}
+                          {formatDistance(fuelPlan.gaps[0].lengthM)} between {fuelPlan.gaps[0].from} and {fuelPlan.gaps[0].to}.
+                          {' '}A full tank with a {fuelPlan.reserveL.toFixed(1)} L reserve covers about {formatDistance(fuelPlan.safeRangeM)}.
+                        </p>
+                        {fuelPlan.noReturn && (
+                          <p>
+                            From about {formatDistance(fuelPlan.noReturn.atM)} along, the next matching station is out of reach
+                            without dipping into the reserve. Fill up {fuelPlan.gaps[0].from === 'the start' ? 'before you leave' : `at ${fuelPlan.gaps[0].from}`};
+                            {' '}the next one is {fuelPlan.noReturn.nextName} at {formatDistance(fuelPlan.noReturn.nextAtM)}.
+                          </p>
+                        )}
+                        {fuelPlan.gaps.length > 1 && (
+                          <p>
+                            Also long: {fuelPlan.gaps.slice(1).map((g) => `${formatDistance(g.lengthM)} (${g.from} to ${g.to})`).join(', ')}.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
                   {fuelPlan.cheapest && fuelPlan.tripCostAud != null && (
                     <p className="t-caption">
                       Cheapest {fuelPlan.fuelLabel} on this route: {formatCents(fuelPlan.cheapest.price)} at{' '}
                       {fuelPlan.cheapest.station.name}. The fuel this drive uses would cost about{' '}
                       {formatAud(fuelPlan.tripCostAud)} at that price.
+                    </p>
+                  )}
+
+                  {stopsAccepted && fuelPlan.stops.length > 0 && fuelPlan.belowReserve && (
+                    <p className="fuel-warn" role="status">
+                      <AlertIcon className="fuel-warn__icon" />
+                      <span>
+                        The plan arrives with about {(fuelPlan.arriveFuelL ?? 0).toFixed(1)} L, below the {fuelPlan.reserveL.toFixed(1)} L reserve.
+                        Fill up more before the last stretch.
+                      </span>
                     </p>
                   )}
 
@@ -710,7 +763,7 @@ export function DriveSheet({
                               <span className="stop__name">{stop.station.name}</span>
                               <span className="stop__sub">{stop.station.address}</span>
                               <span className="stop__sub">
-                                {fuelPlan.fuelLabel} {formatCents(stop.price)} · {formatDistance(stop.alongM)} along ·{' '}
+                                {FUEL_NAMES[stop.fuelCode] ?? stop.fuelCode} {formatCents(stop.price)} · {formatDistance(stop.alongM)} along ·{' '}
                                 {Math.round(stop.offRouteM)} m off route
                               </span>
                               <span className="stop__buy">

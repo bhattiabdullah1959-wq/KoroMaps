@@ -67,6 +67,10 @@ function canonCar(car: Garage['cars'][number]) {
     ...(car.custom ? { custom: true } : {}),
     ...(car.officialL100 !== undefined ? { officialL100: car.officialL100 } : {}),
     ...(car.nickname && car.nickname.trim() ? { nickname: car.nickname } : {}),
+    ...(car.minOctane && car.minOctane > 91 ? { minOctane: car.minOctane } : {}),
+    ...(car.premiumDiesel ? { premiumDiesel: true } : {}),
+    ...(car.brands && car.brands.length > 0 ? { brands: car.brands } : {}),
+    ...(car.load ? { load: car.load } : {}),
   };
 }
 

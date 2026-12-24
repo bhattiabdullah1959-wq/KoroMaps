@@ -1,5 +1,8 @@
 import { projectOntoRoute, type RouteResult } from './network.ts';
 
+/** Extra load or towing that raises fuel use above the car's own figure. */
+export type LoadKey = 'roof' | 'loaded' | 'camper' | 'caravan';
+
 export type Car = {
   id: string;
   year: number;
@@ -18,6 +21,14 @@ export type Car = {
   custom?: boolean;
   /** Official combined figure for a catalogue car, kept so an edited figure can be marked "your figure". */
   officialL100?: number;
+  /** Lowest petrol octane the car can use: 91 (any unleaded), 95, or 98. Absent means standard (91). */
+  minOctane?: 91 | 95 | 98;
+  /** Diesel cars only: true means it must run on premium diesel (PDSL). */
+  premiumDiesel?: boolean;
+  /** Fuel brands the driver will use; empty or absent means any brand. */
+  brands?: string[];
+  /** Roof load, heavy load or towing: raises fuel use by a set percentage. */
+  load?: LoadKey;
 };
 
 export type Station = {
@@ -45,7 +56,10 @@ export type FuelFile = {
 
 export type StationOnRoute = {
   station: Station;
+  /** Cheapest price among the fuel codes the car accepts at this station. */
   price: number;
+  /** The fuel code whose price was used. */
+  fuelCode: string;
   offRouteM: number;
   alongM: number;
 };
@@ -56,10 +70,38 @@ export type FuelStop = StationOnRoute & {
   costAud: number;
 };
 
+/** A stretch of the drive with no station that sells a matching fuel and has a published price. */
+export type FuelGap = {
+  fromM: number;
+  toM: number;
+  lengthM: number;
+  /** "the start", a station name, or "the finish". */
+  from: string;
+  to: string;
+};
+
+/** The point where a full tank runs down to the reserve before the next matching station. */
+export type FuelNoReturn = {
+  /** Distance along the drive where the reserve is reached, when the tank was full at the gap start. */
+  atM: number;
+  /** Length of the stretch that crosses the gap. */
+  gapM: number;
+  /** Distance along the drive of the next matching station (or the finish). */
+  nextAtM: number;
+  nextName: string;
+};
+
 export type FuelPlan = {
   fuelCode: string;
+  /** What the plan looks for at a station: the fuel name, or the grades the car accepts. */
   fuelLabel: string;
+  /** The station fuel codes the car can use, cheapest grade first. */
+  fuelCodes: string[];
   rangeM: number;
+  /** Litres kept as a fuel reserve (15% of the tank). */
+  reserveL: number;
+  /** Distance on a full tank before the reserve is reached. */
+  safeRangeM: number;
   tankL: number;
   tripFuelL: number;
   needsStop: boolean;
@@ -70,8 +112,16 @@ export type FuelPlan = {
   cheapest: StationOnRoute | null;
   /** What the trip's fuel would cost at the cheapest station's price, when known. */
   tripCostAud: number | null;
-  /** How many stations near the route publish a price for this fuel. */
+  /** How many stations near the route publish a price for a fuel the car accepts. */
   stationCount: number;
+  /** Fuel left on arrival in the planned case; null when no plan could be made. */
+  arriveFuelL: number | null;
+  /** True when the planned arrival fuel is below the reserve. */
+  belowReserve: boolean;
+  /** Stretches longer than the safe range with no matching station. */
+  gaps: FuelGap[];
+  /** The first long gap as a point of no return; null when no gap is longer than the safe range. */
+  noReturn: FuelNoReturn | null;
 };
 
 export const FUEL_NAMES: Record<string, string> = {
@@ -85,8 +135,77 @@ export const FUEL_NAMES: Record<string, string> = {
   LPG: 'LPG',
 };
 
+/** Share of the tank kept as a reserve when warning about arrival fuel and long gaps. */
+export const RESERVE_FRACTION = 0.15;
+
+/** Load and towing choices in the garage, with the extra fuel use each adds. */
+export const LOAD_OPTIONS: { key: 'none' | LoadKey; label: string; pct: number }[] = [
+  { key: 'none', label: 'No load or towing', pct: 0 },
+  { key: 'roof', label: 'Roof racks or roof load (+10%)', pct: 10 },
+  { key: 'loaded', label: 'Loaded 4WD or full load (+20%)', pct: 20 },
+  { key: 'camper', label: 'Camper trailer (+25%)', pct: 25 },
+  { key: 'caravan', label: 'Caravan or heavy trailer (+35%)', pct: 35 },
+];
+
+/** Major fuel brands in the price feed that a driver can pick as the only allowed brands. */
+export const FUEL_BRANDS = [
+  'BP', '7-Eleven', 'Ampol', 'Reddy Express', 'EG Ampol', 'United', 'Shell', 'Liberty',
+  'Metro Petroleum', 'Caltex', 'Independent', 'ASTRON', 'Riordan Fuels', 'Apco Service Stations',
+  'Mobil', 'Endeavour Energy Fuels', 'U-Go', 'BP Bowser Bean',
+] as const;
+
+/** Extra fuel use in percent for the car's load or towing choice (0 when none). */
+export function loadPct(car: Pick<Car, 'load'>): number {
+  return LOAD_OPTIONS.find((o) => o.key === (car.load ?? 'none'))?.pct ?? 0;
+}
+
+/** The car's fuel figure with its load or towing multiplier applied, in L/100 km. */
+export function effectiveL100(car: Pick<Car, 'l100' | 'load'>): number {
+  return car.l100 * (1 + loadPct(car) / 100);
+}
+
+/** "camper trailer" or "" — the load word used after "with". */
+export function loadLabel(car: Pick<Car, 'load'>): string {
+  switch (car.load) {
+    case 'roof': return 'roof load';
+    case 'loaded': return 'a full load';
+    case 'camper': return 'camper trailer';
+    case 'caravan': return 'caravan';
+    default: return '';
+  }
+}
+
 export function fuelLabel(code: string, fuelTypes?: Record<string, string> | null): string {
   return fuelTypes?.[code] ?? FUEL_NAMES[code] ?? code;
+}
+
+/**
+ * The station fuel codes the car can use, cheapest grade first. A petrol car takes its
+ * own grade and any higher grade; `minOctane` raises the floor (95 or 98 only). A diesel
+ * car takes diesel and premium diesel, or premium diesel only with `premiumDiesel`.
+ */
+export function acceptedFuelCodes(car: Pick<Car, 'fuel' | 'minOctane' | 'premiumDiesel'>): string[] {
+  const fuel = car.fuel;
+  if (fuel === 'DSL') return car.premiumDiesel ? ['PDSL'] : ['DSL', 'PDSL'];
+  if (fuel === 'PDSL') return ['PDSL'];
+  if (fuel === 'LPG') return ['LPG'];
+  if (fuel === 'E85') return ['E85'];
+  const own = fuel === 'P98' ? 98 : fuel === 'P95' ? 95 : 91;
+  const min = Math.max(own, car.minOctane ?? 91);
+  return (['U91', 'E10', 'P95', 'P98'] as const).filter((code) => {
+    const octane = code === 'P98' ? 98 : code === 'P95' ? 95 : 91;
+    return octane >= min;
+  });
+}
+
+/** Plain words for the fuel a car needs, used in fuel stops, warnings and failures. */
+export function fuelRequirement(car: Pick<Car, 'fuel' | 'minOctane' | 'premiumDiesel'>, fuelTypes?: Record<string, string> | null): string {
+  const codes = acceptedFuelCodes(car);
+  if (codes.length === 1) return fuelLabel(codes[0], fuelTypes);
+  if (car.fuel === 'DSL') return 'diesel or premium diesel';
+  if (codes.includes('U91')) return 'unleaded petrol (91, E10, 95 or 98)';
+  if (codes.includes('P95')) return '95 or 98 petrol';
+  return codes.map((code) => fuelLabel(code, fuelTypes)).join(' or ');
 }
 
 export function carTitle(car: Car): string {
@@ -117,23 +236,30 @@ export function carFigureNote(car: Pick<Car, 'year' | 'custom' | 'officialL100' 
   return isOlderTest(car.year) ? ' (older test)' : '';
 }
 
-/** Distance on a full tank: tank litres / (litres per 100 km) * 100. */
+/** Distance on a full tank: tank litres / (litres per 100 km) * 100, with any load applied. */
 export function fullTankRangeM(car: Car): number {
   if (!(car.tankL > 0) || !(car.l100 > 0)) return 0;
-  return (car.tankL / car.l100) * 100 * 1000;
+  return (car.tankL / effectiveL100(car)) * 100 * 1000;
 }
 
 export function litresFor(distanceM: number, l100: number): number {
   return (distanceM / 1000) * (l100 / 100);
 }
 
-/** Stations within `maxOffRouteM` of the route that publish a price for `fuelCode`. */
+/**
+ * Stations within `maxOffRouteM` of the route that publish a price for a fuel code the
+ * car accepts (one code, or a list — the cheapest accepted code at that station is used).
+ * When `brands` is a non-empty list, only stations of those brands are returned.
+ */
 export function stationsOnRoute(
   route: Pick<RouteResult, 'coordinates'>,
   stations: Station[],
-  fuelCode: string,
+  fuelCode: string | string[],
   maxOffRouteM = 2000,
+  brands?: string[] | null,
 ): StationOnRoute[] {
+  const codes = Array.isArray(fuelCode) ? fuelCode : [fuelCode];
+  const brandSet = brands && brands.length > 0 ? new Set(brands.map((b) => b.toLowerCase())) : null;
   const coords = route.coordinates;
   if (coords.length === 0) return [];
   let minLng = Infinity;
@@ -150,13 +276,22 @@ export function stationsOnRoute(
   const pad = 0.03;
   const out: StationOnRoute[] = [];
   for (const station of stations) {
+    if (brandSet && !brandSet.has(String(station.brand ?? '').toLowerCase())) continue;
     if (station.lng < minLng - pad || station.lng > maxLng + pad) continue;
     if (station.lat < minLat - pad || station.lat > maxLat + pad) continue;
-    const price = station.prices?.[fuelCode];
-    if (typeof price !== 'number' || !(price > 0)) continue;
+    let price = Infinity;
+    let code = '';
+    for (const c of codes) {
+      const p = station.prices?.[c];
+      if (typeof p === 'number' && p > 0 && p < price) {
+        price = p;
+        code = c;
+      }
+    }
+    if (!code) continue;
     const projection = projectOntoRoute(coords, [station.lng, station.lat]);
     if (!projection || projection.offRouteM > maxOffRouteM) continue;
-    out.push({ station, price, offRouteM: projection.offRouteM, alongM: projection.alongM });
+    out.push({ station, price, fuelCode: code, offRouteM: projection.offRouteM, alongM: projection.alongM });
   }
   out.sort((a, b) => a.alongM - b.alongM || a.price - b.price);
   return out;
@@ -165,18 +300,27 @@ export function stationsOnRoute(
 /** A top-up smaller than this barely adds range; such a stop is skipped. */
 const MIN_FILL_L = 0.5;
 
+/** Word for one end of a gap: "the start", "the finish" or the station name. */
+function pointName(name: string): string {
+  return name;
+}
+
 /**
  * Works out whether a full tank covers the drive, and if not, where to refuel.
  *
- * The car starts full. A stop is only chosen from stations on the route that
- * publish a price for the fuel the car takes and that can be reached on the fuel
- * left. Among those it prefers the cheapest station from which a full tank
- * reaches the destination, so it does not top up a few litres early in the drive
- * when one later station does the job; when none can finish, it fills to full at
- * the cheapest reachable station that can take at least half a litre and repeats
- * (so a station just past the last fill does not become a "Put in 0.0 L" stop). It
- * buys just enough when that is less than a full tank. Nothing here uses a price
- * that is not in the feed: a station without a published price is never picked.
+ * The car starts full and uses its fuel figure with any load or towing multiplier.
+ * A stop is only chosen from stations on the route that publish a price for a fuel
+ * the car accepts, are of an allowed brand, and can be reached on the fuel left. It
+ * keeps a 15% reserve (`RESERVE_FRACTION`): a station "finishes" when a fill there
+ * reaches the destination with the reserve left. Among finishing stations it prefers
+ * the cheapest; when none finishes, it fills to full at the cheapest reachable one
+ * and repeats. Nothing here uses a price that is not in the feed: a station without
+ * a published price is never picked.
+ *
+ * It also looks at the whole route for gaps between stations that sell a matching
+ * fuel: a stretch longer than the safe range (a full tank down to the reserve) is a
+ * gap, and the end of the safe range at the start of the first gap is the point of
+ * no return. Arrival fuel below the reserve sets `belowReserve`.
  */
 export function planFuel(
   route: RouteResult,
@@ -185,45 +329,85 @@ export function planFuel(
   fuelTypes?: Record<string, string> | null,
   maxOffRouteM = 2000,
 ): FuelPlan {
-  const label = fuelLabel(car.fuel, fuelTypes);
+  const label = fuelRequirement(car, fuelTypes);
+  const fuelCodes = acceptedFuelCodes(car);
+  const useL100 = effectiveL100(car);
   const rangeM = fullTankRangeM(car);
-  const tripFuelL = litresFor(route.distanceM, car.l100);
+  const reserveL = Math.round(car.tankL * RESERVE_FRACTION * 100) / 100;
+  const tripFuelL = litresFor(route.distanceM, useL100);
   const needed = tripFuelL > car.tankL + 1e-9;
+  const perMetre = car.l100 > 0 ? useL100 / 100 / 1000 : 0;
+  const safeRangeM = perMetre > 0 ? Math.max(0, (car.tankL - reserveL) / perMetre) : 0;
 
-  const candidates = stationsOnRoute(route, stations, car.fuel, maxOffRouteM);
+  const candidates = stationsOnRoute(route, stations, fuelCodes, maxOffRouteM, car.brands);
   const cheapest =
     candidates.length > 0
       ? candidates.reduce((best, c) => (c.price < best.price || (c.price === best.price && c.alongM < best.alongM) ? c : best))
       : null;
   const tripCostAud = cheapest ? (tripFuelL * cheapest.price) / 100 : null;
 
+  // Gaps between matching stations along the route (start and finish included).
+  const points: { alongM: number; name: string }[] = [{ alongM: 0, name: 'the start' }];
+  for (const c of candidates) points.push({ alongM: c.alongM, name: c.station.name });
+  points.push({ alongM: route.distanceM, name: 'the finish' });
+  points.sort((a, b) => a.alongM - b.alongM);
+  const gaps: FuelGap[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const gapM = points[i].alongM - points[i - 1].alongM;
+    if (gapM > safeRangeM + 1) {
+      gaps.push({
+        fromM: points[i - 1].alongM,
+        toM: points[i].alongM,
+        lengthM: gapM,
+        from: pointName(points[i - 1].name),
+        to: pointName(points[i].name),
+      });
+    }
+  }
+  const noReturn: FuelNoReturn | null = gaps.length > 0
+    ? {
+        atM: gaps[0].fromM + Math.min(safeRangeM, gaps[0].lengthM),
+        gapM: gaps[0].lengthM,
+        nextAtM: gaps[0].toM,
+        nextName: gaps[0].to,
+      }
+    : null;
+
   const base = {
     fuelCode: car.fuel,
     fuelLabel: label,
+    fuelCodes,
     rangeM,
+    reserveL,
+    safeRangeM,
     tankL: car.tankL,
     tripFuelL,
     cheapest,
     tripCostAud,
     stationCount: candidates.length,
+    gaps,
+    noReturn,
   };
 
   if (!needed) {
-    return { ...base, needsStop: false, stops: [], failure: null };
+    const arriveFuelL = Math.max(0, car.tankL - tripFuelL);
+    return { ...base, needsStop: false, stops: [], failure: null, arriveFuelL, belowReserve: arriveFuelL < reserveL - 1e-9 };
   }
   if (!(rangeM > 0)) {
-    return { ...base, needsStop: true, stops: [], failure: 'This car has no usable range on a full tank.' };
+    return { ...base, needsStop: true, stops: [], failure: 'This car has no usable range on a full tank.', arriveFuelL: null, belowReserve: false };
   }
+  const brandNote = car.brands && car.brands.length > 0 ? ` from ${car.brands.join(', ')}` : '';
   if (candidates.length === 0) {
     return {
       ...base,
       needsStop: true,
       stops: [],
-      failure: `No station with a published ${label} price is near this route, so Koro Maps cannot plan a fuel stop.`,
+      failure: `No station${brandNote} selling ${label} is near this route, so Koro Maps cannot plan a fuel stop.`,
+      arriveFuelL: null,
+      belowReserve: false,
     };
   }
 
-  const perMetre = car.l100 / 100 / 1000;
   const stops: FuelStop[] = [];
   let positionM = 0;
   let fuelL = car.tankL;
@@ -235,18 +419,19 @@ export function planFuel(
   const maxStops = candidates.length + 1;
   for (let guard = 0; guard < maxStops; guard++) {
     const remainingM = route.distanceM - positionM;
-    if (fuelL >= remainingM * perMetre - 1e-9) break;
+    if (fuelL >= remainingM * perMetre + reserveL - 1e-9) break;
 
     const reachM = positionM + fuelL / perMetre;
     const reachable = candidates.filter((c) => c.alongM > positionM + 100 && c.alongM <= reachM - 50);
     if (reachable.length === 0) {
       // The failed plan shows no stops, so the reason never names a station from it.
       failure =
-        `No station selling ${label} with a published price is within reach of the fuel left ` +
+        `No station${brandNote} selling ${label} with a published price is within reach of the fuel left ` +
         `(about ${Math.max(0, Math.round((reachM - positionM) / 1000))} km), so Koro Maps cannot plan fuel stops for this drive.`;
       break;
     }
-    const finishers = reachable.filter((c) => (route.distanceM - c.alongM) * perMetre <= car.tankL + 1e-9);
+    // A station finishes the drive when a fill there reaches the destination with the reserve left.
+    const finishers = reachable.filter((c) => (route.distanceM - c.alongM) * perMetre + reserveL <= car.tankL + 1e-9);
     // A station just past the last fill can take only a few drops; driving on to the
     // next station costs the same and avoids a "Put in 0.0 L" stop.
     const roomAt = (c: StationOnRoute) => car.tankL - Math.max(0, fuelL - (c.alongM - positionM) * perMetre);
@@ -257,7 +442,7 @@ export function planFuel(
     const arriveFuelL = Math.max(0, fuelL - (chosen.alongM - positionM) * perMetre);
     const needToFinishL = (route.distanceM - chosen.alongM) * perMetre;
     const capacityL = Math.max(0, car.tankL - arriveFuelL);
-    const fillL = Math.min(capacityL, Math.max(0, needToFinishL));
+    const fillL = Math.min(capacityL, Math.max(0, needToFinishL + reserveL));
     stops.push({
       ...chosen,
       arriveFuelL,
@@ -268,13 +453,18 @@ export function planFuel(
     fuelL = arriveFuelL + fillL;
   }
 
-  if (!failure && fuelL < (route.distanceM - positionM) * perMetre - 1e-9) {
-    failure = `No reachable station could cover the remaining distance on ${label}, so Koro Maps cannot plan fuel stops for this drive.`;
+  const leftL = fuelL - (route.distanceM - positionM) * perMetre;
+  if (!failure && leftL < -1e-9) {
+    failure = `No reachable station${brandNote} could cover the remaining distance on ${label}, so Koro Maps cannot plan fuel stops for this drive.`;
   }
   if (!failure && stops.length === 0) {
-    failure = `No stop could cover the remaining distance on ${label}.`;
+    failure = `No stop${brandNote} could cover the remaining distance on ${label}.`;
   }
-  return { ...base, needsStop: true, stops: failure ? [] : stops, failure };
+  if (failure) {
+    return { ...base, needsStop: true, stops: [], failure, arriveFuelL: null, belowReserve: false };
+  }
+  const arriveFuelL = Math.max(0, leftL);
+  return { ...base, needsStop: true, stops, failure: null, arriveFuelL, belowReserve: arriveFuelL < reserveL - 1e-9 };
 }
 
 /**

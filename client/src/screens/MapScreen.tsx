@@ -10,7 +10,7 @@ import {
   type Destination, type Street, type Town, type TrailHead,
 } from '../data/streets';
 import { appUrl } from '../data/base';
-import { buildGraph, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteResult } from '../data/network';
+import { buildGraph, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
 import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voiceAvailable } from '../data/voice';
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
@@ -62,7 +62,7 @@ import { GroupAlert } from './GroupAlert';
 import { AccountSheet } from './AccountSheet';
 import { assessRouteTracks, loadTracks4wd, trackWarnings, type Tracks4wd } from '../data/tracks4wd';
 import {
-  HILLSHADE, centreElevation, loadContours, loadElevationGrid, routeElevation, type Contours, type ElevationGrid,
+  HILLSHADE, centreElevation, elevationAt, loadContours, loadElevationGrid, routeElevation, type Contours, type ElevationGrid,
 } from '../data/elevation';
 import { loadLayerPrefs, saveLayerPrefs, type LayerPrefs } from '../data/layers';
 import { useTrackRecording } from '../useTrackRecording';
@@ -72,7 +72,7 @@ import { TrackSheet } from '../components/TrackSheet';
 export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 
 const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne CBD
-/** How much the "Prefer back roads" switch multiplies motorway time in the router. */
+/** How much the "Scenic / back roads" switch multiplies motorway time in the router (scenic adds more). */
 const FREEWAY_PENALTY = 4;
 type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account' | 'layers' | 'tracks';
 
@@ -178,6 +178,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [terrainStatus, setTerrainStatus] = useState<LoadStatus>('idle');
   const [terrainAttempt, setTerrainAttempt] = useState(0);
   const [elevationGrid, setElevationGrid] = useState<ElevationGrid | null>(null);
+  /** Same grid as state, readable inside route planning without waiting for a render. */
+  const elevationGridRef = useRef<ElevationGrid | null>(null);
   const [centreEle, setCentreEle] = useState<number | null>(null);
   const [viewTrackId, setViewTrackId] = useState<string | null>(null);
   const tracker = useTrackRecording();
@@ -446,6 +448,30 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return transitPromiseRef.current;
   }, []);
 
+  /**
+   * Car route options. When "Scenic / back roads" is on, the router favours winding
+   * roads and hills and penalises motorways. The height grid is loaded on demand for
+   * the climbing bonus; without it, winding roads still get the bonus.
+   */
+  const carRouteOptions = useCallback(async (avoid: boolean): Promise<RouteOptions> => {
+    if (!avoid) return { profile: 'car' };
+    let grid = elevationGridRef.current;
+    if (!grid) {
+      try {
+        grid = await loadElevationGrid();
+        elevationGridRef.current = grid;
+      } catch {
+        grid = null;
+      }
+    }
+    return {
+      profile: 'car',
+      freewayPenalty: FREEWAY_PENALTY,
+      scenic: true,
+      ...(grid ? { elevation: (lng: number, lat: number) => elevationAt(grid as ElevationGrid, lng, lat) } : {}),
+    };
+  }, []);
+
   const plan = useCallback(async (dest: Destination, avoid: boolean, act: Activity, stops: Destination[] = viaStopsRef.current) => {
     const seq = ++planSeqRef.current;
     const current = () => seq === planSeqRef.current;
@@ -480,10 +506,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
       if (profile.id === 'car') {
         const graph = dest.kind === 'street' && stops.length === 0 ? await ensureCbdGraph() : await ensureFullGraph();
         if (!current()) return;
-        result = routeVia(graph, ORIGIN, via, [dest.lng, dest.lat], {
-          profile: 'car',
-          ...(avoid ? { freewayPenalty: FREEWAY_PENALTY } : {}),
-        });
+        const carOptions = await carRouteOptions(avoid);
+        if (!current()) return;
+        result = routeVia(graph, ORIGIN, via, [dest.lng, dest.lat], carOptions);
       } else if (dest.kind === 'street' && stops.length === 0) {
         // Short city trips stay on the CBD street graph, which is already loaded.
         const graph = await ensureCbdGraph();
@@ -520,7 +545,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     } finally {
       if (current()) setPlanning(false);
     }
-  }, [ensureActiveGraph, ensureCbdGraph, ensureFullGraph, ensureTransit]);
+  }, [carRouteOptions, ensureActiveGraph, ensureCbdGraph, ensureFullGraph, ensureTransit]);
 
   // ---- live guidance: GPS follow mode, spoken prompts, automatic reroute ---
 
@@ -549,11 +574,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (!dest) return null;
     const via = viaStopsRef.current.map((s): LngLat => [s.lng, s.lat]);
     const graph = dest.kind === 'street' && via.length === 0 ? await ensureCbdGraph() : await ensureFullGraph();
-    return routeVia(graph, from, via, [dest.lng, dest.lat], {
-      profile: 'car',
-      ...(avoidBackRef.current ? { freewayPenalty: FREEWAY_PENALTY } : {}),
-    });
-  }, [ensureCbdGraph, ensureFullGraph]);
+    const carOptions = await carRouteOptions(avoidBackRef.current);
+    return routeVia(graph, from, via, [dest.lng, dest.lat], carOptions);
+  }, [carRouteOptions, ensureCbdGraph, ensureFullGraph]);
 
   const handleNavPosition = useCallback((pos: GeolocationPosition) => {
     const session = navRef.current;
@@ -1176,7 +1199,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const fuelPlanChanged = next.activeId !== garage.activeId
       || prevActive?.fuel !== nextActive?.fuel
       || prevActive?.l100 !== nextActive?.l100
-      || prevActive?.tankL !== nextActive?.tankL;
+      || prevActive?.tankL !== nextActive?.tankL
+      || prevActive?.load !== nextActive?.load
+      || prevActive?.minOctane !== nextActive?.minOctane
+      || prevActive?.premiumDiesel !== nextActive?.premiumDiesel
+      || JSON.stringify(prevActive?.brands ?? []) !== JSON.stringify(nextActive?.brands ?? []);
     if (fuelPlanChanged) {
       setStopsAccepted(false);
       setAlertOpen(false);
@@ -1227,7 +1254,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // or with the reason no stop could be planned.
   const alertKey = activity === 'car' && destination && routeResult && activeCar && fuelPlan && fuelPlan.needsStop
     && (fuelPlan.stops.length > 0 || fuelPlan.failure)
-    ? `${destination.id}|${destination.lng},${destination.lat}|${avoidBack ? 'b' : 'f'}|${activeCar.id}|${activeCar.tankL}`
+    ? `${destination.id}|${destination.lng},${destination.lat}|${avoidBack ? 'b' : 'f'}|${activeCar.id}|${activeCar.tankL}|${activeCar.load ?? ''}|${activeCar.minOctane ?? ''}|${activeCar.premiumDiesel ? 'p' : ''}|${(activeCar.brands ?? []).join(',')}`
     : null;
 
   useEffect(() => {
@@ -1388,7 +1415,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     let alive = true;
     setTerrainStatus('loading');
     Promise.all([loadContours(), loadElevationGrid()])
-      .then(([c, g]) => { if (alive) { setContours(c); setElevationGrid(g); setTerrainStatus('ready'); } })
+      .then(([c, g]) => { if (alive) { setContours(c); elevationGridRef.current = g; setElevationGrid(g); setTerrainStatus('ready'); } })
       .catch(() => { if (alive) setTerrainStatus('error'); });
     return () => { alive = false; };
   }, [loaded, terrainAttempt]);

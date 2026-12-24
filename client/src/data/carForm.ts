@@ -1,5 +1,5 @@
 import type { Vehicle } from './cars.ts';
-import type { Car } from './fuel.ts';
+import { FUEL_BRANDS, LOAD_OPTIONS, type Car, type LoadKey } from './fuel.ts';
 
 /** Fuel codes a driver can choose: the liquid fuels the car list and price feed use. */
 export const CAR_FUELS = ['U91', 'P95', 'P98', 'DSL', 'LPG'] as const;
@@ -24,7 +24,17 @@ export type CarFormValues = {
   tank: string;
   nickname: string;
   hybrid: boolean;
+  /** Lowest petrol grade: '91' any unleaded, '95', or '98' only. */
+  minOctane: string;
+  /** Diesel only: premium diesel (PDSL) required. */
+  premiumDiesel: boolean;
+  /** Allowed fuel brands; empty means any brand. */
+  brands: string[];
+  /** Load or towing choice: 'none' or a LoadKey. */
+  load: string;
 };
+
+export const PETROL_MIN_OCTANES = ['91', '95', '98'] as const;
 
 export type CarFormResult = { ok: true; car: Car } | { ok: false; error: string };
 
@@ -40,7 +50,18 @@ export function blankCarForm(model = ''): CarFormValues {
     tank: '',
     nickname: '',
     hybrid: false,
+    minOctane: '91',
+    premiumDiesel: false,
+    brands: [],
+    load: 'none',
   };
+}
+
+/** The lowest petrol grade a car from the official list needs by its fuel. */
+function fuelOctane(fuel: string): string {
+  if (fuel === 'P98') return '98';
+  if (fuel === 'P95') return '95';
+  return '91';
 }
 
 /** The form filled from a car already in the garage. */
@@ -55,6 +76,10 @@ export function carFormFromCar(car: Car): CarFormValues {
     tank: car.tankL.toFixed(1),
     nickname: car.nickname ?? '',
     hybrid: car.hybrid,
+    minOctane: String(car.minOctane ?? fuelOctane(car.fuel)),
+    premiumDiesel: car.premiumDiesel === true || car.fuel === 'PDSL',
+    brands: [...(car.brands ?? [])],
+    load: car.load ?? 'none',
   };
 }
 
@@ -70,6 +95,10 @@ export function carFormFromVehicle(v: Vehicle): CarFormValues {
     tank: '',
     nickname: '',
     hybrid: v.hybrid,
+    minOctane: fuelOctane(v.fuel),
+    premiumDiesel: v.fuel === 'PDSL',
+    brands: [],
+    load: 'none',
   };
 }
 
@@ -121,6 +150,18 @@ export function buildCar(
     return { ok: false, error: `Keep the name to ${CAR_NICKNAME_MAX} characters or fewer.` };
   }
 
+  const minOctaneText = values.minOctane || '91';
+  if (!(PETROL_MIN_OCTANES as readonly string[]).includes(minOctaneText)) {
+    return { ok: false, error: 'Choose the lowest petrol grade the car can use.' };
+  }
+  const minOctane = Number(minOctaneText) as 91 | 95 | 98;
+  const loadKey = values.load || 'none';
+  if (!LOAD_OPTIONS.some((o) => o.key === loadKey)) {
+    return { ok: false, error: 'Choose the load or towing for this car.' };
+  }
+  const knownBrands = new Set<string>(FUEL_BRANDS);
+  const brands = [...new Set((values.brands ?? []).filter((b) => knownBrands.has(b)))];
+
   const car: Car = {
     id: ctx.id,
     year,
@@ -132,6 +173,11 @@ export function buildCar(
     hybrid: values.hybrid,
     tankL: Math.round(tank * 10) / 10,
   };
+  const petrol = !['DSL', 'PDSL', 'LPG', 'E85'].includes(values.fuel);
+  if (petrol && minOctane > 91) car.minOctane = minOctane;
+  if (values.fuel === 'DSL' && values.premiumDiesel) car.premiumDiesel = true;
+  if (brands.length > 0) car.brands = brands;
+  if (loadKey !== 'none') car.load = loadKey as LoadKey;
   if (ctx.custom) car.custom = true;
   else if (ctx.officialL100 !== undefined) car.officialL100 = Math.round(ctx.officialL100 * 10) / 10;
   if (nickname) car.nickname = nickname;

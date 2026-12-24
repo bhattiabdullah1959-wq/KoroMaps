@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { isCarSearch, searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
-import { carFigureNote, carTitle, fuelLabel, fullTankRangeM, isOlderTest, FUEL_NAMES, type Car } from '../data/fuel';
+import {
+  carFigureNote, carTitle, effectiveL100, fuelLabel, fullTankRangeM, isOlderTest, loadLabel, FUEL_BRANDS, FUEL_NAMES,
+  LOAD_OPTIONS, type Car,
+} from '../data/fuel';
 import { formatDistance } from '../data/geo';
 import { garageIsFull, MAX_GARAGE_CARS, type Garage } from '../data/garage';
 import {
@@ -31,7 +34,10 @@ type Props = {
 
 /** "60 L tank · about 810 km on a full tank" — the numbers the drive is planned around. */
 function carSpecLine(car: Car): string {
-  return `${fuelLabel(car.fuel)} · ${car.l100.toFixed(1)} L/100 km${carFigureNote(car)} · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank`;
+  const grade = car.minOctane === 98 ? ' (98 only)' : car.minOctane === 95 ? ' (95 or higher)' : car.premiumDiesel ? ' (premium only)' : '';
+  const load = car.load ? ` · with ${loadLabel(car)} about ${effectiveL100(car).toFixed(1)} L/100 km` : '';
+  const brands = car.brands && car.brands.length > 0 ? ` · ${car.brands.join(', ')} only` : '';
+  return `${fuelLabel(car.fuel)}${grade} · ${car.l100.toFixed(1)} L/100 km${carFigureNote(car)}${load} · ${car.tankL} L tank · about ${formatDistance(fullTankRangeM(car))} on a full tank${brands}`;
 }
 
 type EditMode = 'custom' | 'vehicle' | 'edit';
@@ -519,6 +525,41 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
                 />
               </label>
             </div>
+            {!['DSL', 'PDSL', 'LPG', 'E85'].includes(editing.draft.fuel) ? (
+              <label className="field">
+                <span className="field__label">Lowest petrol grade it can use</span>
+                <select
+                  className="field__input"
+                  value={editing.draft.minOctane}
+                  onChange={(e) => setDraft({ minOctane: e.target.value })}
+                >
+                  <option value="91">Unleaded 91 or E10 (any unleaded)</option>
+                  <option value="95">Premium 95 or 98</option>
+                  <option value="98">Premium 98 only</option>
+                </select>
+              </label>
+            ) : editing.draft.fuel === 'DSL' ? (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={editing.draft.premiumDiesel}
+                  onChange={(e) => setDraft({ premiumDiesel: e.target.checked })}
+                />
+                <span>Premium diesel only (high-flow or low-sulphur diesel)</span>
+              </label>
+            ) : null}
+            <label className="field">
+              <span className="field__label">Load or towing</span>
+              <select
+                className="field__input"
+                value={editing.draft.load}
+                onChange={(e) => setDraft({ load: e.target.value })}
+              >
+                {LOAD_OPTIONS.map((o) => (
+                  <option key={o.key} value={o.key}>{o.label}</option>
+                ))}
+              </select>
+            </label>
             <label className="check">
               <input
                 type="checkbox"
@@ -527,6 +568,31 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
               />
               <span>Hybrid (engine plus electric motor)</span>
             </label>
+            <fieldset className="brands">
+              <legend className="field__label">Fuel brands to use (optional)</legend>
+              <p className="t-caption" id="brands-hint">
+                Leave all unticked to allow any brand. If you tick brands, fuel stops use only those brands.
+              </p>
+              <div className="brands__grid" role="group" aria-describedby="brands-hint">
+                {FUEL_BRANDS.map((brand) => {
+                  const on = editing.draft.brands.includes(brand);
+                  return (
+                    <label key={brand} className={`check brands__item${on ? ' brands__item--on' : ''}`}>
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={(e) => setDraft({
+                          brands: e.target.checked
+                            ? [...editing.draft.brands, brand]
+                            : editing.draft.brands.filter((b) => b !== brand),
+                        })}
+                      />
+                      <span>{brand}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
 
             <div className="photo-field">
               <span className="field__label">Photos</span>

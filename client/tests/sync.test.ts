@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Car } from '../src/data/fuel.ts';
 import type { Destination } from '../src/data/streets.ts';
 import { MAX_GARAGE_CARS, garageIsFull, garageOverLimit, type Garage } from '../src/data/garage.ts';
-import { MAX_SYNC_CARS } from '../../relay/sync.mjs';
+import { cleanGarage, MAX_SYNC_CARS } from '../../relay/sync.mjs';
 import type { SavedPlaces } from '../src/data/savedPlaces.ts';
 import {
   SYNC_DIRTY_KEY, SYNC_GARAGE_BASE_KEY, SYNC_OWNER_KEY, SYNC_PLACES_BASE_KEY, SYNC_REV_KEY, emptyGarage, emptyPlaces,
@@ -397,5 +397,21 @@ test('the sync owner, dirty flags and merge bases are kept safely in localStorag
     assert.equal(loadSyncRev(), null);
   } finally {
     delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
+});
+
+test('the relay keeps octane, premium diesel, brands and load on a synced car', () => {
+  const tuned = car('tuned', { minOctane: 98, brands: ['BP', 'Ampol'], load: 'camper' });
+  const diesel = car('diesel', { fuel: 'DSL', premiumDiesel: true, load: 'roof' });
+  const clean = cleanGarage({ cars: [tuned, diesel], activeId: 'diesel' });
+  assert.deepEqual(clean, { cars: [tuned, diesel], activeId: 'diesel' });
+  for (const bad of [
+    { ...car('x'), minOctane: 100 },
+    { ...car('x'), brands: [''] },
+    { ...car('x'), brands: 'BP' },
+    { ...car('x'), load: 'boat' },
+    { ...car('x'), premiumDiesel: 'yes' },
+  ]) {
+    assert.equal(cleanGarage({ cars: [bad], activeId: 'x' }), null, `refuses ${JSON.stringify(bad)}`);
   }
 });

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { carFigureNote, carTitle, type Car, type FuelPlan } from '../data/fuel';
+import { carFigureNote, carTitle, effectiveL100, loadLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatDistance } from '../data/geo';
 import { FuelIcon } from '../components/icons';
 import { useDialogKeys } from '../useDialogKeys';
@@ -41,8 +41,8 @@ export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onD
         <div className="dialog__icon" aria-hidden="true"><FuelIcon size={22} /></div>
         <h2 id="fuel-alert-title" className="t-title">One tank is not enough</h2>
         <p id="fuel-alert-body" className="t-body">
-          Your {carTitle(car)} holds {car.tankL} L and uses about {car.l100.toFixed(1)} L/100 km
-          {carFigureNote(car)}, so a full tank goes
+          Your {carTitle(car)} holds {car.tankL} L and uses about {effectiveL100(car).toFixed(1)} L/100 km
+          {car.load ? ` with ${loadLabel(car)}` : ''}{carFigureNote(car)}, so a full tank goes
           about {formatDistance(plan.rangeM)}. The drive to {destinationName} is {formatDistance(distanceM)} and uses{' '}
           {plan.tripFuelL.toFixed(1)} L of {plan.fuelLabel}.
         </p>
@@ -53,6 +53,14 @@ export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onD
               : `Koro Maps found ${plan.stops.length} stations selling ${plan.fuelLabel} along the way, each within reach on the fuel left. It picks the cheapest option at each stop and tops up there.`
             : (plan.failure ?? `No ${plan.fuelLabel} stop could be planned for this drive.`)}
         </p>
+        {plan.gaps.length > 0 && (
+          <p className="t-body">
+            Point of no return: there is no station selling {plan.fuelLabel} with a published price for{' '}
+            {formatDistance(plan.gaps[0].lengthM)} between {plan.gaps[0].from} and {plan.gaps[0].to}. A full tank with
+            the {plan.reserveL.toFixed(1)} L reserve covers about {formatDistance(plan.safeRangeM)}
+            {plan.noReturn ? `, so the next matching station is out of reach from about ${formatDistance(plan.noReturn.atM)} along` : ''}.
+          </p>
+        )}
         <div className="dialog__actions">
           <button ref={closeRef} className="btn btn--secondary" type="button" onClick={onDismiss}>
             {hasStops ? 'Not now' : 'Close'}

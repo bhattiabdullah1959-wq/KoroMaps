@@ -41,6 +41,13 @@ function cleanCar(value) {
   if (value.officialL100 !== undefined) {
     if (!isFiniteNumber(value.officialL100) || value.officialL100 <= 0 || value.officialL100 > 200) return null;
   }
+  if (value.minOctane !== undefined && value.minOctane !== 91 && value.minOctane !== 95 && value.minOctane !== 98) return null;
+  if (value.premiumDiesel !== undefined && typeof value.premiumDiesel !== 'boolean') return null;
+  if (value.brands !== undefined) {
+    if (!Array.isArray(value.brands) || value.brands.length > 30) return null;
+    if (!value.brands.every((b) => typeof b === 'string' && b.trim().length > 0 && b.length <= 60)) return null;
+  }
+  if (value.load !== undefined && !['roof', 'loaded', 'camper', 'caravan'].includes(value.load)) return null;
   const car = {
     id: value.id,
     year: value.year,
@@ -55,6 +62,10 @@ function cleanCar(value) {
   if (value.custom === true) car.custom = true;
   if (isFiniteNumber(value.officialL100)) car.officialL100 = value.officialL100;
   if (typeof value.nickname === 'string' && value.nickname.trim()) car.nickname = value.nickname;
+  if (value.minOctane === 95 || value.minOctane === 98) car.minOctane = value.minOctane;
+  if (value.premiumDiesel === true) car.premiumDiesel = true;
+  if (Array.isArray(value.brands) && value.brands.length > 0) car.brands = [...new Set(value.brands)];
+  if (typeof value.load === 'string') car.load = value.load;
   return car;
 }
 

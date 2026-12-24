@@ -17,6 +17,10 @@ const base = () => ({
   tank: '55',
   nickname: 'Boxster',
   hybrid: false,
+  minOctane: '91',
+  premiumDiesel: false,
+  brands: [] as string[],
+  load: 'none',
 });
 
 function ok(values: ReturnType<typeof base>, ctx = { id: 'own-1', custom: true }) {
@@ -104,14 +108,17 @@ test('the form starts from a blank car, a garage car or an official list car', (
   const blank = blankCarForm('Porsche Boxster');
   assert.deepEqual(blank, {
     year: '', make: '', model: 'Porsche Boxster', variant: '', fuel: 'U91', l100: '', tank: '', nickname: '', hybrid: false,
+    minOctane: '91', premiumDiesel: false, brands: [], load: 'none',
   });
   const car = { id: 'c', year: 2006, make: 'Holden', model: 'Commodore', variant: 'SV6', fuel: 'U91', l100: 10.5, hybrid: false, tankL: 73, nickname: 'Daily' };
   assert.deepEqual(carFormFromCar(car), {
     year: '2006', make: 'Holden', model: 'Commodore', variant: 'SV6', fuel: 'U91', l100: '10.5', tank: '73.0', nickname: 'Daily', hybrid: false,
+    minOctane: '91', premiumDiesel: false, brands: [], load: 'none',
   });
   const vehicle = { id: '42', year: 2006, make: 'Holden', model: 'Commodore', variant: 'SV6', fuel: 'P95', l100: 9.8, hybrid: false };
   assert.deepEqual(carFormFromVehicle(vehicle), {
     year: '2006', make: 'Holden', model: 'Commodore', variant: 'SV6', fuel: 'P95', l100: '9.8', tank: '', nickname: '', hybrid: false,
+    minOctane: '95', premiumDiesel: false, brands: [], load: 'none',
   });
   assert.equal(blankCarForm('x'.repeat(100)).model.length, 80);
 });
@@ -126,4 +133,23 @@ test('a stored garage keeps the custom and official-figure flags and drops bad o
   assert.equal(parseGarage({ cars: [{ ...baseCar, officialL100: 0 }], activeId: 'c1' }), null);
   assert.equal(parseGarage({ cars: [{ ...baseCar, officialL100: 'many' }], activeId: 'c1' }), null);
   assert.equal(parseGarage({ cars: [{ ...baseCar, nickname: 7 }], activeId: 'c1' }), null);
+});
+
+test('octane, premium diesel, brands and load are kept on the car', () => {
+  const tuned = ok({ ...base(), fuel: 'U91', minOctane: '98', load: 'camper', brands: ['BP', 'Ampol', 'Not A Brand'] });
+  assert.equal(tuned.minOctane, 98);
+  assert.equal(tuned.load, 'camper');
+  assert.deepEqual(tuned.brands, ['BP', 'Ampol'], 'unknown brands are dropped');
+  const diesel = ok({ ...base(), fuel: 'DSL', premiumDiesel: true, minOctane: '98' });
+  assert.equal(diesel.premiumDiesel, true);
+  assert.equal(diesel.minOctane, undefined, 'octane is for petrol cars only');
+  const plain = ok({ ...base(), fuel: 'U91', minOctane: '91', premiumDiesel: true, load: 'none', brands: ['Ampol', 'Ampol'] });
+  assert.equal(plain.minOctane, undefined, '91 is the default and is not stored');
+  assert.equal(plain.premiumDiesel, undefined, 'petrol cars do not keep the diesel flag');
+  assert.deepEqual(plain.brands, ['Ampol'], 'brands are de-duplicated');
+  assert.equal(plain.load, undefined, 'no load is not stored');
+  const badOctane = buildCar({ ...base(), minOctane: '100' }, { id: 'x', custom: true });
+  assert.equal(badOctane.ok, false);
+  const badLoad = buildCar({ ...base(), load: 'boat' }, { id: 'x', custom: true });
+  assert.equal(badLoad.ok, false);
 });

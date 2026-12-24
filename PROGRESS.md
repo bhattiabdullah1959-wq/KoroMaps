@@ -4449,3 +4449,35 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: checked in a desktop browser at landscape phone sizes, not on a real iPhone.
     The hidden destination subline and stops hint on short screens are deliberate; the
     information is still in the sheet text. No other screens changed.
+- Pass 108, Phone flow checks and the "Plan the stops" scroll fix (24 Dec 2026):
+  - Checked the live app at 360 x 740 (dark and light): saving Home, the Home chip, adding a
+    stop, switching to Walk and Public transport, the Tracks panel, the fuel alert and its
+    "Plan the stops" button, and the Invite sheet.
+  - Save Home: Add Home -> searched Ballarat -> picked the result. Home saved (SAVED_PLACES)
+    and, as designed, the app also planned the route to it (113 km, about 1 h 10 min).
+    After a reload the chips read "Home | Add Work | Public transport"; the Home chip plans
+    113 km, about 1 h 10 min, and the "No saved places yet" hint is gone. Not a bug.
+  - Add stop: Geelong 73.4 km / about 50 min; Add stop -> Ballarat -> 199 km / about
+    2 h 12 min with "Stops in order (1)" and a Ballarat row with a remove button.
+  - Modes on the phone: Walk -> 202 km / about 40 h 23 min; Public transport -> about
+    5 h 23 min, arrive 08:46. No horizontal overflow (document 360 wide).
+  - Tracks panel opens ("Tracks & GPS ... Start recording"). Invite sheet opens for the
+    Mildura drive ("Invite friends | Drive to Mildura - 542 km | ... Invite link"). No page
+    errors; only the by-design auth 404s.
+  - Bug found: with a car that needs a fuel stop (2019 Toyota 86, P98, 9.5 L/100 km, 30 L,
+    Mildura 542 km; one stop at BP Wycheproof, 276 km along), tapping "Plan the stops" in
+    the fuel alert accepted the plan and drew the stop on the map, but the drive sheet body
+    stayed at scrollTop 0. The stops list was at y2076-2197 while the body shows y366-660, so
+    the user had to scroll through the whole plan to find it.
+  - Fix (`DriveSheet.tsx`, commit `5c1e8a1`): a ref on the fuel stops list and an effect when
+    the stop plan is accepted (from the alert's "Plan the stops" or the sheet's "Show the
+    fuel stop plan") that scrolls `.sheet__body` so the list sits 12 px below the top of the
+    body. Smooth scrolling, or instant with reduced motion.
+  - Live check after deploy (`5c1e8a1`): "Plan the stops" -> body scrollTop 1698, stops list
+    at y378-499 inside the body 366-660 (visible). "Not now" then "Show the fuel stop plan"
+    -> the same scroll (1698) and the stop is visible. No page errors.
+  - Tests: `imports`, `release`, `service-worker`, `fuel`: 25 pass, 0 fail. Web client checks
+    and Hosted web app passed on `5c1e8a1`; `build.json` reports `5c1e8a1`.
+  - Limits: checked in a desktop browser at phone size, not on a real iPhone. The scroll is
+    to the first stop; the "Fuel bought on the way" total and the price note are right below
+    it in the same view.

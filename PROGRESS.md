@@ -4935,3 +4935,37 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Garage box touches the Record box by 4 px at the rounded corners (centres work); both
     come from the compact landscape layout and were not changed. Desktop browser at phone
     sizes; real iPhone and real rotation not tested.
+- Pass 124, Account sheet on a copy without a relay; search edge cases (25 Dec 2026, live `66f0bd3`):
+  - Checked first: search with one letter ("a") showed nothing until two letters; "zzzzqqqx"
+    gave "NO MATCH … Nothing called “zzzzqqqx” in this map" with the dev-map hint;
+    `<b>&"'` gave "TYPE TWO LETTERS … Search needs at least two letters." ("Keep typing");
+    three spaces showed nothing; a 120-letter query at 320 wide showed the no-match message
+    with no sideways scroll; "Melbourne" gave 7 results; Escape closed the results and
+    cleared the box.
+  - Account (logged out), hosted copy: the sheet showed "Create account" / "Sign in" tabs
+    with name, email and password fields, Google and Facebook buttons disabled with the
+    "not set up on this relay" notes. Empty submit: "Enter your name."; bad email: "Enter a
+    valid email address."; short password: "The password needs at least 8 characters."
+    With all fields valid, `POST /api/auth/register` and `POST /api/auth/login` returned
+    405 (GitHub Pages, HTML body) and the form showed only "Something went wrong. Try
+    again." — the relay was never reachable, so a retry could not work.
+  - Fix (`66f0bd3`): `AuthConfig` gets `reachable?`; `fetchAuthConfig` sets it false when the
+    config call fails; non-JSON error bodies now give "Cannot reach the Koro Maps relay.
+    Check the connection and try again." (instead of "Something went wrong. Try again.").
+    The logged-out Account form shows an amber alert "Can't reach the account relay —
+    Accounts need a Koro Maps relay. This copy cannot reach one, so creating an account or
+    signing in will not work here. Everything else works without an account." when
+    `config.reachable === false` and the app is online. `MapScreen` refreshes the config
+    each time the Account sheet opens, so a relay that comes back clears the warning
+    without a reload.
+  - Live check at 360x740: the warning was [16,248,344,369], above the tabs, body no
+    horizontal overflow; valid "Create account" and "Sign in" attempts showed "Cannot reach
+    the Koro Maps relay. Check the connection and try again." and the button was enabled
+    again. At 320x568 the warning was [16,248,304,388], above the tabs, no overflow. With
+    `?state=offline`: no relay warning, the offline note "Offline. Creating an account or
+    signing in needs the internet." showed and the submit button was disabled. Screenshots
+    viewed at 360 (warning card between the intro text and the tabs). No page errors.
+  - Build ok; focused tests 25 pass; `tests/account.test.ts` 16 pass against the local relay.
+  - Limits: hosted copy has no relay, so the reachable case (no warning, sign-up works) was
+    not tested in a browser here; account.test.ts covers the relay API. Real iPhone not
+    tested.

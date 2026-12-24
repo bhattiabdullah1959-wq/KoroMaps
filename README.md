@@ -110,7 +110,9 @@ of the same feed.
 - Send a drive invite notification to a friend's account (Web Push), so it arrives even when
   Koro Maps is closed.
 - Optional email/password accounts on the same relay. A signed-in account syncs the garage and
-  saved Home and Work to other devices, including after clearing browser data.
+  saved Home and Work to other devices, including after clearing browser data. When the relay
+  cannot be reached, the Account sheet says so and a sign-in or sign-up attempt says to check
+  the connection.
 
 ## Run it
 

@@ -5333,3 +5333,28 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Closed the sheet: 0 sheets, 4 chips, no page errors.
   - Limits: desktop browser at phone size; the custom car's fuel estimates in a drive
     plan were not run this pass; real iPhone and real GPS not tested.
+- Pass 141, Public transport mode from the Account settings, a Geelong PT plan, and the
+  SOS Call 000 / share controls (25 Dec 2026, live `66f0bd3`; no app change):
+  - Account → SETTINGS → "Public transport mode" switch (`michi.ptmode` "0"): the
+    caption reads "Plan every trip with trains, trams, buses and coaches. The plan shows
+    each ride, live delays when online, and the ticket. Car and fuel parts are hidden."
+    Switching it on gave aria-checked true and `michi.ptmode` "1". Screenshot viewed.
+  - Map with PT on: the chip became "Public transport on" (aria-pressed true,
+    `chip--on`) and the Garage button left the bottom bar (only the theme button).
+    Screenshot viewed.
+  - "Geelong" gave 3 results; the PT plan head "Geelong | City, Victoria · 65.0 km from
+    you" with "Public transport planner / Turn off", "about 1 h 34 min / arrive 09:56",
+    "Leaves now at 08:22. Times are from the saved Weekday, 29 Dec 2026 timetable, not a
+    live feed. Walking legs are straight-line estimates at 4.8 km/h, not footpath
+    routes.", the holiday note for 25 Dec, Leave at / Arrive by, Pick a date, 15 minutes
+    earlier/later, Adult / Concession and "Saved timetable". No Start button. Screenshot
+    viewed.
+  - Switching the setting off restored `michi.ptmode` "0", the "Public transport" chip
+    (pressed false) and the Garage button; the stored keys matched the start.
+  - SOS active (from the Snake bite card): Call 000 is a link `tel:000` with
+    aria-label "Call 000 for emergency help"; buttons Copy SOS code, Share SOS message,
+    Copy message, Open the guide, End SOS; code 27 chars. End SOS cleared the stored
+    SOS. Closed the Safety sheet: 0 sheets, 4 chips. No page errors.
+  - Limits: saved timetable only (no live PTV or relay on the hosted copy); the copy and
+    share actions were not clicked in headless; the Call 000 link was checked by its
+    href, not dialled; desktop browser at phone size.

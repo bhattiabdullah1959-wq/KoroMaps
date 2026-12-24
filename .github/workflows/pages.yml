@@ -146,7 +146,7 @@ jobs:
             exit 0
           fi
           if [ "$FULL" = "true" ]; then
-            title="Refresh the road, address and fuel data"
+            title="Refresh the road, address, timetable and fuel data"
           else
             title="Refresh the fuel prices"
           fi

@@ -16,11 +16,12 @@ keep working without a network. Group drives and accounts use a small self-hoste
 - `https://bhattiabdullah1959-wq.github.io/Michi/`: the iPhone download page with
   `Michi-unsigned.ipa`.
 
-The workflow runs on a push to `main`, when the iOS workflow finishes, and once a month.
-The monthly run rebuilds the road, place, address and fuel fixtures with the scripts in
-`scripts/`, runs the web tests on the new data, commits the files when they changed, and
-publishes the result. To refresh by hand: Actions → Hosted web app → Run workflow → tick
-`refresh_data`. Set the repository secret `MICHI_FAIR_FUEL_CONSUMER_ID` to use the official
+The workflow runs on a push to `main`, when the iOS workflow finishes, every day, and once
+a month. The daily run rebuilds only the fuel prices. The monthly run rebuilds the road,
+place, address, public transport timetable and fuel fixtures with the scripts in `scripts/`,
+runs the web tests on the new data, commits the files when they changed, and publishes the
+result. To refresh by hand: Actions → Hosted web app → Run workflow → tick `refresh_data`
+(everything) or `refresh_fuel` (fuel only). Set the repository secret `MICHI_FAIR_FUEL_CONSUMER_ID` to use the official
 Service Victoria fuel API in that run; without it the script reads the daily public archive
 of the same feed.
 
@@ -43,8 +44,10 @@ of the same feed.
   coaches) from the saved PTV timetable, with a departure date and time picker.
 - Public transport mode (Account, Settings, or the Public transport chip on the map): every
   trip becomes a public transport plan. Each step shows the line with its colour, where to
-  board, the times, how many stops, and where to get off. A ticket card shows today's myki
-  daily cap, the Free Tram Zone rule and the V/Line paper-ticket rule. When the app is online
+  board, the times, how many stops, and where to get off. A ticket card shows the myki daily
+  cap for the travel day (with a switch for a concession myki at half the adult cap, and
+  Victorian public holidays on the weekend cap), the Free Tram Zone rule and the V/Line
+  paper-ticket rule. When the app is online
   and the relay has a PTV key, the plan asks the PTV Timetable API for live departures and
   marks each ride "Live" with its delay, or "Cancelled"; a ride with no live match says so and
   keeps the timetable time. No timetable time is ever labelled live. Car and fuel parts are
@@ -147,21 +150,31 @@ full Waze or Google Maps replacement. Limits that matter:
 - Addresses come from OpenStreetMap address points and from closed ways (building outlines and
   other addressed areas) at the polygon's centre, about 2.7 million rows. OSM coverage varies
   by area.
-- Public transport plans come from a saved timetable (one weekday, Saturday and Sunday, valid
-  9 Dec 2026 – 14 Mar 2027), with at most one change. The live check needs a relay with
-  `PTV_DEV_ID` and `PTV_API_KEY`; it looks at departures within 600 m of the start and marks a
-  ride only when a live departure matches its stop, route and time (±12 min). A ride with no
-  match, the hosted copy (no relay), an offline device, or a relay without keys all fall back
-  to the saved timetable and say so. The monthly data refresh does not rebuild the timetable:
-  the PTV GTFS feed is not in the workflow.
+- Public transport plans come from a saved timetable (one weekday, Saturday and Sunday inside
+  the PTV GTFS feed's date window; the monthly refresh rebuilds it, so the window follows the
+  newest feed, about three months ahead), with at most one change. Walking legs are
+  straight-line estimates, not footpaths. The live check needs a relay with `PTV_DEV_ID` and
+  `PTV_API_KEY`; it looks at departures within 600 m of the start and marks a ride only when a
+  live departure matches its stop, route and time (±12 min). A ride with no match, the hosted
+  copy (no relay), an offline device, or a relay without keys all fall back to the saved
+  timetable and say so.
+- Fares on the ticket card: adult and concession myki daily caps (half price until 31 Dec
+  2026; $11.40 weekday / $8.00 weekend from 1 Jan 2027, half for concession), the weekend cap
+  on Victorian public holidays (the 2026–27 holiday dates from Business Victoria are built
+  in), the Free Tram Zone, and the V/Line coach paper-ticket rule. V/Line train fares, regional
+  town-bus fares and single-trip fares are not worked out; the card links to Transport
+  Victoria for the full table.
 - Fuel prices are a snapshot, about 24 hours behind the pump. The daily data refresh
   (03:23 UTC) rebuilds only the fuel prices and commits them when they changed; the monthly
-  refresh also rebuilds roads, places and addresses. The Data status panel checks the site's
+  refresh also rebuilds roads, places, addresses and the public transport timetable. The Data status panel checks the site's
   fixture files when online, so a host must publish newer files for an update to be found; a
   newer copy takes effect after a reload.
 - OpenStreetMap takes a few seconds to publish edits into its Victoria extract, and the
-  monthly refresh uses the newest extract on the day it runs. The road, place, address and fuel
-  files are only as new as the last refresh run.
+  monthly refresh uses the newest extract on the day it runs. The road, place, address,
+  timetable and fuel files are only as new as the last refresh run.
+- The iPhone app (see `ios/README.md`) is a separate, offline SwiftUI client (on-device
+  Valhalla routing, PMTiles packs, reports). It does not have the web app's features: no fuel
+  planner, no garage, no group drives and no public transport mode or live PTV check.
 - Car list: 22,732 variants, model years 1990–2026 (petrol, diesel, hybrid and LPG; electric and
   plug-in cars are left out because the fuel feed has no electricity price). Cars from 1990 to
   2003 come from the older Fuel Consumption Guide city/highway test: the combined figure is 55%

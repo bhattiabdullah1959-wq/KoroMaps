@@ -65,7 +65,7 @@ Each item: what to build, size, which file area in Michi, and the evidence. The 
 - Service alerts feed (GTFS-R service alerts for metro train and tram; v3 `/v3/disruptions`) shown as a notice row. Needs a PTV key; no bus or V/Line alerts feed exists.
 - Vehicle positions on the map. Held back on purpose: the reviews show moving markers are called deceptive when the data lags.
 - A departures board for one stop (next 6 departures) outside a plan.
-- Timetable refresh in the monthly workflow (the PTV GTFS ZIP is 277.8 MiB; the current data workflow does not rebuild the timetable).
+- ~~Timetable refresh in the monthly workflow~~ — done in pass 83: the monthly full rebuild runs `scripts/build-pt-fixture.py` (PTV GTFS ZIP, 277.8 MiB). Run 51504630717 rebuilt it to 1,091 routes and a window of 17 Dec 2026 – 21 Mar 2027.
 
 ## Positioning angle
 
@@ -79,10 +79,11 @@ Evidence: 50 quotes, 8 source sites, 7 products; unreliable live departures 20 q
 - [x] Day and date on every plan: "Leaves now at 13:42" plus the plan caption names the saved day type, and the date picker holds the chosen date.
 - [x] Cancellations and delays shown plainly: a cancelled ride is struck through with a red notice, a late ride shows "Live: N min late, now HH:MM", and the summary carries a note.
 - [x] Say when live data is not available: no relay, no PTV key, offline, or a failed check each show their own message instead of guessing.
-- [x] Ticket card: myki daily cap for the travel day (half price until 31 Dec 2026, new caps from 1 Jan 2027), Free Tram Zone, V/Line paper-ticket rule, link to Transport Victoria (source checked December 2026).
+- [x] Ticket card: myki daily cap for the travel day (half price until 31 Dec 2026, new caps from 1 Jan 2027), Victorian public holidays on the weekend cap (2026–27 dates built in), an Adult / Concession switch at half the adult cap, Free Tram Zone, V/Line paper-ticket rule, link to Transport Victoria (source checked December 2026). Checked in the browser on 25 Dec 2026: adult $4.00, concession $2.00.
+- [x] Timetable rebuilt monthly by the page workflow; the saved window follows the newest PTV GTFS feed (17 Dec 2026 – 21 Mar 2027 after run 51504630717), and a date outside it plans with a note.
 - [x] No ads, no account needed, no paywall: public transport mode works signed out.
 - [x] Works offline from the saved timetable; the live check is skipped and the plan says so.
 - [x] Walking time is part of the total: every leg, including the walk at both ends, is in the summary time.
 - [x] Battery: no background tracking or polling; one live request per plan while the planner is open.
 
-Not built from the list: real-time vehicle positions on the map, and service-alert text from PTV (the relay returns departures only).
+Not built from the list: real-time vehicle positions on the map, service-alert text from PTV (the relay returns departures only), and the native iOS app (it has no public transport mode, live check or ticket card). The live check against a real PTV key is still untested: no key is available here.

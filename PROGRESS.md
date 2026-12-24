@@ -3547,6 +3547,39 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     walk 1.9 km to the address: about 1 h 19 min, myki ticket ($5.70 cap). The
     address list showed one Glen Waverley row (the duplicate from pass 79 is gone).
     No code change from this pass.
+- Web pass 83, the gaps named in pass 82: the timetable is rebuilt monthly, fares read the
+  public holiday calendar, and the ticket has an Adult / Concession switch:
+  - Timetable: `scripts/build-pt-fixture.py` is now a step of the monthly full rebuild in
+    `pages.yml`, before the web tests. Run 51502836110 (dispatch `refresh_data=true`) rebuilt
+    it: 1,091 routes (31 train, 24 tram, 984 bus, 52 coach), 28,216 stops, 6,874 patterns,
+    5.0 MB, valid 17 Dec 2026 – 21 Mar 2027 (was 9 Dec 2026 – 14 Mar 2027). That run failed
+    one test: the real-timetable test hard-coded 15 and 19 Dec 2026, outside the new
+    window. It now takes its Saturday and weekday from the fixture (`meta.days`), so it
+    passes on the old and the new fixture. Run 51504630717 then passed all 232 tests and
+    deployed; its data commit is `61bc9fa` "Refresh the road, address and fuel data" (roads
+    372,555 ways 94.9 MB after rebuild on the runner; addresses 2,699,658, 12.4 MB gz; fuel
+    1,749 stations, prices updated 22 Dec 2026). The full-run commit title is now "Refresh
+    the road, address, timetable and fuel data".
+  - Live site: build.json sha ff19bff5… from run 51504630717; `/app/fixtures/victoria-transit.json`
+    valid 17 Dec 2026 – 21 Mar 2027 with days wd 29 Dec 2026, Sat 2 Jan 2027, Sun 27 Dec 2026.
+    A fresh hosted tab (shell `michi-shell-e210005d9a59`) plans Brunswick on the saved
+    timetable with the relay note.
+  - Fares, checked in the browser (local build): Brunswick on 24 Dec 2026, Adult "myki card /
+    Up to $5.70 today"; Concession "Concession myki card / Up to $2.85 today"; 25/12/2026
+    09:00 Adult "Up to $4.00 on 25 Dec 2026" with "myki daily cap: $4.00 (public holiday)"
+    and "A Victorian public holiday: the weekend cap applies all day."; Concession "Up to
+    $2.00 on 25 Dec 2026". The switch is saved in localStorage (`michi.concession`).
+  - Past dates: the date picker refuses them (15/12/2026 stayed on today). 15/04/2027 09:00
+    plans with "The saved timetable covers 9 Dec 2026 to 14 Mar 2027. This date is outside
+    that window, so check times before you travel." on the old local fixture, ticket "Up to
+    $11.40 on 15 Apr 2027".
+  - Unit tests: 232 in the web suite (fares 12, transit 16); `tests/fares.test.ts` and
+    `tests/transit.test.ts` pass on the new fixture locally.
+  - Not fixed in this pass: iOS app parity (the native SwiftUI app has no transit, fuel,
+    garage, group drives or accounts), the live PTV check against a real key, real-phone and
+    Safari/Firefox tests, the one-change limit, walking legs along real footpaths, vehicle
+    positions and service-alert text, and the daily fuel cron has still not fired on its
+    timer (only dispatch and push runs so far).
 
 ## Next
 

@@ -5428,3 +5428,21 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: `context.setOffline` in a desktop browser at phone sizes (navigator.onLine
     stayed true; the app showed the notice from failed requests); map tiles offline were
     not checked pixel by pixel; real iPhone, real rotation and real GPS not tested.
+- Pass 145, Garage "Use" to switch the active car, diesel fuel plan, and the Walk
+  activity caption (25 Dec 2026, live `66f0bd3`; no app change):
+  - Added the 2026 Toyota HILUX Rugged X from "Find your car" (80 L): 2 rows, Toyota 86
+    still ACTIVE. "Use" on the Hilux row made it ACTIVE (`activeId` its own id, Toyota
+    row plain).
+  - Geelong plan with the Hilux active: same "73.4 km | about 50 min"; fuel block "Diesel
+    · 7.6 L/100 km · 80 L tank", "One full tank covers this drive, arriving with about
+    74.4 L.", "Cheapest diesel or premium diesel on this route: 219.9 c/L at metro
+    petroleum corio. The fuel this drive uses would cost about $12.27 at that price.",
+    Service Victoria price credit (2026-12-22). Screenshot viewed.
+  - Walk activity on the same plan: "82.1 km | about 16 h 26 min" with "Time assumes a
+    5 km/h walking pace. Uses footpaths, shared paths, hiking tracks and roads, and
+    leaves out motorways. Tracks and paths are preferred to main roads." and "Motorways
+    are left out. Cycleways, paths, shared footpaths and tracks come from
+    OpenStreetMap." Back to Car worked, plan closed.
+  - Garage again: "Use" on the Toyota row made it ACTIVE (`carP`); Remove on the Hilux
+    row left the one Toyota 86 GTS, active. Closed: 0 sheets, 4 chips, no page errors.
+  - Limits: desktop browser at phone size; real iPhone and real GPS not tested.

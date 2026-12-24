@@ -5446,3 +5446,24 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Garage again: "Use" on the Toyota row made it ACTIVE (`carP`); Remove on the Hilux
     row left the one Toyota 86 GTS, active. Closed: 0 sheets, 4 chips, no page errors.
   - Limits: desktop browser at phone size; real iPhone and real GPS not tested.
+- Pass 146, "Open the … guide" from SOS active, and a freshly generated invite link
+  opened cold in a new tab (25 Dec 2026, live `66f0bd3`; no app change):
+  - SOS active from the Snake bite card: "SOS active / Snake bite", code
+    `K1.AQFrLZjI_b8CoAij9hwAIVUw` (27 chars), button "Open the Snake or funnel-web bite
+    guide". Tapping it opened the guide card "Snake or funnel-web bite / First aid" with
+    the back arrow (aria-label "Back"), the red Call 000 block and steps 1–5; the SOS
+    code was not shown there and the stored SOS stayed. Back returned to "SOS active /
+    Snake bite" with the same code. End SOS cleared the stored SOS; 0 sheets, 4 chips.
+    Screenshot viewed.
+  - Invite link from the Geelong plan: 146 chars
+    `https://bhattiabdullah1959-wq.github.io/KoroMaps/app/#drive=Wz…p5NTAiLCIiXQ`.
+  - Opened that link in a new tab (cold start): the Geelong drive plan opened — header
+    "Geelong", people badge 1 ("Group drive, 1 in the room"), "City, Victoria · 65.0 km
+    from you", activities, STOPS IN ORDER, "73.4 km about 50 min", "Uses 59.9 km of
+    freeway.", Start present, Invite and SOS buttons; the hash stayed `#drive=…`.
+    Screenshot viewed. Closing the plan cleared the hash (length 0), left 0 sheets and
+    the 4 chips, no notices.
+  - No page errors.
+  - Limits: desktop browser at phone size; the group relay is not reachable from the
+    hosted copy, so live member positions were not tested; real iPhone and real GPS not
+    tested.

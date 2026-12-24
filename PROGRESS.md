@@ -3398,6 +3398,17 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   relay had no open rooms. Not checked: the "stop within 2.5 km of your start point"
   message (the web app starts every trip at the fixed city start point, which is near
   stops), a real phone and touch.
+- Web pass 76, the "Prefer back roads" switch at 568 x 320: Car to Traralgon to Morwell
+  Shared Path. The switch row was 536 x 61 at 16 to 552; the switch was 52 x 32 at 488 to
+  540, role switch, checked false. Label "Prefer back roads | Avoids motorways where the
+  map has another way through." Base route "155 km | about 1 h 35 min | Uses 121 km of
+  freeway". A real click on the switch at (514, 210) (hit "toggle") re-planned in about
+  0.8 s: "191 km | about 2 h 12 min | No freeways on this route.", checked true, scroll
+  place kept, no overflow. A second real click on the switch gave the first route back
+  (155 km, 1 h 35 min, 121 km of freeway, checked false). Foot stayed "Invite friends to
+  this drive". Screenshot checked and deleted. No code change from this pass. The relay had
+  no open rooms. Not checked: the switch with a trip that has no faster motorway way, a
+  real phone and touch.
 
 ## Next
 

@@ -5137,3 +5137,24 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     (60.8 km / 65.4 km; 120 m / 67.2 km with the new route line). No page errors.
   - Limits: fake moving geolocation in a desktop browser at phone size; the off-route
     notice was too brief to observe; real GPS, spoken voice and a real iPhone not tested.
+- Pass 132, guide-card SOS, account appearance and password reset step (25 Dec 2026, live
+  `66f0bd3`; no app change):
+  - Safety → First aid → "Snake or funnel-web bite": card buttons "Start Snake bite SOS"
+    and "Saved" (pressed). Start went straight to the "SOS active · Snake bite" view
+    (no countdown) with Call 000, the amber "Nothing has been sent yet…" notice, Started,
+    Elapsed "under 1 minute", expiry, position -37.81360, 144.96310, elevation, battery,
+    the "What to do first" steps and code `K1.AQFrLXfY_b8CoAij9hwAIVUw` (27 chars,
+    category Snake bite). Screenshot viewed. End SOS closed it: back to the Safety home,
+    stored SOS empty, no map banner, chips Home / Add Work / Public transport / Safety.
+  - Account → Appearance group (Auto / Light / Dark): Dark set the page to dark (root
+    `data-theme` dark, dark background) and changed the map button to "Switch to light
+    mode"; Auto gave light here (the system is light); Light gave light. Screenshot of
+    the dark sheet viewed.
+  - Account → Sign in → "Forgot password?": reset view with one email input and "Send
+    reset code". Empty submit: "Enter a valid email address." Valid email: red "Cannot
+    reach the Koro Maps relay. Check the connection and try again." (the pass 124
+    fallback) and the amber "Can't reach the account relay" banner stayed. "Back to sign
+    in" present. Screenshot viewed. Closing the sheet left 0 sheets and the 4 chips.
+  - No page errors.
+  - Limits: hosted copy has no relay, so a real reset email was not tested; desktop
+    browser at phone size.

@@ -3829,7 +3829,13 @@ Earlier entries, and the notes in `replica/`, keep the old name.
   `workspace-state.json` in it holds absolute XCFramework paths. The cache key prefix is now
   `spm-v2` in both macOS jobs (compile and unsigned-ipa). Re-run: `asset-check` and `compile`
   (app plus `OffGridTests`, project `OffGrid.xcodeproj`, scheme `OffGrid`) both pass on
-  `a82955d`; `Web client checks` pass; hosted build sha is `a82955d`.
+  `a82955d`; `Web client checks` pass.
+- Pass 96, Pages deploy after a green compile-only iOS run: `pages.yml` failed at
+  `download-artifact` because a push-to-main iOS run compiles but makes no IPA
+  (`offgrid-unsigned-ipa` not found). The download step now fails softly
+  (`continue-on-error`) and the fallback step (`steps.take_ipa.outcome != 'success'`) keeps
+  the IPA already on the site. On `035fee8` `Web client checks` and `Hosted web app` pass;
+  live `build.json` sha `035fee8`, `ipaFile` `OffGrid-unsigned.ipa` (6,640,061 bytes).
 
 ## Next
 

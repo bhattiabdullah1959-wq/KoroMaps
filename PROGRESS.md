@@ -3501,6 +3501,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     $5.70 today"; the garage button is gone; the chip reads "Public transport on"; no
     sideways overflow at 320 px. Turning it off brought the car chip and garage back.
     Screenshots checked and deleted.
+- Web pass 79 (continued, same day):
+  - After the push: Web client checks 51495047737 passed (230 tests); the push deploy
+    51495047633 published `bbba648` (the live `/app/` bundle has the planner; the IPA
+    is still 6,640,061 bytes). Fuel-only dispatch 51495054878: pyosmium, roads and
+    addresses skipped; fuel step, tests and commit step passed; the fixtures did not
+    change, so the deploy was skipped as designed. The daily cron itself has not fired
+    yet; its code path is the same one this dispatch ran with `refresh_fuel`.
+  - Hosted copy check found a real bug: the app's online probe asked for `/favicon.svg`
+    at the site root, which is not there under `/Michi/app/`, so the hosted copy thought
+    it was offline and the planner said "Offline: saved timetable". `App.tsx` now asks
+    `appUrl('/favicon.svg')` (inside the app folder).
+  - Not checked: a real PTV key (live matching against real PTV replies), the planner
+    on a real phone, list of iOS default (web only).
 
 ## Next
 

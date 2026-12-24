@@ -4878,3 +4878,34 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     walk".`, the older track untouched.
   - No page errors. Limits: fake geolocation, desktop browser at phone size; the export
     file content was not read in the browser; real iPhone not tested.
+- Pass 122, invite sheet when the group relay cannot be reached (25 Dec 2026, live `c76bba0`):
+  - Checked first (no change needed): Map layers: the three switches (4WD tracks and grades,
+    Contour lines, Terrain shading) each flipped off and back on, the sheet had no
+    horizontal overflow. Data panel: fuel "Fuel prices are from today." (snapshot about a
+    day behind the pump), timetable "Timetable is valid to 21 Mar 2027.", saved copy
+    "30 files, 156.1 MB". "Check for updates" showed "Checking…" (disabled), then saved a
+    newer timetable and said "A newer timetable is saved. Reload Koro Maps to use it."
+    with "Checked just now."; after a reload the newer message was gone and a second check
+    said "You have the latest saved data." Invite: the link was 146 characters
+    (`#drive=…` with the room code), "Copy link" changed to "Link copied" and the
+    clipboard held the link, "Share" was shown, no copy error.
+  - Gap found: on the hosted copy (no relay) the group requests `/api/group/<room>/events`
+    and `/status` return 404 (one POST returned 405). The drive header showed "Group
+    drive, 1 in the drive" and the Group sheet said "Can't reach the group relay … Retrying…",
+    but the Invite sheet still only said "friends who open this link appear on your map".
+    The host could send a link that cannot work, with no warning.
+  - Fix (`c76bba0`): `InviteSheet` takes `relayDown` and, when true, shows the same amber
+    warning block (`role="alert"`): "Can't reach the group relay — Friends can open this
+    link and get this drive. Live positions and stop votes work only when the relay is
+    back. Retrying…". `MapScreen` passes `relayDown={group.status === 'reconnecting'}`.
+  - Live check at 360x740 (drive to Geelong): the warning was at [16,292,344,394], in view
+    above the link box, no horizontal overflow; "Copy link" changed to "Link copied" and
+    the clipboard held the 146-character link; the Group sheet from the drive header still
+    showed its relay warning. At 320x568 the warning was at [16,228,304,349], in view, no
+    horizontal overflow. The 360 screenshot showed the warning card between the blue note
+    and "Invite link".
+  - Build ok; focused tests pass (25 pass, 0 fail). No page errors.
+  - Limits: the hosted copy has no relay, so the live case (relay reachable, warning
+    hidden) was not tested in a browser; it depends only on `status === 'reconnecting'`.
+    The sandbox's 320 screenshot came out tiled, so the 320 result rests on the measured
+    boxes. Real relay group drives are unchanged and not re-tested here.

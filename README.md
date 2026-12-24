@@ -105,7 +105,8 @@ of the same feed.
   saved cards. The cards are Koro Maps' own short wording of widely taught Australian
   practice; they are a guide, not a replacement for training or for calling 000.
 - Open an invite link to share a drive or run a live group drive with ordered stops and stop
-  requests and votes.
+  requests and votes. If the relay cannot be reached, the invite sheet says so: the link
+  still carries the drive plan, but live positions and stop votes wait for the relay.
 - Send a drive invite notification to a friend's account (Web Push), so it arrives even when
   Koro Maps is closed.
 - Optional email/password accounts on the same relay. A signed-in account syncs the garage and

@@ -5177,3 +5177,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     relay); no other failed requests, no page errors.
   - Limits: mouse drag and a desktop browser at phone size; touch gestures, real GPS and a
     real iPhone not tested.
+- Pass 134, live GPS track recording (25 Dec 2026, live `66f0bd3`; no app change):
+  - Before: 1 saved track ("Track 24 Dec 2026, 23:22"). Track button "Record a GPS
+    track" opened "Tracks & GPS" with "● Start recording".
+  - Start: sheet showed Time 0:00, Distance 0 m, Climb 0 m, Elevation 30 m, Points 1,
+    GPS fix "30 m high", Pause, Finish (disabled), Discard recording; the map button
+    label became "Recording a track: open tracks" and the map read "Recording · 0:00 ·
+    0 m".
+  - Walked the fake position north in 8 steps (about 250 m): Time 0:06, Distance 250 m,
+    Points 9, Finish enabled, map "Recording · 0:06 · 250 m". Screenshot viewed.
+  - Pause showed "Paused. Tap Resume to keep recording.", button Resume, map "Paused ·
+    0:06 · 250 m"; Resume went back to "GPS fix"/Pause and "Recording".
+  - Finish saved with the notice `Saved "Track 25 Dec 2026, 07:11".`; list "SAVED
+    TRACKS (2)" with "25 Dec 2026, 07:11 · 250 m · about 1 min · 0 m climb"; stored
+    list held 2 tracks and the active recording key was cleared. Screenshot viewed.
+  - Delete asked `Delete "Track 25 Dec 2026, 07:11"? This cannot be undone.`; after
+    confirm the list and storage were back to the one old track; sheet closed, 4 chips
+    back. No page errors.
+  - Limits: fake moving geolocation in a desktop browser at phone size; screen-awake
+    lock, background recording on the iPhone app and a real GPS walk not tested.

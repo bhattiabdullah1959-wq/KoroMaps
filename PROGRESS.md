@@ -5608,3 +5608,30 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     need a scroll for most actions; this is layout behaviour, not a bug found.
   - Limits: desktop browser at phone size; real touch scrolling, real iPhone and real
     GPS not tested.
+- Pass 153, Safety, field guide and SOS at 320×568, and odd tank values in Garage
+  (25 Dec 2026, live `66f0bd3`; no app change):
+  - 320×568 Safety: sheet [0,120,320,568], page width 320, body scrolls (905 px in
+    248 px), no element past the sheet edge. Heading "Safety", subtitle "Emergency SOS
+    and the offline field guide", red Call 000 bar, preset rows "1 Snake bite" and
+    "2 Crash or injury". Screenshot viewed.
+  - Field guide at 320×568: "Field guide / Stored in the app, opens with no signal",
+    the Call 000 bar, "18 cards in 4 topics" and the category rows (First aid, Recovery
+    and the track, Bushfire and weather, Signalling and survival). "First aid" → "6
+    cards"; first card "Snake or funnel-web bite / First aid" with its intro and
+    numbered steps. All views: page width 320, body scrolls, no wide elements. Three
+    back taps returned to the Safety home. Screenshots viewed.
+  - General SOS at 320×568: countdown "General SOS starts in 3… | Cancel", then "SOS
+    active / General" with the Call 000 bar, the amber note, and the facts (Started,
+    Elapsed "under 1 minute", Code expires in 48 h, Position -37.81360, 144.96310
+    (±10 m)); code `K1.AQZrLalJ_b8CoAij9hwAIVUw`. Real clicks on "End SOS" → "End SOS"
+    confirm ended it; closed: 0 sheets, 4 chips, no page errors. Screenshot viewed.
+  - Garage odd tank values (360×740): searched "Hilux" (4 results), picked the 2026
+    HILUX Rugged X Diesel. Tank "-5", "0", "1000" and "400.5" each showed "Enter the
+    tank size in litres, from 5 to 400." and added no car; the error stayed visible
+    while the field changed (same as the known note). Tank "5" (the minimum) added
+    "2026 Toyota HILUX Rugged X Diesel", tank 5 L, and the active car stayed the
+    Toyota 86. A real click on that row's "Remove" removed it again; the garage is back
+    to one car (Toyota 86, active carP). The active row shows Edit and Remove; another
+    car also shows Use.
+  - Limits: desktop browser at phone sizes; real iPhone, real GPS and real touch not
+    tested. The added test car was removed in the same browser profile.

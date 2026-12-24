@@ -151,6 +151,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [fuelFile, setFuelFile] = useState<FuelFile | null>(null);
   const [fuelFailed, setFuelFailed] = useState(false);
   const [highways, setHighways] = useState<RoadFeature[] | null>(null);
+  /** True when the state-wide road map could not be fetched; the CBD map still works. */
+  const [roadsFailed, setRoadsFailed] = useState(false);
   const [trailHeads, setTrailHeads] = useState<TrailHead[]>([]);
   const [addresses, setAddresses] = useState<AddressIndex | null>(null);
   const [savedPlaces, setSavedPlaces] = useState<SavedPlaces>(() => loadPlaces());
@@ -1416,7 +1418,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const timer = window.setTimeout(() => {
       ensureHighways()
         .then((hw) => { if (alive) setHighways(hw); })
-        .catch(() => { /* the CBD map still works without the state roads */ });
+        .catch(() => { if (alive) setRoadsFailed(true); });
     }, 300);
     return () => { alive = false; window.clearTimeout(timer); };
   }, [loaded, highways, ensureHighways]);
@@ -2132,6 +2134,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 {tracker.state.paused ? 'Paused' : 'Recording'} · {recClock(tracker.stats?.durationS ?? 0)} · {formatDistance(tracker.stats?.distanceM ?? 0)}
               </span>
             </button>
+          )}
+          {loaded && !highways && !roadsFailed && (
+            <span className="attrib" role="status">Loading the road map…</span>
           )}
           {scale && (
             <span className="scale" role="img" aria-label={`Map scale: ${scale.label}`}>

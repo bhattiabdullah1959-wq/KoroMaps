@@ -74,8 +74,12 @@ of the same feed.
   export GPX 1.1 files. The browser records while the tab stays open (it asks to keep the
   screen awake where supported); the iPhone app records in the background with the screen
   locked.
-- Map controls: compass (tap to put north back at the top), zoom buttons, scale bar, locate,
-  garage, light/dark theme, and saved Home and Work places.
+- The map opens on the whole of Victoria. The state road map loads on first open: motorways
+  and primary roads at every zoom, secondary roads from zoom 6 and local streets from zoom 12.
+  A note at the bottom left says "Loading the road map…" until it is drawn.
+- Map controls: compass (tap to put north back at the top and return to the whole-state home
+  view), zoom buttons, scale bar, locate, garage, light/dark theme, and saved Home and Work
+  places.
 - Open an invite link to share a drive or run a live group drive with ordered stops and stop
   requests and votes.
 - Send a drive invite notification to a friend's account (Web Push), so it arrives even when

@@ -56,11 +56,28 @@
 
 .data-status__head {
   margin: 0;
+  padding-right: 34px;
   font-size: 15px;
   line-height: 20px;
   font-weight: 600;
   color: var(--text);
 }
+.data-status__close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.data-status__close:active { background: var(--surface-2); }
+.data-status__close:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 
 .data-status__row { display: grid; gap: 2px; }
 .data-status__summary {
@@ -102,12 +119,15 @@
 }
 .data-status__rule { width: 100%; margin: 2px 0 0; border: 0; border-top: 1px solid var(--border); }
 
-/* A narrow, tall screen (320 x 568): the pill sits at mid-height and the panel opens below
-   it, so cap the panel there and scroll inside it when the message adds lines. */
-@media (max-width: 400px) and (min-height: 481px) {
+/* A phone: the pill sits at mid-height and the panel opens below it, so cap the panel to
+   the space left above the bottom bar and scroll inside it. 100dvh follows the real visible
+   height when a phone browser shows its address bar. */
+@media (max-width: 600px) and (min-height: 481px) {
   .data-status__panel {
-    max-height: calc(50vh - 42px);
+    max-height: calc(50vh - 52px);
+    max-height: calc(50dvh - 52px);
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
@@ -127,7 +147,9 @@
     top: auto;
     bottom: 52px;
     max-height: calc(100vh - 140px);
+    max-height: calc(100dvh - 140px);
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
@@ -139,5 +161,6 @@
   }
   .data-status__panel {
     max-height: calc(100vh - 158px);
+    max-height: calc(100dvh - 158px);
   }
 }

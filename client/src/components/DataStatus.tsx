@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CloseIcon } from './icons';
 import {
   Freshness, formatCheckedAgo, overallLevel,
   type CheckOutcome, type FreshnessState,
@@ -26,6 +27,18 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
   const [copyMessage, setCopyMessage] = useState('');
   const [canInstall, setCanInstall] = useState(false);
   const alive = useRef(true);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+
+  // A tap outside the panel closes it, the same as tapping the Data pill again. On a phone the
+  // open panel sits over the pill, so the panel also has its own Close button.
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const d = detailsRef.current;
+      if (d?.open && e.target instanceof Node && !d.contains(e.target)) d.open = false;
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, []);
 
   // The saved copy is only measured when the panel is opened: reading the stored files
   // (the timetable alone is 5 MB) takes a moment and is not needed for the map.
@@ -106,6 +119,7 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
 
   return (
     <details
+      ref={detailsRef}
       className="data-status"
       data-level={level}
       onToggle={(e) => { if (e.currentTarget.open && copy === undefined) void loadCopy(); }}
@@ -115,6 +129,14 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
         <span>Data</span>
       </summary>
       <div className="data-status__panel" role="status" aria-live="polite">
+        <button
+          type="button"
+          className="data-status__close"
+          aria-label="Close saved data"
+          onClick={() => { if (detailsRef.current) detailsRef.current.open = false; }}
+        >
+          <CloseIcon size={18} />
+        </button>
         <p className="data-status__head">Saved data</p>
         <div className="data-status__row" data-level={state.fuel.level}>
           <p className="data-status__summary">{state.fuel.summary}</p>

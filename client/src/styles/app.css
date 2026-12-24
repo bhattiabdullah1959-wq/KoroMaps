@@ -175,6 +175,10 @@ body { overflow: hidden; }
   z-index: 5;
   display: grid; gap: 10px; justify-items: center;
 }
+/* An open sheet covers the bottom of the map, so the map tool column would sit half behind
+   it. Hide the tools while a sheet is open (pinch or wheel zoom still works); they return
+   when the sheet closes. */
+.map-tools--sheet { display: none; }
 .map-compass { display: grid; place-items: center; }
 .map-compass__needle { display: grid; place-items: center; }
 .map-compass--turned { background: var(--primary-soft); }
@@ -275,6 +279,11 @@ body { overflow: hidden; }
    sheet body (Garage, Invite, Account, Group, Drive plan) the height it needs to scroll. */
 @media (max-height: 480px) {
   .sheet, .sheet--drive { max-height: calc(100% - 80px); }
+}
+/* On a phone the travel chips wrap to two rows (see .activity-row), so the drive sheet
+   takes a little more height to keep the distance and time in view without scrolling. */
+@media (max-width: 720px) and (min-height: 481px) {
+  .sheet--drive { max-height: 64%; }
 }
 .sheet__head {
   display: flex; align-items: flex-start; gap: 12px;
@@ -844,6 +853,12 @@ select.field__input { padding-right: 30px; }
 .activity-chip--on svg { color: var(--primary-ink); }
 .activity-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .activity-note { margin: 0; font-size: 13px; line-height: 17px; color: var(--text-muted); }
+/* On a phone all five travel modes must be visible: wrap the chips over two rows instead of
+   pushing Walk and Public transport off the right edge of the sheet. */
+@media (max-width: 600px) {
+  .activity-row { flex-wrap: wrap; overflow-x: visible; min-height: 0; gap: 6px; }
+  .activity-chip { min-height: 44px; padding: 0 12px; font-size: 13.5px; gap: 5px; }
+}
 
 /* ---------- departure date and time for public transport ---------- */
 .leave-picker { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: start; }

@@ -1887,7 +1887,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       )}
 
       {!searching && !picking && !navActive && (
-        <div className="map-tools" role="group" aria-label="Map controls">
+        <div className={`map-tools${panel !== 'none' ? ' map-tools--sheet' : ''}`} role="group" aria-label="Map controls">
           <button
             className={`fab fab--small map-compass${Math.abs(bearing) > 0.5 ? ' map-compass--turned' : ''}`}
             type="button"

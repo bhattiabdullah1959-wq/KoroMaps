@@ -102,6 +102,10 @@
 .sos-resume:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 /* The map banner uses the same button, lifted off the map like the chips. */
 .sos-resume--map { box-shadow: var(--shadow-float); }
+/* Header cards stop short of the map tool column on the right (16 px padding, 52 px wide
+   tools, 12 px gap), so the compass, zoom, layers and record buttons stay tappable. */
+header.top > .sos-resume,
+header.top > .notice { margin-right: 64px; }
 .sos-count {
   display: grid; gap: 14px; padding: 20px 16px;
   border-radius: var(--r-md); background: var(--danger-fill); color: var(--danger-ink);

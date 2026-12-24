@@ -5295,3 +5295,20 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: curl only, no browser session against the local relay (the cloud browser
     cannot reach the VM's localhost); no Google/Facebook sign-in (no keys); no PTV key;
     push notifications not tested.
+- Pass 139, address, trail and street search results and their drive plans (25 Dec 2026,
+  live `66f0bd3`; no app change):
+  - "265 Union Street Brunswick West": 1 RESULT "265 Union Street | Address · Brunswick
+    West 3055 | 5.6 km". Plan head "265 Union Street", "Address, Brunswick West 3055 ·
+    5.6 km from you", activities Car / Mountain bike / Road bike / Walk / Public
+    transport, "STOPS IN ORDER" with Add stop, "6.3 km about 6 min", "Uses 1.4 km of
+    freeway.", Start visible. Screenshot viewed.
+  - "Main Yarra Trail": 2 RESULTS ("Main Yarra Trail | Cycleway · Victoria | 1.8 km",
+    "Main Yarra Trail Capital City Trail | Cycleway · Victoria | 29 km"). Plan:
+    "Cycleway, Victoria · 1.8 km from you", 2.5 km, about 3 min, "No freeways on this
+    route."
+  - "Collins Street": 2 RESULTS ("Collins Street | Road · Melbourne | 360 m", "Little
+    Collins Street | Street · Melbourne | 350 m"). Plan: "Road, Melbourne · 360 m from
+    you", 480 m, about 1 min, "No freeways on this route."
+  - After each close the drive plan left 0 sheets, the 4 chips and an empty search box.
+    No page errors.
+  - Limits: desktop browser at phone size; the address fixture only, not a live geocoder.

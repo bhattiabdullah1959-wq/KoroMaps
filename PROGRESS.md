@@ -4752,3 +4752,24 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     removed the banner and kept the four chips.
   - Focused tests 25 pass; build ok. No page errors. Limits: fake geolocation, desktop
     browser at phone sizes; real iPhone not tested.
+- Pass 117, live guidance and its SOS button (25 Dec 2026, live `7a71a86`; no app change
+  needed):
+  - Ballarat drive plan at 360x740 (fake position in Melbourne, moving 4 m every 800 ms):
+    the floating Start button (.nav-start, x122-239, y200-252) started guidance. Banner
+    "60 m / Turn right" with the 48x48 SOS button (aria-label "Open Safety and SOS",
+    right edge 332); nav bar "113 km · about 1 h 10 min | Following your position | Voice on
+    | End | © OpenStreetMap contributors". No chips, no sheet, no map resume banner, no
+    Start button, no horizontal overflow.
+  - SOS button -> Safety sheet on "Safety" with six presets. Closing it left guidance
+    running with the same banner (40 m / Turn right) and nav bar.
+  - Started "Lost or off-track" from that button (code `K1.AQRrLV6p_b8AwAij9hwAIlUw`) and
+    closed the sheet: guidance kept running and the map resume banner stayed hidden while
+    guidance was on.
+  - Opening Safety again from the banner resumed "SOS active - Lost or off-track"; the code
+    read `K1.AQRrLV6p_b7_0Aij9hwAIlUw` because the position had moved to a new fix (the code
+    carries the current position). End SOS -> confirm -> close: guidance still running
+    (440 m / Turn left), no map banner.
+  - "End" on the nav bar ended guidance and returned to the Ballarat drive plan sheet with
+    the Start button; chips and map banner were not shown with the sheet open, and
+    `michi.sos.active.v1` was empty.
+  - No page errors. Limits: fake geolocation, desktop browser at phone size.

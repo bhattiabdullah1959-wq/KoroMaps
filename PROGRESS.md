@@ -5489,3 +5489,28 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: desktop browser at phone size; the picked stop flow in the group sheet was
     not reached (its button needs the relay, which the hosted copy cannot reach); real
     iPhone and real GPS not tested.
+- Pass 148, download landing page at the repo site root (25 Dec 2026, live `66f0bd3`;
+  no app change):
+  - Live checks with curl: `/` 200, `/app/` 200, `/KoroMaps-unsigned.ipa` 200
+    (application/octet-stream), `assets/page.css` 200, `assets/favicon.svg` 200.
+  - Page: title "Koro Maps for iPhone — download the unsigned IPA", description set,
+    H1 "Take Victoria offline.", h2s "Download the iPhone build", "Install in three
+    steps", "What's inside", "Good to know". Sections #download, #install, #inside,
+    #faq all exist.
+  - 360×740: docSw 360 (no side scroll), h1 [20,126,340,217] at 48 px, hero copy and
+    buttons inside 20–340, no element outside the viewport; top bar shows the brand and
+    "Get the IPA". 390: h1 [20,126,370,217]. 430: h1 [20,126,410,224] at 51.6 px, the
+    "Planned route 11.4 km · 17 min" card below the buttons. Screenshots of 360 and 430
+    viewed. (A first 360 screenshot looked clipped; a second load at 360 and 430 and the
+    measurements agree the layout fits — recorded as a capture glitch.)
+  - Desktop 1280×800: docSw 1280, top bar "Web app", "Download", "Install", "What's
+    inside", "Good to know", "Get the IPA". Hero buttons: Download IPA
+    (./KoroMaps-unsigned.ipa), Open the web app (./app/), How to install (#install).
+    Build card shows "main · 66f0bd3 · Published 24 Dec 2026". Screenshot viewed.
+  - Tapping Download jumped to #download (scrollY 1120, section top 16 px). The
+    data-link text links were filled by page.js: build log → GitHub Actions run
+    51648317429, source → the repo, iOS guide → ios/README.md, sideloading →
+    ios/SIDELOADING.md. FAQ has 4 details, the first ("Why is the IPA unsigned?") open.
+  - No page errors, no failed requests.
+  - Limits: desktop browser at phone and laptop sizes; the IPA was not downloaded or
+    installed and the GitHub links were not followed.

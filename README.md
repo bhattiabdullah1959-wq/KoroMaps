@@ -5,7 +5,7 @@ It is an offline-first web app (PWA): after one online visit a service worker ke
 map data, addresses, fuel prices and timetable on the device, so search and route planning
 keep working without a network. Group drives and accounts use a small self-hosted relay.
 The **Data** pill on the map opens the saved data panel: fuel price and timetable dates,
-**Check for updates**, the size of the saved copy (about 127 MB, mostly the road map) with
+**Check for updates**, the size of the saved copy (about 146 MB, mostly the road map) with
 **Clear and save a new copy**, and an **Install Koro Maps** button when the browser offers one.
 
 The app was called Michi, then OffGrid, and is now Koro Maps (24 December 2026). Some internal

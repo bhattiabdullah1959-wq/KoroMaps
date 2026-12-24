@@ -3923,6 +3923,50 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - The old Pages paths (`/OffGrid/`, `/OffGrid/app/`) now give 404, as before after a
     rename. Not checked: installing the renamed IPA on a real iPhone.
 
+- Pass 102, 4WD track grades, terrain and GPS track recording (24 Dec 2026):
+  - 4WD tracks: `scripts/fetch-victoria-4wd.py` builds `victoria-4wd.json` (3.3 MB, 68,321
+    ways, 2,896 gates; grades 0: 31,328, 1: 1,148, 2: 22,923, 3: 7,671, 4: 3,627, 5: 1,624;
+    flags 4WD-only 1,716, seasonal 120, closed 7,775, gated 2,734; surfaces). Drawn from zoom
+    10: colour by grade, dashed overlay for 4WD-only, amber dotted for seasonal, grey dashed
+    for closed, gate dots (locked red, seasonal amber, other pale). Layer switches are saved
+    in `michi-layers-v1`.
+  - Car route check (`client/src/data/tracks4wd.ts`): 25 m substeps, 20 m tolerance;
+    unsuitable when 25 m or more lies on a closed, grade 4-5 or 4WD-only way; caution for
+    grade 3, unrated, seasonal, gated or soft surface (mud, sand, rock). The roads fixture has
+    no `highway=track`, so car routes stay on roads; the check flags unclassified and local
+    roads that match a flagged way in the track file (3,042 grade 3+ or 4WD-only ways share a
+    name with a road in the roads fixture). Live hosted app: Dargo 316 km unsuitable (95 m
+    closed, 126 m grade 4, 317 m 4WD-only, 683 m grade 3); Walhalla 179 km (333 m grade 5,
+    506 m grade 3, 580 m unrated, gated 173 m); Woods Point 176 km (293 m closed, 432 m
+    4WD-only, 782 m grade 3, 1.1 km unrated).
+  - Terrain: `scripts/build-victoria-elevation.py` builds the 250 m grid (3,661 x 2,089,
+    int16le, 6.7 MB gzip; sea clamped to 0, max 2,208 m), contours (4.1 MB, 37,756 ways, 100 m
+    interval, 500 m index) and hillshade (1.0 MB, 2048 x 1456) from Mapzen terrain tiles via
+    Amazon Open Data. New Map layers panel: 4WD, contour and shading switches, grade legend,
+    and "Elevation at the map centre" (23 m in Melbourne). Drive plan adds Climb, Descent,
+    Steepest %, High point and m climbed per km (50 m samples, 3 m gate): Walhalla 179 km
+    showed climb 1,796 m, descent 1,438 m, steepest 32.3 %, high point 460 m.
+  - GPS recording: browser recorder (`watchPosition`; accuracy over 50 m and moves under 3 m
+    are dropped; Screen Wake Lock when available) with live stats, saved tracks
+    (`michi-tracks-v1`), show on map, rename, delete and GPX 1.1 export. Live hosted check
+    with simulated positions: 3 points, 370 m, saved as "Track 24 Dec 2026, 23:22", GPX
+    download event for "Track 24 Dec 2026, 23-22.gpx", line drawn on the map, rec pill
+    "Recording · 0:29 · 370 m". iPhone: `Track`, `GpxWriter`, `TrackStore`, `TrackRecorder`,
+    `TracksScreen`, `TrackTests` (17 tests); the compile job compiles `TrackTests` on push.
+  - Bug found live and fixed (`dc51a03`): both new loader effects listed the status state
+    they set in their dependency array, so setting "loading" ran the cleanup (`alive =
+    false`), the effect re-ran with a non-idle status and returned; the fetch finished but the
+    result was dropped, and the panel stayed on "Loading..." for 80 s. The effects now depend
+    only on map load and a retry counter; the panel shows "Try again" after an error. After
+    the fix: no loading line, no error, elevation shown.
+  - Checks: 24 new Node tests pass (tracks4wd 9, elevation 8, tracker 7); CI `Web client
+    checks` runs 51583557874 (273 tests) and 51584730220 pass; `iOS unsigned IPA` run
+    51583557981 compile passes; hosted deploys 51583557868, 51584055709 and 51584730217 pass.
+    Live hosted app at 390 x 844: panels open, switches toggle, legend and sources show, no
+    console errors except the two by-design 404s (`/api/auth/config`, `/api/auth/me`), no
+    sideways scroll. Not checked: a real iPhone run of the recorder with the screen locked,
+    background GPS, and installing the IPA.
+
 ## Next
 
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto

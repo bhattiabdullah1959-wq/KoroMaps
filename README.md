@@ -124,20 +124,23 @@ when tagged, and a point rounded to about 11 m.
 The web app is feature-complete for a Victoria-only release built on fixtures, but it is not a
 full Waze or Google Maps replacement. Limits that matter:
 
-- Victoria only. The road fetch script now also takes residential, unclassified, tertiary and
-  living streets, and the router uses them at 50 km/h when no sign is tagged, but the bundled
-  `victoria-highways.geojson` was not rebuilt yet (the OSM download and pyosmium are needed), so
-  shipped routes still use main roads plus the CBD streets and can end with a short straight
-  approach from the nearest main road. Times use speed limits, not live traffic. There is no
-  live traffic.
-- The address fetch script now also reads closed OSM ways (buildings and other areas) with a
-  house number and street, at the polygon's centre, but the bundled address file was not rebuilt
-  yet, so it still holds node addresses only. OSM coverage varies by area.
+- Victoria only. `victoria-highways.geojson` holds the main roads and the local streets
+  (tertiary, unclassified, residential, living streets); the router uses a local street at
+  50 km/h when no sign is tagged. The file is about 94 MB (about 13 MB compressed on the wire)
+  and the first long route in a tab takes a few seconds while the browser builds the road
+  graph. Roads outside Victoria are not in the file. Times use speed limits, not live traffic.
+- Addresses come from OpenStreetMap address points and from closed ways (building outlines and
+  other addressed areas) at the polygon's centre, about 2.7 million rows. OSM coverage varies
+  by area.
 - Public transport is a saved timetable (one weekday, Saturday and Sunday, valid
-  9 Dec 2026 – 14 Mar 2027), with at most one change. No live delays.
-- Fuel prices are a snapshot, about 24 hours behind the pump. The Data status panel checks the
-  site's fixture files when online, so a host must publish newer files for an update to be found;
-  a newer copy takes effect after a reload.
+  9 Dec 2026 – 14 Mar 2027), with at most one change. No live delays. The monthly data
+  refresh does not rebuild the timetable: the PTV GTFS feed is not in the workflow.
+- Fuel prices are a snapshot, about 24 hours behind the pump, refreshed by the monthly data
+  refresh. The Data status panel checks the site's fixture files when online, so a host must
+  publish newer files for an update to be found; a newer copy takes effect after a reload.
+- OpenStreetMap takes a few seconds to publish edits into its Victoria extract, and the
+  monthly refresh uses the newest extract on the day it runs. The road, place, address and fuel
+  files are only as new as the last refresh run.
 - Car list: 22,732 variants, model years 1990–2026 (petrol, diesel, hybrid and LPG; electric and
   plug-in cars are left out because the fuel feed has no electricity price). Cars from 1990 to
   2003 come from the older Fuel Consumption Guide city/highway test: the combined figure is 55%

@@ -3430,6 +3430,39 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   timetable file (same md5) into dist with a new time, and the relay ETag is size plus
   time; no code change for that. The relay had no open rooms. Not checked: a real phone
   and touch.
+- Web pass 78, the user asked for three things: a monthly data refresh, one rebuild now, and
+  the web app hosted on GitHub Pages.
+  - Client folder support: `client/src/data/base.ts` (APP_BASE, appUrl) resolves fixture
+    and API paths against the folder the page was loaded from; Vite `base: './'`; the
+    service worker template and the manifest use the worker scope (`SCOPE`); push links
+    follow the scope. Unit tests: 213 pass. Local check under `/app/index.html`: search and
+    a 350 m Car route worked, worker scope `/app/`, 24 files cached.
+  - New `.github/workflows/pages.yml` (Hosted web app): deploys the download page at the
+    root with `Michi-unsigned.ipa` and the web app at `app/`; runs on a push to main
+    (client, site, scripts or the workflow), when "iOS unsigned IPA" finishes, monthly,
+    and from the Actions tab. Its `data` job rebuilds roads and places, addresses and fuel,
+    runs the web tests, commits the fixtures and pushes. `ios-ipa.yml` no longer deploys
+    Pages itself. `scripts/fetch-fuel-prices.py` sends `GITHUB_TOKEN` for the archive
+    listing (an anonymous API call from the first run failed with 403 rate limit).
+  - Live check: `https://bhattiabdullah1959-wq.github.io/Michi/` 200 with three links to
+    `./app/`; `/app/` 200; `Michi-unsigned.ipa` 200, 6,640,061 bytes, same SHA-256 as
+    before. Hosted app in the browser: page loaded, search found Swanston Street, Car route
+    350 m about 1 min, worker active with scope `/Michi/app/`, 24 cached files. The only
+    console errors were 404s for `/Michi/app/api/...`: no relay on the hosted copy.
+  - Data refresh run 51486808938: `data` and `deploy` succeeded. Commit `ae0bb9b`
+    "Refresh the road, address and fuel data": `victoria-highways.geojson` 376,344 ways,
+    98,172,674 bytes (12,919,519 compressed); `victoria-towns.geojson` 1,190 places;
+    `victoria-addresses.bin.gz` 2,701,432 addresses, 12,411,104 bytes; fuel 1,749 stations,
+    prices updated 22 Dec 2026. The web tests passed on the new data inside the job. After
+    the deploy, a fresh browser session installed the worker in about 4.8 s (cache
+    `michi-shell-2e3bc34e218f`, 24 files, highways file included) and a far Car route
+    (Traralgon to Morwell Shared Path) planned in about 6.4 s: 154 km, about 1 h 36 min.
+  - Not checked: the scheduled cron firing by itself (the same code path ran through
+    workflow_dispatch), the deploy started by a successful iOS run (the one workflow_run
+    this session followed a cancelled compile and was skipped as designed), the hosted app
+    on a real phone, offline use after the first visit on the hosted copy. The iOS run
+    51485334804 was triggered only by the ios-ipa.yml edit; its compile step was cancelled
+    (runner shortage), and the IPA was not rebuilt: iOS code did not change.
 
 ## Next
 

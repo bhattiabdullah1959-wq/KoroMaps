@@ -97,8 +97,9 @@ of the same feed.
   someone else to see their position, status and matching guide card. While an SOS is active
   the screen keeps breadcrumbs on the device (every 30 s in the first hour, 5 min to hour 12,
   15 min after that or under 20% battery, and every 25 m of movement) and shows the live
-  position, elevation and battery. Nothing is uploaded and Koro Maps does not alert anyone by
-  itself.
+  position, elevation and battery. After a reload the map shows "Your <kind> SOS is still
+  active. Open it." so the same code can be reopened. Nothing is uploaded and Koro Maps does
+  not alert anyone by itself.
 - Offline field guide: 18 cards in four topics (first aid, recovery and the track, bushfire and
   weather, signalling and survival), stored in the app and opened from the Safety sheet, with
   saved cards. The cards are Koro Maps' own short wording of widely taught Australian

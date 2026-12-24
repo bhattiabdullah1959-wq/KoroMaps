@@ -4726,3 +4726,29 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Weekday timetable, no note.
   - No page errors. Limits: desktop browser at phone size; live PTV departures are not
     connected on the hosted copy and were not tested.
+- Pass 116, SOS expiry while open and a map banner for a stored SOS (25 Dec 2026, live
+  `7a71a86`):
+  - Expiry while the active SOS screen is open (code made with 58 s left, fake position):
+    before expiry the view showed "Lost or off-track", "Code expires ... (in 1 min)", Share
+    SOS message, Copy message and the breadcrumbs line. At 63 s the alert "This SOS code has
+    expired (48 hours). End it and make a new one if you still need help." appeared, the
+    facts read "(expired)" and "Elapsed 48 h 0 min", Share / Copy message and the breadcrumbs
+    line were hidden, the code and its copy button stayed, and End SOS -> confirm cleared
+    the stored code and trail and returned to the Safety home with six presets.
+  - Gap found: after a page reload, a stored active SOS was not visible on the map at all;
+    the Safety chip had to be opened to find it.
+  - Fix (`7a71a86`): `MapScreen` reads the stored SOS (`readActiveSos`) and shows the same
+    "Your <kind> SOS is still active. Open it." button (`.sos-resume--map`) under the chips.
+    It is hidden while the Safety sheet, a search or live guidance is up; the stored SOS is
+    read again when the sheet closes and when the app returns to the screen. `safety.css`
+    gives the map button the chips' float shadow.
+  - Live check at 360x740: banner "Your Stranded or bogged SOS is still active. Open it."
+    x16-344, y192-252, chips above, no overflow. Hidden while typing a search, back after
+    Escape. Tapping it opened "SOS active - Stranded or bogged" with the stored code and
+    facts; the banner was not in the page while the sheet was open. End SOS -> confirm ->
+    close: banner gone and `michi.sos.active.v1` empty; a reload kept it gone.
+  - Live check at 320x568: banner "Your Snake bite SOS is still active. Open it." x16-308,
+    60 px tall, no overflow; tapping it opened "SOS active - Snake bite"; End SOS -> close
+    removed the banner and kept the four chips.
+  - Focused tests 25 pass; build ok. No page errors. Limits: fake geolocation, desktop
+    browser at phone sizes; real iPhone not tested.

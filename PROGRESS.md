@@ -4991,3 +4991,31 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     again. (An earlier aborted test run had left Work saved; it was cleared the same way.)
   - No page errors. Limits: fake geolocation; desktop browser at phone size; real iPhone
     not tested.
+- Pass 126, SOS code input, field guide saved card, Data panel at 320 (25 Dec 2026, live
+  `66f0bd3`; no app change):
+  - Safety sheet "Got an SOS code?": spaces only left "Open" disabled; "hello" gave "That is
+    not a Koro Maps SOS code. Check the code and try again."; typing again cleared the
+    error; "K1.abc" gave the same error. Pasting the whole shared message text
+    ("SOS - Snake bite. I need help. Open on a map: …#sos=K1.…") opened "SOS received":
+    "Snake bite · sent 1 h 0 min ago", facts Sent / Fri 25 Dec 2026 at 05:10, Status
+    "Active for 47 h 0 min more", Position -36.50000, 146.20000, Elevation about 310 m,
+    Battery 70%, buttons Copy coordinates, "Open the Snake or funnel-web bite…" and
+    "Close this SOS". Back returned to Safety home. Screenshot viewed.
+  - Observation: an SOS code has no checksum. With one character of a valid code changed
+    (position 12) the sheet still opened "SOS received", with the wrong position
+    -66.90870, 146.20000 and the same category, and no warning. A mistyped or damaged code
+    can show a wrong place. Not changed here: the code format is shared with the iPhone
+    app, so adding a checksum is a protocol change.
+  - Field guide saved card: the Field guide showed "Saved cards (1)" and 5 rows (4 topics
+    plus "Snake or funnel-web bite"). The card's button read "Saved" (pressed). Tapping it
+    gave "Save card" (not pressed) and `michi.guide.bookmarks.v1` `[]`; back in the guide
+    the Saved cards section was gone (4 rows). From First aid (6 cards) the card's button
+    read "Save card"; tapping it gave "Saved" and `["snake-bite"]`; back through First aid
+    the guide showed "Saved cards (1)" again. Bookmark list ended as `["snake-bite"]`.
+  - Data panel at 320x568: panel [16,314,304,546] (288 wide, 232 tall), no sideways scroll;
+    `overflow-y: auto`, content 428 px in a 230 px box. At the top, Close and "Check for
+    updates" hit themselves; scrolled to the end (198 px) "Clear and save a new copy"
+    [31,437,236,481] and "Install Koro Maps" [31,489,179,533] were inside the panel and
+    hit themselves. "Close saved data" closed the panel. Screenshot viewed (scrolled).
+  - No page errors. Limits: desktop browser at phone size; fake location; "Install Koro
+    Maps" was not pressed; real iPhone not tested.

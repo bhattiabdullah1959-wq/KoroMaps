@@ -20,8 +20,11 @@ The feed holds a rolling window of dates (about three months). The fixture keeps
 one representative weekday, Saturday and Sunday inside that window: every active
 trip is grouped by route, direction and stop pattern, its running times become
 stop offsets, and its first-stop departure time is stored per day type. Trips
-that leave after midnight (24:00 or later) are left out. No live delays or
-disruptions are included.
+that leave after midnight (24:00 or later in the feed) are kept as early-morning
+trips of the next day: their departure moves back by 24 hours and they go under
+the next morning's table (a weekday night feeds weekday and Saturday mornings, a
+Saturday night feeds Sunday morning, a Sunday night feeds Monday morning). No live
+delays or disruptions are included.
 
     python3 scripts/build-pt-fixture.py                      # downloads the feed
     python3 scripts/build-pt-fixture.py --from-zip /tmp/gtfs.zip
@@ -259,10 +262,22 @@ def main() -> int:
                 route_idx, mask, direction = trips_active[trip_id]
                 stop_seq = tuple(r[1] for r in trip_rows)
                 first_dep = trip_rows[0][3]
-                if first_dep is None or first_dep >= 1440:
-                    # Trips that leave after midnight belong to the next day, which
-                    # the three representative days cannot express; leave them out.
+                if first_dep is None or first_dep >= 1440 + 240:
                     return
+                if first_dep >= 1440:
+                    # A trip that leaves at 24:00 or later runs in the early morning
+                    # after this service day. Move its departure back by 24 hours and
+                    # file it under the next morning's table, so a trip at 00:10 is
+                    # found when someone travels on that next day.
+                    first_dep -= 1440
+                    next_mask = (1 | 2) if (mask & 1) else 0
+                    if mask & 2:
+                        next_mask |= 4
+                    if mask & 4:
+                        next_mask |= 1
+                    mask = next_mask
+                    if mask == 0:
+                        return
                 offsets = []
                 for seq, sid, arr, dep in trip_rows:
                     t = arr if arr is not None else dep
@@ -392,7 +407,7 @@ def main() -> int:
         "note": (
             "One weekday, Saturday and Sunday inside the feed window. routes are [short, long, mode, colour]; "
             "stops are [name, lat, lng]; patterns are [route, direction, [[stop, offsetMin], ...], wdDeps, satDeps, sunDeps]. "
-            "Deps are first-stop departure minutes after midnight. No live delays."
+            "Deps are first-stop departure minutes after midnight; trips that leave after midnight in the feed are stored as early-morning departures (00:00 to 04:00) of the next day. No live delays."
         ),
         "names": names,
         "routes": routes,

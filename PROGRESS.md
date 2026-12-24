@@ -3719,6 +3719,40 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     browser.
   - Not checked: the timeout and offline messages in the panel (unit-tested logic only),
     an installed app from "Install Michi", and a real phone.
+- Web pass 91, after-midnight services in the public transport timetable ("next-day services"):
+  - The PTV GTFS feed writes a 00:10 trip as 24:10 on the service day before. Probed the
+    feed (`/tmp/gtfs.zip`, window 20261217..20270321): trips leaving at 24:00 or later on
+    the picked day types: trains 2 wd / 3 sat / 1 sun (V/Line); metropolitan trains 27 /
+    122 / 26; trams 111 / 252 / 56; buses 29 / 335 / 4; coaches 1 / 2 / 0; regional buses
+    0. Early trips at 00:00 to 01:59 in the feed: 10 in total. `build-pt-fixture.py` left
+    every trip with a first departure of 24:00 or later out.
+  - `scripts/build-pt-fixture.py`: a trip leaving at 24:00 or later (below 28:00) is kept:
+    its first departure moves back 24 hours and it is filed under the next morning's table.
+    Weekday nights feed the weekday and Saturday tables (Tuesday to Friday mornings, and
+    Saturday morning after Friday night), Saturday night feeds Sunday, Sunday night feeds
+    Monday (weekday). No client change was needed: departures stay inside 00:00 to 23:59.
+  - Rebuilt the fixture from the same feed (`--from-zip /tmp/gtfs.zip`): window, routes
+    (1091) and days (wd 20261229, sat 20270102, sun 20261227) are the same; patterns
+    6874 -> 7171, stops 28216 -> 28268, file 5.0 -> 5135 KB. Departures before 04:00:
+    wd 4 -> 249 (4 -> 126 patterns), sat 102 -> 272 (59 -> 162), sun 105 -> 727 (62 -> 307).
+    Departures at or past 24:00: 0 in both. The old fixture is saved at
+    `/tmp/victoria-transit.json.bak`.
+  - Probes on the new fixture (start ORIGIN [144.969, -37.8165], 00:05): Footscray by train
+    00:13 -> 00:33 on all three day tables; Brunswick by tram 00:11 -> 00:46; St Kilda
+    00:10-00:11 -> 00:38-00:40. Before this, Saturday 00:05 to Footscray had no early trip.
+  - Tests: `tests/transit.test.ts` 25 pass (2 new real-timetable tests: every day table has
+    more than 100 departures between 00:00 and 04:00 and no departure at or past 24:00;
+    Footscray at 00:05 on each day table gets a ride leaving in the first hour and arriving
+    before 03:00 with a leading zero). With the rebuilt fixture: transit 25, stress 11,
+    ptlive 8, fares 11 all pass.
+  - Known limit kept: a plan that starts at 23:50 looks at that day's table only; it does
+    not reach into the next day's early-morning table, and its message names tomorrow's
+    first trip instead. Friday-only night services are represented by the weekday table
+    picked on a Tuesday (the feed's three representative days).
+  - Checked in the browser (local relay, shell `michi-shell-6fb63615bf05`, Footscray):
+    plan for Sat 2 Jan 2027 at 00:05 leaves at 00:05, train 00:13 Town Hall to Footscray,
+    arrives 00:33; the same trip at 16:48 arrives 17:14.
+  - Not checked: the live PTV feed (no key), iOS app (no transit mode), real phone.
 
 ## Next
 
@@ -3728,8 +3762,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   for garage, fuel stops, invites, live group drives, accounts, dark mode and activities, then
   the first real compile on a Mac or tag CI → harden the live group relay (rooms in the real
   backend, code expiry, rate limits, notifications) → accounts round 2 (email verification,
-  password reset, rate limits, real backend) → public transport round 2 (next-day services,
-  walking legs along real footpaths, school/event services if wanted) and
+  password reset, rate limits, real backend) → public transport round 2 (walking legs along
+  real footpaths, school/event services if wanted) and
   iOS parity for trails, activities and transit → the offline shell (manifest, icons,
   saved-copy screen and install button are done; saved-area packs wait for real routing) and
   start release preparation → `replica-launch`;

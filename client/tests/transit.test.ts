@@ -559,6 +559,37 @@ test('real timetable: a chosen date and time plans on that day and from that hou
   assert.ok(evening.plan.arriveMin > 1200 + 30);
 });
 
+test('real timetable: after-midnight trips are stored as early-morning departures of the next day', () => {
+  // The PTV feed writes a 00:10 trip as 24:10 on the service day before. The builder moves
+  // it back 24 hours and files it under the next morning's table, so no departure sits at
+  // or past 24:00 and every day table has services between 00:00 and 04:00.
+  const net = real();
+  for (const day of [0, 1, 2]) {
+    let early = 0;
+    for (const pattern of net.patterns) {
+      const deps = pattern.deps[day] ?? [];
+      assert.ok(deps.every((d) => d >= 0 && d < 1440), 'every departure is inside the day');
+      early += deps.filter((d) => d < 240).length;
+    }
+    assert.ok(early > 100, `day table ${day} has after-midnight services at 00:00 to 04:00 (${early} departures)`);
+  }
+});
+
+test('real timetable: a trip just after midnight finds the early-morning services', () => {
+  const net = real();
+  for (const ymd of [net.meta.days.wd, net.meta.days.sat, net.meta.days.sun]) {
+    const res = planTransit(net, ORIGIN, town('Footscray'), melbourneTimeOn(ymd, 5), 'Footscray');
+    assert.ok(res.ok, res.ok ? '' : res.error);
+    if (!res.ok) continue;
+    assert.equal(res.plan.walkOnly, false, `${ymd}: a ride is found after midnight`);
+    const r = rides(res.plan);
+    assert.ok(r.length >= 1);
+    assert.ok(r[0].departMin >= 5 && r[0].departMin < 60, `${ymd}: the first ride leaves in the first hour of the day (${formatClock(r[0].departMin)})`);
+    assert.ok(res.plan.arriveMin > r[0].departMin && res.plan.arriveMin < 180, `${ymd}: arrives before 03:00 (${formatClock(res.plan.arriveMin)})`);
+    assert.match(formatClock(r[0].departMin), /^0\d:\d\d$/, 'a time after midnight keeps its leading zero');
+  }
+});
+
 test('real timetable: a short city street is quicker on foot than waiting for a ride', () => {
   const net = real();
   const res = planTransit(net, ORIGIN, street('Exhibition Street'), wd, 'Exhibition Street');

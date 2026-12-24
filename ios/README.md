@@ -1,4 +1,4 @@
-# Michi for iOS
+# OffGrid for iOS
 
 Native SwiftUI client for personal sideloading. It routes **on the device**, with
 Valhalla over the same tiles the server builds, and draws the map from a PMTiles
@@ -69,11 +69,11 @@ brew install xcodegen
 
 ```bash
 cd ios
-xcodegen generate                       # writes Michi.xcodeproj
-open Michi.xcodeproj
+xcodegen generate                       # writes OffGrid.xcodeproj
+open OffGrid.xcodeproj
 ```
 
-In Xcode: select the **Michi** target → Signing & Capabilities → Team = your personal
+In Xcode: select the **OffGrid** target → Signing & Capabilities → Team = your personal
 team, and change the bundle identifier if `app.michi.ios` is taken on your account
 (free teams share a global namespace per Apple ID, so a collision is possible).
 
@@ -86,7 +86,7 @@ Command line, same thing without the IDE:
 ```bash
 cd ios
 xcodegen generate
-xcodebuild -project Michi.xcodeproj -scheme Michi \
+xcodebuild -project OffGrid.xcodeproj -scheme OffGrid \
   -destination 'platform=iOS,name=Your iPhone' \
   -allowProvisioningUpdates DEVELOPMENT_TEAM=YOURTEAMID build
 ```
@@ -96,22 +96,22 @@ or from:
 
 ```bash
 cd ios && xcodegen generate
-xcodebuild -project Michi.xcodeproj -scheme Michi -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath build/Michi.xcarchive \
+xcodebuild -project OffGrid.xcodeproj -scheme OffGrid -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath build/OffGrid.xcarchive \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive
-mkdir -p build/Payload && cp -R build/Michi.xcarchive/Products/Applications/Michi.app build/Payload/
-(cd build && zip -qry Michi-unsigned.ipa Payload)
+mkdir -p build/Payload && cp -R build/OffGrid.xcarchive/Products/Applications/OffGrid.app build/Payload/
+(cd build && zip -qry OffGrid-unsigned.ipa Payload)
 ```
 
 ## Tests
 
 ```bash
 cd ios && xcodegen generate
-xcodebuild test -project Michi.xcodeproj -scheme Michi \
+xcodebuild test -project OffGrid.xcodeproj -scheme OffGrid \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-`MichiTests` covers the place-index cache: a pack forgotten while its decode is still
+`OffGridTests` covers the place-index cache: a pack forgotten while its decode is still
 running must not be written back by that decode, and a re-import the size-and-date key
 cannot tell apart must not serve the old index. The cache takes its loader as a parameter
 only so the test can hold a decode open instead of hoping one is slow enough. It also
@@ -179,7 +179,7 @@ where it put the file:
 ```
 
 The pack on disk is never rewritten; the resolved copy goes to
-`Application Support/Michi/engine/`, so the pack's checksum keeps meaning something.
+`Application Support/OffGrid/engine/`, so the pack's checksum keeps meaning something.
 
 ### places.json
 
@@ -265,7 +265,7 @@ out, and queues behind any earlier Pages deployment).
 The download page is then at `https://<owner>.github.io/<repo>/`. Set repository Settings →
 Pages → Build and deployment → Source to **GitHub Actions** once before the first run; while
 Pages is off, the workflow fails at configure-pages and the IPA is still in the
-`michi-unsigned-ipa` artifact. The page source and publishing notes are in `../site/`
+`offgrid-unsigned-ipa` artifact. The page source and publishing notes are in `../site/`
 (`../site/README.md`).
 
 On a **private** repo, GitHub Free includes $12 of compute a month and a macOS minute
@@ -288,16 +288,16 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 
 | Path | What it holds |
 |---|---|
-| `Michi/App/` | entry point, the map-or-driving switch |
-| `Michi/Design/Theme.swift` | tokens ported from `client/src/styles/tokens.css` |
-| `Michi/Routing/` | Valhalla wrapper, one engine per pack, request/response JSON, polyline |
-| `Michi/Navigation/` | location, session state machine, route geometry |
-| `Michi/Packs/` | pack manifest, store, checksums, style resolution, and the place index search reads |
-| `Michi/Reports/` | report types and subtypes, and the on-disk outbox with its rounding, duplicate and rate rules |
-| `Michi/UI/` | map, search, planned route sheet, report sheet, driving screen, settings, packs, diagnostics |
-| `Michi/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
-| `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `Michi/Assets.xcassets`; `--check` fails CI when the PNG is stale or has alpha, when `Contents.json` does not list it, when the target stops naming `ASSETCATALOG_COMPILER_APPICON_NAME`, or when the `LaunchBackground` colourset drifts from `Theme.bg`; `--proof DIR` writes 20/29/40/60 proofs; `--self-test` proves the check's rules on fixtures, including a lossless palette PNG |
-| `MichiTests/` | unit tests for the place-index cache (including a decode held open while its pack is forgotten), the store-level import ordering, and the report outbox |
+| `OffGrid/App/` | entry point, the map-or-driving switch |
+| `OffGrid/Design/Theme.swift` | tokens ported from `client/src/styles/tokens.css` |
+| `OffGrid/Routing/` | Valhalla wrapper, one engine per pack, request/response JSON, polyline |
+| `OffGrid/Navigation/` | location, session state machine, route geometry |
+| `OffGrid/Packs/` | pack manifest, store, checksums, style resolution, and the place index search reads |
+| `OffGrid/Reports/` | report types and subtypes, and the on-disk outbox with its rounding, duplicate and rate rules |
+| `OffGrid/UI/` | map, search, planned route sheet, report sheet, driving screen, settings, packs, diagnostics |
+| `OffGrid/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
+| `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `OffGrid/Assets.xcassets`; `--check` fails CI when the PNG is stale or has alpha, when `Contents.json` does not list it, when the target stops naming `ASSETCATALOG_COMPILER_APPICON_NAME`, or when the `LaunchBackground` colourset drifts from `Theme.bg`; `--proof DIR` writes 20/29/40/60 proofs; `--self-test` proves the check's rules on fixtures, including a lossless palette PNG |
+| `OffGridTests/` | unit tests for the place-index cache (including a decode held open while its pack is forgotten), the store-level import ordering, and the report outbox |
 | `../deploy/pack/` | region pack builder: `Dockerfile` (Valhalla 3.9.3, tippecanoe 2.79.0, osmium-tool) and `build_pack.py` (places index, style, manifest, checksums; `--self-test` checks the built-in rules) |
 | `../scripts/build-region-pack.sh` | host wrapper: builds the pack image and runs it over an `.osm.pbf` extract |
 | `../scripts/make-place-index.py` | writes a pack's `places.json` from the dev fixture's named streets; the pack builder applies the same rule to a whole extract |

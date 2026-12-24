@@ -1,6 +1,6 @@
 /**
  * The saved copy: the built app, map data and timetable the service worker keeps in
- * Cache Storage so Michi opens offline. This module reads its size, asks the worker
+ * Cache Storage so OffGrid opens offline. This module reads its size, asks the worker
  * to save a fresh copy, and keeps the browser's install offer for the Data panel.
  */
 
@@ -63,7 +63,7 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
   return navigator.serviceWorker.getRegistration().then((registration) => {
     const worker = navigator.serviceWorker.controller ?? registration?.active ?? null;
     if (!worker) {
-      return { ok: false, message: 'The saved copy is not ready yet. Reload Michi and try again.' };
+      return { ok: false, message: 'The saved copy is not ready yet. Reload OffGrid and try again.' };
     }
     return new Promise<ResaveOutcome>((resolve) => {
       const channel = new MessageChannel();
@@ -101,14 +101,14 @@ let watching = false;
 
 /**
  * Keeps the browser's install offer (Chrome and Edge fire `beforeinstallprompt`) so the
- * Data panel can show an "Install Michi" button. Safari and Firefox do not fire it; there
+ * Data panel can show an "Install OffGrid" button. Safari and Firefox do not fire it; there
  * the user installs from the browser menu (iPhone: Share > Add to Home Screen).
  */
 export function watchInstallPrompt(): void {
   if (watching || typeof window === 'undefined') return;
   watching = true;
   window.addEventListener('beforeinstallprompt', (event) => {
-    // Stop the browser's own small banner; the Data panel shows "Install Michi" instead.
+    // Stop the browser's own small banner; the Data panel shows "Install OffGrid" instead.
     event.preventDefault();
     offered = event as InstallEvent;
     window.dispatchEvent(new Event('michi-install-available'));

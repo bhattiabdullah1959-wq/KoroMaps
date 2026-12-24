@@ -103,7 +103,7 @@
   }
 
   function checkIpa() {
-    fetch('./Michi-unsigned.ipa', { method: 'HEAD', cache: 'no-store' })
+    fetch('./OffGrid-unsigned.ipa', { method: 'HEAD', cache: 'no-store' })
       .then(function (res) {
         if (res.ok) return;
         throw new Error('no ipa');

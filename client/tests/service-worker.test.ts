@@ -113,7 +113,7 @@ test('a push shows the invite and tapping it focuses or opens the invite link', 
     await dispatchPush({ title: 'Hi', body: 'There', url: 'https://evil.example/#drive=abc' });
     assert.equal(shown[1].options.data.url, '/');
 
-    // An open Michi window is focused and sent to the invite.
+    // An open OffGrid window is focused and sent to the invite.
     windowClients = [{
       focus: async () => { actions.push('focus'); },
       navigate: async (url) => { actions.push(`navigate ${url}`); },

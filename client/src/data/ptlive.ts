@@ -1,5 +1,5 @@
 /**
- * Live public transport check. The Michi relay asks the Public Transport
+ * Live public transport check. The OffGrid relay asks the Public Transport
  * Victoria Timetable API for departures at the stops near a plan, and this
  * module matches those live departures to the ride legs of the saved timetable
  * plan. Live data only ever adds a note to a leg (late, cancelled and so on);

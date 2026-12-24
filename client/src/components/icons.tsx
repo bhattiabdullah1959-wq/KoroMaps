@@ -10,7 +10,7 @@ const base = {
   strokeLinejoin: 'round' as const,
 };
 
-/** Michi's mark: a winding road inside a cobalt tile, ending at an amber destination. */
+/** OffGrid's mark: a winding road inside a cobalt tile, ending at an amber destination. */
 export const BrandMark = ({ size = 30, className }: Props) => (
   <svg width={size} height={size} viewBox="0 0 32 32" className={className} aria-hidden="true">
     <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />

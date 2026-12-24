@@ -1,4 +1,4 @@
-/* Michi service worker template. scripts/build-sw.mjs fills in the cache version and file list. */
+/* OffGrid service worker template. scripts/build-sw.mjs fills in the cache version and file list. */
 const CACHE = 'michi-shell-__VERSION__';
 const PRECACHE = __PRECACHE__;
 // Folder the app is served from: "/" at the host root, "/app/" in a folder under it.
@@ -200,8 +200,8 @@ self.addEventListener('push', (event) => {
   } catch {
     data = {};
   }
-  const title = typeof data.title === 'string' && data.title ? data.title : 'Michi';
-  const body = typeof data.body === 'string' && data.body ? data.body : 'Open Michi for the latest drive update.';
+  const title = typeof data.title === 'string' && data.title ? data.title : 'OffGrid';
+  const body = typeof data.body === 'string' && data.body ? data.body : 'Open OffGrid for the latest drive update.';
   let url = SCOPE;
   if (typeof data.url === 'string' && data.url) {
     try {

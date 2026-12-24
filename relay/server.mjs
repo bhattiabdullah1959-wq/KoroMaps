@@ -1,5 +1,5 @@
 /**
- * Michi relay. Self-hosted, no database, no third-party runtime service: one
+ * OffGrid relay. Self-hosted, no database, no third-party runtime service: one
  * Node process keeps live group drives in memory while people are connected,
  * saves them to a small JSON file (GROUP_FILE, default relay/.data/groups.json)
  * so a restart does not wipe an active drive, and keeps optional accounts in a
@@ -468,11 +468,11 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
       const email = typeof body.to === 'string' ? body.to.trim().toLowerCase() : '';
       if (!EMAIL_RE.test(email) || email.length > 120) return sendJson(res, 400, { error: 'Enter a valid email address.' });
       const target = accounts.findByEmail(email);
-      if (!target) return sendJson(res, 404, { error: 'No Michi account uses that email address.' });
+      if (!target) return sendJson(res, 404, { error: 'No OffGrid account uses that email address.' });
       if (target.id === host.id) return sendJson(res, 400, { error: "That is your own account. Enter your friend's email." });
       const link = inviteLinkFor(body.url, externalOrigin(req));
       if (!link) {
-        return sendJson(res, 400, { error: 'The invite link is not for this Michi site. Reload Michi and try again.' });
+        return sendJson(res, 400, { error: 'The invite link is not for this OffGrid site. Reload OffGrid and try again.' });
       }
       if (pushService.subscriberCount(target.id) === 0) {
         return sendJson(res, 409, { error: 'That account has no drive notifications turned on. Ask them to turn on Drive notifications in Account, or copy the link instead.' });
@@ -489,7 +489,7 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
         });
         if (result.sent > 0) return sendJson(res, 200, { ok: true, sent: result.sent });
         if (result.removed > 0) {
-          return sendJson(res, 409, { error: 'Their notifications have expired. Ask them to open Michi and turn drive notifications on again.' });
+          return sendJson(res, 409, { error: 'Their notifications have expired. Ask them to open OffGrid and turn drive notifications on again.' });
         }
         return sendJson(res, 502, { error: 'The notification service could not be reached. Try again or copy the link.' });
       } catch {

@@ -88,8 +88,8 @@ export function GroupSheet({
                 {status === 'connecting'
                   ? 'Looking for the other people in this drive.'
                   : status === 'full'
-                    ? `This drive has as many people as it can hold. Michi tries again every ${FULL_RETRY_MS / 1000} seconds. You join when someone leaves.`
-                    : 'Live positions and stop votes need the Michi relay. Retrying…'}
+                    ? `This drive has as many people as it can hold. OffGrid tries again every ${FULL_RETRY_MS / 1000} seconds. You join when someone leaves.`
+                    : 'Live positions and stop votes need the OffGrid relay. Retrying…'}
               </p>
             </div>
           </div>

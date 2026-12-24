@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a Michi region pack from an OpenStreetMap extract.
+"""Build a OffGrid region pack from an OpenStreetMap extract.
 
 A pack is a directory the iPhone app imports (Settings -> Region packs):
 
@@ -450,7 +450,7 @@ def self_test():
         {"residential", "unclassified", "living_street"} <= set(local["filter"][2]),
     )
 
-    # Manifest shape: the keys ios/Michi/Packs/PackStore.swift decodes.
+    # Manifest shape: the keys ios/OffGrid/Packs/PackStore.swift decodes.
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for filename in (TILES, BASEMAP, STYLE, PLACES):
@@ -480,7 +480,7 @@ def self_test():
 # --- entry point -----------------------------------------------------------
 
 def main(argv):
-    parser = argparse.ArgumentParser(description="Build a Michi region pack from an OSM extract.")
+    parser = argparse.ArgumentParser(description="Build a OffGrid region pack from an OSM extract.")
     parser.add_argument("--pbf", help="OpenStreetMap .osm.pbf extract")
     parser.add_argument("--id", help="pack id, lower-case letters, digits and hyphens (e.g. au-vic)")
     parser.add_argument("--name", help="pack name shown in the app (e.g. Victoria)")

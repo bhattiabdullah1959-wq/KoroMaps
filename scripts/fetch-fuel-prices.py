@@ -49,7 +49,7 @@ ARCHIVE = "https://raw.githubusercontent.com/nwbort/vic-fuel-archive/main"
 ARCHIVE_API = "https://api.github.com/repos/nwbort/vic-fuel-archive/contents/data/raw/prices"
 OUT = pathlib.Path("client/public/fixtures/fuel-prices.json")
 
-UA = "Michi/0.1 (self-hosted navigation app; fuel price fixture)"
+UA = "OffGrid/0.1 (self-hosted navigation app; fuel price fixture)"
 
 
 def get(url: str, headers: dict | None = None) -> bytes:

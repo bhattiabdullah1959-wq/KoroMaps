@@ -42,7 +42,7 @@ type Args = {
   clientId: string;
   name: string;
   role: Role;
-  /** Only true while a drive is open and Michi is online; group drives never work offline. */
+  /** Only true while a drive is open and OffGrid is online; group drives never work offline. */
   enabled: boolean;
   /** Sent as your position until the browser gives a real location. */
   fallback: LngLat;

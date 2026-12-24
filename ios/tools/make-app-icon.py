@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw Michi's app icon, and check it and the LaunchBackground colourset against the theme.
+"""Draw OffGrid's app icon, and check it and the LaunchBackground colourset against the theme.
 
 
 The mark is drawn, not rendered as a picture. It has to survive 20 px, where a
@@ -38,8 +38,8 @@ except ImportError:  # pragma: no cover - environment problem, not a code path
 REPO = Path(__file__).resolve().parents[2]
 BASE = 1024
 SUPERSAMPLE = 4
-THEME = REPO / "ios/Michi/Design/Theme.swift"
-DEFAULT_OUT = REPO / "ios/Michi/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+THEME = REPO / "ios/OffGrid/Design/Theme.swift"
+DEFAULT_OUT = REPO / "ios/OffGrid/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
 CATALOG_JSON = DEFAULT_OUT.parent / "Contents.json"
 PROJECT_SPEC = REPO / "ios/project.yml"
 # YAML allows the value to be quoted and commented, so match the setting rather than its
@@ -47,7 +47,7 @@ PROJECT_SPEC = REPO / "ios/project.yml"
 APPICON_SETTING = re.compile(
     r"^\s*ASSETCATALOG_COMPILER_APPICON_NAME:\s*[\"']?AppIcon[\"']?\s*(?:#.*)?$", re.MULTILINE
 )
-LAUNCH_JSON = REPO / "ios/Michi/Assets.xcassets/LaunchBackground.colorset/Contents.json"
+LAUNCH_JSON = REPO / "ios/OffGrid/Assets.xcassets/LaunchBackground.colorset/Contents.json"
 LAUNCH_NAME = "LaunchBackground"
 LAUNCH_SETTING = re.compile(
     rf"^\s*UIColorName:\s*[\"']?{LAUNCH_NAME}[\"']?\s*(?:#.*)?$", re.MULTILINE
@@ -349,9 +349,9 @@ def self_test() -> list[str]:
         spec = "\n".join(
             [
                 "targets:",
-                "  Michi:",
+                "  OffGrid:",
                 "    sources:",
-                "      - path: Michi",
+                "      - path: OffGrid",
                 "    settings:",
                 "      base:",
                 "        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon",
@@ -459,7 +459,7 @@ def self_test() -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Draw Michi's app icon; --check verifies it and the LaunchBackground colourset against the theme tokens."
+        description="Draw OffGrid's app icon; --check verifies it and the LaunchBackground colourset against the theme tokens."
     )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT, help="where to write the 1024 PNG")
     parser.add_argument("--margin", type=int, default=250, help="icon units kept clear on every edge")

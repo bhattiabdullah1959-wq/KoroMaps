@@ -565,12 +565,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
             setNavNotice(null);
             setNavSnap(live.snapshot());
           } else {
-            setNavNotice('No new route from here. Michi keeps trying while you drive.');
+            setNavNotice('No new route from here. OffGrid keeps trying while you drive.');
           }
         })
         .catch(() => {
           navReroutingRef.current = false;
-          if (navRef.current) setNavNotice('Could not load the map data to find a new route. Michi keeps trying while you drive.');
+          if (navRef.current) setNavNotice('Could not load the map data to find a new route. OffGrid keeps trying while you drive.');
         });
     }
   }, [recalcFrom]);
@@ -586,7 +586,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     }
     navTransientRef.current = true;
     if (err.code === 2) {
-      setNavNotice('Michi cannot get a GPS fix right now. Move somewhere with a view of the sky.');
+      setNavNotice('OffGrid cannot get a GPS fix right now. Move somewhere with a view of the sky.');
     } else {
       setNavNotice('Still waiting for a GPS fix. Keep the screen on and stay where the sky is visible.');
     }
@@ -909,7 +909,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [leaveGroup, stopNavigation]);
 
   // An invite link opens the same drive for whoever has the link. It also applies
-  // when the link is pasted into a tab that already has Michi open. A link with a
+  // when the link is pasted into a tab that already has OffGrid open. A link with a
   // room code also joins the live group drive as a member.
   useEffect(() => {
     const applyInvite = () => {
@@ -1644,7 +1644,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 <AlertIcon className="notice__icon" />
                 <div>
                   <b>Location is off</b>
-                  <p>Michi needs your location while a trip is active. Turn it on in Android settings.</p>
+                  <p>OffGrid needs your location while a trip is active. Turn it on in Android settings.</p>
                 </div>
                 <button className="btn btn--secondary btn--sm" type="button">Open settings</button>
               </div>

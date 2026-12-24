@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build a Michi region pack (Valhalla routing tiles, MapLibre basemap, street
+# Build a OffGrid region pack (Valhalla routing tiles, MapLibre basemap, street
 # search index) from an OpenStreetMap extract, inside Docker.
 #
 #   scripts/build-region-pack.sh --pbf data/victoria-latest.osm.pbf \

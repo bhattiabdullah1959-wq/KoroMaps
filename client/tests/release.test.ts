@@ -13,8 +13,8 @@ function pngSize(file: URL): { width: number; height: number } {
 
 test('the web app has an installable manifest, icons and touch icon wired in the page', () => {
   const manifest = JSON.parse(readFileSync(publicFile('manifest.webmanifest'), 'utf8'));
-  assert.equal(manifest.name, 'Michi — open map and route planner');
-  assert.equal(manifest.short_name, 'Michi');
+  assert.equal(manifest.name, 'OffGrid — open map and route planner');
+  assert.equal(manifest.short_name, 'OffGrid');
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.display, 'standalone');
   assert.ok(manifest.description.length > 20);
@@ -47,9 +47,9 @@ test('the web app has an installable manifest, icons and touch icon wired in the
 test('the repository carries the MIT licence and a README', () => {
   const licence = readFileSync(root('LICENSE'), 'utf8');
   assert.ok(licence.startsWith('MIT License'));
-  assert.ok(licence.includes('Copyright (c) 2026 Michi contributors'));
+  assert.ok(licence.includes('Copyright (c) 2026 OffGrid contributors'));
   const readme = readFileSync(root('README.md'), 'utf8');
-  assert.ok(readme.includes('# Michi'));
+  assert.ok(readme.includes('# OffGrid'));
   assert.ok(readme.includes('npm run build'));
   assert.ok(readme.includes('ODbL'));
   assert.ok(readme.includes('CC BY 4.0'));

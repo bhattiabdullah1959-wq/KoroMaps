@@ -1,14 +1,14 @@
-# Sideloading Michi with a free Apple ID
+# Sideloading OffGrid with a free Apple ID
 
 Personal build, not App Store. Every step below uses free tools and a free Apple ID.
 
 ## Get the IPA
 
 The **iOS unsigned IPA** workflow builds the IPA and publishes it with a download page on
-GitHub Pages: `https://<owner>.github.io/<repo>/`, with the file `Michi-unsigned.ipa`. The
+GitHub Pages: `https://<owner>.github.io/<repo>/`, with the file `OffGrid-unsigned.ipa`. The
 repository owner must set Settings → Pages → Build and deployment → Source to **GitHub
 Actions** once before the first run. The workflow run also keeps a dated copy as the
-`michi-unsigned-ipa` artifact for 14 days. The page source is in `site/`; see
+`offgrid-unsigned-ipa` artifact for 14 days. The page source is in `site/`; see
 `site/README.md`.
 
 ## What a free account gives you — and what it takes away
@@ -23,16 +23,16 @@ Apple's own account page, for a personal team:
 | Apps installed per device | 3 |
 | SideStore, in practice | 3 apps *including SideStore itself*, 10 different apps per week |
 
-Capabilities a free team cannot sign, and which Michi therefore does not request:
+Capabilities a free team cannot sign, and which OffGrid therefore does not request:
 
-| Capability | What Michi loses |
+| Capability | What OffGrid loses |
 |---|---|
 | Push notifications | No server-pushed alerts while suspended. Everything is detected in-process, which is what offline-first already needed |
 | CarPlay | No in-car screen. Phone mounted on the dash |
 | App Groups | No shared container with a widget or extension |
 | iCloud / Sign in with Apple / In-App Purchase | No cloud sync. Settings and packs move by export/import |
 
-What a free team **can** sign, and Michi depends on: **Background Modes → location**.
+What a free team **can** sign, and OffGrid depends on: **Background Modes → location**.
 That is what keeps guidance running with the screen locked.
 
 ## Before anything: Developer Mode
@@ -58,7 +58,7 @@ Refreshes on the phone itself, which is the only way a 7-day cycle is tolerable.
    your Apple ID.
 4. On the phone: Settings → General → VPN & Device Management → trust your Apple ID.
 5. Open SideStore → sign in with the same Apple ID → **My Apps** → `+` → choose the
-   `Michi-unsigned.ipa` from Files.
+   `OffGrid-unsigned.ipa` from Files.
 6. Turn on LocalDevVPN. SideStore now refreshes installed apps on-device, over Wi-Fi,
    without a computer.
 
@@ -71,7 +71,7 @@ Do it on Wi-Fi at home, not on a mountain.
 2. AltServer menu → Install Mail Plugin (macOS), then Install AltStore → your device.
 3. Trust the developer profile on the phone (Settings → General → VPN & Device
    Management).
-4. Open AltStore → My Apps → `+` → select `Michi-unsigned.ipa`.
+4. Open AltStore → My Apps → `+` → select `OffGrid-unsigned.ipa`.
 5. Keep AltServer running on the same Wi-Fi as the phone. AltStore refreshes in the
    background; if it misses, open AltStore and pull to refresh.
 
@@ -81,7 +81,7 @@ Simplest one-off, worst weekly ergonomics.
 
 1. Install Sideloadly on the computer.
 2. Connect the iPhone by cable, or enable Wi-Fi install.
-3. Drag `Michi-unsigned.ipa` in, enter your Apple ID, click Start.
+3. Drag `OffGrid-unsigned.ipa` in, enter your Apple ID, click Start.
 4. Trust the profile on the phone.
 5. Leave Sideloadly running if you want its automatic refresh; otherwise repeat weekly.
 
@@ -91,7 +91,7 @@ With the phone connected and a team selected:
 
 ```bash
 cd ios && xcodegen generate
-xcodebuild -project Michi.xcodeproj -scheme Michi \
+xcodebuild -project OffGrid.xcodeproj -scheme OffGrid \
   -destination 'platform=iOS,name=Your iPhone' \
   -allowProvisioningUpdates DEVELOPMENT_TEAM=YOURTEAMID build
 ```
@@ -111,7 +111,7 @@ Nothing extends a free profile past 7 days. What differs is where the re-signing
 | Paid Developer Program ($99/yr) | — | About once a year |
 
 Practical routine: refresh on the same day each week (Sunday evening, say) while the
-phone charges on Wi-Fi. Michi shows the expiry date and a countdown in Settings → This
+phone charges on Wi-Fi. OffGrid shows the expiry date and a countdown in Settings → This
 build, read from the embedded provisioning profile, so the app tells you before iOS
 does.
 
@@ -127,12 +127,12 @@ can no longer be verified. The app is intact; the signature is not.
    packs and settings live.
 2. Re-sign and install over the top with the **same bundle ID** — SideStore `+`, AltStore
    `+`, Sideloadly with the new IPA. The container is preserved.
-3. Open Michi and check Settings → Region packs: the pack should still be there with its
+3. Open OffGrid and check Settings → Region packs: the pack should still be there with its
    size. If it is, you lost nothing.
 4. If you did have to delete and reinstall: Settings → Region packs → Import, and pick
-   the pack you exported to Files (Michi → Michi Export).
+   the pack you exported to Files (OffGrid → OffGrid Export).
 
-Michi's own protections: packs live in Application Support, not the bundle; deleting a
+OffGrid's own protections: packs live in Application Support, not the bundle; deleting a
 pack requires a confirmation that names it and its size; export writes a copy to the
 Files-visible folder.
 
@@ -145,5 +145,5 @@ Files-visible folder.
 | Install fails with "maximum number of apps" | 3 apps already installed | remove one (export its data first) |
 | App opens but the map is empty | no pack, or a pack without a basemap | import a pack with `basemap.pmtiles`; the map screen says which is missing |
 | "No route found" | tiles missing or the point is outside the pack | re-import the pack; check the destination is inside `bounds` |
-| Guidance stops when the screen locks | location permission is "While Using", not "Always" | iOS Settings → Michi → Location → Always |
+| Guidance stops when the screen locks | location permission is "While Using", not "Always" | iOS Settings → OffGrid → Location → Always |
 | Voice silent | phone on silent, or spoken directions off | Settings → Guidance; note that `.playback` audio ignores the mute switch |

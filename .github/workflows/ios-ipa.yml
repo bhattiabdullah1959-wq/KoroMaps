@@ -18,7 +18,7 @@ name: iOS unsigned IPA
 # tags and manual runs. Public repos are unmetered on standard runners. See ios/README.md
 # for the fallbacks (public repo, self-hosted Mac runner, or build locally).
 #
-# The IPA is kept on the workflow run as the michi-unsigned-ipa artifact for 14 days and,
+# The IPA is kept on the workflow run as the offgrid-unsigned-ipa artifact for 14 days and,
 # after a tag or manual run, is published with the download page by pages.yml.
 
 on:
@@ -76,7 +76,7 @@ jobs:
     # Compiles the app and its tests on ios/ changes in pull requests and branch pushes,
     # unsigned, on a simulator SDK. Nothing else in this repo can build Swift: before this
     # job, a type error could sit in the tree until someone tagged a release.
-    # build-for-testing is what makes it cover MichiTests as well as the app.
+    # build-for-testing is what makes it cover OffGridTests as well as the app.
     needs: asset-check
     # Tags and manual runs are excluded: unsigned-ipa builds the same tree on both, and a
     # second macOS job on the same run would pay for the compile twice.
@@ -117,8 +117,8 @@ jobs:
         working-directory: ios
         run: |
           xcodebuild build-for-testing \
-            -project Michi.xcodeproj \
-            -scheme Michi \
+            -project OffGrid.xcodeproj \
+            -scheme OffGrid \
             -destination 'generic/platform=iOS Simulator' \
             -clonedSourcePackagesDirPath build/spm \
             CODE_SIGNING_ALLOWED=NO \
@@ -164,8 +164,8 @@ jobs:
         working-directory: ios
         run: |
           xcodebuild -resolvePackageDependencies \
-            -project Michi.xcodeproj \
-            -scheme Michi \
+            -project OffGrid.xcodeproj \
+            -scheme OffGrid \
             -clonedSourcePackagesDirPath build/spm
 
       - name: Archive without signing
@@ -173,11 +173,11 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild archive \
-            -project Michi.xcodeproj \
-            -scheme Michi \
+            -project OffGrid.xcodeproj \
+            -scheme OffGrid \
             -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath build/Michi.xcarchive \
+            -archivePath build/OffGrid.xcarchive \
             -derivedDataPath build/dd \
             -clonedSourcePackagesDirPath build/spm \
             CODE_SIGNING_ALLOWED=NO \
@@ -190,21 +190,21 @@ jobs:
         working-directory: ios
         run: |
           set -euo pipefail
-          APP="build/Michi.xcarchive/Products/Applications/Michi.app"
+          APP="build/OffGrid.xcarchive/Products/Applications/OffGrid.app"
           test -d "$APP"
           rm -rf build/Payload
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/
           # Sideload tools re-sign the whole bundle; any stale signature blocks that.
-          rm -rf build/Payload/Michi.app/_CodeSignature
+          rm -rf build/Payload/OffGrid.app/_CodeSignature
           cd build
-          zip -qry "Michi-$(date +%Y%m%d)-unsigned.ipa" Payload
+          zip -qry "OffGrid-$(date +%Y%m%d)-unsigned.ipa" Payload
           ls -lh ./*.ipa
 
       - name: Upload the IPA
         uses: actions/upload-artifact@v7
         with:
-          name: michi-unsigned-ipa
+          name: offgrid-unsigned-ipa
           path: ios/build/*.ipa
           retention-days: 14
           if-no-files-found: error

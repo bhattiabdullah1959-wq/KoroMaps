@@ -1,4 +1,4 @@
-# Michi region pack builder.
+# OffGrid region pack builder.
 #
 # Routing tiles come from the official Valhalla 3.9.3 image, the same engine
 # version as the server stack. tippecanoe 2.79.0 is built from source at a

@@ -15,7 +15,7 @@ type Props = {
 
 /**
  * The popup a driver gets before the drive when one tank cannot cover it. It
- * says the numbers, and names how Michi will find the stops; it never claims a
+ * says the numbers, and names how OffGrid will find the stops; it never claims a
  * stop exists when the plan failed.
  */
 export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onDismiss }: Props) {
@@ -49,8 +49,8 @@ export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onD
         <p className="t-body">
           {hasStops
             ? plan.stops.length === 1
-              ? `Michi found a station selling ${plan.fuelLabel} on the way that is within reach on the fuel left, and plans one fill-up there.`
-              : `Michi found ${plan.stops.length} stations selling ${plan.fuelLabel} along the way, each within reach on the fuel left. It picks the cheapest option at each stop and tops up there.`
+              ? `OffGrid found a station selling ${plan.fuelLabel} on the way that is within reach on the fuel left, and plans one fill-up there.`
+              : `OffGrid found ${plan.stops.length} stations selling ${plan.fuelLabel} along the way, each within reach on the fuel left. It picks the cheapest option at each stop and tops up there.`
             : (plan.failure ?? `No ${plan.fuelLabel} stop could be planned for this drive.`)}
         </p>
         <div className="dialog__actions">

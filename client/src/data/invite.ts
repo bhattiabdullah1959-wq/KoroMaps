@@ -4,7 +4,7 @@
  * transport), any ordered intermediate stops and (for a group drive) the room
  * code in the URL hash. A friend who opens it gets the same plan. The link
  * itself carries no live position: while the drive is open, positions and stop
- * requests go only to the Michi relay the group is connected to.
+ * requests go only to the OffGrid relay the group is connected to.
  */
 import { isActivity, type Activity } from './activity.ts';
 import { MAX_ROUTE_STOPS } from './network.ts';

@@ -152,7 +152,7 @@ def main() -> int:
         print("downloading the GTFS feed (about 300 MB) …", file=sys.stderr)
         tmpdir = tempfile.TemporaryDirectory()
         zip_path = pathlib.Path(tmpdir.name) / "gtfs.zip"
-        req = urllib.request.Request(GTFS_URL, headers={"User-Agent": "Michi-dev-fixture/0.1"})
+        req = urllib.request.Request(GTFS_URL, headers={"User-Agent": "OffGrid-dev-fixture/0.1"})
         with urllib.request.urlopen(req, timeout=600) as r, open(zip_path, "wb") as f:
             while True:
                 chunk = r.read(1 << 20)

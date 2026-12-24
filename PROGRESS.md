@@ -1,6 +1,7 @@
-# Michi — progress
+# OffGrid — progress
 
-Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendly).
+Self-hosted, MIT, open-data navigation app. Renamed from Michi to OffGrid on 24 December 2026 (pass 94).
+Earlier entries, and the notes in `replica/`, keep the old name.
 
 ## Done
 
@@ -3795,6 +3796,34 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   - Also checked for the record: GitHub has run the hosted workflow on `schedule` zero times
     (`actions/runs?event=schedule` total_count 0; the workflow is active). The live fuel
     file shows `prices_updated` 2026-12-22 and `fetched` 2026-12-24.
+- Web pass 94, the app is renamed from Michi to OffGrid:
+  - Display name changed everywhere a person sees it: web page title, description and
+    apple-mobile-web-app-title, PWA manifest name and short name, every string and comment in
+    `client/src`, `client/scripts`, the relay's emails and errors, the download page
+    (`site/`), the iOS app (target, scheme, `@testable import OffGrid`, display name, error
+    strings, icon script, probe script, docs) and the repo docs (README, DESIGN, iOS docs,
+    deploy and tools). Files moved: `ios/Michi` -> `ios/OffGrid`, `ios/MichiTests` ->
+    `ios/OffGridTests`, `MichiApp.swift` -> `OffGridApp.swift`; `MichiButtonStyle` ->
+    `OffGridButtonStyle`; generated project is `OffGrid.xcodeproj`, scheme `OffGrid`, IPA
+    artifact `offgrid-unsigned-ipa`, page file `OffGrid-unsigned.ipa`.
+  - Kept on purpose so saved data and installed phones keep working: browser storage keys
+    (`michi.*`, `michi-freshness-v1`, `michi-sync-*`), cache prefix `michi-shell-`, headers
+    `X-Michi-Cached` / `X-Michi-Refresh`, event `michi-install-available`, fixture format ids
+    `michi-transit-1` / `michi-trails-1`, relay cookie `michi_session` and auth query keys,
+    secret name `MICHI_FAIR_FUEL_CONSUMER_ID`, iPhone bundle id `app.michi.ios` and its
+    Application Support folder `Michi` (packs and places); the iPhone export folder is now
+    `OffGrid Export`. `PROGRESS.md` history and `replica/` keep the old name.
+  - `pages.yml`: the "keep the IPA already on the site" step tries `OffGrid-unsigned.ipa`
+    first and falls back to `Michi-unsigned.ipa` for the first deploy after the rename; the
+    data-commit committer is now `OffGrid Builder <builder@offgrid.local>`.
+  - The GitHub repo is renamed `Michi` -> `OffGrid`; Pages URL is now
+    `https://bhattiabdullah1959-wq.github.io/OffGrid/` (`/app/` for the web app).
+  - Checks here: `release`, `freshness`, `service-worker` tests 25 pass; client build OK;
+    relay files pass `node --check`; no capital "Michi" left outside history docs and the
+    kept names above. No Swift toolchain in this VM: the iOS rename is checked by the
+    workflow's macOS compile job (asset-check + build-for-testing) on this push.
+  - Not checked: installing the renamed iPhone app, a real phone, the old Pages URL
+    redirects.
 
 ## Next
 

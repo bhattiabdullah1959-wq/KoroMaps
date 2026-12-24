@@ -296,7 +296,7 @@ test('a newer fuel snapshot is reported and saved for the next load', async () =
   });
   const outcome = await freshness.check({ manual: true });
   assert.equal(outcome.status, 'updated');
-  assert.equal(outcome.message, 'Newer fuel prices are saved. Reload Michi to use them.');
+  assert.equal(outcome.message, 'Newer fuel prices are saved. Reload OffGrid to use them.');
   assert.equal(outcome.state.fuel.summary, 'Fuel prices are 1 day old.');
   const saved = JSON.parse(storage.data.get(STORAGE_KEY)!);
   assert.equal(saved.fuel.fetched, '2026-12-22');
@@ -323,7 +323,7 @@ test('a changed timetable on the server is noticed by ETag; a manual check downl
   });
   const outcome = await freshness.check({ manual: true });
   assert.equal(outcome.status, 'updated');
-  assert.equal(outcome.message, 'A newer timetable is saved. Reload Michi to use it.');
+  assert.equal(outcome.message, 'A newer timetable is saved. Reload OffGrid to use it.');
   assert.equal(outcome.state.timetable.summary, 'Timetable is valid to 30 Jun 2027.');
   assert.equal(outcome.state.newerTimetable, false);
   const download = net.calls.find((c) => c.method === 'GET' && c.url === TIMETABLE_URL);
@@ -362,7 +362,7 @@ test('a timetable close to ending is refreshed by itself when the server has a n
 
   const outcome = await freshness.check({ manual: false });
   assert.equal(outcome.status, 'updated');
-  assert.equal(outcome.message, 'A newer timetable is saved. Reload Michi to use it.');
+  assert.equal(outcome.message, 'A newer timetable is saved. Reload OffGrid to use it.');
   assert.ok(net.calls.some((c) => c.method === 'GET' && c.url === TIMETABLE_URL && c.refresh));
   assert.equal(outcome.state.timetable.summary, 'Timetable is valid to 30 Jun 2027.');
 });
@@ -456,7 +456,7 @@ test('the relay static server tags the timetable, so a changed file on the relay
 
     const second = await freshness.check({ manual: true });
     assert.equal(second.status, 'updated', 'the changed file is noticed through the relay');
-    assert.equal(second.message, 'A newer timetable is saved. Reload Michi to use it.');
+    assert.equal(second.message, 'A newer timetable is saved. Reload OffGrid to use it.');
     assert.equal(second.state.timetable.summary, 'Timetable is valid to 30 Jun 2027.');
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));

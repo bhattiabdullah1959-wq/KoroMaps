@@ -1,23 +1,29 @@
-# Michi
+# OffGrid
 
-Michi is a self-hosted, MIT-licensed, open-data map and route planner for Victoria, Australia.
+OffGrid is a self-hosted, MIT-licensed, open-data map and route planner for Victoria, Australia.
 It is an offline-first web app (PWA): after one online visit a service worker keeps the app,
 map data, addresses, fuel prices and timetable on the device, so search and route planning
 keep working without a network. Group drives and accounts use a small self-hosted relay.
 The **Data** pill on the map opens the saved data panel: fuel price and timetable dates,
 **Check for updates**, the size of the saved copy (about 127 MB, mostly the road map) with
-**Clear and save a new copy**, and an **Install Michi** button when the browser offers one.
+**Clear and save a new copy**, and an **Install OffGrid** button when the browser offers one.
+
+The app was called Michi until 24 December 2026. Some internal names keep the old word so
+saved copies and installed phones keep working: the browser's saved data keys (`michi.*`,
+`michi-freshness-v1`), the offline cache (`michi-shell-…`), the saved-copy headers
+(`X-Michi-Cached`, `X-Michi-Refresh`), the fuel secret `MICHI_FAIR_FUEL_CONSUMER_ID`, the
+iPhone bundle id `app.michi.ios`, and the iPhone pack folder `Application Support/Michi/`.
 
 ## Hosted copy
 
 `.github/workflows/pages.yml` publishes to GitHub Pages:
 
-- `https://bhattiabdullah1959-wq.github.io/Michi/app/`: the web app. Map, routes, fuel prices,
+- `https://bhattiabdullah1959-wq.github.io/OffGrid/app/`: the web app. Map, routes, fuel prices,
   public transport, trails and the garage work in the browser, and offline after the first
   visit. Accounts, group drives and push notifications need the self-hosted relay below, so
   they are off on the hosted copy.
-- `https://bhattiabdullah1959-wq.github.io/Michi/`: the iPhone download page with
-  `Michi-unsigned.ipa`.
+- `https://bhattiabdullah1959-wq.github.io/OffGrid/`: the iPhone download page with
+  `OffGrid-unsigned.ipa`.
 
 The workflow runs on a push to `main`, when the iOS workflow finishes, every day, and once
 a month. The daily run rebuilds only the fuel prices. The monthly run rebuilds the road,
@@ -63,7 +69,7 @@ of the same feed.
 - Open an invite link to share a drive or run a live group drive with ordered stops and stop
   requests and votes.
 - Send a drive invite notification to a friend's account (Web Push), so it arrives even when
-  Michi is closed.
+  OffGrid is closed.
 - Optional email/password accounts on the same relay. A signed-in account syncs the garage and
   saved Home and Work to other devices, including after clearing browser data.
 
@@ -123,8 +129,8 @@ been compiled in this environment. To make an unsigned sideload IPA on GitHub, p
 repository to a public repo, open **Settings → Pages → Build and deployment** and set
 **Source** to **GitHub Actions** once, then run the **iOS unsigned IPA** workflow (or push a
 tag `ios-v*`). When it passes, the IPA and a download page are at
-`https://<owner>.github.io/<repo>/` (`Michi-unsigned.ipa`), and the run keeps the
-`michi-unsigned-ipa` artifact. The page source is in `site/`; see `site/README.md` and
+`https://<owner>.github.io/<repo>/` (`OffGrid-unsigned.ipa`), and the run keeps the
+`offgrid-unsigned-ipa` artifact. The page source is in `site/`; see `site/README.md` and
 `ios/SIDELOADING.md` for sideloading with SideStore, AltStore Classic or Sideloadly.
 
 ## Data and licences
@@ -219,7 +225,7 @@ full Waze or Google Maps replacement. Limits that matter:
   cars stays local until trimmed to 50. Two devices are not tested here.
 - Drive invite notifications need HTTPS, a relay account for both people, the host signed in to
   enter the friend's account email, and the friend with "Drive notifications" turned on in
-  Account. On iPhone and iPad, add Michi to the Home Screen first (iOS 16.4 or newer). Push
+  Account. On iPhone and iPad, add OffGrid to the Home Screen first (iOS 16.4 or newer). Push
   delivery was not tested on a physical phone.
 - Reports are not built on the web client; the placeholder button was removed. Accounts have
   email verification and password reset (single-use codes, hashed at rest, a reset signs out

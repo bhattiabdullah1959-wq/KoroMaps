@@ -40,7 +40,7 @@ OUT = pathlib.Path("client/public/fixtures/vehicles.json")
 YEARS = (1990, 2026)
 GVG_YEARS = (2004, 2026)
 OLD_YEARS = (1990, 2003)
-UA = "Michi/0.1 (self-hosted navigation app; car catalogue fixture)"
+UA = "OffGrid/0.1 (self-hosted navigation app; car catalogue fixture)"
 
 # GVG fuel type -> the fuel code the Servo Saver price feed uses.
 FUEL = {

@@ -219,7 +219,7 @@ export function planFuel(
       ...base,
       needsStop: true,
       stops: [],
-      failure: `No station with a published ${label} price is near this route, so Michi cannot plan a fuel stop.`,
+      failure: `No station with a published ${label} price is near this route, so OffGrid cannot plan a fuel stop.`,
     };
   }
 
@@ -243,7 +243,7 @@ export function planFuel(
       // The failed plan shows no stops, so the reason never names a station from it.
       failure =
         `No station selling ${label} with a published price is within reach of the fuel left ` +
-        `(about ${Math.max(0, Math.round((reachM - positionM) / 1000))} km), so Michi cannot plan fuel stops for this drive.`;
+        `(about ${Math.max(0, Math.round((reachM - positionM) / 1000))} km), so OffGrid cannot plan fuel stops for this drive.`;
       break;
     }
     const finishers = reachable.filter((c) => (route.distanceM - c.alongM) * perMetre <= car.tankL + 1e-9);
@@ -269,7 +269,7 @@ export function planFuel(
   }
 
   if (!failure && fuelL < (route.distanceM - positionM) * perMetre - 1e-9) {
-    failure = `No reachable station could cover the remaining distance on ${label}, so Michi cannot plan fuel stops for this drive.`;
+    failure = `No reachable station could cover the remaining distance on ${label}, so OffGrid cannot plan fuel stops for this drive.`;
   }
   if (!failure && stops.length === 0) {
     failure = `No stop could cover the remaining distance on ${label}.`;

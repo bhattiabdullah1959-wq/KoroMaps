@@ -362,10 +362,25 @@ export function DriveSheet({
   const stopPlanReady = Boolean(fuelPlan && fuelPlan.needsStop && !fuelPlan.failure && fuelPlan.stops.length > 0);
   const needsPrimaryStop = Boolean(car && stopPlanReady && !stopsAccepted);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const stopsRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
     closeRef.current?.focus();
   }, []);
+
+  // Accepting the stop plan ("Plan the stops" in the fuel alert, or "Show the fuel stop plan"
+  // in the sheet) must bring the stops into view: on a phone the list sits far below the top of
+  // the sheet body. Scroll the body so the first stop is near its top.
+  const acceptedStops = stopsAccepted && fuelPlan ? fuelPlan.stops.length : 0;
+  useEffect(() => {
+    if (acceptedStops === 0 || !stopsRef.current) return;
+    const list = stopsRef.current;
+    const body = list.closest('.sheet__body');
+    if (!body) return;
+    const top = list.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 12;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    body.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+  }, [acceptedStops]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Escape') return;
@@ -755,7 +770,7 @@ export function DriveSheet({
 
                   {stopsAccepted && fuelPlan.stops.length > 0 && (
                     <>
-                      <ol className="stops" aria-label="Fuel stops">
+                      <ol ref={stopsRef} className="stops" aria-label="Fuel stops">
                         {fuelPlan.stops.map((stop, i) => (
                           <li key={`${stop.station.id}-${i}`} className="stop">
                             <span className="stop__num" aria-hidden="true">{i + 1}</span>

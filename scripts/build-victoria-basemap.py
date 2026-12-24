@@ -1129,9 +1129,14 @@ def drop_marine_parks(parks):
     grid = np.frombuffer(raw, dtype="<i2").reshape(rows, cols)
 
     def is_sea(x, y):
-        c = int((x - west) / sp)
-        r = int((north - y) / sp)
-        return 0 <= r < rows and 0 <= c < cols and grid[r, c] < 0
+        # The terrain grid ends at -39.2 (Bass Strait); everything south of it is sea.
+        if y < south:
+            return True
+        if x < west or x > east or y > north:
+            return False
+        c = min(cols - 1, max(0, int((x - west) / sp)))
+        r = min(rows - 1, max(0, int((north - y) / sp)))
+        return grid[r, c] < 0
 
     kept = []
     dropped = 0

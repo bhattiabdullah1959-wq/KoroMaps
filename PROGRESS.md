@@ -4260,7 +4260,7 @@ Earlier entries, and the notes in `replica/`, keep the old names.
 - Pass 104, PMTiles vector basemap and north-up boot (24 Dec 2026):
   - Problem: the web map fetched a 94 MB road GeoJSON after first paint, so the rest of
     Victoria (and the sea) stayed blank for seconds, and the map did not state its bearing.
-  - New data: `client/public/fixtures/victoria-basemap.pmtiles` (15,004,599 bytes, PMTiles v3,
+  - New data: `client/public/fixtures/victoria-basemap.pmtiles` (15,004,376 bytes, PMTiles v3,
     5,174 tiles, zoom 0-12, MVT, tile compression gzip 2, internal compression none 1;
     root 23 B, leaves 41,185 B, meta 206 B), built by `scripts/build-victoria-basemap.py`
     from the OSM PBF and the elevation grid. Layers: water (sea from the terrain grid plus
@@ -4272,9 +4272,10 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     sanctuaries, which painted 2,100 km2 and smaller green blocks in Port Phillip Bay and
     the ocean. `drop_marine_parks` samples each park polygon on a 16 x 16 grid (or its
     vertices for small ones) against the terrain grid and drops it when half or more of the
-    samples are sea cells: 40 polygons removed, none on land. The first live check on 0decc39
-    showed the biggest block (bbox 143.5 to 144.0, -39.35 to -38.91); the filter was
-    widened and the archive rebuilt for `af83bc3`.
+    samples are sea cells: 41 polygons removed, none on land. The first live check on 0decc39
+    showed the biggest block (bbox 143.5 to 144.0, -39.35 to -38.91). It survived the first
+    vertex filter and the 16 x 16 filter because the terrain grid ends at -39.2 while the
+    block runs to -39.35; points south of the grid are now sea, which drops it.
   - Reader: `client/src/map/pmtiles.ts` (no new dependency): header, root and leaf
     directories, Hilbert tile ids, gzip tiles via `DecompressionStream`, whole archive in
     memory. 12 Node tests in `client/tests/pmtiles.test.ts` pass, including the real
@@ -4292,7 +4293,7 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - North-up boot: `Map` is created with `bearing: 0, pitch: 0` and the home `fitBounds`
     states `bearing: 0`; the compass needle is at `rotate(0deg)` on first load.
   - Checks: `npm run build` passes (sw.js caches 30 files incl. the archive, cache
-    `michi-shell-65164fdfe44d`, dist about 161 MB); `mapview.test.ts` rewritten (3 tests:
+    `michi-shell-0fb372b7977b`, dist about 161 MB); `mapview.test.ts` rewritten (3 tests:
     highway layers, basemap layer ids and filters, theme repaint of basemap and highway
     layers) and passes with `pmtiles.test.ts`, `map`, `release`, `imports` and
     `service-worker` tests: 26 pass, 0 fail.

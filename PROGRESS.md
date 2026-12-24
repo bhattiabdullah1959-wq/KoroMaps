@@ -3527,6 +3527,17 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     MapScreen: the fallback sheet now shows the planner bar and "Turn off" instead of
     the tabs, and no stop list. Recheck: the sheet shows only the planner bar, the
     leave picker and the error text; no mode buttons.
+- Web pass 81, public transport mode, departure date and turning the mode off:
+  - Checked: choosing 25/12/2026 09:00 replanned Brunswick for that day ("Leaves at
+    09:00 on Fri 25 Dec 2026", 5 legs, arrive 09:46); "15 minutes later" moved it to
+    09:15 (arrive 10:00); "Turn off" in the planner bar reset the same trip to a car
+    plan (6.3 km, about 7 min) with the old tabs back; after closing, the chip read
+    "Public transport" and the garage button was back.
+  - Small bug fixed: the ticket cap said "Up to $5.70 today" even when the plan was for
+    another day. It now says "Up to $5.70 on 25 Dec 2026" for another day and keeps
+    "today" for today (DriveSheet PtPlan, checked in the browser). Note: 25 Dec is a
+    public holiday and the ticket still uses the weekday cap; the card says it does not
+    read the public holiday calendar.
 
 ## Next
 

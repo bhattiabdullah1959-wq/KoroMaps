@@ -5,7 +5,7 @@ import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimi
 import type { RouteResult } from '../data/network';
 import type { StopType } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
-import { formatClock, formatYmdWeekday, melbourneTime, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
+import { formatClock, formatYmd, formatYmdWeekday, melbourneTime, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
 import { fareDay, ticketFor, TICKET_SOURCE } from '../data/fares';
 import type { LiveUpdate } from '../data/ptlive';
 import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, LocateIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
@@ -169,8 +169,11 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
   const isLive = status === 'live';
   const updates = new Map<number, LiveUpdate>();
   if (isLive && live) for (const u of live.updates) updates.set(u.legIndex, u);
-  const dayYmd = leaveAt?.ymd ?? melbourneTime().ymd;
+  const todayYmd = melbourneTime().ymd;
+  const dayYmd = leaveAt?.ymd ?? todayYmd;
   const ticket = ticketFor(plan, fareDay(dayYmd));
+  // The cap follows the travel day, so say which day it is for when it is not today.
+  const capText = (aud: number) => (dayYmd === todayYmd ? `Up to $${aud.toFixed(2)} today` : `Up to $${aud.toFixed(2)} on ${formatYmd(dayYmd)}`);
   const rides = plan.legs.map((leg, i) => ({ leg, i })).filter((x): x is { leg: TransitRideLeg; i: number } => x.leg.kind === 'ride');
   const cancelled = rides.filter((r) => updates.get(r.i)?.status === 'cancelled');
   const late = rides.filter((r) => updates.get(r.i)?.status === 'late');
@@ -280,7 +283,7 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
         <div className="pt-ticket__head">
           <span className="pt-ticket__title">{ticket.title}</span>
           {ticket.capAud != null && (
-            <span className="pt-ticket__cap">{ticket.capAud === 0 ? 'Free' : `Up to $${ticket.capAud.toFixed(2)} today`}</span>
+            <span className="pt-ticket__cap">{ticket.capAud === 0 ? 'Free' : capText(ticket.capAud)}</span>
           )}
         </div>
         <ul className="pt-ticket__lines">

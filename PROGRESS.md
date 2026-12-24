@@ -3860,6 +3860,13 @@ Earlier entries, and the notes in `replica/`, keep the old name.
   - GitHub repo description set to "OffGrid — self-hosted, open-data map and route planner
     for Victoria, Australia: web app, relay and iOS app." (the homepage field already
     pointed at the new Pages URL).
+- Pass 99, `PROGRESS.md` "Broken" public transport bullet brought up to date: it still said the
+  timetable was valid 9 Dec 2026 – 14 Mar 2027, gave 1,057 routes / 28,271 stops / 7,016
+  patterns / 5.0 MB, said there is no next-day service and that after-midnight trips are left
+  out. The fixture built in pass 91 holds 1,091 routes, 28,268 stops, 7,171 patterns, 5.26 MB,
+  valid 17 Dec 2026 – 21 Mar 2027 with Tue 29 Dec 2026, Sat 2 Jan 2027 and Sun 27 Dec 2026, and
+  pass 92 looks at the next service day (arrival before 04:00). Checked the numbers against
+  `client/public/fixtures/victoria-transit.json`.
 
 ## Next
 
@@ -3934,15 +3941,16 @@ Earlier entries, and the notes in `replica/`, keep the old name.
   from OSM tagging (foot=yes/no, bicycle=yes/no, mtb:scale, surface, oneway); closed or
   seasonally gated tracks are not modelled.
 - Public transport is an offline timetable snapshot from the official PTV GTFS Schedule feed
-  (CC BY 4.0), valid 9 Dec 2026 – 14 Mar 2027, with one representative weekday, Saturday and
-  Sunday (15, 19, 20 Dec 2026): trains (regional and metro), trams, city and regional town buses
-  (GTFS folder 4) and regional coaches/buses (folder 6) — 1,057 routes, 28,271 stops, 7,016
-  patterns, 5.0 MB. No live delays or disruptions, no next-day service (the planner looks only at
-  the current service day, so a missed one-a-day coach can mean a long wait or "No public
-  transport route at this time"), at most one change, walking legs are straight-line × 1.2 at
-  4.8 km/h (not footpath routes), and trips departing after midnight are left out of the
-  fixture. Planning uses the device's current Melbourne time; dates outside the window show a
-  note. The planner picks earliest arrival, then fewer rides, then less walking; it may walk to a
+  (CC BY 4.0), valid 17 Dec 2026 – 21 Mar 2027, with one representative weekday, Saturday and
+  Sunday (Tue 29 Dec 2026, Sat 2 Jan 2027, Sun 27 Dec 2026): trains (regional and metro), trams,
+  city and regional town buses (GTFS folder 4) and regional coaches/buses (folder 6) — 1,091
+  routes, 28,268 stops, 7,171 patterns, 5.26 MB. No live delays or disruptions. When no service
+  is left on the chosen day, the planner looks at the next service day and offers a trip only if
+  it arrives before 04:00; a missed one-a-day coach can still mean a long wait or "No public
+  transport route at this time". At most one change. Walking legs are straight-line × 1.2 at
+  4.8 km/h (not footpath routes). Trips that depart after midnight in the feed are stored as
+  00:00–04:00 departures of the next day (pass 91). Planning uses the device's current
+  Melbourne time; dates outside the window show a note. The planner picks earliest arrival, then fewer rides, then less walking; it may walk to a
   station and change there (e.g. Flinders Street → Footscray → Geelong) when the timetable makes
   that quicker than boarding at Southern Cross. Some bus routes have no short name in the feed
   (the sheet shows "Bus towards …" without a number).

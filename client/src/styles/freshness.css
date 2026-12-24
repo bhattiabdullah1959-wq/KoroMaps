@@ -112,6 +112,11 @@
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
     transform: none;
   }
+  /* The tall panel reaches the top bar, which has z-index 7, so while it is open it
+     must sit above the search bar and the saved place buttons to stay readable. */
+  .data-status[open] {
+    z-index: 8;
+  }
   .data-status__panel {
     top: auto;
     bottom: 44px;

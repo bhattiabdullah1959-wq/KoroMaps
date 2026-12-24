@@ -3409,6 +3409,27 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   this drive". Screenshot checked and deleted. No code change from this pass. The relay had
   no open rooms. Not checked: the switch with a trip that has no faster motorway way, a
   real phone and touch.
+- Web pass 77, the Saved data panel on a short screen (568 x 320), BUG: the pill sat at
+  208 to 244 and the panel opened upward at 12 to 200 x 16 to 316 (300 x 188, content
+  214 px, scrolls inside). Because the panel had z-index 6 and the top bar has z-index 7,
+  the search bar and the Home and Work buttons covered the top of the panel: the heading
+  "Saved data" and the red "Fuel prices are 8 days old." line were hidden. FIX:
+  `client/src/styles/freshness.css`, inside the `max-height: 480px` block,
+  `.data-status[open] { z-index: 8; }` so the open panel sits above the top bar and still
+  below sheets (20 and up). Rebuild ok (service worker `michi-shell-425f518517c6`).
+  Recheck at 568 x 320: open panel z-index 8; five points down the panel (40, 68, 97,
+  125, 162) all hit the panel, none hit the search bar, map or chips; the whole text showed
+  and the panel covered the left of the search bar and the place buttons while open; the
+  closed pill went back to z-index 6. The button sat at 171 to 215 at scroll 0 (cut at the
+  panel bottom, scrolls 28 px) and at 143 to 187 fully in view at the end; a real click at
+  (106, 165) worked. At 320 x 480 the panel was 288 x 260 at 82 to 342 below the search
+  bar, all in view, no scroll needed. At 320 x 568 (regression) the panel was unchanged:
+  z-index 6, 310 to 560, button in view at the end. No sideways scroll. Screenshots
+  checked and deleted. Seen on the way: the first check after my rebuild said "A newer
+  timetable is saved. Reload Michi to use it." because the build copied the unchanged
+  timetable file (same md5) into dist with a new time, and the relay ETag is size plus
+  time; no code change for that. The relay had no open rooms. Not checked: a real phone
+  and touch.
 
 ## Next
 

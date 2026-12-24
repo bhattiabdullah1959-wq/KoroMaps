@@ -1347,7 +1347,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const {
     labels, stops: stopLabels, waypoints: waypointLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, destPin,
-    loaded, panned, bearing, scale, recentre, resetNorth, zoomIn, zoomOut, mapRef,
+    loaded, panned, bearing, scale, recentre, zoomIn, zoomOut, mapRef,
   } = useMap(mapEl, features, overlay, onMapClick, mapTheme);
 
   // Long-distance roads appear on the map the first time a drive leaves the CBD.
@@ -1406,6 +1406,20 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setLayerGroupVisible(map, CONTOUR_LAYER_IDS, layerPrefs.contours);
     setLayerGroupVisible(map, [HILLSHADE_LAYER_ID], layerPrefs.hillshade);
   }, [layerPrefs, tracksData, contours, loaded, mapRef]);
+
+  // The whole Victoria road map appears on first open, not only for a long drive.
+  // It is fetched a moment after the first paint so the screen stays quick, and the
+  // same fetch is reused when a route needs the full road graph.
+  useEffect(() => {
+    if (!loaded || highways) return;
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      ensureHighways()
+        .then((hw) => { if (alive) setHighways(hw); })
+        .catch(() => { /* the CBD map still works without the state roads */ });
+    }, 300);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [loaded, highways, ensureHighways]);
 
   const changeLayers = useCallback((next: LayerPrefs) => {
     setLayerPrefs(next);
@@ -1841,8 +1855,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
           <button
             className={`fab fab--small map-compass${Math.abs(bearing) > 0.5 ? ' map-compass--turned' : ''}`}
             type="button"
-            onClick={resetNorth}
-            aria-label={Math.abs(bearing) > 0.5 ? 'Reset map to north' : 'Compass: north is up'}
+            onClick={recentre}
+            aria-label="Compass: north up and the whole Victoria view"
           >
             <span className="map-compass__needle" style={{ transform: `rotate(${compassAngle(bearing)}deg)` }}>
               <CompassIcon />

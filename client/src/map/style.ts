@@ -233,6 +233,10 @@ const LAYER_PAINTS: { id: string; prop: PaintProp; colour: (p: MapPalette) => un
   ]),
   { id: 'route-casing', prop: 'line-color', colour: (p) => p.routeCasing },
   { id: 'route-line', prop: 'line-color', colour: (p) => p.route },
+  { id: 'highway-local-casing', prop: 'line-color', colour: (p) => p.casing.local },
+  { id: 'highway-local', prop: 'line-color', colour: (p) => p.road.local },
+  { id: 'highway-secondary-casing', prop: 'line-color', colour: (p) => p.casing.secondary },
+  { id: 'highway-secondary', prop: 'line-color', colour: (p) => p.road.secondary },
   { id: 'highway-primary-casing', prop: 'line-color', colour: (p) => p.casing.primary },
   { id: 'highway-primary', prop: 'line-color', colour: (p) => p.road.primary },
   { id: 'highway-motorway-casing', prop: 'line-color', colour: (p) => p.casing.motorway },
@@ -287,15 +291,63 @@ export function applyMapTheme(map: {
 }
 
 /**
- * Long-distance layer: Victoria's motorways and main roads. Added lazily only
- * when a drive leaves the CBD, because it is about 80,000 ways of geometry.
- * Secondary and connector roads stay in the routing graph only; the map draws
- * the motorway and primary classes. Each drawn class gets a casing under its
- * fill so the lines read the same as the CBD grid.
+ * The state-wide road map: every road in the Victoria fixture, drawn in four
+ * classes so the map reads at any zoom. Local streets (residential, unclassified,
+ * living streets) appear from zoom 12, secondary and tertiary roads from zoom 6,
+ * and primary roads and motorways at every zoom. Each class gets a casing under
+ * its fill so the lines read the same as the CBD grid. Layers sit under the route.
  */
 export function highwayLayers(theme: MapTheme = 'light'): NonNullable<StyleSpecification['layers']> {
   const colours = MAP_PALETTES[theme];
   return [
+    {
+      id: 'highway-local-casing',
+      type: 'line',
+      source: 'highways',
+      filter: ['==', ['get', 'class'], 'residential'] as never,
+      minzoom: 12,
+      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
+      paint: {
+        'line-color': colours.casing.local,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 15, 3.4, 17, 4.8] as never,
+      },
+    },
+    {
+      id: 'highway-local',
+      type: 'line',
+      source: 'highways',
+      filter: ['==', ['get', 'class'], 'residential'] as never,
+      minzoom: 12,
+      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
+      paint: {
+        'line-color': colours.road.local,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.6, 15, 2, 17, 3] as never,
+      },
+    },
+    {
+      id: 'highway-secondary-casing',
+      type: 'line',
+      source: 'highways',
+      filter: ['==', ['get', 'class'], 'secondary'] as never,
+      minzoom: 6,
+      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
+      paint: {
+        'line-color': colours.casing.secondary,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.9, 12, 2.4, 15, 4.4] as never,
+      },
+    },
+    {
+      id: 'highway-secondary',
+      type: 'line',
+      source: 'highways',
+      filter: ['==', ['get', 'class'], 'secondary'] as never,
+      minzoom: 6,
+      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
+      paint: {
+        'line-color': colours.road.secondary,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.45, 12, 1.5, 15, 3] as never,
+      },
+    },
     {
       id: 'highway-primary-casing',
       type: 'line',

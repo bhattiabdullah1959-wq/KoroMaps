@@ -54,6 +54,13 @@ export const NO_OVERLAY: MapOverlay = {
 
 const CENTRE: [number, number] = [144.969, -37.8165];
 const ZOOM = 14.4;
+/**
+ * The home view: the whole of Victoria with a small margin. The map opens on it,
+ * and the compass and the recentre button both return to it (north up).
+ */
+export const HOME_BOUNDS: [[number, number], [number, number]] = [[140.6, -39.35], [150.45, -33.8]];
+/** Below this zoom the CBD street labels are hidden; they would pile up on the state view. */
+const LABEL_MIN_ZOOM = 10.5;
 const LABEL_CLASSES = ['motorway', 'primary', 'secondary'];
 const MAX_LABELS = 7;
 const MIN_LABEL_GAP_PX = 96; // declutter: no two street names closer than this on screen
@@ -154,7 +161,7 @@ export function useMap(
     const map = mapRef.current;
     if (!map) return;
     const current = overlayRef.current;
-    setLabels(collectLabels(map, featuresRef.current));
+    setLabels(map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current));
     setStops(collectStops(map, current.stops));
     setWaypoints(collectStops(map, current.waypoints ?? []));
     setFriends(collectFriends(map, current.friends));
@@ -196,6 +203,8 @@ export function useMap(
       pitchWithRotate: false,
     });
     mapRef.current = map;
+    // Open on the whole of Victoria; the map fits the window, so phones and desktops both see the state.
+    map.fitBounds(HOME_BOUNDS, { padding: 24, duration: 0 });
     if (import.meta.env.DEV) (window as unknown as { __michiMap?: MLMap }).__michiMap = map;
 
     map.on('error', (e) => console.error('[maplibre]', e.error?.message ?? e));
@@ -291,7 +300,7 @@ export function useMap(
   }, [overlay.track, loaded]);
 
   const recentre = useCallback(() => {
-    mapRef.current?.jumpTo({ center: CENTRE, zoom: ZOOM, bearing: 0 });
+    mapRef.current?.fitBounds(HOME_BOUNDS, { padding: 24, bearing: 0, duration: 0 });
     setBearing(0);
     setPanned(false);
   }, []);

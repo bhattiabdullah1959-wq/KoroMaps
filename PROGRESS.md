@@ -4773,3 +4773,30 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     the Start button; chips and map banner were not shown with the sheet open, and
     `michi.sos.active.v1` was empty.
   - No page errors. Limits: fake geolocation, desktop browser at phone size.
+- Pass 118, offline driving and guidance; one fix (25 Dec 2026, live `7470d90`):
+  - Bug found: offline and in live guidance, the offline notice in the top header (z-index
+    7) sat on top of the turn banner (z-index 6). The notice's text covered the banner and
+    its red SOS button: a real click on `.nav-banner__sos` timed out because the notice
+    paragraph "Using the map saved on this device..." took the pointer events. The same
+    overlap could happen with the "Location is off" and "Locating you" notices.
+  - Fix (`7470d90`, `MapScreen.tsx`): the three header notices (offline, location off,
+    locating) are hidden while guidance is running. Guidance problems already show inside
+    the banner (`navNotice`), so nothing is lost. The guidance bar's sub-line now says
+    when the map is offline: "Following your position · Offline" (or "Offline · Waiting
+    for a GPS fix…").
+  - Live check at 360x740 (new build loaded online, then offline, page reloaded from the
+    saved copy): the offline home showed the "Offline" notice and the chips. The Home chip
+    planned Ballarat with no signal: 113 km, about 1 h 10 min, "102 km from you", Start
+    shown. Start gave the banner "60 m / Turn right" at x12-348, y80-160; the header held
+    only the search bar (no notice). `document.elementFromPoint` at the SOS button centre
+    returned the SOS button itself; the guidance bar read "113 km · about 1 h 10 min |
+    Following your position · Offline | Voice on | End". The SOS button opened the Safety
+    sheet with six presets; closing it left guidance running (50 m / Turn right) with the
+    SOS button still reachable. End -> the map home showed the "Offline" notice and the
+    four chips again. No horizontal overflow; the screenshot showed the banner clear.
+  - Live check at 320x568 while offline: banner x12-308, y80-160 (SOS button reachable),
+    guidance bar sub-line "Following your position · Offline", no overflow; the SOS button
+    opened the Safety sheet on "Safety".
+  - Focused tests (imports, release, service-worker, sos) 20 pass; build ok. No page
+    errors. Limits: fake geolocation, desktop browser at phone sizes; real iPhone not
+    tested.

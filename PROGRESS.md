@@ -4702,3 +4702,27 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     JSON in `michi.sos.trail.v1`.
   - Limits: fake geolocation, desktop browser at phone sizes; a real share sheet, real
     iPhone and real 000 call were not tested.
+- Pass 115, public transport plan, Safety button and day timetables (25 Dec 2026, live
+  `3f93cc6`; no app change needed):
+  - Public transport chip: "Public transport" with aria-pressed false -> "Public transport
+    on" with aria-pressed true; turning it off again restored "Public transport".
+  - Geelong public transport plan at 360x740: badge "Public transport planner" and "Turn
+    off"; "about 1 h 47 min, arrive 06:36, Leaves now at 04:49"; the "Public transport
+    steps" list had four legs (Walk 1.8 km to Southern Cross Station 04:49-05:11; Ballarat
+    train 05:13 Southern Cross -> 05:26 Sunshine; Geelong train 05:33 Sunshine -> 06:25
+    Geelong Station; Walk 850 m to Geelong 06:25-06:36). Caption: "Times are from the
+    saved Weekday, 29 Dec 2026 timetable, not a live feed..."; the live block said "Live
+    times are not connected on this relay, so this plan uses the saved timetable only."
+    No horizontal overflow.
+  - Footer in public transport mode: only the 48x54 "Safety and SOS" button. It opened the
+    Safety sheet; closing it returned to the Geelong public transport plan.
+  - "Turn off" showed the activity row (Car, Mountain bike, Road bike, Walk, Public
+    transport) and the car footer ("Invite friends to this drive" + Safety and SOS).
+  - Departure date field: 25/12/2026 (Fri, Christmas Day) -> Weekday, 29 Dec 2026
+    timetable plus the holiday note; 26/12/2026 (Sat) -> Saturday, 2 Jan 2027 timetable,
+    walking leg from Town Hall Station, no holiday note; 27/12/2026 (Sun) -> Sunday,
+    27 Dec 2026 timetable, walking leg from Flinders Street Station; 28/12/2026 (Mon) ->
+    Weekday timetable plus the holiday note (Boxing Day holiday); 29/12/2026 (Tue) ->
+    Weekday timetable, no note.
+  - No page errors. Limits: desktop browser at phone size; live PTV departures are not
+    connected on the hosted copy and were not tested.

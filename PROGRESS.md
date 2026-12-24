@@ -4418,3 +4418,34 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     phone (740 x 360) was checked before the fix only: the drive sheet body there is about
     100 px tall, so it stays tight; the map tools are now hidden while a sheet is open. The
     iOS app was not changed.
+- Pass 107, Phone landscape pass (24 Dec 2026):
+  - Rechecked the live app at 740 x 360 and 667 x 375 (phone on its side) after pass 106.
+    Found: (1) the map tool column (y78-316) overlapped the bottom Garage and theme buttons
+    (top 292) by 24 px; (2) the drive sheet spanned y80-360 with only 100 px of visible body,
+    so the distance and time (y352-398) were below the fold; (3) the garage edit form opened
+    scrolled down: the list scroll was kept and focusing the Year field scrolled further, so
+    the "Edit car" heading and the car title were cut off.
+  - Fixes, short screens (`max-height: 480px`) in `client/src/styles/app.css`: the zoom pill
+    is horizontal (two 44 px buttons side by side) so the tool column is 636-724 x 78-272,
+    clear of the bottom actions (top 292). The drive sheet now starts at 72 px, has tighter
+    head padding, no destination subline, 8 px body gaps, 40 px chips, a 44 px stops row and
+    Add stop button, no stops hint (new `route-stops__hint` class in `DriveSheet.tsx`) and a
+    compact footer (4 px top padding, 44 px buttons, 8 px bottom padding).
+  - Live check, 740 x 360: drive sheet y72-360, head 72-128, chips 128-180, Stops in order
+    188-232, body 128-304, summary 96.5 km / about 1 h 15 min at 240-286 (visible), footer
+    304-352. At 667 x 375: body 128-319, summary 240-286 visible. Portrait 360 x 740 is
+    unchanged: sheet 266-740, chips in two rows, summary 584-630 visible.
+  - Garage (`GarageSheet.tsx`): each screen (list, add form, edit form) scrolls the sheet body
+    to its top when it opens; the Year field is focused with `preventScroll` so opening the
+    form on a short screen does not scroll the heading away. Live check, 740 x 360: list
+    scrolled to 80, Edit -> body scrollTop 0, "Edit car" label 161-175 and title 186-208
+    inside the body 148-300; Year field still focused. Portrait 360 x 740: scrollTop 0,
+    label 201-215, title 226-248 inside the body 188-646.
+  - Tests: `imports`, `release`, `service-worker`: 7 pass, 0 fail (and `mapview`,
+    `freshness` passed on the first commit of this pass: 29 pass). Web client checks passed on
+    `445dfcf` and `37adaaf`; Hosted web app deployed `37adaaf` (`build.json` sha `37adaaf`).
+    The first browser check after the deploy hit a blocked page while Pages was switching
+    over; the retry worked.
+  - Limits: checked in a desktop browser at landscape phone sizes, not on a real iPhone.
+    The hidden destination subline and stops hint on short screens are deliberate; the
+    information is still in the sheet text. No other screens changed.

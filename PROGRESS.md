@@ -3463,6 +3463,44 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     on a real phone, offline use after the first visit on the hosted copy. The iOS run
     51485334804 was triggered only by the ios-ipa.yml edit; its compile step was cancelled
     (runner shortage), and the IPA was not rebuilt: iOS code did not change.
+- Web pass 79, user asked for four things: fuel prices checked every 24 hours, a live PTV
+  check when online, a public transport mode switched on from the settings, and research
+  into public transport apps (replica skill) to fix what their users hate.
+  - Research (`replica/pt-recon.md`, `replica/pt-reviews.csv`, `replica/pt-feedback.md`,
+    `replica/pt-fixes.md`): 50 verbatim, linked user reviews of the PTV app, Citymapper,
+    Transit, Moovit, Google Maps, Rome2rio and TripGo (Apple, Google Play, Reddit, Hacker
+    News, Trustpilot, PTV forum, MWM, AppBrain). Top themes: live times that are wrong or
+    pretend to be live (20 quotes), broken or odd route plans (15), outdated timetable
+    and stale notices (7), ads (7), missing disruption info (5). Fix plan mapped to this
+    build: a step says Live only when the PTV check matched it; every plan names its day
+    and date; cancellations and delays are shown as warnings; no relay or no key says so;
+    ticket card with the myki cap and the V/Line rule; no ads, no account, works offline.
+  - Fuel every 24 hours: `pages.yml` now has a daily 03:23 UTC schedule that rebuilds only
+    the fuel prices (no pyosmium, no roads or addresses), and a `refresh_fuel` manual
+    input. The commit step reports `changed`; the deploy job is skipped when nothing
+    changed. The monthly run on the 2nd still rebuilds all data.
+  - Live PTV check: new relay route `GET /api/ptv/live` (`relay/ptv.mjs`, PTV Timetable API
+    v3 signed with HMAC-SHA1, `PTV_DEV_ID` + `PTV_API_KEY`, stops within 600 m, 30 s
+    cache; answers `not_configured` without keys). Client: `client/src/data/ptlive.ts`
+    (fetch, 8 s timeout, never throws; `applyLive` matches stop name, route number and
+    time within 12 min; a date in the app's YYYYMMDD form is sent as DDMMYYYY).
+    `relay/ptv.test.mjs` 8 pass, `client/tests/ptlive.test.ts` 8 pass, all offline with a
+    fake feed. The relay started without keys and answered `not_configured`; the app
+    showed "Saved timetable" and the message. Not checked: a real PTV key (none
+    available), so the live-mapping against real PTV replies is untested.
+  - Public transport mode: Settings switch in Account (also a "Public transport" chip
+    on the map), saved in `client/src/data/ptMode.ts`. When on: the plan is always public
+    transport, the activity tabs, stops-in-order, invite footer, group button and garage
+    button are hidden; the sheet is the planner (`PtPlan` in DriveSheet.tsx): route-colour
+    line chip, board/alight times and stops, live badge per ride, ticket card from
+    `client/src/data/fares.ts` (myki cap $5.70 weekday / $4.00 weekend until 31 Dec
+    2026, $11.40 / $8.00 from 1 Jan 2027, Free Tram Zone, V/Line paper ticket; 8 tests).
+  - Browser check (local relay, 500 x 796, 320 x 568): Account shows the switch; turning
+    it on, closing and searching Brunswick planned 46 min (arrive 14:28): walk 270 m,
+    Tram 5, change, Tram 6 with the line colours, walk 1.2 km; ticket "myki card, up to
+    $5.70 today"; the garage button is gone; the chip reads "Public transport on"; no
+    sideways overflow at 320 px. Turning it off brought the car chip and garage back.
+    Screenshots checked and deleted.
 
 ## Next
 

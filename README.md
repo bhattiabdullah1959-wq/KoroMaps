@@ -41,6 +41,14 @@ of the same feed.
   Stops work for all five activities and travel in invite links. Stops are never reordered.
 - Ride (mountain bike, road bike), walk, or take public transport (trains, trams, buses,
   coaches) from the saved PTV timetable, with a departure date and time picker.
+- Public transport mode (Account, Settings, or the Public transport chip on the map): every
+  trip becomes a public transport plan. Each step shows the line with its colour, where to
+  board, the times, how many stops, and where to get off. A ticket card shows today's myki
+  daily cap, the Free Tram Zone rule and the V/Line paper-ticket rule. When the app is online
+  and the relay has a PTV key, the plan asks the PTV Timetable API for live departures and
+  marks each ride "Live" with its delay, or "Cancelled"; a ride with no live match says so and
+  keeps the timetable time. No timetable time is ever labelled live. Car and fuel parts are
+  hidden in this mode.
 - Map controls: compass (tap to put north back at the top), zoom buttons, scale bar, locate,
   garage, light/dark theme, and saved Home and Work places.
 - Open an invite link to share a drive or run a live group drive with ordered stops and stop
@@ -81,6 +89,13 @@ base and public site origin for drive invite notifications; set it when a proxy 
 emails (verification codes and password reset) `MAIL_WEBHOOK_URL` with optional
 `MAIL_WEBHOOK_TOKEN`: the relay posts `{ to, subject, text }` as JSON to that URL. With no
 webhook set, the message is printed to the relay's output so the owner can copy the code.
+
+For the live public transport check, set `PTV_DEV_ID` and `PTV_API_KEY` on the relay (free key
+from the PTV open data portal, opendata.transport.vic.gov.au). The relay then answers
+`GET /api/ptv/live?lat=&lng=&date=DDMMYYYY` with live departures near that point (PTV Timetable
+API v3, signed on the server). Without the two variables the route replies
+`{ ok: false, reason: "not_configured" }` and the app says live times are not connected and
+uses the saved timetable. The hosted copy has no relay, so it always uses the saved timetable.
 
 ## Checks
 
@@ -132,12 +147,18 @@ full Waze or Google Maps replacement. Limits that matter:
 - Addresses come from OpenStreetMap address points and from closed ways (building outlines and
   other addressed areas) at the polygon's centre, about 2.7 million rows. OSM coverage varies
   by area.
-- Public transport is a saved timetable (one weekday, Saturday and Sunday, valid
-  9 Dec 2026 – 14 Mar 2027), with at most one change. No live delays. The monthly data
-  refresh does not rebuild the timetable: the PTV GTFS feed is not in the workflow.
-- Fuel prices are a snapshot, about 24 hours behind the pump, refreshed by the monthly data
-  refresh. The Data status panel checks the site's fixture files when online, so a host must
-  publish newer files for an update to be found; a newer copy takes effect after a reload.
+- Public transport plans come from a saved timetable (one weekday, Saturday and Sunday, valid
+  9 Dec 2026 – 14 Mar 2027), with at most one change. The live check needs a relay with
+  `PTV_DEV_ID` and `PTV_API_KEY`; it looks at departures within 600 m of the start and marks a
+  ride only when a live departure matches its stop, route and time (±12 min). A ride with no
+  match, the hosted copy (no relay), an offline device, or a relay without keys all fall back
+  to the saved timetable and say so. The monthly data refresh does not rebuild the timetable:
+  the PTV GTFS feed is not in the workflow.
+- Fuel prices are a snapshot, about 24 hours behind the pump. The daily data refresh
+  (03:23 UTC) rebuilds only the fuel prices and commits them when they changed; the monthly
+  refresh also rebuilds roads, places and addresses. The Data status panel checks the site's
+  fixture files when online, so a host must publish newer files for an update to be found; a
+  newer copy takes effect after a reload.
 - OpenStreetMap takes a few seconds to publish edits into its Victoria extract, and the
   monthly refresh uses the newest extract on the day it runs. The road, place, address and fuel
   files are only as new as the last refresh run.

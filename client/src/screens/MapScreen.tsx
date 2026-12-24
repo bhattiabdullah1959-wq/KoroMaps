@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  NO_OVERLAY, setLayerGroupVisible, showHighways, showTerrain, showTracks4wd, showTrails, useMap,
+  NO_OVERLAY, loadBasemap, setLayerGroupVisible, showBasemap, showHighways, showTerrain, showTracks4wd, showTrails,
+  useMap,
   type MapOverlay, type RoadFeature,
 } from '../map/useMap';
 import { CONTOUR_LAYER_IDS, HILLSHADE_LAYER_ID, TRACKS4WD_LAYER_IDS } from '../map/style';
@@ -151,8 +152,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [fuelFile, setFuelFile] = useState<FuelFile | null>(null);
   const [fuelFailed, setFuelFailed] = useState(false);
   const [highways, setHighways] = useState<RoadFeature[] | null>(null);
-  /** True when the state-wide road map could not be fetched; the CBD map still works. */
-  const [roadsFailed, setRoadsFailed] = useState(false);
+  /** State of the PMTiles basemap archive (whole-state water, parks, urban areas, rivers, roads). */
+  const [basemapState, setBasemapState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [trailHeads, setTrailHeads] = useState<TrailHead[]>([]);
   const [addresses, setAddresses] = useState<AddressIndex | null>(null);
   const [savedPlaces, setSavedPlaces] = useState<SavedPlaces>(() => loadPlaces());
@@ -1352,10 +1353,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
     loaded, panned, bearing, scale, recentre, zoomIn, zoomOut, mapRef,
   } = useMap(mapEl, features, overlay, onMapClick, mapTheme);
 
-  // Long-distance roads appear on the map the first time a drive leaves the CBD.
+  // Long-distance roads from the road fixture: only the motorway and primary classes are
+  // drawn, because the PMTiles basemap already draws every road class at every zoom.
   useEffect(() => {
     if (!highways || !loaded || !mapRef.current) return;
-    showHighways(mapRef.current, highways, mapTheme);
+    const major = highways.filter((f) => f.properties?.class === 'primary' || f.properties?.class === 'motorway');
+    showHighways(mapRef.current, major, mapTheme);
   }, [highways, loaded, mapRef, mapTheme]);
 
   // Trails appear once the trail fixture has been fetched for a ride or walk.
@@ -1409,19 +1412,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setLayerGroupVisible(map, [HILLSHADE_LAYER_ID], layerPrefs.hillshade);
   }, [layerPrefs, tracksData, contours, loaded, mapRef]);
 
-  // The whole Victoria road map appears on first open, not only for a long drive.
-  // It is fetched a moment after the first paint so the screen stays quick, and the
-  // same fetch is reused when a route needs the full road graph.
+  // The whole-state PMTiles basemap (water, bays, parks, urban areas, rivers, roads at every
+  // zoom) is added as soon as the map is up. The 14 MB archive is fetched whole, cached by
+  // the browser and the service worker, and read from memory by the tile protocol.
   useEffect(() => {
-    if (!loaded || highways) return;
+    const map = mapRef.current;
+    if (!loaded || !map) return;
     let alive = true;
-    const timer = window.setTimeout(() => {
-      ensureHighways()
-        .then((hw) => { if (alive) setHighways(hw); })
-        .catch(() => { if (alive) setRoadsFailed(true); });
-    }, 300);
-    return () => { alive = false; window.clearTimeout(timer); };
-  }, [loaded, highways, ensureHighways]);
+    setBasemapState('loading');
+    const url = appUrl('/fixtures/victoria-basemap.pmtiles');
+    showBasemap(map, mapTheme);
+    loadBasemap(url)
+      .then(() => { if (alive) setBasemapState('ready'); })
+      .catch(() => { if (alive) setBasemapState('error'); });
+    return () => { alive = false; };
+    // mapTheme is read only for the first paint; later theme changes repaint the layers in useMap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, mapRef]);
 
   const changeLayers = useCallback((next: LayerPrefs) => {
     setLayerPrefs(next);
@@ -2135,8 +2142,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
               </span>
             </button>
           )}
-          {loaded && !highways && !roadsFailed && (
-            <span className="attrib" role="status">Loading the road map…</span>
+          {loaded && (basemapState === 'idle' || basemapState === 'loading') && (
+            <span className="attrib" role="status">Loading the map…</span>
           )}
           {scale && (
             <span className="scale" role="img" aria-label={`Map scale: ${scale.label}`}>

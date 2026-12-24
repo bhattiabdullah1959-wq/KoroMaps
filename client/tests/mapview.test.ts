@@ -1,49 +1,72 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAP_PALETTES, applyMapTheme, highwayLayers, type MapTheme } from '../src/map/style.ts';
+import {
+  BASEMAP_LAYER_IDS, MAP_PALETTES, applyMapTheme, basemapLayers, highwayLayers, type MapTheme,
+} from '../src/map/style.ts';
 
-const HIGHWAY_IDS = [
-  'highway-local-casing',
-  'highway-local',
-  'highway-secondary-casing',
-  'highway-secondary',
-  'highway-primary-casing',
-  'highway-primary',
-  'highway-motorway-casing',
-  'highway-motorway',
-];
+const HIGHWAY_IDS = ['highway-primary-casing', 'highway-primary', 'highway-motorway-casing', 'highway-motorway'];
 
-test('the state-wide road layer draws every road class, in order, from the highways source', () => {
-  const layers = highwayLayers('light') as unknown as { id: string; source: string; filter: unknown[]; minzoom?: number }[];
+test('the route-view road layer draws only the primary and motorway classes from the highways source', () => {
+  const layers = highwayLayers('light') as unknown as { id: string; source: string; filter: unknown[] }[];
   assert.deepEqual(layers.map((l) => l.id), HIGHWAY_IDS);
   assert.ok(layers.every((l) => l.source === 'highways'), 'all from the highways source');
-  const classes = layers.map((l) => l.filter[2]);
-  assert.deepEqual(classes, [
-    'residential', 'residential', 'secondary', 'secondary', 'primary', 'primary', 'motorway', 'motorway',
-  ]);
-  const minzoom = Object.fromEntries(layers.map((l) => [l.id, l.minzoom]));
-  assert.equal(minzoom['highway-local'], 12, 'local streets only when zoomed in');
-  assert.equal(minzoom['highway-secondary'], 6, 'secondary roads from the state view in');
-  assert.equal(minzoom['highway-primary'], undefined, 'primary roads at every zoom');
-  assert.equal(minzoom['highway-motorway'], undefined, 'motorways at every zoom');
+  assert.deepEqual(layers.map((l) => l.filter[2]), ['primary', 'primary', 'motorway', 'motorway']);
 });
 
-test('the highway layers repaint with the theme', () => {
+test('the PMTiles basemap layers cover water, parks, urban areas, rivers and four road classes', () => {
+  const layers = basemapLayers('light') as unknown as {
+    id: string; type: string; source: string; 'source-layer'?: string; filter?: unknown[]; minzoom?: number;
+  }[];
+  assert.deepEqual(layers.map((l) => l.id), [...BASEMAP_LAYER_IDS]);
+  assert.equal(layers.length, 12);
+  const byId = Object.fromEntries(layers.map((l) => [l.id, l]));
+  assert.equal(byId['basemap-water'].source, 'basemap');
+  assert.equal(byId['basemap-water']['source-layer'], 'water');
+  assert.equal(byId['basemap-water'].type, 'fill');
+  assert.equal(byId['basemap-parks']['source-layer'], 'parks');
+  assert.equal(byId['basemap-urban']['source-layer'], 'urban');
+  assert.equal(byId['basemap-rivers']['source-layer'], 'rivers');
+  assert.equal(byId['basemap-rivers'].type, 'line');
+  const roadLayers = layers.filter((l) => l.source === 'basemap-roads');
+  assert.equal(roadLayers.length, 8, 'casing and fill for four road classes');
+  assert.ok(roadLayers.every((l) => l['source-layer'] === 'roads'));
+  assert.deepEqual(
+    roadLayers.map((l) => l.filter?.[2]),
+    ['residential', 'residential', 'secondary', 'secondary', 'primary', 'primary', 'motorway', 'motorway'],
+  );
+  assert.equal(byId['basemap-road-residential'].minzoom, 11, 'local streets only when zoomed in');
+  assert.equal(byId['basemap-road-secondary'].minzoom, 6, 'secondary roads from the state view in');
+  assert.equal(byId['basemap-road-primary'].minzoom, 4);
+  assert.equal(byId['basemap-road-motorway'].minzoom, 4);
+  // Draw order: basemap polygons first, roads last.
+  assert.ok(layers.indexOf(byId['basemap-water']) < layers.indexOf(byId['basemap-road-motorway']));
+});
+
+test('the basemap and highway layers repaint with the theme', () => {
+  const allIds = [...HIGHWAY_IDS, ...BASEMAP_LAYER_IDS];
   const calls: { id: string; prop: string; value: unknown }[] = [];
   const fake = {
-    getLayer: (id: string) => (HIGHWAY_IDS.includes(id) ? { id } : undefined),
+    getLayer: (id: string) => (allIds.includes(id) ? { id } : undefined),
     setPaintProperty: (id: string, prop: string, value: unknown) => { calls.push({ id, prop, value }); },
   };
   for (const theme of ['light', 'dark'] as MapTheme[]) {
     calls.length = 0;
     applyMapTheme(fake, theme);
     const byId = Object.fromEntries(calls.map((c) => [c.id, c.value]));
-    assert.equal(byId['highway-local'], MAP_PALETTES[theme].road.local);
-    assert.equal(byId['highway-local-casing'], MAP_PALETTES[theme].casing.local);
-    assert.equal(byId['highway-secondary'], MAP_PALETTES[theme].road.secondary);
-    assert.equal(byId['highway-secondary-casing'], MAP_PALETTES[theme].casing.secondary);
+    const propById = Object.fromEntries(calls.map((c) => [c.id, c.prop]));
+    assert.equal(propById['basemap-water'], 'fill-color');
+    assert.equal(byId['basemap-water'], MAP_PALETTES[theme].water);
+    assert.equal(byId['basemap-parks'], MAP_PALETTES[theme].park);
+    assert.equal(byId['basemap-urban'], MAP_PALETTES[theme].urban);
+    assert.equal(byId['basemap-rivers'], MAP_PALETTES[theme].river);
+    assert.equal(byId['basemap-road-residential'], MAP_PALETTES[theme].road.local);
+    assert.equal(byId['basemap-road-residential-casing'], MAP_PALETTES[theme].casing.local);
+    assert.equal(byId['basemap-road-secondary'], MAP_PALETTES[theme].road.secondary);
+    assert.equal(byId['basemap-road-primary'], MAP_PALETTES[theme].road.primary);
+    assert.equal(byId['basemap-road-motorway'], MAP_PALETTES[theme].road.motorway);
     assert.equal(byId['highway-primary'], MAP_PALETTES[theme].road.primary);
     assert.equal(byId['highway-motorway'], MAP_PALETTES[theme].road.motorway);
   }
-  assert.notEqual(MAP_PALETTES.dark.road.local, MAP_PALETTES.light.road.local);
+  assert.notEqual(MAP_PALETTES.dark.water, MAP_PALETTES.light.water);
+  assert.notEqual(MAP_PALETTES.dark.urban, MAP_PALETTES.light.urban);
 });

@@ -19,6 +19,10 @@ export type MapPalette = {
   ground: string;
   water: string;
   park: string;
+  /** Built-up land (residential, commercial, industrial) in the PMTiles basemap. */
+  urban: string;
+  /** River and canal lines in the PMTiles basemap. */
+  river: string;
   road: Record<RoadClass, string>;
   casing: Record<RoadClass, string>;
   route: string;
@@ -47,6 +51,8 @@ export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
     ground: '#F2EFE7',
     water: '#BBD9F2',
     park: '#CFE3C2',
+    urban: '#E7E1D3',
+    river: '#8FBCE0',
     road: {
       motorway: '#FFC65C',
       primary: '#FFE08A',
@@ -80,6 +86,8 @@ export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
     ground: '#0E141B',
     water: '#12314D',
     park: '#143122',
+    urban: '#18212D',
+    river: '#1E4A6B',
     road: {
       motorway: '#D99A3C',
       primary: '#A88B45',
@@ -224,7 +232,25 @@ export function buildStyle(
  * Recovers the layer id suffix from a road class name. Kept tiny so the theme
  * repaint does not need to rebuild the style or reload the fixture.
  */
-type PaintProp = 'background-color' | 'line-color' | 'circle-color' | 'circle-stroke-color';
+type PaintProp = 'background-color' | 'line-color' | 'fill-color' | 'circle-color' | 'circle-stroke-color';
+/** Paint entries for the PMTiles basemap layers, repainted with the theme like the rest. */
+function basemapPaints(): { id: string; prop: PaintProp; colour: (p: MapPalette) => unknown }[] {
+  return [
+    { id: 'basemap-water', prop: 'fill-color', colour: (p) => p.water },
+    { id: 'basemap-parks', prop: 'fill-color', colour: (p) => p.park },
+    { id: 'basemap-urban', prop: 'fill-color', colour: (p) => p.urban },
+    { id: 'basemap-rivers', prop: 'line-color', colour: (p) => p.river },
+    { id: 'basemap-road-residential-casing', prop: 'line-color', colour: (p) => p.casing.local },
+    { id: 'basemap-road-residential', prop: 'line-color', colour: (p) => p.road.local },
+    { id: 'basemap-road-secondary-casing', prop: 'line-color', colour: (p) => p.casing.secondary },
+    { id: 'basemap-road-secondary', prop: 'line-color', colour: (p) => p.road.secondary },
+    { id: 'basemap-road-primary-casing', prop: 'line-color', colour: (p) => p.casing.primary },
+    { id: 'basemap-road-primary', prop: 'line-color', colour: (p) => p.road.primary },
+    { id: 'basemap-road-motorway-casing', prop: 'line-color', colour: (p) => p.casing.motorway },
+    { id: 'basemap-road-motorway', prop: 'line-color', colour: (p) => p.road.motorway },
+  ];
+}
+
 const LAYER_PAINTS: { id: string; prop: PaintProp; colour: (p: MapPalette) => unknown }[] = [
   { id: 'ground', prop: 'background-color', colour: (p) => p.ground },
   ...ROAD_LAYERS.flatMap(([cls]) => [
@@ -233,10 +259,7 @@ const LAYER_PAINTS: { id: string; prop: PaintProp; colour: (p: MapPalette) => un
   ]),
   { id: 'route-casing', prop: 'line-color', colour: (p) => p.routeCasing },
   { id: 'route-line', prop: 'line-color', colour: (p) => p.route },
-  { id: 'highway-local-casing', prop: 'line-color', colour: (p) => p.casing.local },
-  { id: 'highway-local', prop: 'line-color', colour: (p) => p.road.local },
-  { id: 'highway-secondary-casing', prop: 'line-color', colour: (p) => p.casing.secondary },
-  { id: 'highway-secondary', prop: 'line-color', colour: (p) => p.road.secondary },
+  ...basemapPaints(),
   { id: 'highway-primary-casing', prop: 'line-color', colour: (p) => p.casing.primary },
   { id: 'highway-primary', prop: 'line-color', colour: (p) => p.road.primary },
   { id: 'highway-motorway-casing', prop: 'line-color', colour: (p) => p.casing.motorway },
@@ -291,63 +314,14 @@ export function applyMapTheme(map: {
 }
 
 /**
- * The state-wide road map: every road in the Victoria fixture, drawn in four
- * classes so the map reads at any zoom. Local streets (residential, unclassified,
- * living streets) appear from zoom 12, secondary and tertiary roads from zoom 6,
- * and primary roads and motorways at every zoom. Each class gets a casing under
- * its fill so the lines read the same as the CBD grid. Layers sit under the route.
+ * Long-distance layer for the route view: Victoria's motorways and primary roads
+ * from the `highways` fixture. The whole map already comes from the PMTiles
+ * basemap (`basemapLayers`); this layer only adds the two main classes once the
+ * road fixture is in memory for a long route, so it stays light.
  */
 export function highwayLayers(theme: MapTheme = 'light'): NonNullable<StyleSpecification['layers']> {
   const colours = MAP_PALETTES[theme];
   return [
-    {
-      id: 'highway-local-casing',
-      type: 'line',
-      source: 'highways',
-      filter: ['==', ['get', 'class'], 'residential'] as never,
-      minzoom: 12,
-      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
-      paint: {
-        'line-color': colours.casing.local,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.4, 15, 3.4, 17, 4.8] as never,
-      },
-    },
-    {
-      id: 'highway-local',
-      type: 'line',
-      source: 'highways',
-      filter: ['==', ['get', 'class'], 'residential'] as never,
-      minzoom: 12,
-      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
-      paint: {
-        'line-color': colours.road.local,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.6, 15, 2, 17, 3] as never,
-      },
-    },
-    {
-      id: 'highway-secondary-casing',
-      type: 'line',
-      source: 'highways',
-      filter: ['==', ['get', 'class'], 'secondary'] as never,
-      minzoom: 6,
-      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
-      paint: {
-        'line-color': colours.casing.secondary,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.9, 12, 2.4, 15, 4.4] as never,
-      },
-    },
-    {
-      id: 'highway-secondary',
-      type: 'line',
-      source: 'highways',
-      filter: ['==', ['get', 'class'], 'secondary'] as never,
-      minzoom: 6,
-      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
-      paint: {
-        'line-color': colours.road.secondary,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.45, 12, 1.5, 15, 3] as never,
-      },
-    },
     {
       id: 'highway-primary-casing',
       type: 'line',
@@ -393,6 +367,101 @@ export function highwayLayers(theme: MapTheme = 'light'): NonNullable<StyleSpeci
       },
     },
   ];
+}
+
+/** Custom MapLibre protocol that serves tiles from the PMTiles basemap archive. */
+export const BASEMAP_PROTOCOL = 'koro-pmtiles';
+/** Tiles URL template; the protocol handler reads z, x and y from the end of the URL. */
+export const BASEMAP_TILES_URL = `${BASEMAP_PROTOCOL}://basemap/{z}/{x}/{y}`;
+/** Highest zoom stored in the basemap archive; MapLibre overzooms above it. */
+export const BASEMAP_BASE_MAX_ZOOM = 10;
+export const BASEMAP_ROADS_MAX_ZOOM = 12;
+export const BASEMAP_LAYER_IDS = [
+  'basemap-water',
+  'basemap-parks',
+  'basemap-urban',
+  'basemap-rivers',
+  'basemap-road-residential-casing',
+  'basemap-road-residential',
+  'basemap-road-secondary-casing',
+  'basemap-road-secondary',
+  'basemap-road-primary-casing',
+  'basemap-road-primary',
+  'basemap-road-motorway-casing',
+  'basemap-road-motorway',
+] as const;
+
+/**
+ * The whole-state basemap from the PMTiles vector tiles: water (sea, bays, lakes),
+ * parks and forests, built-up areas, rivers, and roads in four classes. Zoom 0-10
+ * tiles hold water, parks, urban areas and rivers; zoom 11-12 tiles hold roads only,
+ * so the page uses two vector sources on the same archive. Draw order is bottom to
+ * top: water, parks, urban, rivers, then local streets (from zoom 11), secondary,
+ * primary and motorways. Each road class has a casing under its fill.
+ */
+export function basemapLayers(theme: MapTheme = 'light'): NonNullable<StyleSpecification['layers']> {
+  const colours = MAP_PALETTES[theme];
+  const road = (
+    cls: 'residential' | 'secondary' | 'primary' | 'motorway',
+    key: 'local' | 'secondary' | 'primary' | 'motorway',
+    kind: 'casing' | 'road',
+    minzoom: number,
+    stops: [number, number][],
+  ) => ({
+    id: `basemap-road-${cls}${kind === 'casing' ? '-casing' : ''}`,
+    type: 'line' as const,
+    source: 'basemap-roads',
+    'source-layer': 'roads',
+    filter: ['==', ['get', 'class'], cls] as never,
+    minzoom,
+    layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
+    paint: {
+      'line-color': kind === 'casing' ? colours.casing[key] : colours.road[key],
+      'line-width': ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as never,
+    },
+  });
+  return [
+    {
+      id: 'basemap-water',
+      type: 'fill',
+      source: 'basemap',
+      'source-layer': 'water',
+      paint: { 'fill-color': colours.water, 'fill-antialias': true },
+    },
+    {
+      id: 'basemap-parks',
+      type: 'fill',
+      source: 'basemap',
+      'source-layer': 'parks',
+      paint: { 'fill-color': colours.park, 'fill-opacity': 0.9 },
+    },
+    {
+      id: 'basemap-urban',
+      type: 'fill',
+      source: 'basemap',
+      'source-layer': 'urban',
+      paint: { 'fill-color': colours.urban, 'fill-opacity': 0.9 },
+    },
+    {
+      id: 'basemap-rivers',
+      type: 'line',
+      source: 'basemap',
+      'source-layer': 'rivers',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': colours.river,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.3, 10, 0.9, 14, 1.8] as never,
+      },
+    } as never,
+    road('residential', 'local', 'casing', 11, [[11, 1], [13, 2.4], [16, 4.4]]),
+    road('residential', 'local', 'road', 11, [[11, 0.4], [13, 1.4], [16, 2.8]]),
+    road('secondary', 'secondary', 'casing', 6, [[6, 0.8], [10, 1.6], [13, 3.2], [16, 4.8]]),
+    road('secondary', 'secondary', 'road', 6, [[6, 0.4], [10, 0.9], [13, 1.8], [16, 3]]),
+    road('primary', 'primary', 'casing', 4, [[4, 1], [9, 2.6], [12, 4.4], [15, 6.4]]),
+    road('primary', 'primary', 'road', 4, [[4, 0.5], [9, 1.5], [12, 3.2], [15, 4.8]]),
+    road('motorway', 'motorway', 'casing', 4, [[4, 1.4], [9, 3.6], [12, 6], [15, 8.4]]),
+    road('motorway', 'motorway', 'road', 4, [[4, 0.8], [9, 2.4], [12, 4.6], [15, 6.8]]),
+  ] as NonNullable<StyleSpecification['layers']>;
 }
 
 /**

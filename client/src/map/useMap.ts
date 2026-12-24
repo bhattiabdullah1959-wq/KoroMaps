@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Map as MLMap, setWorkerUrl } from 'maplibre-gl';
+import { Map as MLMap, addProtocol, setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { Feature, FeatureCollection, LineString } from 'geojson';
 import {
-  applyMapTheme, buildStyle, highwayLayers, terrainLayers, tracks4wdLayers, trailLayers, type MapTheme,
+  applyMapTheme, basemapLayers, BASEMAP_BASE_MAX_ZOOM, BASEMAP_LAYER_IDS, BASEMAP_PROTOCOL, BASEMAP_ROADS_MAX_ZOOM,
+  BASEMAP_TILES_URL, buildStyle, highwayLayers, HILLSHADE_LAYER_ID, terrainLayers, tracks4wdLayers, trailLayers,
+  type MapTheme,
 } from './style';
+import { loadPmtiles, type PmtilesArchive } from './pmtiles';
 import { metresBetween, scaleBar, type LngLat } from '../data/geo';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
@@ -196,6 +199,9 @@ export function useMap(
       style: buildStyle(featuresRef.current, themeRef.current),
       center: CENTRE,
       zoom: ZOOM,
+      // Always boot north-up (0 degrees, flat); nothing turns the map until a route follows a heading.
+      bearing: 0,
+      pitch: 0,
       attributionControl: false,
       fadeDuration: 0,
       dragRotate: true,
@@ -203,8 +209,8 @@ export function useMap(
       pitchWithRotate: false,
     });
     mapRef.current = map;
-    // Open on the whole of Victoria; the map fits the window, so phones and desktops both see the state.
-    map.fitBounds(HOME_BOUNDS, { padding: 24, duration: 0 });
+    // Open on the whole of Victoria, north-up; the map fits the window, so phones and desktops both see the state.
+    map.fitBounds(HOME_BOUNDS, { padding: 24, bearing: 0, duration: 0 });
     if (import.meta.env.DEV) (window as unknown as { __michiMap?: MLMap }).__michiMap = map;
 
     map.on('error', (e) => console.error('[maplibre]', e.error?.message ?? e));
@@ -352,6 +358,75 @@ export type TrailLineLike = Feature<LineString, { trail: string; rough: boolean;
 export type ContourLineLike = Feature<LineString, { e: number; i: boolean }>;
 export type Track4wdLineLike = Feature<LineString, Record<string, unknown>>;
 export type Track4wdGateLike = Feature<Point, Record<string, unknown>>;
+
+// ---- PMTiles basemap (whole-state water, parks, urban areas, rivers and roads) ----
+
+let basemapProtocolAdded = false;
+let basemapArchiveUrl: string | null = null;
+let basemapArchive: Promise<PmtilesArchive> | null = null;
+const EMPTY_TILE = new ArrayBuffer(0);
+
+/**
+ * Registers the `koro-pmtiles://` protocol once per page. The handler reads z, x and y
+ * from the end of the request URL and returns the raw MVT tile (or an empty tile when
+ * the archive has none, for example over the sea at a road-only zoom).
+ */
+function ensureBasemapProtocol(url: string): void {
+  if (basemapArchiveUrl !== url) {
+    basemapArchiveUrl = url;
+    basemapArchive = null;
+  }
+  if (basemapProtocolAdded) return;
+  basemapProtocolAdded = true;
+  addProtocol(BASEMAP_PROTOCOL, async (params) => {
+    const match = /(\d+)\/(\d+)\/(\d+)(?:\.[a-z0-9]+)?$/i.exec(params.url ?? '');
+    if (!match || !basemapArchiveUrl) return { data: EMPTY_TILE };
+    const archive = await loadBasemap(basemapArchiveUrl);
+    const tile = await archive.tile(Number(match[1]), Number(match[2]), Number(match[3]));
+    if (!tile || tile.byteLength === 0) return { data: EMPTY_TILE };
+    return { data: tile.buffer.slice(tile.byteOffset, tile.byteOffset + tile.byteLength) as ArrayBuffer };
+  });
+}
+
+/** Fetches the PMTiles basemap archive once (the whole file stays in memory). */
+export function loadBasemap(url: string): Promise<PmtilesArchive> {
+  ensureBasemapProtocol(url);
+  if (!basemapArchive) {
+    basemapArchive = loadPmtiles(url);
+    basemapArchive.catch(() => { basemapArchive = null; });
+  }
+  return basemapArchive;
+}
+
+/**
+ * Adds the PMTiles vector basemap to a loaded map: two vector sources on the same
+ * archive (base layers to zoom 10, roads to zoom 12) and their layers under the
+ * hillshade and roads. Safe to call more than once.
+ */
+export function showBasemap(map: MLMap, theme: MapTheme = 'light'): void {
+  if (map.getSource('basemap')) return;
+  const attribution = '© OpenStreetMap contributors (ODbL); terrain: Mapzen terrain tiles';
+  map.addSource('basemap', {
+    type: 'vector',
+    tiles: [BASEMAP_TILES_URL],
+    minzoom: 0,
+    maxzoom: BASEMAP_BASE_MAX_ZOOM,
+    attribution,
+  });
+  map.addSource('basemap-roads', {
+    type: 'vector',
+    tiles: [BASEMAP_TILES_URL],
+    minzoom: 0,
+    maxzoom: BASEMAP_ROADS_MAX_ZOOM,
+  });
+  const before = map.getLayer(HILLSHADE_LAYER_ID)
+    ? HILLSHADE_LAYER_ID
+    : (map.getLayer('casing-motorway') ? 'casing-motorway' : undefined);
+  for (const layer of basemapLayers(theme)) map.addLayer(layer, before);
+}
+
+/** Layer ids of the basemap group, for tests and visibility checks. */
+export { BASEMAP_LAYER_IDS };
 
 /**
  * Adds the terrain layers to a loaded map: the hillshade picture once, contour lines

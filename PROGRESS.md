@@ -4677,3 +4677,28 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     "Invite friends to this drive" (230 px) and the Safety button (48 px).
   - No page errors. Limits: fake geolocation, desktop browser at phone sizes; real iPhone
     not tested.
+- Pass 114, SOS message link and moving-position check (25 Dec 2026, live `3f93cc6`; no app
+  change needed):
+  - Read all 18 field guide cards again: the wording matches common Australian first-aid
+    and bush-safety advice; no text change needed.
+  - "Copy message" on an active General SOS put this text on the clipboard (the notice
+    read "Copied the SOS message."): "SOS - General. I need help. / Position: -37.81360,
+    144.96310 / Time: Fri 25 Dec 2026 at 04:45 (Melbourne time). / Elevation: about 33 m. /
+    Phone battery: 85%. / Koro Maps SOS code: K1.AQZrLVo7_b8CoAij9hwAIVUw / Open on a map:
+    https://bhattiabdullah1959-wq.github.io/KoroMaps/app/#sos=K1.AQZrLVo7_b8CoAij9hwAIVUw /
+    Please call 000 and give them my position."
+  - The link points at the `/app/` folder with no query string and carries the same code.
+    Opened in a fresh page (cold load, not a hash change on an open app): the app opened the
+    Safety sheet on "SOS received - General", cleared the hash and showed Sent, Status
+    "Active for 48 h 0 min more", Position, Elevation and Battery, with "Copy coordinates",
+    "Open the Calling 000 with weak signal guide" and "Close this SOS". Closing it showed
+    the map home with the chips and no notice. No page errors.
+  - Active SOS with a moving fake position (a fix every 600 ms): over 8 s the position went
+    from -37.81410 to -37.82110, the code changed on every fix (K1.AQRrLVpU_b8Ar… ->
+    …_b7zA… -> …_b7lV…), "Breadcrumbs kept on this device" went 1 -> 8 -> 15 and the stored
+    trail matched (1 -> 15 points). End SOS -> confirm removed both the stored code and the
+    trail. No page errors.
+  - The active SOS is saved as the code string in `michi.sos.active.v1` and the trail as
+    JSON in `michi.sos.trail.v1`.
+  - Limits: fake geolocation, desktop browser at phone sizes; a real share sheet, real
+    iPhone and real 000 call were not tested.

@@ -5237,3 +5237,28 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: hosted copy has no relay, so a real account was not created; the password
     length error was not reached (the email error came first); desktop browser at phone
     size.
+- Pass 137, 320×568 and 740×360 layouts for Account, Garage and Tracks, plus the
+  password length error (25 Dec 2026, live `66f0bd3`; no app change):
+  - Map at 320×568: page width 320 (no side scroll). Chips in three rows: Home [16,78,
+    112,126], Add Work [120,78,241,126], Public transport [16,134,181,182], Safety
+    [16,190,116,238]. Map tools at x 252–304 (compass, zoom in, zoom out, layers, record);
+    Garage [190,500,242,552] and theme [252,500,304,552].
+  - Account at 320: sheet [0,120,320,568], scrollWidth 320, no element outside the
+    screen. Sheet body is 188–554 with 815 px of scroll: the "Create account" button
+    sits at 544 px and shows with Email/Password above the Google/Facebook buttons;
+    the bottom holds the Google/Facebook notes, SETTINGS with the Public transport mode
+    switch (off) and APPEARANCE Auto / Light / Dark with the caption. Screenshots
+    viewed.
+  - Create account with a valid email and password "short": "The password needs at
+    least 8 characters." (with the amber relay banner).
+  - Garage at 320: no overflow; Edit form: no field outside 320, Cancel [17..] and Save
+    changes [165,426,304,474] above the credit when scrolled to the bottom. Screenshot
+    viewed.
+  - Tracks at 320: sheet [0,148,320,568], no overflow; recording state shows the six
+    stats in two columns, Pause and Finish. Discard cleared the active recording and
+    saved tracks stayed 1. Screenshot viewed.
+  - Landscape 740×360: Account and Garage sheets [0,80,740,360], close button [684,94,
+    732,142], page width 740; Garage shows the car card, Edit/Remove and Find your car.
+    Screenshots viewed.
+  - No page errors; closing left 0 sheets and the 4 chips.
+  - Limits: desktop browser at phone sizes; real iPhone, rotation and real GPS not tested.

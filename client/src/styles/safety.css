@@ -100,6 +100,8 @@
 }
 .sos-resume:active { background: var(--surface-2); }
 .sos-resume:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* The map banner uses the same button, lifted off the map like the chips. */
+.sos-resume--map { box-shadow: var(--shadow-float); }
 .sos-count {
   display: grid; gap: 14px; padding: 20px 16px;
   border-radius: var(--r-md); background: var(--danger-fill); color: var(--danger-ink);

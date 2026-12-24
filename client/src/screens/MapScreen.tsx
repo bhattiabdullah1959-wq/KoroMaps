@@ -21,7 +21,8 @@ import {
 } from '../data/transit';
 import { fuelAlertToOpen, planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
-import { decodeSos, type SosSignal } from '../data/sos';
+import { decodeSos, sosCategory, type SosSignal } from '../data/sos';
+import { readActiveSos } from '../data/sosStore';
 import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
 import { compassAngle, formatDistance, formatDuration, metresBetween, type LngLat } from '../data/geo';
@@ -121,6 +122,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [panel, setPanel] = useState<Panel>('none');
   /** An SOS decoded from a `#sos=` link, shown when the safety sheet opens. */
   const [receivedSos, setReceivedSos] = useState<SosSignal | null>(null);
+  /** The SOS saved on this device, shown on the map so it can be reopened after a reload. */
+  const [storedSos, setStoredSos] = useState<SosSignal | null>(() => readActiveSos());
   /** Where closing the safety sheet goes back to: the drive plan, the map, or the usual place. */
   const [safetyReturn, setSafetyReturn] = useState<'auto' | 'drive' | 'none'>('auto');
 
@@ -1619,6 +1622,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
     : null;
 
   const sheetOpen = panel !== 'none';
+
+  // An SOS can start or end inside the Safety sheet; re-read it when the sheet closes and when
+  // the app comes back to the screen, so the map banner never offers a finished SOS.
+  useEffect(() => {
+    if (sheetOpen) return;
+    const refresh = () => setStoredSos(readActiveSos());
+    refresh();
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [sheetOpen]);
   const driveSheetVisible = panel === 'drive' && !picking;
 
   // The loading and no-route drive sheet follows the same keyboard rules as the full one.
@@ -1835,6 +1849,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   </>
                 )}
               </div>
+            )}
+
+            {!searching && !sheetOpen && !navActive && storedSos && (
+              <button className="sos-resume sos-resume--map" type="button" onClick={() => openSafety('auto')}>
+                <span className="sos-live__dot" aria-hidden="true" />
+                <span>Your {sosCategory(storedSos.category).label} SOS is still active. Open it.</span>
+              </button>
             )}
 
             {state === 'denied' && (

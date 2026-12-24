@@ -3822,8 +3822,14 @@ Earlier entries, and the notes in `replica/`, keep the old name.
     relay files pass `node --check`; no capital "Michi" left outside history docs and the
     kept names above. No Swift toolchain in this VM: the iOS rename is checked by the
     workflow's macOS compile job (asset-check + build-for-testing) on this push.
-  - Not checked: installing the renamed iPhone app, a real phone, the old Pages URL
-    redirects.
+  - Not checked: installing the renamed iPhone app on a real phone; the old Pages URL now
+    gives 404 (GitHub Pages does not redirect a renamed repo's old path).
+- Pass 95, iOS compile after the rename: the macOS compile job failed once because the
+  `actions/cache` entry for `ios/build/spm` had been written under `/work/Michi/Michi` and
+  `workspace-state.json` in it holds absolute XCFramework paths. The cache key prefix is now
+  `spm-v2` in both macOS jobs (compile and unsigned-ipa). Re-run: `asset-check` and `compile`
+  (app plus `OffGridTests`, project `OffGrid.xcodeproj`, scheme `OffGrid`) both pass on
+  `a82955d`; `Web client checks` pass; hosted build sha is `a82955d`.
 
 ## Next
 

@@ -4853,3 +4853,28 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     artifacts named github-pages" error; a rerun deployed. Focused tests (imports,
     release, service-worker) pass; build ok. No page errors. Limits: desktop browser at
     phone sizes; real iPhone not tested.
+- Pass 121, track rename, GPX export and show-on-map (25 Dec 2026, live `f084056`; no app
+  change needed):
+  - Saved tracks live in `michi-tracks-v1` and an unfinished recording in
+    `michi-track-active-v1`. The list started with one older test track ("Track 24 Dec
+    2026, 23:22 · 370 m · about 1 min · 0 m climb").
+  - Recorded with a moving fake position (a fix every 600 ms, elevation 210 m): 0:03,
+    220 m, Climb 0 m, Elevation 210 m, Points 6, "GPS fix", "210 m high". Finish saved
+    "Track 25 Dec 2026, 05:35" with notice `Saved "Track 25 Dec 2026, 05:35".`; the list
+    read "SAVED TRACKS (2)".
+  - Rename: saving a name of spaces kept the old name; "Boggy Creek test walk" changed
+    the row name and the stored track name.
+  - Export GPX: the browser started a download named "Boggy Creek test walk.gpx" and the
+    sheet notice read "Saved Boggy Creek test walk.gpx to your downloads. Open it in any
+    app that reads GPX." The downloaded file could not be read back in this sandbox
+    (`saveAs` path error), so the GPX content relies on `tracker.test.ts`, which checks
+    the GPX 1.1 header, escaped names, `<trkpt>` with `<ele>` only when known, `<time>`
+    without milliseconds and the closing tags.
+  - Show on map: the button changed to "Hide on map" and stayed so after closing and
+    reopening the sheet; the map home shows no label for the track (the drawn line is the
+    only sign). "Hide on map" switched back to "Show on map".
+  - Delete asked `Delete "Boggy Creek test walk"? This cannot be undone.` and removed
+    only that track: list "SAVED TRACKS (1)" with notice `Deleted "Boggy Creek test
+    walk".`, the older track untouched.
+  - No page errors. Limits: fake geolocation, desktop browser at phone size; the export
+    file content was not read in the browser; real iPhone not tested.

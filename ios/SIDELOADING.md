@@ -91,7 +91,7 @@ With the phone connected and a team selected:
 
 ```bash
 cd ios && xcodegen generate
-xcodebuild -project KoroMaps.xcodeproj -scheme Koro Maps \
+xcodebuild -project KoroMaps.xcodeproj -scheme KoroMaps \
   -destination 'platform=iOS,name=Your iPhone' \
   -allowProvisioningUpdates DEVELOPMENT_TEAM=YOURTEAMID build
 ```

@@ -86,7 +86,7 @@ Command line, same thing without the IDE:
 ```bash
 cd ios
 xcodegen generate
-xcodebuild -project KoroMaps.xcodeproj -scheme Koro Maps \
+xcodebuild -project KoroMaps.xcodeproj -scheme KoroMaps \
   -destination 'platform=iOS,name=Your iPhone' \
   -allowProvisioningUpdates DEVELOPMENT_TEAM=YOURTEAMID build
 ```
@@ -96,7 +96,7 @@ or from:
 
 ```bash
 cd ios && xcodegen generate
-xcodebuild -project KoroMaps.xcodeproj -scheme Koro Maps -configuration Release \
+xcodebuild -project KoroMaps.xcodeproj -scheme KoroMaps -configuration Release \
   -destination 'generic/platform=iOS' -archivePath build/KoroMaps.xcarchive \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive
 mkdir -p build/Payload && cp -R build/KoroMaps.xcarchive/Products/Applications/KoroMaps.app build/Payload/
@@ -107,7 +107,7 @@ mkdir -p build/Payload && cp -R build/KoroMaps.xcarchive/Products/Applications/K
 
 ```bash
 cd ios && xcodegen generate
-xcodebuild test -project KoroMaps.xcodeproj -scheme Koro Maps \
+xcodebuild test -project KoroMaps.xcodeproj -scheme KoroMaps \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 

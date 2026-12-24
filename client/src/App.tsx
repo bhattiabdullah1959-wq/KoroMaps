@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MapScreen, type ScreenState } from './screens/MapScreen';
 
+import { appUrl } from './data/base.ts';
 /**
  * Dev-only state selector so each required state can be screenshotted without
  * faking it in the component: ?state=denied|empty|offline|loading
@@ -21,7 +22,9 @@ function devState(): ScreenState | null {
  */
 async function reachesNetwork(): Promise<boolean> {
   try {
-    const res = await fetch(`/favicon.svg?probe=${Date.now()}`, {
+    // Resolved against the folder the app was loaded from: an absolute path misses
+    // the favicon on a copy hosted under /app/ and would look like "offline".
+    const res = await fetch(appUrl(`/favicon.svg?probe=${Date.now()}`), {
       method: 'HEAD',
       cache: 'no-store',
       signal: AbortSignal.timeout(4000),

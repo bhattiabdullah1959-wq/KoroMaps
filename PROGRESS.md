@@ -5196,3 +5196,21 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     back. No page errors.
   - Limits: fake moving geolocation in a desktop browser at phone size; screen-awake
     lock, background recording on the iPhone app and a real GPS walk not tested.
+- Pass 135, search edge cases and discarding a track recording (25 Dec 2026, live
+  `66f0bd3`; no app change):
+  - One letter "z" or "B": no results panel, the four chips stay, the letter stays in
+    the box (searches start at two letters).
+  - "zz": "4 RESULTS", first "Mezzinas Road | Track · Victoria | 112 km" (also Sizzling
+    Spur Track, Pedrazzies Road, De Piazzas Lane). Screenshot viewed.
+  - "zzzz": "NO MATCH", "Nothing called “zzzz” in this map" with the hint paragraph.
+  - "!!": "TYPE TWO LETTERS", "Keep typing", "Search needs at least two letters."
+  - "Ballarat": "5 RESULTS", first "Ballarat | City · Victoria | 102 km". Cancel cleared
+    the box, removed the results, dropped focus and brought the chips back.
+  - "Bendigo": "6 RESULTS", first "Bendigo | City · Victoria | 132 km". Escape did the
+    same as Cancel.
+  - Track discard: Start recording set the active recording and the button "Recording a
+    track: open tracks". "Discard recording" asked "Discard this recording? It will not
+    be saved."; dismiss kept recording; accept showed "Recording discarded.", button
+    "● Start recording", active key cleared, saved tracks still 1. Sheet closed, chips
+    back, old track intact. No page errors.
+  - Limits: desktop browser at phone size; real GPS and a real iPhone not tested.

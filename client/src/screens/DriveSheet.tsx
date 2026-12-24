@@ -830,14 +830,14 @@ export function DriveSheet({
         </p>
       )}
 
-      {!ptMode && (
+      {/* The footer keeps the Safety button on every plan, including public transport. */}
       <div className="sheet__foot">
-        {needsPrimaryStop && (
+        {!ptMode && needsPrimaryStop && (
           <button className="btn btn--secondary btn--lg" type="button" disabled={offline} onClick={onInvite}>
             <UsersIcon size={18} /> Invite
           </button>
         )}
-        {needsPrimaryStop ? (
+        {!ptMode && (needsPrimaryStop ? (
           <button className="btn btn--primary btn--lg" type="button" onClick={onShowStops}>
             Plan the fuel stops
           </button>
@@ -845,7 +845,7 @@ export function DriveSheet({
           <button className="btn btn--primary btn--lg" type="button" disabled={offline} onClick={onInvite}>
             <UsersIcon size={18} /> Invite friends to this {profile.verb}
           </button>
-        )}
+        ))}
         <button
           className="btn btn--secondary btn--lg safety-foot"
           type="button"
@@ -856,7 +856,6 @@ export function DriveSheet({
           <AlertIcon size={20} />
         </button>
       </div>
-      )}
     </section>
   );
 }

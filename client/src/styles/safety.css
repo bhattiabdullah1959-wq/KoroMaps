@@ -4,7 +4,7 @@
 .chip--safety svg { color: var(--danger); }
 
 /* Safety stays reachable while a drive plan or live guidance is on screen. */
-.sheet__foot .btn.safety-foot { flex: 0 0 auto; width: 48px; padding: 0; }
+.sheet__foot .btn.safety-foot { flex: 0 0 auto; width: 48px; padding: 0; margin-left: auto; }
 .safety-foot svg { color: var(--danger); }
 .nav-banner__sos {
   flex: 0 0 auto; width: 48px; height: 48px; margin-left: auto;

@@ -86,7 +86,7 @@ body { overflow: hidden; }
 /* The wrapper spans the top band of the screen, over the compass and zoom controls.
    It must let clicks pass through its empty space; only the chips and hints take a tap. */
 .chips-wrap { display: grid; gap: 8px; justify-items: start; pointer-events: none; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100vw - 92px); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100vw - 86px); }
 .chips > * { pointer-events: auto; }
 .chips-hint {
   pointer-events: auto;

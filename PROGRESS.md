@@ -3321,6 +3321,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   warning block or overflow. Screenshots checked and deleted. No code change from this
   pass. The relay had no open rooms. Not checked: the "No public transport route" and "No
   route on this map" error blocks, a real phone and touch.
+- Web pass 70, the "No public transport route" error at 568 x 320. Public transport to the
+  far path (Traralgon to Morwell Shared Path): weekday plan "about 3 h 15 min | arrive 14:30
+  | Leaves now at 11:15"; the LEAVE fields are text inputs "Departure date" (dd/mm/yyyy) and
+  "Departure time" (HH:MM). Date 26/12/2026: "about 3 h 7 min | arrive 14:22 | Leaves at
+  11:15 on Sat 26 Dec 2026. Times are from the saved Saturday, 19 Dec 2026 timetable…".
+  Date 26/12/2026 with time 03:00: a trip was found, "about 6 h 7 min | arrive 09:07 |
+  Leaves at 03:00 on Sat 26 Dec 2026…". Date 01/01/2027 with time 23:55: the plan showed
+  the warning block "No public transport route | No public transport route to Traralgon to
+  Morwell Shared Path at this time on the saved timetable. It covers trains, trams, city and
+  town buses, and regional coaches." (536 x 102 at 16 to 552; no overflow). In this state the
+  head read "Drive plan", the body had no Start and no foot, and the body grew to 126 px
+  (180 to 306, content 264 px): scrolled to the end the whole warning sat at 204 to 306 in
+  view. No sideways scroll. Screenshot checked and deleted. No code change from this pass.
+  The relay had no open rooms. Not checked: the "No route on this map" block for a car,
+  walk or ride trip, a real phone and touch.
 
 ## Next
 

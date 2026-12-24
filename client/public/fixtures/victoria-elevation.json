@@ -1,0 +1,23 @@
+{
+  "format": "koro-elevation-1",
+  "licence": "Open data (Mapzen terrain tiles, public domain and open licences)",
+  "attribution": "Terrain: Mapzen terrain tiles (SRTM, ASTER GDEM, GMTED2010 and other open sources), Amazon Open Data",
+  "source": "https://registry.opendata.aws/terrain-tiles/",
+  "retrieved": "2026-12-24",
+  "bbox": [
+    140.95,
+    -39.2,
+    150.1,
+    -33.98
+  ],
+  "cols": 3661,
+  "rows": 2089,
+  "spacing": 0.0025,
+  "encoding": "int16le",
+  "scale": 1,
+  "nodata": -32768,
+  "data": "victoria-elevation.bin.gz",
+  "min": -100,
+  "max": 2208,
+  "note": "row 0 is the north edge; value = round(metres)"
+}

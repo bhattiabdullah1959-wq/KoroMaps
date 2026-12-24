@@ -27,6 +27,19 @@ export type MapPalette = {
   /** Off-road cycleways, paths and footpaths; tracks (unpaved) get their own duller tone. */
   trail: string;
   track: string;
+  /** Contour lines: thin lines and the thicker index lines. */
+  contour: string;
+  contourIndex: string;
+  /** A GPS track being recorded or shown from the saved list. */
+  record: string;
+  recordCasing: string;
+  /** 4WD track colours by difficulty grade code (0 unrated, 1 easiest .. 5 hardest). */
+  trackGrade: [string, string, string, string, string, string];
+  /** Track closed to public vehicles. */
+  trackClosed: string;
+  /** Dashes over 4WD-only tracks, seasonal dots and gate outlines. */
+  trackMark: string;
+  trackSeasonal: string;
 };
 
 export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
@@ -54,6 +67,14 @@ export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
     accent: '#FFC22E',
     trail: '#2E8B57',
     track: '#8A6A3B',
+    contour: '#A57B52',
+    contourIndex: '#7A5633',
+    record: '#E8590C',
+    recordCasing: '#FFFFFF',
+    trackGrade: ['#9C8F79', '#3F8F4F', '#B58A2B', '#DE7B1C', '#CF3B2D', '#7E1B1B'],
+    trackClosed: '#8C8C8C',
+    trackMark: '#3A2E22',
+    trackSeasonal: '#D98E00',
   },
   dark: {
     ground: '#0E141B',
@@ -78,6 +99,14 @@ export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
     accent: '#FFC22E',
     trail: '#4FAE7B',
     track: '#A88B5E',
+    contour: '#8C7A64',
+    contourIndex: '#B39A7C',
+    record: '#FF9B4A',
+    recordCasing: '#0E141B',
+    trackGrade: ['#9C8F79', '#6FBF7B', '#D9B25A', '#FF9B4A', '#FF6B5E', '#E04848'],
+    trackClosed: '#7C8590',
+    trackMark: '#0E141B',
+    trackSeasonal: '#FFC22E',
   },
 };
 
@@ -122,6 +151,7 @@ export function buildStyle(
         attribution: '© OpenStreetMap contributors',
       },
       route: { type: 'geojson', data: EMPTY },
+      track: { type: 'geojson', data: EMPTY },
     },
     layers: [
       { id: 'ground', type: 'background', paint: { 'background-color': colours.ground } },
@@ -164,6 +194,28 @@ export function buildStyle(
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': colours.route, 'line-width': 6.5 },
       },
+      // A recorded GPS track (or a saved one shown from the list) sits above the route
+      // so it stays visible while driving or walking the same way.
+      {
+        id: 'track-casing',
+        type: 'line',
+        source: 'track',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': colours.recordCasing,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 7, 16, 14] as never,
+        },
+      },
+      {
+        id: 'track-line',
+        type: 'line',
+        source: 'track',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': colours.record,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 8] as never,
+        },
+      },
     ],
   };
 }
@@ -172,7 +224,8 @@ export function buildStyle(
  * Recovers the layer id suffix from a road class name. Kept tiny so the theme
  * repaint does not need to rebuild the style or reload the fixture.
  */
-const LAYER_PAINTS: { id: string; prop: 'background-color' | 'line-color'; colour: (p: MapPalette) => string }[] = [
+type PaintProp = 'background-color' | 'line-color' | 'circle-color' | 'circle-stroke-color';
+const LAYER_PAINTS: { id: string; prop: PaintProp; colour: (p: MapPalette) => unknown }[] = [
   { id: 'ground', prop: 'background-color', colour: (p) => p.ground },
   ...ROAD_LAYERS.flatMap(([cls]) => [
     { id: `casing-${cls}`, prop: 'line-color' as const, colour: (p: MapPalette) => p.casing[cls] },
@@ -186,7 +239,36 @@ const LAYER_PAINTS: { id: string; prop: 'background-color' | 'line-color'; colou
   { id: 'highway-motorway', prop: 'line-color', colour: (p) => p.road.motorway },
   { id: 'trail-track', prop: 'line-color', colour: (p) => p.track },
   { id: 'trail-offroad', prop: 'line-color', colour: (p) => p.trail },
+  { id: 'contour-line', prop: 'line-color', colour: (p) => p.contour },
+  { id: 'contour-index', prop: 'line-color', colour: (p) => p.contourIndex },
+  { id: 'track-casing', prop: 'line-color', colour: (p) => p.recordCasing },
+  { id: 'track-line', prop: 'line-color', colour: (p) => p.record },
+  { id: 'tracks4wd-line', prop: 'line-color', colour: (p) => trackGradeColour(p) },
+  { id: 'tracks4wd-closed', prop: 'line-color', colour: (p) => p.trackClosed },
+  { id: 'tracks4wd-seasonal', prop: 'line-color', colour: (p) => p.trackSeasonal },
+  { id: 'tracks4wd-only', prop: 'line-color', colour: (p) => p.trackMark },
+  { id: 'tracks4wd-gate', prop: 'circle-color', colour: (p) => gateColour(p) },
+  { id: 'tracks4wd-gate', prop: 'circle-stroke-color', colour: (p) => p.trackMark },
 ];
+
+/** Line colour by 4WD grade code, used by the map layer and repainted on a theme change. */
+function trackGradeColour(p: MapPalette): unknown {
+  return [
+    'match', ['get', 'grade'],
+    0, p.trackGrade[0],
+    1, p.trackGrade[1],
+    2, p.trackGrade[2],
+    3, p.trackGrade[3],
+    4, p.trackGrade[4],
+    5, p.trackGrade[5],
+    p.trackGrade[0],
+  ];
+}
+
+/** Gate dot colour: 0 plain gate, 1 locked or private, 2 seasonal. */
+function gateColour(p: MapPalette): unknown {
+  return ['match', ['get', 'kind'], 1, p.trackGrade[4], 2, p.trackSeasonal, p.recordCasing];
+}
 
 /** Repaints every map layer in place for the chosen theme (light or dark). */
 export function applyMapTheme(map: {
@@ -291,6 +373,154 @@ export function trailLayers(theme: MapTheme = 'light'): NonNullable<StyleSpecifi
       paint: {
         'line-color': colours.trail,
         'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.9, 13, 2, 16, 3.4] as never,
+      },
+    },
+  ];
+}
+
+/** Layer ids of the terrain group, so the app can switch each part on and off. */
+export const HILLSHADE_LAYER_ID = 'hillshade-layer';
+export const CONTOUR_LAYER_IDS = ['contour-line', 'contour-index'] as const;
+export const TRACKS4WD_LAYER_IDS = [
+  'tracks4wd-line',
+  'tracks4wd-closed',
+  'tracks4wd-seasonal',
+  'tracks4wd-only',
+  'tracks4wd-gate',
+] as const;
+
+export type TerrainLayerOptions = {
+  /** When false only the hillshade layer is returned (contours load separately). */
+  contours?: boolean;
+  hillshade?: boolean;
+};
+
+/**
+ * Terrain layers: shaded relief under the roads, then contour lines (thin) and index
+ * contours (thicker, every 500 m). Drawn under every road so streets stay readable.
+ */
+export function terrainLayers(theme: MapTheme = 'light', options: TerrainLayerOptions = {}): NonNullable<StyleSpecification['layers']> {
+  const colours = MAP_PALETTES[theme];
+  const { contours = true, hillshade = true } = options;
+  const layers: NonNullable<StyleSpecification['layers']> = [];
+  if (hillshade) {
+    layers.push({
+      id: HILLSHADE_LAYER_ID,
+      type: 'raster',
+      source: 'hillshade',
+      paint: {
+        'raster-opacity': 0.72,
+        'raster-fade-duration': 0,
+        'raster-resampling': 'linear',
+      },
+    });
+  }
+  if (contours) {
+    layers.push(
+      {
+        id: 'contour-line',
+        type: 'line',
+        source: 'contours',
+        filter: ['==', ['get', 'i'], false] as never,
+        minzoom: 9,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': colours.contour,
+          'line-opacity': 0.62,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.4, 12, 0.7, 15, 1.1] as never,
+        },
+      },
+      {
+        id: 'contour-index',
+        type: 'line',
+        source: 'contours',
+        filter: ['==', ['get', 'i'], true] as never,
+        minzoom: 9,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': colours.contourIndex,
+          'line-opacity': 0.85,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 12, 1.3, 15, 1.9] as never,
+        },
+      },
+    );
+  }
+  return layers;
+}
+
+/**
+ * 4WD track layers: colour by grade from zoom 10, dashed overlay on 4WD-only ways,
+ * amber dots on seasonally closed ways, dashed grey for ways closed to the public, and
+ * gate points (red locked, amber seasonal, pale plain).
+ */
+export function tracks4wdLayers(theme: MapTheme = 'light'): NonNullable<StyleSpecification['layers']> {
+  const colours = MAP_PALETTES[theme];
+  const width = ['interpolate', ['linear'], ['zoom'], 10, 1.1, 13, 2.2, 16, 3.6] as never;
+  return [
+    {
+      id: 'tracks4wd-line',
+      type: 'line',
+      source: 'tracks4wd',
+      filter: ['!=', ['get', 'closed'], true] as never,
+      minzoom: 10,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': trackGradeColour(colours) as never,
+        'line-opacity': 0.95,
+        'line-width': width,
+      },
+    },
+    {
+      id: 'tracks4wd-closed',
+      type: 'line',
+      source: 'tracks4wd',
+      filter: ['==', ['get', 'closed'], true] as never,
+      minzoom: 10,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': colours.trackClosed,
+        'line-opacity': 0.9,
+        'line-width': width,
+        'line-dasharray': [1.4, 1.6],
+      },
+    },
+    {
+      id: 'tracks4wd-seasonal',
+      type: 'line',
+      source: 'tracks4wd',
+      filter: ['all', ['==', ['get', 'seasonal'], true], ['!=', ['get', 'closed'], true]] as never,
+      minzoom: 10,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': colours.trackSeasonal,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.4, 13, 2.8, 16, 4.4] as never,
+        'line-dasharray': [0.4, 2.2],
+      },
+    },
+    {
+      id: 'tracks4wd-only',
+      type: 'line',
+      source: 'tracks4wd',
+      filter: ['all', ['==', ['get', 'fourWd'], true], ['!=', ['get', 'closed'], true]] as never,
+      minzoom: 10,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': colours.trackMark,
+        'line-opacity': 0.9,
+        'line-width': width,
+        'line-dasharray': [0.6, 1.8],
+      },
+    },
+    {
+      id: 'tracks4wd-gate',
+      type: 'circle',
+      source: 'tracks4wd-gates',
+      minzoom: 10,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.2, 15, 5] as never,
+        'circle-color': gateColour(colours) as never,
+        'circle-stroke-color': colours.trackMark,
+        'circle-stroke-width': 1.2,
       },
     },
   ];

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Map as MLMap, setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { Feature, FeatureCollection, LineString } from 'geojson';
-import { applyMapTheme, buildStyle, highwayLayers, trailLayers, type MapTheme } from './style';
+import {
+  applyMapTheme, buildStyle, highwayLayers, terrainLayers, tracks4wdLayers, trailLayers, type MapTheme,
+} from './style';
 import { metresBetween, scaleBar, type LngLat } from '../data/geo';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
@@ -42,10 +44,12 @@ export type MapOverlay = {
    * it instead of sitting at the city centre. Null (or absent) is free mode.
    */
   follow?: { lng: number; lat: number; heading?: number | null; zoom?: number } | null;
+  /** A GPS track being recorded, or a saved track shown from the list. */
+  track?: LngLat[] | null;
 };
 
 export const NO_OVERLAY: MapOverlay = {
-  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null, follow: null,
+  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null,
 };
 
 const CENTRE: [number, number] = [144.969, -37.8165];
@@ -272,6 +276,20 @@ export function useMap(
     }
   }, [overlay.route, overlay.bottomPad, following, loaded]);
 
+  // Recorded GPS track: one setData each time a point is added or a saved track is shown.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    const source = map.getSource('track') as { setData?: (data: FeatureCollection) => void } | undefined;
+    const data: FeatureCollection = overlay.track && overlay.track.length > 1
+      ? {
+          type: 'FeatureCollection',
+          features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: overlay.track } }],
+        }
+      : emptyCollection();
+    source?.setData?.(data);
+  }, [overlay.track, loaded]);
+
   const recentre = useCallback(() => {
     mapRef.current?.jumpTo({ center: CENTRE, zoom: ZOOM, bearing: 0 });
     setBearing(0);
@@ -321,6 +339,91 @@ export function showTrails(map: MLMap, lines: TrailLineLike[], theme: MapTheme =
 }
 
 export type TrailLineLike = Feature<LineString, { trail: string; rough: boolean; name?: string }>;
+
+export type ContourLineLike = Feature<LineString, { e: number; i: boolean }>;
+export type Track4wdLineLike = Feature<LineString, Record<string, unknown>>;
+export type Track4wdGateLike = Feature<Point, Record<string, unknown>>;
+
+/**
+ * Adds the terrain layers to a loaded map: the hillshade picture once, contour lines
+ * when they have loaded, both under the roads. Called again when data arrives; an
+ * existing source is updated in place, so the visible state is kept by the caller
+ * with setLayerGroupVisible.
+ */
+export function showTerrain(
+  map: MLMap,
+  contours: ContourLineLike[] | null,
+  theme: MapTheme,
+  hillshade: { url: string; coordinates: [number, number][] },
+): void {
+  if (!map.getSource('hillshade')) {
+    map.addSource('hillshade', {
+      type: 'image',
+      url: hillshade.url,
+      coordinates: hillshade.coordinates,
+    });
+    const before = map.getLayer('casing-motorway') ? 'casing-motorway' : undefined;
+    const [hillLayer] = terrainLayers(theme, { contours: false });
+    if (hillLayer) map.addLayer(hillLayer, before);
+  }
+  if (!contours) return;
+  if (map.getSource('contours')) {
+    const source = map.getSource('contours') as unknown as { setData?: (data: FeatureCollection) => void };
+    source.setData?.({ type: 'FeatureCollection', features: contours as unknown as Feature<LineString>[] });
+    return;
+  }
+  map.addSource('contours', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: contours as unknown as Feature<LineString>[] },
+    attribution: 'Contours: Mapzen terrain tiles',
+  });
+  const before = map.getLayer('casing-motorway') ? 'casing-motorway' : undefined;
+  for (const layer of terrainLayers(theme, { hillshade: false })) {
+    map.addLayer(layer, before);
+  }
+}
+
+/**
+ * Adds the 4WD track layer and gate points to a loaded map, under the route. Called
+ * once when the track fixture has loaded; a second call updates the data in place.
+ */
+export function showTracks4wd(
+  map: MLMap,
+  lines: Track4wdLineLike[],
+  gates: Track4wdGateLike[],
+  theme: MapTheme = 'light',
+): void {
+  if (map.getSource('tracks4wd')) {
+    const linesSource = map.getSource('tracks4wd') as unknown as { setData?: (data: FeatureCollection) => void };
+    linesSource.setData?.({ type: 'FeatureCollection', features: lines as unknown as Feature<LineString>[] });
+    const gateSource = map.getSource('tracks4wd-gates') as unknown as { setData?: (data: FeatureCollection) => void };
+    gateSource.setData?.({ type: 'FeatureCollection', features: gates as unknown as Feature<Point>[] });
+    return;
+  }
+  map.addSource('tracks4wd', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: lines as unknown as Feature<LineString>[] },
+    attribution: '4WD tracks © OpenStreetMap contributors (ODbL)',
+  });
+  map.addSource('tracks4wd-gates', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: gates as unknown as Feature<Point>[] },
+  });
+  const before = map.getLayer('route-casing') ? 'route-casing' : undefined;
+  for (const layer of tracks4wdLayers(theme)) map.addLayer(layer, before);
+}
+
+/** Shows or hides a group of layers that already exist on the map (missing ids are skipped). */
+export function setLayerGroupVisible(map: MLMap, ids: readonly string[], visible: boolean): void {
+  for (const id of ids) {
+    if (!map.getLayer(id)) continue;
+    try {
+      map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+    } catch {
+      // A layer still loading is set by the next call.
+    }
+  }
+}
 
 /**
  * Adds the state-wide motorway/trunk layer to a loaded map, under the route.

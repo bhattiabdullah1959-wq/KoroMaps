@@ -208,6 +208,30 @@ None of it has been run: no compiler and no device existed in the environment th
 **Pass:** every report is two taps, nothing claims to have been sent, the count in Settings
 matches the queue after a relaunch, and no report ever carries more than three decimals.
 
+## 7. Record a track, screen locked
+
+1. Open Tracks from the **Track** button on the map. Allow location if asked.
+2. Tap **Start recording**, then lock the screen and walk about 1 km.
+3. Unlock and open Tracks (or the app if it was reopened).
+
+**Pass:** the live time and distance kept counting while the screen was locked, the blue
+status-bar indicator was on for the whole walk, and the point count grew steadily.
+
+4. Tap **Finish**. The track appears under Saved tracks with its distance, time and ascent.
+5. Tap **Export GPX**, then open Files → On My iPhone → Koro Maps → Koro Maps Export.
+6. Open the `.gpx` file in a text editor or another app (for example OsmAnd).
+
+**Pass:** the file starts with `<?xml version="1.0"` and `<gpx version="1.1" creator="Koro Maps"`,
+contains one `<trkpt lat="…" lon="…">` per recorded point with `<ele>` and UTC `<time>`, and
+other apps import it.
+
+7. Start another recording, walk a little, then force-quit the app from the app switcher.
+   Open it again and open Tracks.
+
+**Pass:** the recording is offered back as **Paused** with the points it had, and it can be
+resumed or finished. Rename a track, export it again, and delete one: the list and Files
+match the changes.
+
 ## Failure diagnosis
 
 | Symptom | Likely cause | Check |

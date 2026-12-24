@@ -27,6 +27,11 @@ enum AppPaths {
     /// pack delete can never take the engine's config with it.
     static var engine: URL { root.appendingPathComponent("engine", isDirectory: true) }
 
+    /// Recorded GPS tracks: the recording in progress (`active.json`) and one GPX file
+    /// per finished track. Kept with settings and packs so a re-sign keeps the
+    /// recordings; they are user data, so unlike packs they stay in the backup.
+    static var tracks: URL { root.appendingPathComponent("tracks", isDirectory: true) }
+
     /// Files-app visible export folder (inside the app's Documents).
     static var exports: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -34,7 +39,7 @@ enum AppPaths {
     }
 
     static func ensure() throws {
-        for url in [root, packs, engine, exports] {
+        for url in [root, packs, engine, exports, tracks] {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         }
         var values = URLResourceValues()

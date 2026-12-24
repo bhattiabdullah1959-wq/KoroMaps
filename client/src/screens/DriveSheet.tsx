@@ -3,6 +3,8 @@ import { CLASS_LABEL, TRAIL_KIND_LABEL, placeKindLabel, type Destination } from 
 import { carFigureNote, carTitle, fuelLabel, type Car, type FuelPlan } from '../data/fuel';
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
+import type { TrackWarning } from '../data/tracks4wd';
+import { climbPerKm, type RouteElevation } from '../data/elevation';
 import type { StopType } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
 import { formatClock, formatYmd, formatYmdWeekday, melbourneTime, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
@@ -67,6 +69,10 @@ type Props = {
   /** Starts live guidance. On short screens Start sits in this sheet's head instead of floating. */
   onStart?: () => void;
   onClose: () => void;
+  /** Warnings when the route uses rough 4WD tracks (car only). */
+  trackWarnings?: TrackWarning[];
+  /** Climb, descent and steepness of the route from the elevation grid. */
+  elevation?: RouteElevation | null;
 };
 
 function kindLine(d: Destination): string {
@@ -337,7 +343,7 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
 export function DriveSheet({
   destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
-  onOpenGroup, onOpenGarage, onInvite, onShowStops, onStart, onClose,
+  onOpenGroup, onOpenGarage, onInvite, onShowStops, onStart, onClose, trackWarnings = [], elevation = null,
 }: Props) {
   const profile = activityProfile(activity);
   const isCar = profile.id === 'car';
@@ -466,6 +472,35 @@ export function DriveSheet({
           </p>
         ) : (
           <p className="t-caption">{profile.note}</p>
+        )}
+
+        {!plan && elevation && (
+          <div className="fuel-block terrain-block">
+            <span className="t-micro faint">Elevation on this route</span>
+            <dl className="fuel-stats">
+              <div><dt>Climb</dt><dd>{elevation.gainM} m</dd></div>
+              <div><dt>Descent</dt><dd>{elevation.lossM} m</dd></div>
+              <div><dt>Steepest</dt><dd>{elevation.maxGradePct}%</dd></div>
+              <div><dt>High point</dt><dd>{elevation.maxM} m</dd></div>
+            </dl>
+            <p className="t-caption">
+              {climbPerKm(elevation)} m climbed per km. From a 250 m terrain grid; rises under 3 m are ignored.
+            </p>
+          </div>
+        )}
+
+        {trackWarnings.length > 0 && (
+          <div className="track-warnings">
+            {trackWarnings.map((w, i) => (
+              <div key={i} className={`fuel-warn track-warning track-warning--${w.level}`} role="status">
+                <AlertIcon className="fuel-warn__icon" />
+                <div>
+                  <b>{w.title}</b>
+                  <p>{w.detail}</p>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
 
         {isPt && (

@@ -263,3 +263,20 @@ export const ActivityGlyph = ({ id, size = 18, className }: Props & { id: 'car' 
       : id === 'roadbike' ? <RoadBikeIcon size={size} className={className} />
         : id === 'pt' ? <TransitIcon size={size} className={className} />
           : <WalkIcon size={size} className={className} />;
+
+/** Map layers: three stacked sheets. */
+export const LayersIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M12 3.5 3 8l9 4.5L21 8 12 3.5Z" />
+    <path d="M3 12.5 12 17l9-4.5" />
+    <path d="M3 17 12 21.5 21 17" />
+  </svg>
+);
+
+/** GPS record: a circle inside a ring. */
+export const RecordIcon = ({ size = 20, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
+  </svg>
+);

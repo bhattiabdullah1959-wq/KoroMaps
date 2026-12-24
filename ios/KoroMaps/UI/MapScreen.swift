@@ -14,6 +14,8 @@ struct MapScreen: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var navigation: NavigationSession
+    /// Shared with the tracks sheet, so the chip under the map shows the live recording.
+    @ObservedObject private var recorder = TrackRecorder.shared
 
     @State private var destination: Destination?
     @State private var showSettings = false
@@ -22,6 +24,7 @@ struct MapScreen: View {
     @State private var centre: MapView.CentreRequest?
     @State private var showSearch = false
     @State private var showReport = false
+    @State private var showTracks = false
 
     struct Destination: Identifiable {
         let id = UUID()
@@ -84,6 +87,11 @@ struct MapScreen: View {
         .sheet(isPresented: $showReport) {
             ReportSheet()
                 .presentationDetents([.medium, .large])
+                .presentationBackground(Theme.bg)
+        }
+        .sheet(isPresented: $showTracks) {
+            TracksScreen()
+                .presentationDetents([.large])
                 .presentationBackground(Theme.bg)
         }
         .task { location.requestPermission() }
@@ -191,10 +199,29 @@ struct MapScreen: View {
 
     private var bottomBar: some View {
         VStack(spacing: Theme.s2) {
-            // The report action has its own row: the shortcut chips already fill theirs at
+            // Track and Report share the top row: the shortcut chips already fill theirs at
             // 390 pt, and "Set Home"/"Set Work" are the longest labels in the app.
-            HStack {
+            HStack(spacing: Theme.s2) {
                 Spacer(minLength: 0)
+                Button {
+                    showTracks = true
+                } label: {
+                    HStack(spacing: Theme.s2) {
+                        Circle()
+                            .fill(recorder.isRecording ? Theme.danger : Theme.textMuted)
+                            .frame(width: 9, height: 9)
+                            .accessibilityHidden(true)
+                        Text(recorder.isRecording ? recordingLabel : "Track")
+                            .font(Typography.label)
+                    }
+                    .foregroundStyle(Theme.text)
+                    .padding(.horizontal, Theme.s4)
+                    .frame(minHeight: Theme.target)
+                    .background(Theme.surface)
+                    .overlay(Capsule().strokeBorder(recorder.isRecording ? Theme.warning : Theme.border, lineWidth: 1))
+                    .clipShape(Capsule())
+                }
+                .accessibilityLabel(recorder.isRecording ? "Recording a track. Open tracks" : "Record a track")
                 Button {
                     showReport = true
                 } label: {
@@ -277,6 +304,17 @@ struct MapScreen: View {
         }
         routeError = nil
         centre = MapView.CentreRequest(id: (centre?.id ?? 0) + 1, coordinate: fix)
+    }
+
+    /// The live label on the track chip: "Rec 12:34", or "Rec 1:05:20" past an hour.
+    private var recordingLabel: String {
+        let total = max(0, Int(recorder.elapsed.rounded()))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let seconds = total % 60
+        return hours > 0
+            ? String(format: "Rec %d:%02d:%02d", hours, minutes, seconds)
+            : String(format: "Rec %d:%02d", minutes, seconds)
     }
 
     private func savedName(for coordinate: CLLocationCoordinate2D) -> String? {

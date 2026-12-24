@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NO_OVERLAY, showHighways, showTrails, useMap, type MapOverlay, type RoadFeature } from '../map/useMap';
+import {
+  NO_OVERLAY, setLayerGroupVisible, showHighways, showTerrain, showTracks4wd, showTrails, useMap,
+  type MapOverlay, type RoadFeature,
+} from '../map/useMap';
+import { CONTOUR_LAYER_IDS, HILLSHADE_LAYER_ID, TRACKS4WD_LAYER_IDS } from '../map/style';
 import {
   alreadyOnDriveText, findOnDrive, loadFixture, loadTrailHeads, loadTowns, rankDestinations, toStreets,
   type Destination, type Street, type Town, type TrailHead,
@@ -40,8 +44,8 @@ import {
 } from '../data/account';
 import { useGroup } from '../useGroup';
 import {
-  AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon,
-  MinusIcon, MoonIcon, PersonIcon, PlusIcon, StopGlyph, SunIcon, TransitIcon, WorkIcon,
+  AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, HazardIcon, HomeIcon, LayersIcon, LocateIcon,
+  MinusIcon, MoonIcon, PersonIcon, PlusIcon, RecordIcon, StopGlyph, SunIcon, TransitIcon, WorkIcon,
 } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 import { applyLive, fetchLive } from '../data/ptlive';
@@ -55,13 +59,27 @@ import { DataStatus } from '../components/DataStatus';
 import { GroupSheet } from './GroupSheet';
 import { GroupAlert } from './GroupAlert';
 import { AccountSheet } from './AccountSheet';
+import { assessRouteTracks, loadTracks4wd, trackWarnings, type Tracks4wd } from '../data/tracks4wd';
+import {
+  HILLSHADE, centreElevation, loadContours, loadElevationGrid, routeElevation, type Contours, type ElevationGrid,
+} from '../data/elevation';
+import { loadLayerPrefs, saveLayerPrefs, type LayerPrefs } from '../data/layers';
+import { useTrackRecording } from '../useTrackRecording';
+import { LayersSheet, type LoadStatus } from '../components/LayersSheet';
+import { TrackSheet } from '../components/TrackSheet';
 
 export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 
 const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne CBD
 /** How much the "Prefer back roads" switch multiplies motorway time in the router. */
 const FREEWAY_PENALTY = 4;
-type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account';
+type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account' | 'layers' | 'tracks';
+
+/** Short m:ss clock for the recording pill. */
+function recClock(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
 
 /** A plain arrow for the live turn card; the instruction beside it carries the meaning. */
 function turnGlyph(kind: ManeuverKind | 'straight'): string {
@@ -148,6 +166,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const pickCancelRef = useRef<HTMLButtonElement>(null);
   const planSeqRef = useRef(0);
   const [trailLines, setTrailLines] = useState<TrailLine[] | null>(null);
+  const [layerPrefs, setLayerPrefs] = useState<LayerPrefs>(() => loadLayerPrefs());
+  const [tracksData, setTracksData] = useState<Tracks4wd | null>(null);
+  const [tracksStatus, setTracksStatus] = useState<LoadStatus>('idle');
+  const [contours, setContours] = useState<Contours | null>(null);
+  const [terrainStatus, setTerrainStatus] = useState<LoadStatus>('idle');
+  const [elevationGrid, setElevationGrid] = useState<ElevationGrid | null>(null);
+  const [centreEle, setCentreEle] = useState<number | null>(null);
+  const [viewTrackId, setViewTrackId] = useState<string | null>(null);
+  const tracker = useTrackRecording();
   const [transitPlan, setTransitPlan] = useState<TransitPlan | null>(null);
   /** Departure chosen in the public transport sheet; null means leave now. */
   const [leaveAt, setLeaveAt] = useState<LeaveAt | null>(null);
@@ -1259,8 +1286,29 @@ export function MapScreen({ state }: { state: ScreenState }) {
     [viaStops],
   );
 
+  const trackLine = useMemo<LngLat[] | null>(() => {
+    const active = tracker.state.active;
+    if (active && active.points.length > 1) return active.points.map((p) => [p.lng, p.lat]);
+    if (viewTrackId) {
+      const saved = tracker.state.tracks.find((t) => t.id === viewTrackId);
+      if (saved && saved.points.length > 1) return saved.points.map((p) => [p.lng, p.lat]);
+    }
+    return null;
+  }, [tracker.state.active, tracker.state.tracks, viewTrackId]);
+
+  // 4WD track check and elevation profile for the planned route.
+  const trackCheck = useMemo(() => {
+    if (!routeResult || !tracksData || activity !== 'car') return null;
+    return assessRouteTracks(tracksData.index, routeResult.coordinates);
+  }, [routeResult, tracksData, activity]);
+  const trackWarningList = useMemo(() => (trackCheck ? trackWarnings(trackCheck) : []), [trackCheck]);
+  const routeElev = useMemo(() => {
+    if (!routeResult || !elevationGrid || activity === 'pt') return null;
+    return routeElevation(elevationGrid, routeResult.coordinates);
+  }, [routeResult, elevationGrid, activity]);
+
   const overlay = useMemo<MapOverlay>(() => {
-    if (!routeResult && !destination) return NO_OVERLAY;
+    if (!routeResult && !destination && !trackLine) return NO_OVERLAY;
     return {
       route: routeResult ? routeResult.coordinates : null,
       waypoints: waypointPins,
@@ -1275,8 +1323,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
       groupStops: groupStops.map((s) => ({ id: s.id, type: s.type, lng: s.lng, lat: s.lat })),
       draft: pickSnap ? pickSnap.point : null,
       follow: navActive && driver ? { lng: driver.lng, lat: driver.lat, heading: driver.heading, zoom: 16.2 } : null,
+      track: trackLine,
     };
-  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver]);
+  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine]);
 
   const onMapClick = useCallback((lngLat: LngLat) => {
     if (picking) setPickPoint(lngLat);
@@ -1309,6 +1358,60 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (!trailLines || !loaded || !mapRef.current) return;
     showTrails(mapRef.current, trailLines, mapTheme);
   }, [trailLines, loaded, mapRef, mapTheme]);
+
+  // ---- terrain and 4WD track layers --------------------------------------
+
+  // 4WD tracks load once after the map is up; the fixture is cached for offline use.
+  useEffect(() => {
+    if (!loaded || tracksData || tracksStatus !== 'idle') return;
+    let alive = true;
+    setTracksStatus('loading');
+    loadTracks4wd()
+      .then((data) => { if (alive) { setTracksData(data); setTracksStatus('ready'); } })
+      .catch(() => { if (alive) setTracksStatus('error'); });
+    return () => { alive = false; };
+  }, [loaded, tracksData, tracksStatus]);
+
+  // Contours, hillshade and the elevation grid load together once after the map is up.
+  useEffect(() => {
+    if (!loaded || terrainStatus !== 'idle') return;
+    let alive = true;
+    setTerrainStatus('loading');
+    Promise.all([loadContours(), loadElevationGrid()])
+      .then(([c, g]) => { if (alive) { setContours(c); setElevationGrid(g); setTerrainStatus('ready'); } })
+      .catch(() => { if (alive) setTerrainStatus('error'); });
+    return () => { alive = false; };
+  }, [loaded, terrainStatus]);
+
+  useEffect(() => {
+    if (!tracksData || !loaded || !mapRef.current) return;
+    showTracks4wd(mapRef.current, tracksData.lines, tracksData.gates, mapTheme);
+  }, [tracksData, loaded, mapRef, mapTheme]);
+
+  useEffect(() => {
+    if (!loaded || !mapRef.current) return;
+    showTerrain(mapRef.current, contours ? contours.lines : null, mapTheme, HILLSHADE);
+  }, [contours, loaded, mapRef, mapTheme]);
+
+  // Switches from the layers panel: hide or show each group in place.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!loaded || !map) return;
+    setLayerGroupVisible(map, TRACKS4WD_LAYER_IDS, layerPrefs.tracks4wd);
+    setLayerGroupVisible(map, CONTOUR_LAYER_IDS, layerPrefs.contours);
+    setLayerGroupVisible(map, [HILLSHADE_LAYER_ID], layerPrefs.hillshade);
+  }, [layerPrefs, tracksData, contours, loaded, mapRef]);
+
+  const changeLayers = useCallback((next: LayerPrefs) => {
+    setLayerPrefs(next);
+    saveLayerPrefs(next);
+  }, []);
+
+  const openLayers = useCallback(() => {
+    const centre = mapRef.current ? mapRef.current.getCenter() : null;
+    setCentreEle(centreElevation(elevationGrid, centre));
+    setPanel('layers');
+  }, [elevationGrid, mapRef]);
 
   // ---- search ------------------------------------------------------------
 
@@ -1748,6 +1851,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
               <MinusIcon />
             </button>
           </div>
+          <button className="fab fab--small" type="button" onClick={openLayers} aria-label="Map layers">
+            <LayersIcon />
+          </button>
+          <button
+            className={`fab fab--small${tracker.state.active ? ' fab--rec-on' : ''}`}
+            type="button"
+            onClick={() => setPanel('tracks')}
+            aria-label={tracker.state.active ? 'Recording a track: open tracks' : 'Record a GPS track'}
+          >
+            <RecordIcon />
+          </button>
         </div>
       )}
 
@@ -1804,6 +1918,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onInvite={openInvite}
           onShowStops={() => { setAlertOpen(false); setStopsAccepted(true); }}
           onStart={activity === 'car' && !navActive ? startNavigation : undefined}
+          trackWarnings={trackWarningList}
+          elevation={routeElev}
           onClose={closePlan}
         />
       )}
@@ -1908,6 +2024,26 @@ export function MapScreen({ state }: { state: ScreenState }) {
         />
       )}
 
+      {panel === 'layers' && (
+        <LayersSheet
+          prefs={layerPrefs}
+          onChange={changeLayers}
+          tracksStatus={tracksStatus}
+          terrainStatus={terrainStatus === 'ready' && !contours ? 'loading' : terrainStatus}
+          elevationAtCentre={centreEle}
+          onClose={() => setPanel('none')}
+        />
+      )}
+
+      {panel === 'tracks' && (
+        <TrackSheet
+          tracker={tracker}
+          viewingId={viewTrackId}
+          onView={setViewTrackId}
+          onClose={() => setPanel('none')}
+        />
+      )}
+
       {panel === 'group' && groupRoom && !offline && destination && routeResult && (
         <GroupSheet
           clientId={clientId}
@@ -1968,6 +2104,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
       <div className={`bottom ${searching || sheetOpen || picking || navActive || groupAlerts.length > 0 ? 'bottom--hidden' : ''}`}>
         <div className="bottom__left">
+          {tracker.state.active && (
+            <button type="button" className="rec-pill" onClick={() => setPanel('tracks')}>
+              <span className="rec-dot" aria-hidden="true" />
+              <span>
+                {tracker.state.paused ? 'Paused' : 'Recording'} · {recClock(tracker.stats?.durationS ?? 0)} · {formatDistance(tracker.stats?.distanceM ?? 0)}
+              </span>
+            </button>
+          )}
           {scale && (
             <span className="scale" role="img" aria-label={`Map scale: ${scale.label}`}>
               <span className="scale__bar" style={{ width: scale.width }} />

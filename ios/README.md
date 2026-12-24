@@ -38,6 +38,10 @@ Working, in this tree:
   so rather than implying a report reached anyone.
 - Region packs: import, verify (SHA-256), activate, export to Files, delete behind a
   confirmation. Packs live in Application Support so re-signing keeps them.
+- GPS track recording with GPX export: **Track** on the map opens Tracks. Recording runs
+  through Core Location with the screen locked or the app in the background, the map chip
+  shows the live time, and each finished track stays on the phone until it is exported as
+  GPX 1.1 to Files. A recording interrupted by the app being killed comes back paused.
 - Build-expiry countdown read from `embedded.mobileprovision`.
 - Diagnostics log of every fix, step change and background transition, shareable.
 - VoiceOver: every control has a name, decorative symbols are hidden, label/value pairs read
@@ -135,6 +139,27 @@ hours left is not expired), 4 report types (police switch, subtypes, JSON round 
 
 Honest status: the `compile` job has not run, because it only exists on a branch. Until it
 has a green run, treat this as the check that will happen, not one that has happened.
+
+## Tracks and GPX
+
+The **Track** button on the map opens Tracks. Recording uses `CLLocationManager` at best
+accuracy with `allowsBackgroundLocationUpdates` (the same `location` background mode the
+navigation screen uses), a 5 m distance filter, `activityType = .fitness`, no automatic
+pause, and the blue status-bar indicator while it runs. Fixes with an accuracy worse than
+50 m are dropped, as are fixes closer than 3 m to the last kept point; a fix without an
+altitude is kept without `<ele>`.
+
+Pausing stops location updates and excludes the paused time; **Finish** writes the track to
+`Application Support/Michi/tracks/` as `<id>.gpx` plus an entry in `tracks.json`. While a
+track records, `active.json` is rewritten at most every 3 seconds, so a force-quit or a
+flat battery loses only the last few seconds and the next launch offers the recording back
+paused. **Export GPX** copies the file into `Documents/Koro Maps Export`
+(Files → On My iPhone → Koro Maps → Koro Maps Export). Tracks can be renamed and deleted
+from the same list.
+
+The haversine distance, height gain and loss (1 m noise gate) and the GPX writer are pure
+functions, covered by `KoroMapsTests/TrackTests.swift`. The compile job checks the Core
+Location and SwiftUI code; `TEST-PROTOCOL.md` §7 is the test on a phone that matters.
 
 ## The region pack
 
@@ -294,10 +319,11 @@ private key for one Apple ID, and the sideload tool has to re-sign every 7 days 
 | `Koro Maps/Navigation/` | location, session state machine, route geometry |
 | `Koro Maps/Packs/` | pack manifest, store, checksums, style resolution, and the place index search reads |
 | `Koro Maps/Reports/` | report types and subtypes, and the on-disk outbox with its rounding, duplicate and rate rules |
-| `Koro Maps/UI/` | map, search, planned route sheet, report sheet, driving screen, settings, packs, diagnostics |
+| `Koro Maps/Tracks/` | track model and maths, GPX 1.1 writer, on-disk track store, background `TrackRecorder` |
+| `Koro Maps/UI/` | map, search, planned route sheet, report sheet, tracks sheet, driving screen, settings, packs, diagnostics |
 | `Koro Maps/Fonts/` | Barlow Semi Condensed + IBM Plex Sans, converted from the web WOFF2, OFL |
 | `tools/make-app-icon.py` | draws the app icon from `Theme.swift` into `Koro Maps/Assets.xcassets`; `--check` fails CI when the PNG is stale or has alpha, when `Contents.json` does not list it, when the target stops naming `ASSETCATALOG_COMPILER_APPICON_NAME`, or when the `LaunchBackground` colourset drifts from `Theme.bg`; `--proof DIR` writes 20/29/40/60 proofs; `--self-test` proves the check's rules on fixtures, including a lossless palette PNG |
-| `KoroMapsTests/` | unit tests for the place-index cache (including a decode held open while its pack is forgotten), the store-level import ordering, and the report outbox |
+| `KoroMapsTests/` | unit tests for the place-index cache (including a decode held open while its pack is forgotten), the store-level import ordering, the report outbox, and track maths, GPX output and the track store |
 | `../deploy/pack/` | region pack builder: `Dockerfile` (Valhalla 3.9.3, tippecanoe 2.79.0, osmium-tool) and `build_pack.py` (places index, style, manifest, checksums; `--self-test` checks the built-in rules) |
 | `../scripts/build-region-pack.sh` | host wrapper: builds the pack image and runs it over an `.osm.pbf` extract |
 | `../scripts/make-place-index.py` | writes a pack's `places.json` from the dev fixture's named streets; the pack builder applies the same rule to a whole extract |

@@ -5,9 +5,20 @@ import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimi
 import type { RouteResult } from '../data/network';
 import type { StopType } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
-import { formatClock, formatYmdWeekday, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
+import { formatClock, formatYmdWeekday, melbourneTime, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
+import { fareDay, ticketFor, TICKET_SOURCE } from '../data/fares';
+import type { LiveUpdate } from '../data/ptlive';
 import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, LocateIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
+
+/** What the live PTV check has for the plan on screen. */
+export type LiveCheck = {
+  status: 'idle' | 'checking' | 'live' | 'not-configured' | 'unavailable' | 'offline';
+  /** One entry per ride leg that was matched in the live departures. */
+  updates: LiveUpdate[];
+  message?: string;
+  source?: string;
+};
 
 type Props = {
   destination: Destination;
@@ -17,6 +28,11 @@ type Props = {
   onChangeActivity: (activity: Activity) => void;
   /** Itinerary for public transport (legs, times, saved-timetable notes). */
   transit?: TransitPlan | null;
+  /** Public transport mode: the sheet is a public transport planner (steps, ticket, live status). */
+  ptMode?: boolean;
+  /** Live PTV check for the plan on screen. */
+  live?: LiveCheck;
+  onTogglePtMode?: (on: boolean) => void;
   /** Chosen departure date and time for public transport; null means leave now. */
   leaveAt: LeaveAt | null;
   onChangeLeaveAt: (next: LeaveAt | null) => void;
@@ -109,8 +125,183 @@ function rideTitle(leg: TransitRideLeg): string {
   return `${mode} ${line}${towards ? ` towards ${towards}` : ''}`.replace(/\s+/g, ' ').trim();
 }
 
+const RIDE_CHIP_LABEL: Record<TransitRideLeg['mode'], string> = { train: 'Train', tram: 'Tram', bus: 'Bus', coach: 'Coach' };
+
+/** White or dark ink on a GTFS route colour, whichever reads better. */
+function routeInk(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return '';
+  const n = parseInt(m[1], 16);
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return lum > 0.45 ? '#14212E' : '#FFFFFF';
+}
+
+/** Plain words for what the live feed says about one ride. */
+export function liveText(u: LiveUpdate): string {
+  const mins = u.delayMin == null ? 0 : Math.abs(u.delayMin);
+  switch (u.status) {
+    case 'on-time':
+      return u.estimated ? `Live: on time, ${u.estimated}` : 'Live: on time';
+    case 'late':
+      return `Live: ${mins} min late${u.estimated ? `, now ${u.estimated}` : ''}`;
+    case 'early':
+      return `Live: ${mins} min early${u.estimated ? `, now ${u.estimated}` : ''}`;
+    case 'cancelled':
+      return 'Cancelled in the live feed';
+    case 'scheduled':
+      return 'Timetable time only: no live estimate yet';
+    default:
+      return 'Not in the live feed: check at the stop';
+  }
+}
+
+/**
+ * The public transport planner: every step from the door to the stop, each ride with
+ * its line, times and live status, then the ticket. A timetable time is never shown
+ * as live: a step only says "Live" when the PTV check matched it.
+ */
+function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; leaveAt: LeaveAt | null }) {
+  const status = live?.status ?? 'idle';
+  const isLive = status === 'live';
+  const updates = new Map<number, LiveUpdate>();
+  if (isLive && live) for (const u of live.updates) updates.set(u.legIndex, u);
+  const dayYmd = leaveAt?.ymd ?? melbourneTime().ymd;
+  const ticket = ticketFor(plan, fareDay(dayYmd));
+  const rides = plan.legs.map((leg, i) => ({ leg, i })).filter((x): x is { leg: TransitRideLeg; i: number } => x.leg.kind === 'ride');
+  const cancelled = rides.filter((r) => updates.get(r.i)?.status === 'cancelled');
+  const late = rides.filter((r) => updates.get(r.i)?.status === 'late');
+
+  const statusLine =
+    status === 'checking' ? (
+      <p className="pt-pill" role="status"><span className="spinner" aria-hidden="true" /> Checking live PTV departures…</p>
+    ) : status === 'live' ? (
+      <>
+        <p className="pt-pill pt-pill--live"><span className="pt-pill__dot" aria-hidden="true" /> Live times from PTV</p>
+        <p className="t-caption">
+          Live estimates and delays come from the PTV Timetable API for stops near your start. A step with no live match
+          shows the saved timetable time.
+        </p>
+      </>
+    ) : status === 'not-configured' ? (
+      <>
+        <p className="pt-pill pt-pill--info">Saved timetable</p>
+        <p className="t-caption">{live?.message ?? 'Live times are not connected on this server.'}</p>
+      </>
+    ) : status === 'offline' ? (
+      <>
+        <p className="pt-pill pt-pill--info">Offline: saved timetable</p>
+        <p className="t-caption">Live delays were not checked. Times are from the saved timetable on this device.</p>
+      </>
+    ) : status === 'unavailable' ? (
+      <>
+        <p className="pt-pill pt-pill--info">Saved timetable</p>
+        <p className="t-caption">{live?.message ?? 'Live times could not be checked.'}</p>
+      </>
+    ) : null;
+
+  return (
+    <div className="pt-plan">
+      {!plan.walkOnly && statusLine}
+      {plan.dateNote && !plan.walkOnly && <p className="pt-alert pt-alert--note" role="status">{plan.dateNote}</p>}
+      {cancelled.length > 0 && (
+        <p className="pt-alert pt-alert--stop" role="status">
+          <AlertIcon className="notice__icon" />
+          <span>
+            {cancelled.map((r) => rideTitle(r.leg)).join(', ')} {cancelled.length === 1 ? 'is' : 'are'} cancelled in the live
+            feed. Choose another departure time or check with the operator before you go.
+          </span>
+        </p>
+      )}
+      {late.length > 0 && (
+        <p className="pt-alert pt-alert--note" role="status">
+          <AlertIcon className="notice__icon" />
+          <span>A ride on this plan is running late. The live time is shown on that step.</span>
+        </p>
+      )}
+      <ol className="pt-timeline" aria-label="Public transport steps">
+        {plan.legs.map((leg, i) =>
+          leg.kind === 'walk' ? (
+            <li key={`walk-${i}`} className="pt-leg pt-leg--walk">
+              <span className="pt-leg__rail" aria-hidden="true"><span className="pt-leg__dot pt-leg__dot--walk" /></span>
+              <div className="pt-leg__main">
+                <span className="pt-leg__title">
+                  <WalkIcon size={16} />{' '}
+                  {leg.fromName === leg.toName ? `Change at ${leg.toName}` : `Walk ${formatDistance(leg.metres)} to ${leg.toName}`}
+                </span>
+                <span className="pt-leg__sub">
+                  {leg.fromName === leg.toName
+                    ? `At ${formatClock(leg.startMin)} · about ${Math.max(1, Math.round(leg.minutes))} min`
+                    : `${formatClock(leg.startMin)}–${formatClock(leg.endMin)} · about ${Math.max(1, Math.round(leg.minutes))} min`}
+                </span>
+              </div>
+            </li>
+          ) : (
+            (() => {
+              const u = updates.get(i);
+              const lv = isLive ? u?.status : undefined;
+              const ink = routeInk(leg.route.colour);
+              const colour = ink ? `#${leg.route.colour.replace(/^#/, '')}` : '';
+              const depClock = u?.estimated && (lv === 'late' || lv === 'on-time' || lv === 'early') ? u.estimated : formatClock(leg.departMin);
+              const short =
+                leg.route.short && leg.route.short.toLowerCase() !== leg.mode ? leg.route.short : RIDE_CHIP_LABEL[leg.mode];
+              return (
+                <li key={`ride-${i}`} className={`pt-leg pt-leg--ride${lv === 'cancelled' ? ' pt-leg--cancelled' : ''}`}>
+                  <span className="pt-leg__rail" aria-hidden="true">
+                    <span className="pt-leg__dot" style={colour ? { background: colour } : undefined} />
+                  </span>
+                  <div className="pt-leg__main">
+                    <div className="pt-leg__head">
+                      <span className={`pt-chip pt-chip--${leg.mode}`} style={colour ? { background: colour, color: ink } : undefined}>
+                        {short}
+                      </span>
+                      <span className="pt-leg__title">{rideTitle(leg)}</span>
+                    </div>
+                    <span className="pt-leg__times">
+                      <b>{depClock}</b> {leg.board.name} <span aria-hidden="true">→</span> <b>{formatClock(leg.arriveMin)}</b> {leg.alight.name}
+                    </span>
+                    <span className="pt-leg__sub">
+                      {leg.stops} {leg.stops === 1 ? 'stop' : 'stops'} · {Math.max(1, Math.round(leg.arriveMin - leg.departMin))} min ·{' '}
+                      {formatDistance(leg.metres)}
+                    </span>
+                    {lv && u && <span className={`pt-live pt-live--${lv}`}>{liveText(u)}</span>}
+                  </div>
+                </li>
+              );
+            })()
+          ),
+        )}
+      </ol>
+      <section className="pt-ticket" aria-label="Ticket">
+        <span className="t-micro faint">Ticket</span>
+        <div className="pt-ticket__head">
+          <span className="pt-ticket__title">{ticket.title}</span>
+          {ticket.capAud != null && (
+            <span className="pt-ticket__cap">{ticket.capAud === 0 ? 'Free' : `Up to $${ticket.capAud.toFixed(2)} today`}</span>
+          )}
+        </div>
+        <ul className="pt-ticket__lines">
+          {ticket.lines.map((line, i) => <li key={i}>{line}</li>)}
+        </ul>
+        <a className="pt-ticket__src" href={TICKET_SOURCE.url} target="_blank" rel="noreferrer">
+          Fares: {TICKET_SOURCE.label}
+        </a>
+      </section>
+      {!plan.walkOnly && (
+        <p className="t-caption">
+          Timetable: Public Transport Victoria / Department of Transport and Planning, GTFS Schedule (CC BY 4.0).
+          {isLive ? ' Live times: PTV Timetable API.' : ''}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function DriveSheet({
-  destination, route, activity, onChangeActivity, transit, leaveAt, onChangeLeaveAt, avoidBack, onToggleBack, car, fuelPlan,
+  destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, avoidBack, onToggleBack, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
   onOpenGroup, onOpenGarage, onInvite, onShowStops, onStart, onClose,
 }: Props) {
@@ -178,9 +369,20 @@ export function DriveSheet({
           </p>
         )}
 
-        <ActivityRow activity={activity} onChange={onChangeActivity} />
+        {ptMode ? (
+          <div className="pt-modebar">
+            <span className="pt-modebar__badge"><TransitIcon size={16} /> Public transport planner</span>
+            {onTogglePtMode && (
+              <button className="btn btn--ghost btn--sm" type="button" onClick={() => onTogglePtMode(false)}>
+                Turn off
+              </button>
+            )}
+          </div>
+        ) : (
+          <ActivityRow activity={activity} onChange={onChangeActivity} />
+        )}
 
-        {onAddStop && onRemoveStop && (
+        {!ptMode && onAddStop && onRemoveStop && (
           <RouteStops stops={stops} onAddStop={onAddStop} onRemoveStop={onRemoveStop} maxStops={maxStops} />
         )}
 
@@ -209,9 +411,16 @@ export function DriveSheet({
             {plan.walkOnly
               ? 'Walking is quicker than waiting for a train, tram, bus or coach for this short trip. About ' +
                 `${Math.max(1, Math.round(route.durationS / 60))} min at 4.8 km/h; a straight-line estimate, not a footpath route.`
-              : `${leaveAt ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}` : `Leaves now at ${formatClock(plan.startMin)}`}. ` +
-                `Times are from the saved ${plan.dayLabel} timetable. ` +
-                'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes. No live delays.'}
+              : live?.status === 'live'
+                ? `${leaveAt ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}` : `Leaves now at ${formatClock(plan.startMin)}`}. ` +
+                  `Departures are checked live on the PTV timetable API against the saved ${plan.dayLabel} timetable. ` +
+                  'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes.'
+                : live?.status === 'checking'
+                  ? `${leaveAt ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}` : `Leaves now at ${formatClock(plan.startMin)}`}. ` +
+                    `Checking live PTV departures; the times below are from the saved ${plan.dayLabel} timetable.`
+                  : `${leaveAt ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}` : `Leaves now at ${formatClock(plan.startMin)}`}. ` +
+                    `Times are from the saved ${plan.dayLabel} timetable, not a live feed. ` +
+                    'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes.'}
           </p>
         ) : (
           <p className="t-caption">{profile.note}</p>
@@ -265,7 +474,9 @@ export function DriveSheet({
           </div>
         )}
 
-        {plan && (
+        {plan && (ptMode ? (
+          <PtPlan plan={plan} live={live} leaveAt={leaveAt} />
+        ) : (
           <div className="fuel-block transit-block">
             <span className="t-micro faint">Public transport plan</span>
             <ol className="itinerary">
@@ -318,7 +529,7 @@ export function DriveSheet({
               </p>
             )}
           </div>
-        )}
+        ))}
 
         {isCar && (
           <>
@@ -465,6 +676,7 @@ export function DriveSheet({
         </p>
       )}
 
+      {!ptMode && (
       <div className="sheet__foot">
         {needsPrimaryStop && (
           <button className="btn btn--secondary btn--lg" type="button" disabled={offline} onClick={onInvite}>
@@ -481,6 +693,7 @@ export function DriveSheet({
           </button>
         )}
       </div>
+      )}
     </section>
   );
 }

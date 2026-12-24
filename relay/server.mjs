@@ -6,6 +6,7 @@
  * small JSON file (relay/.data/accounts.json). Built-ins only.
  *
  *   GET  /api/health
+ *   GET  /api/ptv/live?lat=&lng=&date=DDMMYYYY&max=   next departures near a point (needs PTV_DEV_ID, PTV_API_KEY; see relay/ptv.mjs)
  *   GET  /api/group/:room/events?client=&name=&role=   Server-Sent Events stream of the room state
  *   GET  /api/group/:room/status?client=               { joined, full, members } why a stream was refused
  *   POST /api/group/:room/location  { client, lng, lat }
@@ -29,6 +30,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateRequest } from './decide.mjs';
 import { createAuth } from './auth.mjs';
 import { createPushService } from './push.mjs';
+import { createPtvClient, parseLiveQuery, ptvErrorText } from './ptv.mjs';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROOM_RE = /^[a-z0-9]{6,24}$/;
@@ -116,7 +118,7 @@ function inviteLinkFor(rawUrl, origin) {
   return `${origin}/#drive=${match[1]}`;
 }
 
-export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {}, group = {} } = {}) {
+export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {}, group = {}, ptv = null } = {}) {
   /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, hostId, lastActive } */
   const rooms = new Map();
   /** Where live group drives are saved so a relay restart keeps them. Null = memory only. */
@@ -125,6 +127,15 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
   const accounts = createAuth(auth ?? {});
   /** Web Push subscriptions and keys; no disk writes unless push.file / push.vapidFile is set. */
   const pushService = createPushService({ ...push, publicUrl: push.publicUrl ?? auth?.publicUrl ?? null });
+  /**
+   * Live public transport check (relay/ptv.mjs). Reads PTV_DEV_ID and PTV_API_KEY from
+   * the environment unless a caller passes its own env / fetch / clock (tests do).
+   */
+  const ptvClient = createPtvClient(
+    ptv
+      ? { env: ptv.env ?? {}, fetchImpl: ptv.fetchImpl, now: ptv.now }
+      : { env: { PTV_DEV_ID: process.env.PTV_DEV_ID, PTV_API_KEY: process.env.PTV_API_KEY } },
+  );
   /** Recent invite notification times per host account (ten per ten minutes). */
   const inviteNotices = new Map();
 
@@ -413,6 +424,17 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     const parts = url.pathname.split('/').filter(Boolean); // api / group / :room / :action
     if (parts.length === 2 && parts[1] === 'health' && req.method === 'GET') {
       return sendJson(res, 200, { ok: true, rooms: rooms.size });
+    }
+    if (parts.length === 3 && parts[1] === 'ptv' && parts[2] === 'live') {
+      if (req.method !== 'GET') return sendJson(res, 405, { ok: false, reason: 'method_not_allowed' });
+      const query = parseLiveQuery(url.searchParams);
+      if (!query) return sendJson(res, 400, { ok: false, reason: 'bad_request' });
+      if (!ptvClient.configured) return sendJson(res, 200, { ok: false, reason: 'not_configured' });
+      try {
+        return sendJson(res, 200, await ptvClient.live(query));
+      } catch (err) {
+        return sendJson(res, 502, { ok: false, reason: 'upstream_error', message: ptvErrorText(err) });
+      }
     }
     if (parts.length >= 2 && parts[1] === 'auth') return accounts.handle(req, res, url);
 
@@ -710,6 +732,7 @@ if (isMain) {
   server.listen(port, host, () => {
     const id = Boolean(auth.google.clientId && auth.google.clientSecret);
     const fb = Boolean(auth.facebook.clientId && auth.facebook.clientSecret);
-    console.log(`michi relay on http://${host}:${port}${staticDir ? ` · serving ${staticDir}` : ''} · accounts: email + password${id ? ', Google' : ''}${fb ? ', Facebook' : ''}`);
+    const livePtv = Boolean((process.env.PTV_DEV_ID || '').trim() && (process.env.PTV_API_KEY || '').trim());
+    console.log(`michi relay on http://${host}:${port}${staticDir ? ` · serving ${staticDir}` : ''} · accounts: email + password${id ? ', Google' : ''}${fb ? ', Facebook' : ''} · PTV live check: ${livePtv ? 'on' : 'off'}`);
   });
 }

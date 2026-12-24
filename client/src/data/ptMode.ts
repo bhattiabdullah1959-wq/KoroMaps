@@ -1,0 +1,22 @@
+/**
+ * Public transport mode. When it is on, the app plans every trip with trains,
+ * trams, buses and coaches, hides the car and fuel parts, and shows the ticket.
+ * The choice is saved in this browser only.
+ */
+export const PT_MODE_KEY = 'michi.ptmode';
+
+export function loadPtMode(): boolean {
+  try {
+    return localStorage.getItem(PT_MODE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function savePtMode(on: boolean): void {
+  try {
+    localStorage.setItem(PT_MODE_KEY, on ? '1' : '0');
+  } catch {
+    // Private mode: the choice lasts for this visit only.
+  }
+}

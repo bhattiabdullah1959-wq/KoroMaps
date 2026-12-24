@@ -10,9 +10,11 @@ name: Hosted web app
 # Triggers:
 #   push (main)        the web app, the download page or its scripts changed
 #   iOS unsigned IPA   a new IPA was built: publish it together with the pages
-#   schedule           once a month: rebuild the roads, addresses and fuel, run the web
-#                      tests on the new data, commit it, then publish
-#   workflow_dispatch  publish now; tick refresh_data to rebuild the data first
+#   schedule           every day: rebuild the fuel prices (about 24 hours behind the pump);
+#                      on the second day of each month: rebuild the roads, addresses and
+#                      fuel. Run the web tests on the new data, commit it, then publish
+#   workflow_dispatch  publish now; tick refresh_data to rebuild all data, or refresh_fuel
+#                      to rebuild only the fuel prices
 #
 # Needs GitHub Pages enabled once: repository Settings, Pages, Build and deployment,
 # Source: GitHub Actions. The push that commits refreshed data uses the workflow token,
@@ -32,12 +34,18 @@ on:
     types:
       - completed
   schedule:
-    # 03:23 UTC on the second day of each month.
+    # 03:23 UTC every day: fuel prices only (about 13:23 in Melbourne).
+    - cron: "23 3 * * *"
+    # 03:23 UTC on the second day of each month: roads, addresses and fuel.
     - cron: "23 3 2 * *"
   workflow_dispatch:
     inputs:
       refresh_data:
         description: "Rebuild the road, address and fuel data before publishing"
+        type: boolean
+        default: false
+      refresh_fuel:
+        description: "Rebuild only the fuel prices before publishing"
         type: boolean
         default: false
 
@@ -49,19 +57,35 @@ permissions:
 
 jobs:
   data:
-    # Monthly, or when asked from the Actions tab: rebuild the fixtures from the newest
-    # sources. The OSM extract is about 270 MB and the address pass wants a few GB of RAM;
-    # a standard public-repo runner has both. Fuel prices use the official Service
-    # Victoria API when the MICHI_FAIR_FUEL_CONSUMER_ID secret is set, else the daily
-    # public archive of the same feed.
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.refresh_data)
+    # Daily (fuel only), monthly (all data), or when asked from the Actions tab: rebuild
+    # the fixtures from the newest sources. The OSM extract is about 270 MB and the
+    # address pass wants a few GB of RAM; a standard public-repo runner has both. Fuel
+    # prices use the official Service Victoria API when the MICHI_FAIR_FUEL_CONSUMER_ID
+    # secret is set, else the daily public archive of the same feed.
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && (inputs.refresh_data || inputs.refresh_fuel))
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
         with:
           ref: main
+
+      # Roads and addresses are the slow, large part: only the monthly run and a
+      # refresh_data dispatch rebuild them. A daily run and refresh_fuel only need Python
+      # for the fuel script, without pyosmium.
+      - name: Decide what to rebuild
+        id: scope
+        run: |
+          full=false
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "23 3 2 * *" ]; then full=true; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.refresh_data }}" = "true" ]; then full=true; fi
+          echo "full=$full" >> "$GITHUB_OUTPUT"
+          echo "Full rebuild (roads, addresses, fuel): $full"
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -69,12 +93,15 @@ jobs:
           python-version: "3.12"
 
       - name: Install pyosmium
+        if: steps.scope.outputs.full == 'true'
         run: python -m pip install --quiet --disable-pip-version-check osmium
 
       - name: Rebuild the roads and places
+        if: steps.scope.outputs.full == 'true'
         run: python3 scripts/fetch-victoria-roads.py
 
       - name: Rebuild the addresses
+        if: steps.scope.outputs.full == 'true'
         run: python3 scripts/fetch-victoria-addresses.py
 
       - name: Rebuild the fuel prices
@@ -100,27 +127,38 @@ jobs:
         run: npm test
 
       - name: Commit the refreshed data
+        id: commit
+        env:
+          FULL: ${{ steps.scope.outputs.full }}
         run: |
           set -euo pipefail
+          echo "changed=false" >> "$GITHUB_OUTPUT"
           git add client/public/fixtures
           if git diff --cached --quiet; then
             echo "The fixtures did not change."
             exit 0
           fi
-          git -c user.name="Michi Builder" -c user.email="builder@michi.local" commit -q -m "Refresh the road, address and fuel data
+          if [ "$FULL" = "true" ]; then
+            title="Refresh the road, address and fuel data"
+          else
+            title="Refresh the fuel prices"
+          fi
+          git -c user.name="Michi Builder" -c user.email="builder@michi.local" commit -q -m "$title
 
-          Built by the monthly data refresh in .github/workflows/pages.yml.
+          Built by the data refresh in .github/workflows/pages.yml.
 
           🤖 Generated with Freebuff
           Co-Authored-By: Freebuff <noreply@freebuff.com>"
           git pull --rebase origin main
           git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: data
     if: >-
       always() &&
       (needs.data.result == 'success' || needs.data.result == 'skipped') &&
+      needs.data.outputs.changed != 'false' &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 20

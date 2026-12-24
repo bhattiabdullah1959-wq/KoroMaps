@@ -41,11 +41,13 @@ import {
 import { useGroup } from '../useGroup';
 import {
   AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, HazardIcon, HomeIcon, LocateIcon,
-  MinusIcon, MoonIcon, PersonIcon, PlusIcon, StopGlyph, SunIcon, WorkIcon,
+  MinusIcon, MoonIcon, PersonIcon, PlusIcon, StopGlyph, SunIcon, TransitIcon, WorkIcon,
 } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
+import { applyLive, fetchLive } from '../data/ptlive';
+import { loadPtMode, savePtMode } from '../data/ptMode';
 import { SearchResults } from './SearchResults';
-import { DriveSheet, RouteStops } from './DriveSheet';
+import { DriveSheet, RouteStops, type LiveCheck } from './DriveSheet';
 import { FuelAlert } from './FuelAlert';
 import { GarageSheet } from './GarageSheet';
 import { InviteSheet } from './InviteSheet';
@@ -152,9 +154,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const leaveAtRef = useRef<LeaveAt | null>(null);
 
   // ---- activity, theme, account ------------------------------------------
-  const [activity, setActivity] = useState<Activity>('car');
+  // Public transport mode: every trip is planned with trains, trams, buses and coaches.
+  const [ptMode, setPtMode] = useState<boolean>(() => loadPtMode());
+  const ptModeRef = useRef(ptMode);
+  ptModeRef.current = ptMode;
+  const [activity, setActivity] = useState<Activity>(() => (loadPtMode() ? 'pt' : 'car'));
   const activityRef = useRef(activity);
   activityRef.current = activity;
+  // Live PTV check for the public transport plan on screen.
+  const [liveCheck, setLiveCheck] = useState<LiveCheck>({ status: 'idle', updates: [] });
+  const liveSeqRef = useRef(0);
   const [themePref, setThemePref] = useState<ThemePref>(() => loadThemePref());
   const [systemDark, setSystemDark] = useState(() => systemPrefersDark());
   const [account, setAccount] = useState<AccountUser | null>(null);
@@ -753,6 +762,53 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (destination) void plan(destination, avoidBack, activity);
   }, [destination, avoidBack, activity, plan]);
 
+  /** Turns public transport mode on or off, saves it, and replans the open trip. */
+  const changePtMode = useCallback((next: boolean) => {
+    savePtMode(next);
+    ptModeRef.current = next;
+    setPtMode(next);
+    const act: Activity = next ? 'pt' : 'car';
+    if (next) {
+      setAvoidBack(false);
+      avoidBackRef.current = false;
+    }
+    if (act !== activityRef.current) {
+      setActivity(act);
+      activityRef.current = act;
+      setStopsAccepted(false);
+      setAlertOpen(false);
+      alertedKeyRef.current = null;
+      if (destinationRef.current) void plan(destinationRef.current, next ? false : avoidBackRef.current, act);
+    }
+  }, [plan]);
+
+  // Live PTV check: when online, ask the relay for live departures near the start and
+  // match them to the ride legs of the plan on screen. The saved timetable gives the
+  // plan; live updates only correct a departure time or mark a cancellation.
+  useEffect(() => {
+    if (activity !== 'pt' || !transitPlan || !destination || transitPlan.walkOnly || transitPlan.rides === 0) {
+      liveSeqRef.current += 1;
+      setLiveCheck((prev) => (prev.status === 'idle' && prev.updates.length === 0 ? prev : { status: 'idle', updates: [] }));
+      return;
+    }
+    if (offline) {
+      liveSeqRef.current += 1;
+      setLiveCheck({ status: 'offline', updates: [] });
+      return;
+    }
+    const seq = ++liveSeqRef.current;
+    setLiveCheck({ status: 'checking', updates: [] });
+    const ymd = leaveAt?.ymd ?? melbourneTime().ymd;
+    void fetchLive(ORIGIN[1], ORIGIN[0], ymd, 16).then((res) => {
+      if (seq !== liveSeqRef.current) return;
+      if (res.status === 'live') {
+        setLiveCheck({ status: 'live', updates: applyLive(transitPlan, res.departures), source: res.source });
+      } else {
+        setLiveCheck({ status: res.status, updates: [], message: res.message });
+      }
+    });
+  }, [activity, transitPlan, destination, offline, leaveAt]);
+
   const removeStop = useCallback((index: number) => {
     if (!destination) return;
     const next = viaStopsRef.current.filter((_, i) => i !== index);
@@ -793,7 +849,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setStopsAccepted(false);
     setAlertOpen(false);
     setInvited(false);
-    setActivity('car');
+    setActivity(ptModeRef.current ? 'pt' : 'car');
     setAvoidBack(false);
     alertedKeyRef.current = null;
     viaStopsRef.current = [];
@@ -1503,6 +1559,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
                       >
                         {savedPlaces.work ? <WorkIcon /> : <PlusIcon />} {savedPlaces.work ? 'Work' : 'Add Work'}
                       </button>
+                      <button
+                        className={`chip chip--pt${ptMode ? ' chip--on' : ''}`}
+                        role="listitem"
+                        type="button"
+                        aria-pressed={ptMode}
+                        onClick={() => changePtMode(!ptMode)}
+                      >
+                        <TransitIcon /> {ptMode ? 'Public transport on' : 'Public transport'}
+                      </button>
                     </div>
                     {!savedPlaces.home && !savedPlaces.work && (
                       <p className="chips-hint">
@@ -1649,6 +1714,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
           activity={activity}
           onChangeActivity={changeActivity}
           transit={activity === 'pt' ? transitPlan : null}
+          ptMode={ptMode}
+          live={liveCheck}
+          onTogglePtMode={changePtMode}
           leaveAt={leaveAt}
           onChangeLeaveAt={changeLeaveAt}
           avoidBack={avoidBack}
@@ -1669,7 +1737,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onAddStop={startAddStop}
           onRemoveStop={removeStop}
           maxStops={MAX_ROUTE_STOPS}
-          onOpenGroup={groupRoom && !offline ? () => setPanel('group') : undefined}
+          onOpenGroup={!ptMode && groupRoom && !offline ? () => setPanel('group') : undefined}
           onOpenGarage={openGarage}
           onInvite={openInvite}
           onShowStops={() => { setAlertOpen(false); setStopsAccepted(true); }}
@@ -1755,6 +1823,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
           themePref={themePref}
           effectiveTheme={mapTheme}
           onTheme={changeThemePref}
+          ptMode={ptMode}
+          onPtMode={changePtMode}
           onUser={(u) => { applyAccount(u); setAccountNotice(null); shareAccountChange(u); }}
           onClose={() => { setAccountNotice(null); setPanel(destination ? 'drive' : 'none'); }}
         />
@@ -1834,9 +1904,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
               <LocateIcon />
             </button>
           )}
-          <button className="fab fab--small" type="button" onClick={openGarage} aria-label="Garage">
-            <CarIcon />
-          </button>
+          {!ptMode && (
+            <button className="fab fab--small" type="button" onClick={openGarage} aria-label="Garage">
+              <CarIcon />
+            </button>
+          )}
           <button
             className="fab fab--small"
             type="button"

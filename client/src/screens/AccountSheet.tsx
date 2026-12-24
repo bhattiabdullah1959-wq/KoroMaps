@@ -20,6 +20,9 @@ type Props = {
   themePref: ThemePref;
   effectiveTheme: 'light' | 'dark';
   onTheme: (pref: ThemePref) => void;
+  /** Public transport mode: the whole app plans trips with trains, trams, buses and coaches. */
+  ptMode: boolean;
+  onPtMode: (on: boolean) => void;
   onUser: (user: AccountUser | null) => void;
   onClose: () => void;
 };
@@ -31,7 +34,7 @@ const THEME_OPTIONS: { pref: ThemePref; label: string }[] = [
 ];
 
 export function AccountSheet({
-  user, config, notice, offline, themePref, effectiveTheme, onTheme, onUser, onClose,
+  user, config, notice, offline, themePref, effectiveTheme, onTheme, ptMode, onPtMode, onUser, onClose,
 }: Props) {
   const [mode, setMode] = useState<'create' | 'signin'>('create');
   const [name, setName] = useState('');
@@ -318,6 +321,24 @@ export function AccountSheet({
   const appearance = (
     <>
       <hr className="rule" />
+      <span className="t-micro faint">Settings</span>
+      <div className="setting-row">
+        <div className="setting-row__main">
+          <span className="setting-row__title" id="pt-mode-label">Public transport mode</span>
+          <span className="setting-row__sub">
+            Plan every trip with trains, trams, buses and coaches. The plan shows each ride, live delays when
+            online, and the ticket. Car and fuel parts are hidden.
+          </span>
+        </div>
+        <button
+          className="toggle"
+          type="button"
+          role="switch"
+          aria-checked={ptMode}
+          aria-labelledby="pt-mode-label"
+          onClick={() => onPtMode(!ptMode)}
+        />
+      </div>
       <span className="t-micro faint">Appearance</span>
       <div className="seg" role="group" aria-label="Appearance">
         {THEME_OPTIONS.map((o) => (

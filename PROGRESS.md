@@ -3336,6 +3336,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   view. No sideways scroll. Screenshot checked and deleted. No code change from this pass.
   The relay had no open rooms. Not checked: the "No route on this map" block for a car,
   walk or ride trip, a real phone and touch.
+- Web pass 71, looking for the "No route on this map" block at 568 x 320. Car routes were
+  found for nine cycleways and tracks from the map search (real click on the result each
+  time): Wattle Path Spur Road (61.5 km away), Old Traralgon Road (153 km), House Creek
+  Pathway (252 km), K Road Cliffs Path (27.3 km), Eildon Shared Trail (101 km), Guy Road
+  Shared Pathway (77.7 km), Upfield Shared Path (4.2 km), Green Spine Shared Path (29.1
+  km), Merri Cutting Shared Path (228 km); no warning block appeared for any of them. On
+  the farthest, House Creek Pathway: Car "308 km | about 3 h 3 min"; real click on the Walk
+  chip at (344, 206) (hit "Walk", after the row was scrolled sideways to it) gave "307 km |
+  about 61 h 24 min", foot "Invite friends to this walk"; real click on the Road bike chip
+  at (271, 206) (hit "Road bike") gave "336 km | about 15 h 16 min", foot "Invite friends to
+  this ride". No warning block in any mode; no sideways scroll. So the "No route on this map"
+  block (car, walk or ride) is still unchecked: the bundled map gives a route to every
+  destination tried. No code change from this pass. No screenshot kept. The relay had no
+  open rooms. Not checked: the "No route on this map" block, the "map data could not load"
+  message, a real phone and touch.
 
 ## Next
 

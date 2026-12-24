@@ -120,7 +120,7 @@ export function RouteStops({
           ))}
         </ol>
       ) : (
-        <p className="t-caption">Stops stay in the order you add them.</p>
+        <p className="t-caption route-stops__hint">Stops stay in the order you add them.</p>
       )}
       {full && <p className="t-caption">This route has the most stops it can hold ({maxStops}).</p>}
     </div>

@@ -1164,4 +1164,26 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
   .map-tools .fab--small, .map-tools .zoom-btn { width: 44px; height: 44px; }
 }
 
+/* ---------- short screens: a phone on its side (at most 480 px tall) ---------- */
+@media (max-height: 480px) {
+  /* A horizontal zoom pill makes the tool column short enough to clear the bottom buttons. */
+  .zoom-pill { grid-auto-flow: column; grid-auto-columns: 44px; }
+  .zoom-btn + .zoom-btn { border-top: 0; border-left: 1px solid var(--border); }
+  /* Drive plan: a tighter head, chips, stops row and footer leave room for the distance and
+     time above the fold. The destination kind and distance line is dropped from the head. */
+  .sheet--drive {
+    max-height: calc(100% - 72px);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .sheet--drive .sheet__head { padding-top: 10px; }
+  .sheet--drive .sheet__titles > .t-caption { display: none; }
+  .sheet--drive .sheet__body { gap: 8px; }
+  .sheet--drive .activity-chip { min-height: 40px; padding: 0 12px; }
+  .sheet--drive .route-stops__head { min-height: 44px; }
+  .sheet--drive .route-stops__add { min-height: 44px; }
+  .sheet--drive .route-stops__hint { display: none; }
+  .sheet__foot { padding: 4px 12px 0; }
+  .sheet__foot .btn { min-height: 44px; }
+}
+
 .layers-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

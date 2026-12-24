@@ -73,6 +73,18 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
     closeRef.current?.focus();
   }, []);
 
+  // Each screen of the sheet (car list, add form, edit form) starts at its top. The body is
+  // the same element for all of them, so without this a form opened from a scrolled list
+  // keeps that scroll and shows up halfway down (the heading is cut off on a short screen).
+  const screenKey = editing
+    ? `edit:${editing.mode}:${editing.carId ?? editing.picked?.id ?? ''}`
+    : picked
+      ? `pick:${picked.id}`
+      : 'list';
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [screenKey]);
+
   useEffect(() => {
     if (picked) tankRef.current?.focus();
   }, [picked]);

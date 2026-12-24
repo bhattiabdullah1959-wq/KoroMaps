@@ -5050,3 +5050,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     test pattern matched "2026"; the rerun used the exact "Sat 26 Dec 2026" button.)
   - Limits: desktop browser at phone size; fake location; saved timetable only (no live PTV
     times on the hosted copy); real iPhone not tested.
+- Pass 128, activity switch and route stops (25 Dec 2026, live `66f0bd3`; no app change):
+  - Geelong drive, 360x740: Car: 73.4 km, about 50 min, "Uses 59.9 km of freeway.", 3 track
+    warnings, climb 139 m. Mountain bike: 82.8 km, about 5 h 10 min ("Time assumes a 16 km/h
+    average. Uses cycleways, shared paths, …"), climb 163 m, no car warnings. Walk: 82.1 km,
+    about 16 h 26 min ("Time assumes a 5 km/h walking pace. Uses footpaths, …"), footer
+    "Invite friends to this walk". Back to Car: 73.4 km, about 50 min, same warnings, climb
+    139 m. Screenshot viewed (Walk).
+  - Add stop: "Add stop" focused the search box and set placeholder "Add a stop" (label
+    "Search for a stop to add"); "Ballarat" gave 5 results (Ballarat city 102 km, Ballarat
+    East 100 km, …). Picking Ballarat gave "STOPS IN ORDER (1)", "1 Ballarat", remove button
+    "Remove stop Ballarat", plan 199 km, about 2 h 12 min, "Uses 102 km of freeway.", updated
+    warnings.
+  - Duplicate stop: picking Ballarat again kept the search open with the amber notice
+    "Ballarat is already stop 1."; Escape closed it and the plan was still 199 km with one
+    stop. Screenshot viewed.
+  - "Remove stop Ballarat": plan returned to 73.4 km, about 50 min, 59.9 km of freeway, the
+    stop list went back to the hint "Stops stay in the order you add them.", climb 139 m.
+    No horizontal overflow at any step. No page errors.
+  - Limits: desktop browser at phone size; fake location; real iPhone not tested.

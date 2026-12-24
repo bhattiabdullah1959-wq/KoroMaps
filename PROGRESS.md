@@ -4309,3 +4309,72 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     home view still reports 32 long tasks, about 10.2 s in total, and at zoom 6 about 18.6 s;
     these are software-rendering numbers and were not measured on a real GPU. The startup
     cost of the 94 MB GeoJSON fetch is gone.
+- Pass 105, Touring fuel tools and scenic routing (24 Dec 2026):
+  - Car fields (optional, kept through Garage, car form, `isCar`, sync `canonCar` and relay
+    `cleanCar`): `minOctane` 95 or 98 for petrol, `premiumDiesel` for diesel, `brands` (subset of
+    18 brands in `FUEL_BRANDS`), `load` (`roof` +10%, `loaded` +20%, `camper` +25%, `caravan`
+    +35%). `effectiveL100` applies the load; the Drive plan, the car line, the fuel alert and the
+    garage all show the raised figure.
+  - `acceptedFuelCodes(car)`: petrol accepts U91/E10/P95/P98 at or above its own grade and
+    `minOctane`; diesel accepts DSL and PDSL, or PDSL only; LPG and E85 accept their own code.
+    `stationsOnRoute` now takes one or more codes plus the brand list and picks the cheapest
+    accepted grade at each station (`fuelCode` on the stop). Failure text names the requirement
+    and the selected brands.
+  - `planFuel`: reserve is 15% of the tank (`reserveL`). A one-tank drive arrives on what is left
+    and sets `belowReserve` when that is under the reserve. Stop plans fill so the tank reaches
+    the finish with the reserve left. New `gaps` (stretches between the start, matching stations
+    and the finish longer than the safe range `(tank - reserve) / perMetre`) and `noReturn` (first
+    gap: distance where the next matching station goes out of reach). Shown in the Drive plan
+    panel, the fuel alert dialog and the fuel popup.
+  - Routing (`network.ts`): `RouteOptions.scenic` and `RouteOptions.elevation`. Each road feature
+    gets `winding` from its sinuosity (`len / endToEnd - 1.03`, clamped 0..1). Scenic weight =
+    time x 1.5 for freeways, x 1.5 more when straight (winding < 0.08), x (1 - 0.7 x winding), x
+    (1 - 0.3 x climb per km / 35) when heights are given. MapScreen loads the height grid on
+    demand for car scenic routes and passes it to `plan()` and `recalcFrom()`. Toggle text is
+    now "Scenic / back roads"; times shown are real times for the chosen roads.
+  - Tests: `fuel.test.ts` 18 pass (octane lock, premium diesel, brands, load, reserve, gaps,
+    point of no return), `carForm.test.ts` 5 pass, `sync.test.ts` 13 pass (relay cleanGarage
+    round-trip with the new fields), `network.test.ts` two scenic tests pass (winding road beats
+    straight faster road; climbing road wins with heights) and the full file passes locally
+    (small tests plus the real-fixture state route, 206 s on this VM). Quick suite (fuel, carForm,
+    sync, map, imports, release, service-worker) 47 pass. `stress.test.ts` multi-stop real-fuel
+    test assumed every stop sold P95; fixed to check the stop price against the grade it chose
+    and that the car accepts it.
+  - CI: Web client checks on `fd0c376` failed that one stress assertion (297/298 pass); fixed in
+    `19ff0a4`, where Web client checks passed and Hosted web app deployed (`build.json` sha
+    `19ff0a4`).
+  - Live hosted app (1600 x 900, dark; 390 x 844 mobile), after `fd0c376`:
+    - Garage: edit form for a diesel shows "Premium diesel only", "Load or towing" with five
+      choices, "Fuel brands to use (optional)" with 18 chips; petrol shows "Lowest petrol grade
+      it can use". Changed load from camper trailer to caravan in the UI and saved: row changed
+      from "about 10.6 L/100 km ... about 565 km" to "with caravan about 11.5 L/100 km ... about
+      523 km". P98 car with caravan and BP + Ampol shows "Premium 98 (98 only) ... BP, Ampol only".
+    - Fuel plan, 2020 Ford Ranger diesel (8.5 L/100 km, 60 L, camper) to Mildura (542 km): "with
+      camper trailer about 10.6 L/100 km", range 565 km, fuel 57.6 L, "arriving with about 2.4 L.
+      That is below your 9.0 L reserve (15% of the tank). Fill up before you leave."
+    - Fuel plan, 2019 Toyota 86 (9.5 L/100 km, 30 L, P98, camper) to Mildura: "Fuel stops must
+      sell Premium 98", "with camper trailer about 11.9 L/100 km", range 253 km, fuel 64.4 L,
+      alert "One tank is not enough ... found 7 stations selling Premium Unleaded 98". To Omeo
+      (398 km): one stop at Endeavour Stratford (Premium 98 225.9 c/L, 227 km along), put in
+      24.9 L. No gap warning on those two routes.
+    - Point of no return, 2015 Holden Commodore E85 (12 L/100 km, 50 L, camper) to Mildura: "with
+      camper trailer about 15.0 L/100 km", range 333 km, fuel 81.3 L, alert and sheet both show
+      "Point of no return: No station selling Ethanol 85 with a published price for 542 km
+      between the start and the finish. A full tank with the 7.5 L reserve covers about 283 km.
+      From about 283 km along, the next matching station is out of reach without dipping into the
+      reserve. ... next one is the finish at 542 km." (An E85 car was used only to force a gap;
+      no electric cars.)
+    - Scenic toggle, 2020 Mazda CX-5 to Marysville: off 96.5 km / about 1 h 15 min; on (checked)
+      101 km / about 1 h 28 min. Healesville (51.4 km) opened with the toggle off; the header text
+      did not change with the toggle, so route distance/time for Healesville was not compared.
+    - Mobile 390 x 844: Garage edit form fits (document 390 wide, sheet 390, no horizontal
+      overflow); octane select and caravan select visible; brand chips wrap. No page errors;
+      only the by-design auth 404s.
+  - Limits: fuel prices are a snapshot of published prices and the feed has no opening hours;
+    gaps and point of no return only look at stations with a matching published price; the 15%
+    reserve ignores headwinds, air conditioning and cold starts. Scenic routing is a winding and
+    climb weighting on OSM roads, not a curated list of named drives (Black Spur, Great Ocean
+    Road), and on some short routes it picks the same way. Height data is 250 m grid samples at
+    the start, middle and end of each road. No real-device drive test was done: turn-by-turn
+    GPS, map rotation and voice prompts still need a phone in a car (PMTiles basemap shipped in
+    pass 104, unchanged here).

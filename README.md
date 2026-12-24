@@ -38,8 +38,12 @@ of the same feed.
 
 - Search Melbourne CBD streets, 2.4 million Victorian street addresses (with a house number),
   1,188 cities, towns, suburbs and villages, and 7,066 named trails.
-- Plan car routes with speed limits, "Prefer back roads", and a garage of real Australian cars
-  with a fuel-stop planner using published fuel prices. Add your own car when the list has no
+- Plan car routes with speed limits, "Scenic / back roads", and a garage of real Australian cars
+  with a fuel-stop planner using published fuel prices. Lock a petrol car to 95 or 98 octane, a
+  diesel to premium diesel, or tick the fuel brands you use. Add roof racks, a full load, a
+  camper trailer or a caravan to raise the fuel figure. The planner keeps a 15% reserve, warns
+  when you arrive below it, and shows a "Point of no return" when the next matching station is
+  further than a full tank minus the reserve. Add your own car when the list has no
   match, edit any garage car (fuel use, tank, name and more), and attach up to 4 photos that
   stay on this device.
 - Live turn-by-turn guidance on the web map for a car route: a Start button follows your GPS
@@ -249,6 +253,22 @@ full Waze or Google Maps replacement. Limits that matter:
   figure" against the kept official figure, and a driver-added car is marked "Your car". Up to 4
   photos per car (images under 25 MB, shrunk to 1024 px JPEG) are stored on the device in
   IndexedDB, are not in localStorage and do not sync to an account; they are deleted with the car.
+- Fuel planner: a station counts only when the feed has a published price for a grade the car
+  accepts; the feed has no opening hours, so whether a station is open is not checked. Petrol
+  grades are matched by octane (Unleaded 91 and E10 count as 91, then Premium 95 and Premium 98).
+  "Lowest petrol grade it can use" 95 or 98 drops cheaper grades; diesel accepts diesel or
+  premium diesel, and "Premium diesel only" accepts premium diesel alone. Brand ticks limit stops
+  to 18 common brands (BP, 7-Eleven, Ampol, Reddy Express, EG Ampol, United, Shell, Liberty,
+  Metro Petroleum, Caltex, Independent, ASTRON, Riordan Fuels, Apco Service Stations, Mobil,
+  Endeavour Energy Fuels, U-Go, BP Bowser Bean); with no tick any brand is allowed. Load adds 10%
+  (roof racks), 20% (loaded 4WD or full load), 25% (camper trailer) or 35% (caravan or heavy
+  trailer) to L/100 km, and range uses that raised figure. The 15% reserve is a guide only: it
+  does not allow for headwinds, air conditioning or cold starts, and a stop plan with a station
+  gap warns but still shows the fills it can plan.
+- "Scenic / back roads" is a router weighting, not a hand-picked tourist list: it measures how
+  winding each OpenStreetMap road is, rewards climbing roads when the height grid is loaded,
+  penalises straight roads and motorway stretches, and still shows the real time for the roads
+  it picks.
 - Group drives need your own relay running. Rooms, positions and stop requests are saved to
   `GROUP_FILE` and reloaded after a restart; members silent for 30 minutes and rooms idle for
   24 hours are dropped.

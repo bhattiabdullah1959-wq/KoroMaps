@@ -11,6 +11,8 @@ type Props = {
   terrainStatus: LoadStatus;
   /** Elevation of the map centre when the layers panel opened, in metres. */
   elevationAtCentre: number | null;
+  onRetryTracks?: () => void;
+  onRetryTerrain?: () => void;
   onClose: () => void;
 };
 
@@ -29,7 +31,9 @@ const GRADE_COLOUR: Record<number, string> = {
  * Map layers panel: switches for the 4WD track layer, contour lines and terrain
  * shading, with the track grade legend and the elevation under the map centre.
  */
-export function LayersSheet({ prefs, onChange, tracksStatus, terrainStatus, elevationAtCentre, onClose }: Props) {
+export function LayersSheet({
+  prefs, onChange, tracksStatus, terrainStatus, elevationAtCentre, onRetryTracks, onRetryTerrain, onClose,
+}: Props) {
   const tracksNote = statusLine(tracksStatus, 'the 4WD track data');
   const terrainNote = statusLine(terrainStatus, 'the terrain data');
   return (
@@ -61,7 +65,14 @@ export function LayersSheet({ prefs, onChange, tracksStatus, terrainStatus, elev
             onClick={() => onChange({ ...prefs, tracks4wd: !prefs.tracks4wd })}
           />
         </div>
-        {tracksNote && <p className="t-caption" role="status">{tracksNote}</p>}
+        {tracksNote && (
+          <p className="t-caption layers-status" role="status">
+            {tracksNote}
+            {tracksStatus === 'error' && onRetryTracks && (
+              <button className="btn btn--ghost btn--sm" type="button" onClick={onRetryTracks}>Try again</button>
+            )}
+          </p>
+        )}
 
         <div className="toggle-row">
           <div className="toggle-row__text">
@@ -92,7 +103,14 @@ export function LayersSheet({ prefs, onChange, tracksStatus, terrainStatus, elev
             onClick={() => onChange({ ...prefs, hillshade: !prefs.hillshade })}
           />
         </div>
-        {terrainNote && <p className="t-caption" role="status">{terrainNote}</p>}
+        {terrainNote && (
+          <p className="t-caption layers-status" role="status">
+            {terrainNote}
+            {terrainStatus === 'error' && onRetryTerrain && (
+              <button className="btn btn--ghost btn--sm" type="button" onClick={onRetryTerrain}>Try again</button>
+            )}
+          </p>
+        )}
 
         <div className="fuel-block">
           <span className="t-micro faint">4WD track grade</span>

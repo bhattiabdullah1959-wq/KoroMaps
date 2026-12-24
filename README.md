@@ -64,6 +64,16 @@ of the same feed.
   marks each ride "Live" with its delay, or "Cancelled"; a ride with no live match says so and
   keeps the timetable time. No timetable time is ever labelled live. Car and fuel parts are
   hidden in this mode.
+- Map layers panel: 4WD tracks and fire trails coloured by OSM grade 1–5 with surface, 4WD-only,
+  seasonal and closed marks and gate dots (from zoom 10); 100 m contour lines with 500 m index
+  lines; terrain shading; and the elevation under the map centre. A car route shows climb,
+  descent and steepest gradient, and warns before it uses a grade 4–5, 4WD-only, seasonal,
+  gated, soft-surface or closed track.
+- GPS track recording: start, pause and finish a recording, watch live time, distance, climb and
+  points, keep saved tracks on the device, show them on the map, rename or delete them, and
+  export GPX 1.1 files. The browser records while the tab stays open (it asks to keep the
+  screen awake where supported); the iPhone app records in the background with the screen
+  locked.
 - Map controls: compass (tap to put north back at the top), zoom buttons, scale bar, locate,
   garage, light/dark theme, and saved Home and Work places.
 - Open an invite link to share a drive or run a live group drive with ordered stops and stop
@@ -144,6 +154,8 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 | Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py` | CC BY 4.0 |
 | Fuel prices | Service Victoria Fair Fuel Open Data (snapshot), `scripts/fetch-fuel-prices.py` | CC BY 4.0 |
 | Car list | Australian Government Green Vehicle Guide (2004–2026) and Fuel Consumption Guide (1990–2003), `scripts/fetch-vehicles.py` | CC BY 4.0 |
+| 4WD tracks, gates and grades | OpenStreetMap, `scripts/fetch-victoria-4wd.py` | ODbL 1.0 |
+| Elevation grid, contours and hillshade | Mapzen terrain tiles (SRTM, ASTER GDEM, GMTED2010 and other open sources) via Amazon Open Data, `scripts/build-victoria-elevation.py` | open data, attribution on screen |
 
 Attribution is shown on screen. The address fixture is built from OSM address nodes in Victoria
 (`scripts/fetch-victoria-addresses.py`, 2026-12-16): house number, street, locality, postcode
@@ -195,6 +207,20 @@ full Waze or Google Maps replacement. Limits that matter:
 - OpenStreetMap takes a few seconds to publish edits into its Victoria extract, and the
   monthly refresh uses the newest extract on the day it runs. The road, place, address,
   timetable and fuel files are only as new as the last refresh run.
+- Tracks and terrain come from OpenStreetMap and a 250 m elevation grid. Grades and surface
+  types are the OSM `tracktype`/`surface` tags, which are missing or out of date on some
+  tracks; gates, closures and seasonal rules are a guide only and must be checked with the land
+  manager. The car router's road file has no fire trails (`highway=track`), so car routes stay
+  on roads; the route check flags the road sections that match a rough, 4WD-only, seasonal or
+  closed way in the track file, and ignores a short touch where a track crosses a road. The
+  route elevation samples the grid every 50 m and only counts a climb or descent when it
+  passes 3 m, so short pinches are smoothed. Contours are 100 m lines drawn from the same
+  grid, not surveyed lines.
+- Web GPS recording runs only in the foreground: a browser cannot keep the GPS watch alive
+  when the phone sleeps, the tab is closed or the browser is in the background. The Koro Maps
+  iPhone app has background location enabled and records with the screen locked. Track points
+  with accuracy worse than 50 m or less than 3 m from the last point are dropped, and tracks
+  stay on the device (they are not synced to the relay).
 - The iPhone app (see `ios/README.md`) is a separate, offline SwiftUI client (on-device
   Valhalla routing, PMTiles packs, reports). It does not have the web app's features: no fuel
   planner, no garage, no group drives and no public transport mode or live PTV check.

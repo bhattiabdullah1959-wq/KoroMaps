@@ -169,8 +169,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [layerPrefs, setLayerPrefs] = useState<LayerPrefs>(() => loadLayerPrefs());
   const [tracksData, setTracksData] = useState<Tracks4wd | null>(null);
   const [tracksStatus, setTracksStatus] = useState<LoadStatus>('idle');
+  /** Bumped by "Try again" in the layers panel; the loader effect restarts on it. */
+  const [tracksAttempt, setTracksAttempt] = useState(0);
   const [contours, setContours] = useState<Contours | null>(null);
   const [terrainStatus, setTerrainStatus] = useState<LoadStatus>('idle');
+  const [terrainAttempt, setTerrainAttempt] = useState(0);
   const [elevationGrid, setElevationGrid] = useState<ElevationGrid | null>(null);
   const [centreEle, setCentreEle] = useState<number | null>(null);
   const [viewTrackId, setViewTrackId] = useState<string | null>(null);
@@ -1362,26 +1365,28 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // ---- terrain and 4WD track layers --------------------------------------
 
   // 4WD tracks load once after the map is up; the fixture is cached for offline use.
+  // The effect must not depend on tracksStatus: setting it to 'loading' would clean
+  // up this run (alive = false) and drop the result when the fetch finishes.
   useEffect(() => {
-    if (!loaded || tracksData || tracksStatus !== 'idle') return;
+    if (!loaded) return;
     let alive = true;
     setTracksStatus('loading');
     loadTracks4wd()
       .then((data) => { if (alive) { setTracksData(data); setTracksStatus('ready'); } })
       .catch(() => { if (alive) setTracksStatus('error'); });
     return () => { alive = false; };
-  }, [loaded, tracksData, tracksStatus]);
+  }, [loaded, tracksAttempt]);
 
   // Contours, hillshade and the elevation grid load together once after the map is up.
   useEffect(() => {
-    if (!loaded || terrainStatus !== 'idle') return;
+    if (!loaded) return;
     let alive = true;
     setTerrainStatus('loading');
     Promise.all([loadContours(), loadElevationGrid()])
       .then(([c, g]) => { if (alive) { setContours(c); setElevationGrid(g); setTerrainStatus('ready'); } })
       .catch(() => { if (alive) setTerrainStatus('error'); });
     return () => { alive = false; };
-  }, [loaded, terrainStatus]);
+  }, [loaded, terrainAttempt]);
 
   useEffect(() => {
     if (!tracksData || !loaded || !mapRef.current) return;
@@ -2031,6 +2036,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
           tracksStatus={tracksStatus}
           terrainStatus={terrainStatus === 'ready' && !contours ? 'loading' : terrainStatus}
           elevationAtCentre={centreEle}
+          onRetryTracks={() => setTracksAttempt((n) => n + 1)}
+          onRetryTerrain={() => setTerrainAttempt((n) => n + 1)}
           onClose={() => setPanel('none')}
         />
       )}

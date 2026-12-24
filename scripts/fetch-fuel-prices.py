@@ -18,6 +18,10 @@ Two ways to get the data:
 
        python3 scripts/fetch-fuel-prices.py
 
+   Set GITHUB_TOKEN too when you have one: the archive listing is a GitHub API call
+   with a small anonymous hourly limit, and the token lifts it (the monthly workflow
+   passes its own token).
+
    This downloads the newest snapshot from github.com/nwbort/vic-fuel-archive.
    That repository is a mirror, not an official source; for a real deployment use
    method 1.
@@ -59,8 +63,19 @@ def fetch_official(consumer_id: str) -> dict:
     return json.loads(raw)
 
 
+def archive_headers() -> dict:
+    # The listing is a GitHub API call, and anonymous calls share a small hourly limit
+    # per IP address (a CI runner often has none left). A token lifts that limit; in
+    # GitHub Actions the workflow's own GITHUB_TOKEN is enough for this public repo.
+    headers = {"Accept": "application/vnd.github+json"}
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
 def fetch_archive() -> tuple[dict, str]:
-    listing = json.loads(get(ARCHIVE_API, {"Accept": "application/vnd.github+json"}))
+    listing = json.loads(get(ARCHIVE_API, archive_headers()))
     files = sorted(
         (f for f in listing if f.get("name", "").startswith("prices-") and f["name"].endswith(".json.gz")),
         key=lambda f: f["name"],

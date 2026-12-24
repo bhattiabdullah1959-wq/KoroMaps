@@ -80,6 +80,8 @@ jobs:
       - name: Rebuild the fuel prices
         env:
           MICHI_FAIR_FUEL_CONSUMER_ID: ${{ secrets.MICHI_FAIR_FUEL_CONSUMER_ID }}
+          # Lifts the anonymous GitHub API limit on the community archive listing.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/fetch-fuel-prices.py
 
       - name: Set up Node.js

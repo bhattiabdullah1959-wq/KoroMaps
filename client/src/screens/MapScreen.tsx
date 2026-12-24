@@ -21,6 +21,7 @@ import {
 } from '../data/transit';
 import { fuelAlertToOpen, planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
+import { decodeSos, type SosSignal } from '../data/sos';
 import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
 import { compassAngle, formatDistance, formatDuration, metresBetween, type LngLat } from '../data/geo';
@@ -68,13 +69,14 @@ import { loadLayerPrefs, saveLayerPrefs, type LayerPrefs } from '../data/layers'
 import { useTrackRecording } from '../useTrackRecording';
 import { LayersSheet, type LoadStatus } from '../components/LayersSheet';
 import { TrackSheet } from '../components/TrackSheet';
+import { SafetySheet } from './SafetySheet';
 
 export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 
 const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne CBD
 /** How much the "Scenic / back roads" switch multiplies motorway time in the router (scenic adds more). */
 const FREEWAY_PENALTY = 4;
-type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account' | 'layers' | 'tracks';
+type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account' | 'layers' | 'tracks' | 'safety';
 
 /** Short m:ss clock for the recording pill. */
 function recClock(seconds: number): string {
@@ -117,6 +119,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [routeError, setRouteError] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
   const [panel, setPanel] = useState<Panel>('none');
+  /** An SOS decoded from a `#sos=` link, shown when the safety sheet opens. */
+  const [receivedSos, setReceivedSos] = useState<SosSignal | null>(null);
 
   // ---- live guidance ----------------------------------------------------
   const [navActive, setNavActive] = useState(false);
@@ -1039,6 +1043,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => window.removeEventListener('hashchange', applyInvite);
   }, [plan, leaveGroup, closePlan, stopNavigation]);
 
+  // An SOS link (`#sos=K1.…`) opens the safety sheet on the received SOS. It also works
+  // when the link is pasted into a tab that already has Koro Maps open. The code is
+  // removed from the address bar so a reload does not reopen it.
+  useEffect(() => {
+    const applySosLink = () => {
+      if (!window.location.hash.startsWith('#sos=')) return;
+      const found = decodeSos(window.location.hash);
+      if (!found) return;
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+      setReceivedSos(found);
+      setPanel('safety');
+    };
+    applySosLink();
+    window.addEventListener('hashchange', applySosLink);
+    return () => window.removeEventListener('hashchange', applySosLink);
+  }, []);
+
   // ---- account and theme ------------------------------------------------
 
   useEffect(() => {
@@ -1786,6 +1807,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
                       >
                         <TransitIcon /> {ptMode ? 'Public transport on' : 'Public transport'}
                       </button>
+                      <button
+                        className="chip chip--safety"
+                        role="listitem"
+                        type="button"
+                        onClick={() => { setReceivedSos(null); setPanel('safety'); }}
+                      >
+                        <AlertIcon /> Safety
+                      </button>
                     </div>
                     {!savedPlaces.home && !savedPlaces.work && (
                       <p className="chips-hint">
@@ -2098,6 +2127,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
           viewingId={viewTrackId}
           onView={setViewTrackId}
           onClose={() => setPanel('none')}
+        />
+      )}
+
+      {panel === 'safety' && (
+        <SafetySheet
+          initialReceived={receivedSos}
+          onClose={() => { setReceivedSos(null); setPanel(destination ? 'drive' : 'none'); }}
         />
       )}
 

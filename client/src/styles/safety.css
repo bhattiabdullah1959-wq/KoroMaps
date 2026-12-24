@@ -106,6 +106,9 @@
    tools, 12 px gap), so the compass, zoom, layers and record buttons stay tappable. */
 header.top > .sos-resume,
 header.top > .notice { margin-right: 64px; }
+/* .sos-resume is width:100% for the sheet; on the map it must shrink to the grid track so
+   the right margin above takes effect. */
+header.top > .sos-resume { width: auto; }
 .sos-count {
   display: grid; gap: 14px; padding: 20px 16px;
   border-radius: var(--r-md); background: var(--danger-fill); color: var(--danger-ink);

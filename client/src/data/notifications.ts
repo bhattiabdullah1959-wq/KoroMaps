@@ -61,13 +61,13 @@ export async function notificationState(): Promise<NotificationState> {
 /** Asks for notification permission and saves this browser's push subscription to the relay. */
 export async function enableDriveNotifications(): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!pushSupported()) {
-    return { ok: false, error: 'This browser cannot show notifications. On iPhone or iPad, add OffGrid to the Home Screen first.' };
+    return { ok: false, error: 'This browser cannot show notifications. On iPhone or iPad, add Koro Maps to the Home Screen first.' };
   }
   if (Notification.permission === 'denied') {
-    return { ok: false, error: 'Notifications are blocked. Allow notifications for OffGrid in your browser or phone settings, then try again.' };
+    return { ok: false, error: 'Notifications are blocked. Allow notifications for Koro Maps in your browser or phone settings, then try again.' };
   }
   if (!navigator.serviceWorker.controller) {
-    return { ok: false, error: 'Reload OffGrid once to finish setting up the saved app, then try again.' };
+    return { ok: false, error: 'Reload Koro Maps once to finish setting up the saved app, then try again.' };
   }
   if (Notification.permission === 'default') {
     const permission = await Notification.requestPermission();
@@ -130,6 +130,6 @@ export async function notifyDriveInvite(to: string, url: string, destination: st
     const data = await response.json().catch(() => ({}));
     return { ok: false, error: errorText(data, 'Could not send the notification. Try again or copy the link.') };
   } catch {
-    return { ok: false, error: 'Cannot reach the OffGrid relay. Check the connection and try again.' };
+    return { ok: false, error: 'Cannot reach the Koro Maps relay. Check the connection and try again.' };
   }
 }

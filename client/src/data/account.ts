@@ -54,7 +54,7 @@ async function request<T>(path: string, init?: { method?: string; body?: unknown
       retryable: isRetryableStatus(res.status),
     };
   } catch {
-    return { ok: false, error: 'Cannot reach the OffGrid relay. Check the connection and try again.', retryable: true };
+    return { ok: false, error: 'Cannot reach the Koro Maps relay. Check the connection and try again.', retryable: true };
   }
 }
 

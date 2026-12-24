@@ -1,5 +1,5 @@
 /**
- * Optional accounts for a self-hosted OffGrid relay. Built-ins only, no
+ * Optional accounts for a self-hosted Koro Maps relay. Built-ins only, no
  * third-party service, no database:
  *
  *   - Email + password accounts work out of the box. Passwords are salted and
@@ -508,13 +508,13 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
       try {
         await sendMail({
           to: account.email,
-          subject: 'Your OffGrid verification code',
+          subject: 'Your Koro Maps verification code',
           text: [
             `Hi ${account.name},`,
             '',
-            `Your OffGrid verification code is ${code}. It works for 10 minutes.`,
+            `Your Koro Maps verification code is ${code}. It works for 10 minutes.`,
             '',
-            'Enter it in OffGrid under Account, then Verify email.',
+            'Enter it in Koro Maps under Account, then Verify email.',
             '',
             'If you did not ask for this, you can ignore this email.',
           ].join('\n'),
@@ -578,13 +578,13 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
       try {
         await sendMail({
           to: account.email,
-          subject: 'Reset your OffGrid password',
+          subject: 'Reset your Koro Maps password',
           text: [
             `Hi ${account.name},`,
             '',
-            `Your OffGrid password reset code is ${code}. It works for 15 minutes.`,
+            `Your Koro Maps password reset code is ${code}. It works for 15 minutes.`,
             '',
-            'Open OffGrid, choose Account, Sign in, Forgot password, and enter the code with your new password.',
+            'Open Koro Maps, choose Account, Sign in, Forgot password, and enter the code with your new password.',
             '',
             'If you did not ask for this, ignore this email: your password has not changed.',
           ].join('\n'),

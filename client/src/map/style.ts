@@ -5,7 +5,7 @@ import type { RoadFeature } from '../data/network';
 /**
  * Map colours are deliberately NOT in tokens.json: they are map terrain, not UI
  * chrome. Two palettes follow the app theme:
- *  - "OffGrid Daylight" (light): a sunlit paper map with white streets, warm yellow
+ *  - "Koro Maps Daylight" (light): a sunlit paper map with white streets, warm yellow
  *    through-roads and orange motorways, so the cobalt route and the red
  *    destination pin are the only loud things on it.
  *  - Night: the same hues dimmed onto a deep slate ground; the route turns a

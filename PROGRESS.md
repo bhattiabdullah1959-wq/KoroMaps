@@ -1,7 +1,8 @@
 # OffGrid — progress
 
-Self-hosted, MIT, open-data navigation app. Renamed from Michi to OffGrid on 24 December 2026 (pass 94).
-Earlier entries, and the notes in `replica/`, keep the old name.
+Self-hosted, MIT, open-data navigation app. Renamed from Michi to OffGrid on 24 December 2026 (pass 94),
+then from OffGrid to Koro Maps on 24 December 2026 (pass 100).
+Earlier entries, and the notes in `replica/`, keep the old names.
 
 ## Done
 
@@ -3867,6 +3868,30 @@ Earlier entries, and the notes in `replica/`, keep the old name.
   valid 17 Dec 2026 – 21 Mar 2027 with Tue 29 Dec 2026, Sat 2 Jan 2027 and Sun 27 Dec 2026, and
   pass 92 looks at the next service day (arrival before 04:00). Checked the numbers against
   `client/public/fixtures/victoria-transit.json`.
+
+- Pass 100, the app is renamed from OffGrid to Koro Maps:
+  - Display name changed everywhere a person sees it: web page title, description and
+    apple-mobile-web-app-title, PWA manifest name and short name, every string and comment in
+    `client/src`, `client/scripts`, the relay's emails and errors, the download page
+    (`site/`), the iOS app (target, scheme, `@testable import KoroMaps`, display name, error
+    strings, icon script, probe script, docs) and the repo docs (README, DESIGN, iOS docs,
+    deploy and tools). Files moved: `ios/OffGrid` -> `ios/KoroMaps`, `ios/OffGridTests` ->
+    `ios/KoroMapsTests`, `OffGridApp.swift` -> `KoroMapsApp.swift`; `OffGridButtonStyle` ->
+    `KoroMapsButtonStyle`; generated project is `KoroMaps.xcodeproj`, scheme `KoroMaps`, IPA
+    artifact `koromaps-unsigned-ipa`, page file `KoroMaps-unsigned.ipa`.
+  - Kept on purpose so saved data and installed phones keep working: every internal name
+    from pass 94 (`michi.*` browser keys, `michi-shell-` cache prefix, `X-Michi-*` headers,
+    `michi-install-available` event, fixture ids, cookie, `MICHI_FAIR_FUEL_CONSUMER_ID`,
+    bundle id `app.michi.ios`, Application Support folder `Michi`); the iPhone export folder
+    is now `Koro Maps Export`. `PROGRESS.md` history and `replica/` keep the old names.
+  - `pages.yml`: the "keep the IPA already on the site" step tries `KoroMaps-unsigned.ipa`,
+    then `OffGrid-unsigned.ipa`, then `Michi-unsigned.ipa`; the data-commit committer is now
+    `Koro Maps Builder <builder@michi.local>`.
+  - The GitHub repo is renamed `OffGrid` -> `KoroMaps`; Pages URL is now
+    `https://bhattiabdullah1959-wq.github.io/KoroMaps/` (`/app/` for the web app).
+  - Comment-only fix that came with the rename: three iOS source comments and `ios/README.md`
+    said the app keeps data in `Application Support/OffGrid/`; the code keeps `Michi` (see
+    `AppPaths.swift`), so the comments now say `Michi` too.
 
 ## Next
 

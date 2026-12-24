@@ -3,7 +3,7 @@
  * (RFC 8292) and aes128gcm payload encryption (RFC 8188 / RFC 8291).
  *
  * Each account may keep a few browser push subscriptions. The browser gets a
- * notification through its push service even when the OffGrid tab is closed.
+ * notification through its push service even when the Koro Maps tab is closed.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';

@@ -62,7 +62,7 @@ def fetch() -> dict:
             url,
             data=body,
             headers={
-                "User-Agent": "OffGrid-dev-fixture/0.1 (self-hosted navigation app; dev map fixture)",
+                "User-Agent": "KoroMaps-dev-fixture/0.1 (self-hosted navigation app; dev map fixture)",
                 "Accept": "application/json",
             },
         )

@@ -1,6 +1,6 @@
 {
-  "name": "OffGrid — open map and route planner",
-  "short_name": "OffGrid",
+  "name": "Koro Maps — open map and route planner",
+  "short_name": "Koro Maps",
   "description": "Self-hosted, open-data map for Victoria: car routes, fuel stops, trails, public transport and group drives. Works offline from a saved copy.",
   "start_url": "./",
   "scope": "./",

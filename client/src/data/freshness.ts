@@ -487,13 +487,13 @@ export class Freshness {
       return { status: 'failed', message: 'Could not check for updates. Try again when you have internet.', state };
     }
     if (fuelUpdated && timetableRefreshed) {
-      return { status: 'updated', message: 'Newer fuel prices and timetable are saved. Reload OffGrid to use them.', state };
+      return { status: 'updated', message: 'Newer fuel prices and timetable are saved. Reload Koro Maps to use them.', state };
     }
     if (timetableRefreshed) {
-      return { status: 'updated', message: 'A newer timetable is saved. Reload OffGrid to use it.', state };
+      return { status: 'updated', message: 'A newer timetable is saved. Reload Koro Maps to use it.', state };
     }
     if (fuelUpdated) {
-      return { status: 'updated', message: 'Newer fuel prices are saved. Reload OffGrid to use them.', state };
+      return { status: 'updated', message: 'Newer fuel prices are saved. Reload Koro Maps to use them.', state };
     }
     if (this.record.newerTimetable) {
       return { status: 'up_to_date', message: 'A newer timetable is available. Check for updates to download it.', state };

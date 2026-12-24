@@ -1,11 +1,11 @@
-# DESIGN.md — OffGrid
+# DESIGN.md — Koro Maps
 
 The visual direction every screen is measured against. Screens are wrong if they contradict this file.
 Tokens live in `replica/design/tokens.json` and ship as `client/src/styles/tokens.css`.
 
-## Direction — "OffGrid Daylight"
+## Direction — "Koro Maps Daylight"
 
-OffGrid looks like a sunlit road map, not a dark dashboard. The ground is warm paper; streets are
+Koro Maps looks like a sunlit road map, not a dark dashboard. The ground is warm paper; streets are
 white with warm grey casings, through-roads pale yellow and motorways orange. The chrome floats
 over the map in white cards and pills with one soft grey shadow; sheets are white with a drag
 handle, large rounded top corners and a big condensed title. One brand colour, cobalt blue
@@ -17,7 +17,7 @@ speed disc; green confirms "one tank is enough".
 The reading order on the map screen is always: the map, then the search pill, then the sheet or
 the thumb-corner controls. Familiar map-app conventions are kept on purpose: top search pill with
 chips under it, round white floating buttons bottom right, a bottom sheet that slides over the
-map, blue pill buttons. OffGrid's own voice comes from the warm paper map, the signage type
+map, blue pill buttons. Koro Maps' own voice comes from the warm paper map, the signage type
 (Barlow Semi Condensed for titles, drive numbers and stop numbers; IBM Plex Sans for sentences),
 the winding-road brand mark and the amber roadside signs.
 
@@ -131,10 +131,10 @@ Depth:
 
 ## Icons
 
-24px grid, 1.75px stroke, round caps and joins. Base set from Lucide (ISC). OffGrid's mark is a
+24px grid, 1.75px stroke, round caps and joins. Base set from Lucide (ISC). Koro Maps' mark is a
 winding white road in a cobalt rounded tile that ends at an amber dot (the destination). The
 destination pin is a red teardrop with a paper-coloured hole. Eight report glyphs are drawn for
-OffGrid and must be distinguishable **by silhouette at 20px**, not by colour: crash (two chevrons
+Koro Maps and must be distinguishable **by silhouette at 20px**, not by colour: crash (two chevrons
 meeting), hazard (triangle), police (shield), closure (barrier bars), traffic (three stacked bars),
 camera (aperture), school (two figures), pothole (ring with a dot). No emoji anywhere in the
 product, not even in Settings.
@@ -175,11 +175,11 @@ screen is not done.
 1. A gradient button, or any gradient at all. Emphasis comes from the flat cobalt pill.
 2. Glass, blur, glow, coloured drop shadows, neon on black.
 3. The default dark dashboard look: near-black panels with hairline grey borders and one yellow
-   accent. That is what "OffGrid Daylight" replaced.
+   accent. That is what "Koro Maps Daylight" replaced.
 4. A grid of identical rounded cards with an icon, a number and a label. Two fuel numbers inside
    one car card is data, not a fake dashboard.
 5. Emoji as icons, or an icon set mixed with emoji.
-6. Filler copy: "Welcome to OffGrid!", "Let's get you started on your journey", "Something went
+6. Filler copy: "Welcome to Koro Maps!", "Let's get you started on your journey", "Something went
    wrong". Say what happened: "Can't reach your server. Routes need a connection."
 7. Uniform radius on everything, so a chip, a card and a sheet read as the same object.
 8. A centred hero, a big logo, or an onboarding carousel before the map.

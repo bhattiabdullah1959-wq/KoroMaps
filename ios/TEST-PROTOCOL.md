@@ -9,8 +9,8 @@ simulator and no Mac there. Run it on the phone and keep the diagnostics log.
 ## 0. Before you drive (5 minutes, at a desk)
 
 1. Install the build and **trust the profile** (see `SIDELOADING.md`).
-2. iOS Settings → OffGrid → Location → **Always**, and **Precise Location** on.
-3. Open OffGrid. Allow location when asked.
+2. iOS Settings → Koro Maps → Location → **Always**, and **Precise Location** on.
+3. Open Koro Maps. Allow location when asked.
 4. Settings → Region packs → Import a pack folder with `tiles.tar` and `basemap.pmtiles`.
    Confirm the row shows the pack size and no "files are missing" warning.
 5. Back on the map: confirm the basemap draws streets, not just asphalt.
@@ -22,7 +22,7 @@ simulator and no Mac there. Run it on the phone and keep the diagnostics log.
 
 1. Turn on **Airplane Mode**. Leave **Wi-Fi off**. GPS stays available: airplane mode
    does not disable it, and Core Location keeps working with no network.
-2. Force-quit OffGrid, then reopen it with airplane mode still on. This proves nothing
+2. Force-quit Koro Maps, then reopen it with airplane mode still on. This proves nothing
    was cached from a previous session.
 3. Long-press a point about 8-12 minutes away. The route sheet should show distance,
    time, arrival and the first turns.
@@ -51,7 +51,7 @@ mapping the tile extract; it is slower than the second).
 ## 3. Drive, app backgrounded
 
 1. Start a new trip (still airplane mode).
-2. Press the home indicator to background OffGrid, then lock the screen.
+2. Press the home indicator to background Koro Maps, then lock the screen.
 3. Drive for 5 minutes.
 
 **Pass:** guidance continues exactly as in step 2. This is the case a WKWebView or a
@@ -104,7 +104,7 @@ reached at all.
 
 5. Nothing forces this on demand. If a reroute does fail (off route with no road nearby,
    or the pack removed mid-trip), the card must read "Rerouting failed, heading", then a
-   plain sentence such as "There is no way back to the route from here. OffGrid keeps trying
+   plain sentence such as "There is no way back to the route from here. Koro Maps keeps trying
    while you drive.", then "Try again, button" with the hint "Tries the reroute again from
    your current position." No framework error text and no "chevron" stops.
 
@@ -124,7 +124,7 @@ reached at all.
 10. With two packs installed, each row reads its name, size, build date and "active", then
    its buttons by name — "Use Victoria for routing", "Export Victoria", "Delete Victoria".
    "ACTIVE" must not be a stop of its own.
-11. A failed import explains itself in a sentence ("That folder has no pack.json, so OffGrid
+11. A failed import explains itself in a sentence ("That folder has no pack.json, so Koro Maps
    cannot tell what is in it."), never file system wording.
 
 ### Settings
@@ -200,7 +200,7 @@ None of it has been run: no compiler and no device existed in the environment th
    four in ten minutes and roughly how long to wait.
 7. Add a report and tap **Undo** within the three seconds. **Pass:** the count goes back
    down and `reports.json` no longer holds it.
-8. Turn location off (or deny it), then try to report. **Pass:** "OffGrid does not have a fix,
+8. Turn location off (or deny it), then try to report. **Pass:** "Koro Maps does not have a fix,
    so it cannot say where the report is" — not a silent failure and not a report at 0,0.
 9. VoiceOver: swipe through the grid. **Pass:** each type is one stop that names the type
    and what it means; the subtype chips announce which one is selected.
@@ -212,7 +212,7 @@ matches the queue after a relaunch, and no report ever carries more than three d
 
 | Symptom | Likely cause | Check |
 |---|---|---|
-| Fixes stop after locking | background mode not active, or permission is "While Using" | iOS Settings → OffGrid → Location → Always; `UIBackgroundModes` contains `location` |
+| Fixes stop after locking | background mode not active, or permission is "While Using" | iOS Settings → Koro Maps → Location → Always; `UIBackgroundModes` contains `location` |
 | Fixes continue, voice stops | audio session deactivated or the phone is in silent mode with a non-playback route | Settings → Guidance; diagnostics shows `Voice: audio session unavailable` if it failed |
 | Route never appears | pack has no `tiles.tar`, or the point is outside `bounds` | Settings → Region packs, and the pack's `bounds` |
 | Map blank, routing works | pack has no `basemap.pmtiles`, or `style.json` has no `{{BASEMAP}}` token | re-import a complete pack |

@@ -72,7 +72,7 @@ def download_pbf(dest: pathlib.Path) -> None:
     last = None
     for url in PBF_URLS:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "OffGrid-dev-fixture/0.1"})
+            req = urllib.request.Request(url, headers={"User-Agent": "KoroMaps-dev-fixture/0.1"})
             with urllib.request.urlopen(req, timeout=600) as r, dest.open("wb") as out:
                 while True:
                     chunk = r.read(1 << 20)

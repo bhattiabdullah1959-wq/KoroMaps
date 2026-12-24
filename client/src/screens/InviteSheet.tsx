@@ -49,7 +49,7 @@ export function InviteSheet({ link, destinationName, distanceM, activity = 'car'
 
   const share = async () => {
     try {
-      await navigator.share({ title: 'OffGrid drive', text: `Join my drive to ${destinationName}`, url: link });
+      await navigator.share({ title: 'Koro Maps drive', text: `Join my drive to ${destinationName}`, url: link });
     } catch {
       // The share sheet was closed. Nothing failed and nothing needs saying.
     }
@@ -106,9 +106,9 @@ export function InviteSheet({ link, destinationName, distanceM, activity = 'car'
           />
         </label>
         <p className="t-caption">
-          Anyone who opens this link gets this drive in OffGrid and joins your group drive. While the
+          Anyone who opens this link gets this drive in Koro Maps and joins your group drive. While the
           drive is open, you see each other’s live position on the map and vote on stop requests.
-          The link itself carries no live position; positions and votes go only to your OffGrid relay.
+          The link itself carries no live position; positions and votes go only to your Koro Maps relay.
         </p>
         {failed && (
           <p className="field__error" role="alert">Could not reach the clipboard. Press and hold the link above to copy it.</p>
@@ -126,7 +126,7 @@ export function InviteSheet({ link, destinationName, distanceM, activity = 'car'
         <hr className="rule" />
         <span className="t-micro faint">Send a notification</span>
         <p className="t-caption">
-          Tell a friend about this drive even when OffGrid is closed. They need an account and Drive
+          Tell a friend about this drive even when Koro Maps is closed. They need an account and Drive
           notifications turned on in Account.
         </p>
         {signedIn ? (

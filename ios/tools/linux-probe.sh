@@ -2,7 +2,7 @@
 # Runs the report-queue tests on Linux, with no Mac, no Xcode and no simulator.
 #
 # The tests read only four app files and the report test file, so this makes a throwaway
-# Swift package: those four files copied from ios/, the test copied from ios/OffGridTests/,
+# Swift package: those four files copied from ios/, the test copied from ios/KoroMapsTests/,
 # and a stub CoreLocation that provides the two types the app uses. Nothing is compiled
 # twice by hand — a change to the app's copy is in the next run, and a file that has
 # drifted cannot pass here while failing on a Mac.
@@ -22,13 +22,13 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT INT TERM
 
-mkdir -p "$work/Sources/CoreLocation" "$work/Sources/OffGrid" "$work/Tests/OffGridTests"
+mkdir -p "$work/Sources/CoreLocation" "$work/Sources/KoroMaps" "$work/Tests/KoroMapsTests"
 
-cp "$ios/OffGrid/Reports/ReportOutbox.swift" "$work/Sources/OffGrid/"
-cp "$ios/OffGrid/Reports/ReportKind.swift"   "$work/Sources/OffGrid/"
-cp "$ios/OffGrid/Core/AppPaths.swift"        "$work/Sources/OffGrid/"
-cp "$ios/OffGrid/Packs/PlaceIndex.swift"     "$work/Sources/OffGrid/"
-cp "$ios/OffGridTests/ReportOutboxTests.swift" "$work/Tests/OffGridTests/"
+cp "$ios/KoroMaps/Reports/ReportOutbox.swift" "$work/Sources/KoroMaps/"
+cp "$ios/KoroMaps/Reports/ReportKind.swift"   "$work/Sources/KoroMaps/"
+cp "$ios/KoroMaps/Core/AppPaths.swift"        "$work/Sources/KoroMaps/"
+cp "$ios/KoroMaps/Packs/PlaceIndex.swift"     "$work/Sources/KoroMaps/"
+cp "$ios/KoroMapsTests/ReportOutboxTests.swift" "$work/Tests/KoroMapsTests/"
 
 cat > "$work/Package.swift" <<'PACKAGE'
 // swift-tools-version:5.9
@@ -36,13 +36,13 @@ cat > "$work/Package.swift" <<'PACKAGE'
 import PackageDescription
 
 let package = Package(
-    name: "OffGridProbe",
+    name: "KoroMapsProbe",
     targets: [
         // Stands in for the iOS framework: the app files behind these tests use only
         // Coordinate2D and Distance.
         .target(name: "CoreLocation"),
-        .target(name: "OffGrid", dependencies: ["CoreLocation"]),
-        .testTarget(name: "OffGridTests", dependencies: ["OffGrid"]),
+        .target(name: "Koro Maps", dependencies: ["CoreLocation"]),
+        .testTarget(name: "KoroMapsTests", dependencies: ["KoroMaps"]),
     ]
 )
 PACKAGE

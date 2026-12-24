@@ -291,7 +291,7 @@ export function AccountSheet({
       const result = await enableDriveNotifications();
       if (result.ok) {
         setNotifState('on');
-        setNotifMsg('Drive notifications are on for this account. Friends can send you a drive invite even when OffGrid is closed.');
+        setNotifMsg('Drive notifications are on for this account. Friends can send you a drive invite even when Koro Maps is closed.');
       } else {
         setNotifError(result.error);
         setNotifState(await notificationState());
@@ -471,11 +471,11 @@ export function AccountSheet({
           <hr className="rule" />
           <span className="t-micro faint">Drive notifications</span>
           <p className="t-caption">
-            Get a notification when a friend sends you a drive invite while OffGrid is closed. On
-            iPhone or iPad, add OffGrid to the Home Screen first.
+            Get a notification when a friend sends you a drive invite while Koro Maps is closed. On
+            iPhone or iPad, add Koro Maps to the Home Screen first.
           </p>
           {notifState === 'unsupported' ? (
-            <p className="t-caption">This browser cannot show notifications. On iPhone or iPad, add OffGrid to the Home Screen first.</p>
+            <p className="t-caption">This browser cannot show notifications. On iPhone or iPad, add Koro Maps to the Home Screen first.</p>
           ) : (
             <>
               {!user.email && (
@@ -494,7 +494,7 @@ export function AccountSheet({
             </>
           )}
           {notifState === 'blocked' && (
-            <p className="t-caption">Notifications are blocked. Allow them for OffGrid in your browser or phone settings, then try again.</p>
+            <p className="t-caption">Notifications are blocked. Allow them for Koro Maps in your browser or phone settings, then try again.</p>
           )}
           {offline && <p className="info-line info-line--warn" role="status">Turning notifications on or off needs the internet.</p>}
           {notifError && <p className="field__error" role="alert">{notifError}</p>}
@@ -506,7 +506,7 @@ export function AccountSheet({
           {notice && <p className="info-line info-line--warn" role="status">{notice}</p>}
           {info && <p className="info-line" role="status">{info}</p>}
           <p className="t-caption">
-            An account keeps your garage, Home and Work, and your name in group drives on every device where you sign in. OffGrid works without one.
+            An account keeps your garage, Home and Work, and your name in group drives on every device where you sign in. Koro Maps works without one.
           </p>
           {resetStep === 'none' ? (
             <>
@@ -597,7 +597,7 @@ export function AccountSheet({
           ) : resetStep === 'request' ? (
             <>
               <p className="t-caption">
-                Enter the email address of your account. OffGrid sends it a 6-digit code so you can choose a new password.
+                Enter the email address of your account. Koro Maps sends it a 6-digit code so you can choose a new password.
               </p>
               <label className="field">
                 <span className="field__label">Email</span>

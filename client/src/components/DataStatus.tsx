@@ -140,7 +140,7 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
         <p className="data-status__head">Saved copy</p>
         <p className="data-status__summary">{copy === undefined ? 'Looking at the saved copy…' : savedCopyLabel(copy)}</p>
         <p className="data-status__detail">
-          The app, map data and timetable kept on this device, so OffGrid still opens offline.
+          The app, map data and timetable kept on this device, so Koro Maps still opens offline.
         </p>
         {copyMessage && <p className="data-status__message" role="status">{copyMessage}</p>}
         <button
@@ -156,7 +156,7 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
         )}
         {canInstall && (
           <button type="button" className="data-status__btn data-status__btn--second" onClick={() => void install()}>
-            Install OffGrid
+            Install Koro Maps
           </button>
         )}
       </div>

@@ -1,10 +1,10 @@
-# OffGrid iOS — XcodeGen spec.
+# Koro Maps iOS — XcodeGen spec.
 #
 # The Xcode project is generated, never committed: a .pbxproj is unreadable in a
-# diff and merges badly. `xcodegen generate` writes OffGrid.xcodeproj from this file.
+# diff and merges badly. `xcodegen generate` writes KoroMaps.xcodeproj from this file.
 # See README.md for the one-time setup.
 
-name: OffGrid
+name: KoroMaps
 options:
   bundleIdPrefix: app.michi
   deploymentTarget:
@@ -37,14 +37,14 @@ settings:
     CODE_SIGN_STYLE: Automatic
 
 targets:
-  OffGrid:
+  KoroMaps:
     type: application
     platform: iOS
-    # The generated OffGrid scheme runs the tests, so `xcodebuild test -scheme OffGrid` works
+    # The generated Koro Maps scheme runs the tests, so `xcodebuild test -scheme KoroMaps` works
     # without opening Xcode. The app target is unchanged by having a test target.
     scheme:
       testTargets:
-        - OffGridTests
+        - KoroMapsTests
     sources:
       # The fonts are declared on their own so their build phase is explicit rather
       # than guessed from the extension: `UIAppFonts` needs them in Copy Bundle
@@ -53,10 +53,10 @@ targets:
       # places fails the build with "Multiple commands produce".
       # The generated Info.plist needs no exclusion: XcodeGen never adds an Info.plist
       # to any build phase, whatever its buildPhase setting.
-      - path: OffGrid
+      - path: KoroMaps
         excludes:
           - "Fonts/**"
-      - path: OffGrid/Fonts
+      - path: KoroMaps/Fonts
         buildPhase: resources
     dependencies:
       - package: ValhallaMobile
@@ -66,9 +66,9 @@ targets:
       - package: MapLibre
         product: MapLibre
     info:
-      path: OffGrid/Info.plist
+      path: KoroMaps/Info.plist
       properties:
-        CFBundleDisplayName: OffGrid
+        CFBundleDisplayName: Koro Maps
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -87,8 +87,8 @@ targets:
         UIBackgroundModes:
           - location
           - audio
-        NSLocationWhenInUseUsageDescription: OffGrid needs your location to show where you are and to guide you on a trip.
-        NSLocationAlwaysAndWhenInUseUsageDescription: OffGrid keeps guiding you with the screen locked or the app in the background. Location is used only while a trip is active.
+        NSLocationWhenInUseUsageDescription: Koro Maps needs your location to show where you are and to guide you on a trip.
+        NSLocationAlwaysAndWhenInUseUsageDescription: Koro Maps keeps guiding you with the screen locked or the app in the background. Location is used only while a trip is active.
         # Lets region packs and settings be exported to Files and re-imported after
         # a full reinstall, which is the only case where the app container is lost.
         UIFileSharingEnabled: true
@@ -114,17 +114,17 @@ targets:
   # Unit tests, including the one that schedules a decode in flight against forget. The
   # ios-ipa workflow compiles them on every ios/ change with build-for-testing; running
   # them still needs a booted simulator, which no job has yet. See README.md.
-  OffGridTests:
+  KoroMapsTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: OffGridTests
+      - path: KoroMapsTests
     dependencies:
-      - target: OffGrid
+      - target: KoroMaps
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.michi.ios.tests
         GENERATE_INFOPLIST_FILE: YES
-        # `@testable import OffGrid` loads symbols from the app, so the bundle needs a host.
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/OffGrid.app/OffGrid"
+        # `@testable import KoroMaps` loads symbols from the app, so the bundle needs a host.
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/KoroMaps.app/KoroMaps"
         BUNDLE_LOADER: "$(TEST_HOST)"

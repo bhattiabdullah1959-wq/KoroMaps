@@ -1,4 +1,4 @@
-// Builds dist/sw.js: the list of files a built OffGrid copy needs is read from
+// Builds dist/sw.js: the list of files a built Koro Maps copy needs is read from
 // dist/ after `vite build`, hashed into a cache name, and written into the
 // service worker template. Run by `npm run build`.
 import { createHash } from 'node:crypto';

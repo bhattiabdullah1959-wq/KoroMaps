@@ -152,7 +152,8 @@ full Waze or Google Maps replacement. Limits that matter:
   by area.
 - Public transport plans come from a saved timetable (one weekday, Saturday and Sunday inside
   the PTV GTFS feed's date window; the monthly refresh rebuilds it, so the window follows the
-  newest feed, about three months ahead), with at most one change. Walking legs are
+  newest feed, about three months ahead). A direct or one-change trip always wins on
+  earliest arrival; a second change is tried only when neither finds a route. Walking legs are
   straight-line estimates, not footpaths. The live check needs a relay with `PTV_DEV_ID` and
   `PTV_API_KEY`; it looks at departures within 600 m of the start and marks a ride only when a
   live departure matches its stop, route and time (±12 min). A ride with no match, the hosted

@@ -382,7 +382,8 @@ type Candidate = Label & { lastAlight: number; totalWalkM: number };
 /**
  * Plans a trip from `from` to `to` starting at `when` (Melbourne time). Direct
  * rides win on earliest arrival; if none reaches the destination, one change is
- * tried. Returns an error message when no stop is in reach or nothing runs.
+ * tried, and a second change only when neither found a route. Returns an error
+ * message when no stop is in reach or nothing runs.
  */
 export function planTransit(
   net: TransitNetwork,
@@ -534,57 +535,82 @@ export function planTransit(
   }
 
   // One change: from every stop reached by a first ride, try a second ride that
-  // leaves from the same stop or one within a short walk.
-  const reached = [...label1.entries()].sort((a, b) => a[1].at - b[1].at);
-  for (const [stopIdx, lab] of reached) {
-    if (best && lab.at + minEgress + TRANSFER_BUFFER_MIN >= best.at - 1e-9) break;
-    const lastPattern = lab.rides[lab.rides.length - 1].pattern;
-    const here = net.stops[stopIdx];
-    const boards: { stop: number; extraMin: number; extraM: number }[] = [
-      { stop: stopIdx, extraMin: TRANSFER_BUFFER_MIN, extraM: 0 },
-    ];
-    for (const n of nearby(net, [here.lng, here.lat], TRANSFER_MAX_M)) {
-      if (n.stop.id === stopIdx) continue;
-      const metres = Math.round(n.metres * WALK_DETOUR);
-      boards.push({ stop: n.stop.id, extraMin: TRANSFER_BUFFER_MIN + metres / WALK_M_PER_MIN, extraM: metres });
-    }
-    for (const b of boards) {
-      const readyAt = lab.at + b.extraMin;
-      if (best && readyAt + minEgress >= best.at - 1e-9) continue;
-      for (const occ of net.occurrences.get(b.stop) ?? []) {
-        if (occ.pattern === lastPattern) continue;
-        const p = net.patterns[occ.pattern];
-        const deps = p.deps[day];
-        if (!deps || deps.length === 0) continue;
-        const k = inside(deps, readyAt);
-        if (k >= deps.length) continue;
-        const dep = deps[k];
-        const boardOff = p.stops[occ.index].offset;
-        const lastOff = p.stops[p.stops.length - 1].offset;
-        if (best && dep + (lastOff - boardOff) + minEgress >= best.at - 1e-9) continue;
-        for (let j = occ.index + 1; j < p.stops.length; j++) {
-          const stop = p.stops[j].stop;
-          const arr = dep + (p.stops[j].offset - boardOff);
-          if (best && arr + minEgress >= best.at - 1e-9) break;
-          const eg = egress.get(stop);
-          if (!eg || stop === lab.firstStop) continue;
-          const total = arr + eg.minutes;
-          if (best && total > best.at + 1e-9) continue;
-          const ride: Ride = { pattern: p.id, boardIdx: occ.index, alightIdx: j, dep, arr, transferM: b.extraM };
-          consider({
-            at: total,
-            rides: [...lab.rides, ride],
-            firstStop: lab.firstStop,
-            accessM: lab.accessM,
-            accessMin: lab.accessMin,
-            transferM: lab.transferM + b.extraM,
-            lastAlight: stop,
-            totalWalkM: lab.accessM + lab.transferM + b.extraM + eg.metres,
-          });
+  // leaves from the same stop or one within a short walk. When no direct or
+  // one-change route is found, the same step runs once more from the two-ride
+  // stops, which allows a second change.
+  const explore = (labels: Map<number, Label>, record: Map<number, Label> | null) => {
+    const reached = [...labels.entries()].sort((a, b) => a[1].at - b[1].at);
+    for (const [stopIdx, lab] of reached) {
+      if (best && lab.at + minEgress + TRANSFER_BUFFER_MIN >= best.at - 1e-9) break;
+      const lastPattern = lab.rides[lab.rides.length - 1].pattern;
+      const here = net.stops[stopIdx];
+      const boards: { stop: number; extraMin: number; extraM: number }[] = [
+        { stop: stopIdx, extraMin: TRANSFER_BUFFER_MIN, extraM: 0 },
+      ];
+      for (const n of nearby(net, [here.lng, here.lat], TRANSFER_MAX_M)) {
+        if (n.stop.id === stopIdx) continue;
+        const metres = Math.round(n.metres * WALK_DETOUR);
+        boards.push({ stop: n.stop.id, extraMin: TRANSFER_BUFFER_MIN + metres / WALK_M_PER_MIN, extraM: metres });
+      }
+      for (const b of boards) {
+        const readyAt = lab.at + b.extraMin;
+        if (best && readyAt + minEgress >= best.at - 1e-9) continue;
+        for (const occ of net.occurrences.get(b.stop) ?? []) {
+          if (occ.pattern === lastPattern) continue;
+          const p = net.patterns[occ.pattern];
+          const deps = p.deps[day];
+          if (!deps || deps.length === 0) continue;
+          const k = inside(deps, readyAt);
+          if (k >= deps.length) continue;
+          const dep = deps[k];
+          const boardOff = p.stops[occ.index].offset;
+          const lastOff = p.stops[p.stops.length - 1].offset;
+          if (best && dep + (lastOff - boardOff) + minEgress >= best.at - 1e-9) continue;
+          for (let j = occ.index + 1; j < p.stops.length; j++) {
+            const stop = p.stops[j].stop;
+            const arr = dep + (p.stops[j].offset - boardOff);
+            if (best && arr + minEgress >= best.at - 1e-9) break;
+            if (stop === lab.firstStop) continue;
+            const ride: Ride = { pattern: p.id, boardIdx: occ.index, alightIdx: j, dep, arr, transferM: b.extraM };
+            // Keep the best two-ride arrival at every stop while no route is known yet.
+            // A two-ride arrival that is no earlier than the one-ride arrival at the same
+            // stop is dropped: the third ride could leave from the one-ride label instead.
+            if (record && !best) {
+              const one = label1.get(stop);
+              const prev = record.get(stop);
+              if ((!one || arr < one.at) && (!prev || arr < prev.at)) {
+                record.set(stop, {
+                  at: arr,
+                  rides: [...lab.rides, ride],
+                  firstStop: lab.firstStop,
+                  accessM: lab.accessM,
+                  accessMin: lab.accessMin,
+                  transferM: lab.transferM + b.extraM,
+                });
+              }
+            }
+            const eg = egress.get(stop);
+            if (!eg) continue;
+            const total = arr + eg.minutes;
+            if (best && total > best.at + 1e-9) continue;
+            consider({
+              at: total,
+              rides: [...lab.rides, ride],
+              firstStop: lab.firstStop,
+              accessM: lab.accessM,
+              accessMin: lab.accessMin,
+              transferM: lab.transferM + b.extraM,
+              lastAlight: stop,
+              totalWalkM: lab.accessM + lab.transferM + b.extraM + eg.metres,
+            });
+          }
         }
       }
     }
-  }
+  };
+  const label2 = new Map<number, Label>();
+  explore(label1, label2);
+  if (!best && label2.size > 0) explore(label2, null);
 
   if (walkOnlyAllowed && (!best || startMin + walkOnlyMin <= best.at + 0.5)) return walkOnly();
 

@@ -319,6 +319,49 @@ test('a weekday public holiday says the timetable may not run', () => {
   assert.equal(tue.ok ? tue.plan.dateNote : 'x', null);
 });
 
+test('two changes are used when nothing works with one', () => {
+  // A train, then a tram, then a bus: three rides with two changes, same-stop transfers.
+  const net = network({
+    // Stops about 2.6 km apart: only the first is near the start and only the last is near the end.
+    stops: [[144.96, -37.81], [144.99, -37.81], [145.02, -37.81], [145.05, -37.81]],
+    routes: [['1', 'Line 1', 'train'], ['2', 'Line 2', 'tram'], ['3', 'Line 3', 'bus']],
+    patterns: [
+      { route: 0, stops: [[0, 0], [1, 10]], wd: [600] },
+      { route: 1, stops: [[1, 0], [2, 10]], wd: [615] },
+      { route: 2, stops: [[2, 0], [3, 10]], wd: [630] },
+    ],
+  });
+  const res = planTransit(net, [144.9605, -37.81], [145.0495, -37.81], W(9 * 60), 'End');
+  assert.ok(res.ok, res.ok ? '' : res.error);
+  if (res.ok) {
+    assert.equal(res.plan.rides, 3);
+    const rs = rides(res.plan);
+    assert.deepEqual(rs.map((r) => r.route.short), ['1', '2', '3']);
+    assert.deepEqual(rs.map((r) => r.departMin), [600, 615, 630]);
+    assert.deepEqual(res.plan.legs.map((l) => l.kind), ['walk', 'ride', 'ride', 'ride', 'walk']);
+  }
+});
+
+test('a direct ride still wins over a faster chain with two changes', () => {
+  const net = network({
+    stops: [[144.96, -37.81], [144.99, -37.81], [145.02, -37.81], [145.05, -37.81]],
+    routes: [['D', 'Direct', 'train'], ['1', 'Line 1', 'tram'], ['2', 'Line 2', 'bus'], ['3', 'Line 3', 'bus']],
+    patterns: [
+      { route: 0, stops: [[0, 0], [3, 40]], wd: [600] },
+      { route: 1, stops: [[0, 0], [1, 5]], wd: [600] },
+      { route: 2, stops: [[1, 0], [2, 5]], wd: [610] },
+      { route: 3, stops: [[2, 0], [3, 5]], wd: [620] },
+    ],
+  });
+  const res = planTransit(net, [144.9605, -37.81], [145.0495, -37.81], W(9 * 60), 'End');
+  assert.ok(res.ok, res.ok ? '' : res.error);
+  if (res.ok) {
+    // The chain would arrive about 14 minutes sooner, but a direct ride exists: no second change is tried.
+    assert.equal(res.plan.rides, 1);
+    assert.equal(rides(res.plan)[0].route.short, 'D');
+  }
+});
+
 // ---- the real fixture ------------------------------------------------------
 
 const fixtures = '../public/fixtures/';

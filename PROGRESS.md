@@ -3614,6 +3614,24 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     14 Jun 2027" with the new line and the out-of-window note; 29/12/2026 09:00 has no
     such line and "Up to $5.70 on 29 Dec 2026".
   - Tests: `tests/fares.test.ts` 11 (1 new); transit 18 and ptlive 8 still pass.
+- Web pass 86, a second change when nothing simpler reaches the destination:
+  - `planTransit` in `client/src/data/transit.ts`: the one-change step is now an
+    `explore(labels, record)` helper. It runs from the one-ride stops as before; while no
+    route is known it keeps the best two-ride arrival at each stop, dropping any that is
+    no earlier than the one-ride arrival there, and when the first pass found nothing it
+    runs once more from those two-ride stops (three rides, two changes). A direct or
+    one-change route is never replaced, so every earlier result is unchanged.
+  - Real fixture, weekday 09:00: from ORIGIN (the app's fixed start point) 257 towns in
+    the greater Melbourne area all plan with 0 or 1 change (none needed 2), 0 errors, the
+    slowest 408 ms. From Brunswick West, trips that failed before now plan: Warburton =
+    tram 59, train Lilydale, bus 683 (arrives 12:52); Torquay = bus 472, train Geelong,
+    bus 53; Mildura = bus 472, train Bendigo, coach. Those fallback plans took about
+    1.1–2.1 s on this 2-core VM.
+  - Tests: `tests/transit.test.ts` 20 (2 new: a three-ride chain with two changes is
+    used when nothing simpler works; a faster three-ride chain does not replace a direct
+    ride). `tests/stress.test.ts` 11 still pass (29 together).
+  - Not changed: the app plans from one fixed start point in the Melbourne CBD, so from
+    that start no destination needed two changes before or after this pass.
 
 ## Next
 

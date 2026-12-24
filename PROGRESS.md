@@ -3959,6 +3959,14 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     result was dropped, and the panel stayed on "Loading..." for 80 s. The effects now depend
     only on map load and a retry counter; the panel shows "Try again" after an error. After
     the fix: no loading line, no error, elevation shown.
+  - IPA: manual `iOS unsigned IPA` run 51586231539 (`e12c2b0`) passed `asset-check` and
+    `unsigned-ipa`. Its pages run 51586587803 failed at `deploy-pages` (first try: the
+    `github-pages` artifact was not listed yet 0.6 s after upload; a failed-job rerun then saw
+    two artifacts with that name). Rerunning the iOS run started pages run 51587561153, which
+    passed. Live `build.json`: sha `e12c2b0`, `ipaSize` 6,709,057, `ipaSha256`
+    `904ab1cc0ca266660137f6c11eed6578247b04171ce80a5f87fb0bf20bc0936a`; the downloaded
+    `KoroMaps-unsigned.ipa` has the same size and sha256 and its binary holds the GPX and
+    track strings (the previous IPA was 6,640,876 bytes, sha256 `08c5c7cb…b712`).
   - Checks: 24 new Node tests pass (tracks4wd 9, elevation 8, tracker 7); CI `Web client
     checks` runs 51583557874 (273 tests) and 51584730220 pass; `iOS unsigned IPA` run
     51583557981 compile passes; hosted deploys 51583557868, 51584055709 and 51584730217 pass.

@@ -3975,6 +3975,45 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     sideways scroll. Not checked: a real iPhone run of the recorder with the screen locked,
     background GPS, and installing the IPA.
 
+- Pass 103, first open shows the whole map and the compass returns home (24 Dec 2026):
+  - Problem: the map opened on the Melbourne CBD fixture only; the rest of the screen was
+    empty ground (black in dark theme) until a long route loaded `victoria-highways.geojson`.
+  - The state road layer now loads just after the first map paint (`ensureHighways` on
+    `loaded`, 300 ms delay) and draws all four classes in `highwayLayers`: local streets
+    (merged local class, filtered on `class = 'residential'`) from zoom 12, secondary roads
+    from zoom 6, primary roads and motorways at every zoom. 8 layers, all repainted by
+    `LAYER_PAINTS` on a theme change. The map source and the routing graph share the same
+    fetch and feature array.
+  - Home view: the map opens fitted to `HOME_BOUNDS` [140.6, -39.35] to [150.45, -33.8] with
+    24 px padding, so phone and desktop both show the whole of Victoria. CBD street labels
+    are hidden under zoom 10.5 (`LABEL_MIN_ZOOM`). The compass button and the "Recentre the
+    map" button both reset north and fit the home bounds.
+  - Bug found live: `.chips-wrap` was a full-width grid item with pointer events on (from
+    `.top > *`), so it covered the compass and the top of the zoom pill at the right edge and
+    a click on the compass was intercepted by `div.chips` (Playwright click timed out).
+    Fixed in `9a6aca9`: `justify-items: start`, `pointer-events: none` on the wrapper, chips
+    and hints back to auto.
+  - A "Loading the road map…" note shows bottom left until the state roads arrive (hidden on
+    error; the CBD map still works).
+  - Checks: 2 new Node tests (`client/tests/mapview.test.ts`: layer ids, classes, minzooms,
+    theme repaint) pass; `npm run build` passes. CI `Web client checks` pass on `b1c996b`
+    (51589040608), `9a6aca9` (51589747448) and `311aa17` (51592595856). Hosted deploys
+    51589040616 (`b1c996b`), 51589747446 (`9a6aca9`) and 51592595911 (`311aa17`) pass.
+  - Live hosted app on `311aa17`, 1600 x 900 dark (the reported case): first paint fits the
+    whole state (scale bar 50 km); the loading note is present at 0.6 s (x 16, y 806) and gone
+    by 6.1 s, with the full state road web drawn (orange motorways and primary roads, blue-grey
+    secondary and local network, hillshade relief). Light theme: same on a paper ground. Drag
+    shows "Recentre the map"; tapping the compass returns home (scale 50 km, recentre hidden).
+    Right-drag turns the compass needle to 200 deg; tapping the compass resets to 0 deg and
+    refits the state. Wheel zoom at Melbourne to 1 km shows local streets, 100 m contours,
+    hillshade, 4WD gates and the CBD street labels ("Lansdowne Street", "Flinders Street").
+    Mobile 390 x 844: whole state fitted, scale 200 km, no sideways scroll, drag then compass
+    returns home. Console errors: only the two by-design 404s (`/api/auth/config`, `/api/auth/me`).
+  - Performance note: in the cloud browser (software WebGL, no GPU) a drag with the full state
+    roads source took about 7 s of main-thread work (about 1.7 s with the state roads
+    suppressed, 3.7 s with only motorway and primary kept); the service worker precaches the
+    92.7 MB roads file before first use. Not measured on a real GPU desktop or phone.
+
 ## Next
 
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto

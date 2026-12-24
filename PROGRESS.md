@@ -4578,3 +4578,41 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: same as pass 109 (fake position, desktop browser at phone size, not a real
     iPhone, no real 000 call or real share sheet). The guidance check used a fixed position
     at Melbourne with a route to Geelong; a moving drive was not simulated.
+- Pass 111, Safety follow-up sweep (24 Dec 2026, live `622424d`):
+  - Fuel-stop plan footer at 360 x 740 (Toyota 86 P98 30 L to Mildura, "Not now" on
+    the fuel alert): three buttons "Invite" x16-146, "Plan the fuel stops" x156-286
+    (two lines) and "Safety and SOS" x296-344, all y672-726, no text overflow. Safety
+    opened and closing returned to the Mildura plan with the same three buttons.
+  - Received SOS codes made for the test with the app's own encoder: a 50-hour-old
+    Snake bite code showed "Snake bite · expired", the 48-hour warning, Sent, Status
+    "Expired (older than 48 hours)", position, elevation 120 m, battery 40%,
+    "Copy coordinates", the guide button and "Close this SOS". A 47.5-hour-old
+    Medical code showed "Active for 29 min more".
+  - Field guide card "Snake or funnel-web bite" has "Start Snake bite SOS" (and the
+    saved state "Saved" from earlier); it started "SOS active · Snake bite" with a
+    27-character code and the usual facts.
+  - Bug found: Escape stopped working in the Safety sheet after a back step. The Save
+    button on the card was removed when the view changed, focus fell to the page
+    body, and the sheet's key handler only listens inside the sheet section. Fixed
+    (`622424d`): a document-level Escape listener does cancel / back / close while the
+    sheet is open; an Escape from inside the sheet is still handled once (the section
+    stops propagation). Live check with focus on BODY: Escape went First aid -> Field
+    guide -> Safety -> sheet closed; in the General SOS countdown Escape cancelled and
+    kept the sheet open on Safety.
+  - Improvement (`622424d`): the Safety home view shows "Your Snake bite SOS is still
+    active. Open it." when an SOS is stored but another view was opened first. Live:
+    with a Snake bite SOS (code `K1.AQFrLVRu_b8CoAij9hwAIVUw`) stored, opening a
+    received `#sos=` link showed "SOS received · Medical, heat or water"; "Close this
+    SOS" showed the resume button at x16-344, y290-338, and tapping it opened the
+    Snake bite SOS active view with the same code. End SOS cleared storage.
+  - Landscape 740 x 360: home chips one row (Safety ends x521); Geelong drive sheet
+    72-360, footer buttons "Invite friends to this drive" x12-670 and "Safety and
+    SOS" x680-728 at y308-352 (44 high, no overflow); guidance banner 12-728 x
+    80-160 with the SOS button x664-712, y96-144 inside; Safety sheet 80-360, Call
+    000 bar 172-220, body 226-346, no side overflow; closing kept guidance running
+    and End returned to the drive plan. No page errors in any run.
+  - Checks: `sos`, `fieldGuide`, `imports`, `release`, `service-worker`: 25 pass,
+    0 fail. Web client checks and Hosted web app passed on `622424d`; `build.json`
+    reports `622424d`.
+  - Limits: same as pass 110 (fake fixed position, desktop browser at phone sizes, not
+    a real iPhone, no real 000 call or share sheet).

@@ -134,6 +134,7 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
 
   const closeRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const noticeTimer = useRef<number | null>(null);
   const trailRef = useRef<SosTrail | null>(null);
   const eleRequested = useRef(false);
@@ -312,6 +313,19 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
       if (noticeTimer.current != null) window.clearTimeout(noticeTimer.current);
     };
   }, []);
+
+  // Each view starts at the top of the body: without this the previous view's scroll
+  // position carried over and hid the first lines (for example the "Sent" row).
+  const viewKey = view.kind === 'card'
+    ? `card:${view.id}`
+    : view.kind === 'guide-cat'
+      ? `cat:${view.cat}`
+      : view.kind === 'received'
+        ? `received:${rec?.createdAt ?? 0}`
+        : view.kind;
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: 0 });
+  }, [viewKey, pending]);
 
   // Reopen the breadcrumb trail of a resumed SOS.
   useEffect(() => {
@@ -497,7 +511,7 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
         </a>
       </div>
 
-      <div className="sheet__body safety-body">
+      <div ref={bodyRef} className="sheet__body safety-body">
         {notice && <p className="safety-notice" role="status">{notice}</p>}
 
         {view.kind === 'home' && (
@@ -590,7 +604,11 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
               <dt>Elapsed</dt>
               <dd>{elapsedText(now - active.createdAt)}</dd>
               <dt>Code expires</dt>
-              <dd>{sosTimeText(expiresAt)} ({activeExpired ? 'expired' : `in ${remainingText(expiresAt - now)}`})</dd>
+              <dd>
+                {sosTimeText(expiresAt)} (
+                {activeExpired ? 'expired' : `in ${remainingText(Math.min(expiresAt - now, SOS_TTL_HOURS * 3600 * 1000))}`}
+                )
+              </dd>
               <dt>Position</dt>
               <dd>
                 {active.fix

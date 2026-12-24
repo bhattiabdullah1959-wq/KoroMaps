@@ -46,3 +46,4 @@ ios/build/
 
 # relay runtime data (local accounts, never commit)
 relay/.data/
+shots*/

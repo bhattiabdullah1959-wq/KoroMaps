@@ -5069,3 +5069,36 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     stop list went back to the hint "Stops stay in the order you add them.", climb 139 m.
     No horizontal overflow at any step. No page errors.
   - Limits: desktop browser at phone size; fake location; real iPhone not tested.
+- Pass 129, long-drive fuel alert and General SOS countdown (25 Dec 2026, live `66f0bd3`; no
+  app change):
+  - Fuel alert: search "Mildura" gave one result (Mildura, city, 476 km). The dialog
+    `role="alertdialog"` (labelled by `fuel-alert-title`) read "One tank is not enough":
+    "Your 2019 Toyota 86 GTS holds 30 L and uses about 9.5 L/100 km, so a full tank goes
+    about 316 km. The drive to Mildura is 542 km and uses 51.5 L of Premium Unleaded 98.
+    Koro Maps found a station selling Premium Unleaded 98 on the way that is within reach
+    on the fuel left, and plans one fill-up there." Buttons "Not now" [40,505,175,553] and
+    "Plan the stops" [185,505,320,553], both hit themselves; dialog [20,170,340,571]; no
+    sideways scroll. Screenshot viewed.
+  - "Plan the stops" closed the dialog and the sheet showed 542 km, about 5 h 24 min and:
+    "Premium 98 · 9.5 L/100 km · 30 L tank", "Range on a full tank 316 km", "Fuel this
+    drive uses 51.5 L", "One tank is not enough — This drive uses 51.5 L of Premium
+    Unleaded 98; the tank holds 30 L.", "Cheapest Premium Unleaded 98 on this route:
+    209.9 c/L at Shell Ascot Vale…", a planned fill-up "Premium 98 232.9 c/L · 276 km
+    along · 38 m off route", "Put in 26.2 L for $61.03", "Fuel bought on the way: $61.03.
+    The car starts on a full tank." Route stops stayed empty (the fill-up is in the fuel
+    block). Screenshot of the sheet before the alert was not retaken after accepting; the
+    text was read from the page.
+  - General SOS: button 6 "General | Starts after a 3-second countdown" (at [16,710,344,778],
+    below the fold at 740 tall; the sheet scrolls). Tapping it showed the red block
+    `role="alert"` "General SOS starts in 3… | Cancel", Cancel [32,654,328,706]. Cancel
+    returned to the Safety home with no countdown and no stored code. Starting again: after
+    the countdown the sheet read "SOS active / General" with a 27-character code
+    `K1.…`, facts Started Fri 25 Dec 2026 at 06:31, Elapsed under 1 minute, Code expires
+    Sun 27 Dec 2026 at 06:31 (in 48 h 0 min), Position -37.81360, 144.96310 (±10 m),
+    Elevation about 33 m, Battery 85%, and "Nothing has been sent yet." The code was saved
+    in `michi.sos.active.v1`. End SOS asked "End this SOS? The code stops working and the
+    breadcrumbs on this device are deleted." with Keep SOS active / End SOS; ending
+    cleared the stored code, returned to Safety home, and after closing there was no map
+    banner. Screenshots viewed (alert, countdown, active view). No page errors.
+  - Limits: desktop browser at phone size; fake location and battery; real iPhone not
+    tested.

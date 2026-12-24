@@ -5696,3 +5696,25 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     sheet warns about ("Not suitable for a standard SUV", "Check before you drive it").
   - Limits: desktop browser at phone size; prices are the stored timetable copy, not a
     live pump; real iPhone and real GPS not tested.
+- Pass 156, drive plan tools: "Add stop", "Scenic / back roads" and "Show the fuel stop
+  plan" (25 Dec 2026, live `66f0bd3`; no app change):
+  - Geelong Car plan (360×740): "73.4 km about 50 min", "Uses 59.9 km of freeway", the
+    activity row Car / Mountain bike / Road bike / Walk / Public transport, "STOPS IN
+    ORDER" with "Add stop". A real click on "Add stop" kept the plan open and changed
+    the search box to "Add a stop". "Ballarat" gave Ballarat City, Ballarat East and
+    Ballarat North; picking the city added "1 Ballarat" to "STOPS IN ORDER (1)" with a
+    remove ×, a "1" marker on the map, and the route became 199 km, about 2 h 12 min,
+    "Uses 102 km of freeway". A real click on the × removed the stop and the plan went
+    back to 73.4 km, about 50 min. Screenshots viewed.
+  - "Scenic / back roads" switch: a real click set it on (aria-checked true) and the
+    route became 87.3 km, about 1 h 12 min; an extra amber warning "Includes 168 m of
+    unrated track" appeared with the speed limits. A second click set it off and the
+    route went back to 73.4 km, about 50 min. Screenshot viewed.
+  - Mildura plan after "Not now": the amber block with "Show the fuel stop plan" was
+    clicked. The prompt closed and the fuel section showed the stop "1 BP Wycheproof ·
+    432 Broadway, Wycheproof, 3527 · Premium 98 232.9 c/L · 276 km along · 38 m off
+    route · Put in 26.2 L for $61.03" with the "1" marker on the map; the footer went
+    back to "Add stop" and "Invite friends to this drive" and no longer showed "Plan the
+    fuel stops". Totals stayed 542 km, about 5 h 24 min. Screenshot viewed.
+  - Closed both plans: 0 sheets, 4 chips, no page errors.
+  - Limits: desktop browser at phone size; real iPhone and real GPS not tested.

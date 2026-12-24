@@ -84,6 +84,16 @@ test('address search handles postcodes, punctuation, very long input and empty o
   assert.equal(searchAddresses(index, 'a'.repeat(5000), origin).length, 0);
 });
 
+test('the same address from an address point and a building outline shows one row, with the postcode', () => {
+  const found = searchAddresses(index, '100 springvale road', origin, 12);
+  assert.ok(found.length > 0);
+  const keys = found.map((h) => `${h.house} ${h.street} ${h.locality}`.toLowerCase());
+  assert.equal(new Set(keys).size, keys.length, `one row per address: ${keys.join(', ')}`);
+  const glen = found.find((h) => h.locality === 'Glen Waverley' && h.house === '100');
+  assert.ok(glen, '100 Springvale Road Glen Waverley is still found');
+  assert.equal(glen.postcode, '3150');
+});
+
 test('address results mix into destination search only when the query has a number', () => {
   const roads = fixture('melbourne.geojson');
   const streets = toStreets(roads);

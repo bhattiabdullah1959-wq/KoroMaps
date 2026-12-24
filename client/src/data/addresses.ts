@@ -255,7 +255,17 @@ export function searchAddresses(
     }
   }
 
-  hits.sort(
+  // The same address can be listed twice: from an address point (with postcode) and from
+  // a building outline whose place has no postcode. Drop the row without the postcode
+  // when a row with the same house, street and locality has one.
+  const placeKey = (h: AddressHit) => `${foldHouse(h.house)}|${h.street.toLowerCase()}|${foldWords(h.locality).join(' ')}`;
+  const withCode = new Set<string>();
+  for (const h of hits) {
+    if (h.postcode) withCode.add(placeKey(h));
+  }
+  const unique = hits.filter((h) => h.postcode !== '' || !withCode.has(placeKey(h)));
+
+  unique.sort(
     (x, y) =>
       Number(y.exactHouse) - Number(x.exactHouse) ||
       Number(y.exactWords) - Number(x.exactWords) ||
@@ -263,7 +273,7 @@ export function searchAddresses(
       x.street.localeCompare(y.street) ||
       x.house.localeCompare(y.house),
   );
-  return hits.slice(0, limit);
+  return unique.slice(0, limit);
 }
 
 let indexCache: Promise<AddressIndex> | null = null;

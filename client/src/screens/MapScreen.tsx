@@ -1105,6 +1105,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => { alive = false; };
   }, [offline, applyAccount]);
 
+  // Refresh the auth config each time the Account sheet opens, so a relay that came back
+  // after a failed check clears the "Can't reach the account relay" warning without a reload.
+  useEffect(() => {
+    if (panel !== 'account' || offline) return;
+    let alive = true;
+    fetchAuthConfig().then((c) => { if (alive) setAuthConfig(c); });
+    return () => { alive = false; };
+  }, [panel, offline]);
+
   // Signing in (or coming back online) pulls the account's garage, Home and Work.
   useEffect(() => {
     if (offline || !account) return;

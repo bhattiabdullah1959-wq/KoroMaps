@@ -9,7 +9,7 @@ import type { ThemePref } from '../data/theme';
 import {
   disableDriveNotifications, enableDriveNotifications, notificationState, validEmail, type NotificationState,
 } from '../data/notifications';
-import { CloseIcon } from '../components/icons';
+import { AlertIcon, CloseIcon } from '../components/icons';
 
 type Props = {
   user: AccountUser | null;
@@ -508,6 +508,15 @@ export function AccountSheet({
           <p className="t-caption">
             An account keeps your garage, Home and Work, and your name in group drives on every device where you sign in. Koro Maps works without one.
           </p>
+          {config.reachable === false && !offline && (
+            <div className="fuel-warn" role="alert">
+              <AlertIcon className="fuel-warn__icon" />
+              <div>
+                <b>Can't reach the account relay</b>
+                <p>Accounts need a Koro Maps relay. This copy cannot reach one, so creating an account or signing in will not work here. Everything else works without an account.</p>
+              </div>
+            </div>
+          )}
           {resetStep === 'none' ? (
             <>
               <div className="seg" role="tablist" aria-label="Account">

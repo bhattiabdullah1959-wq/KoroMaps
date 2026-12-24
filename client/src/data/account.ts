@@ -11,7 +11,7 @@ import type { SyncData } from './sync.ts';
  */
 export type AccountProvider = 'local' | 'google' | 'facebook';
 export type AccountUser = { id: string; name: string; email: string | null; provider: AccountProvider; emailVerified?: boolean };
-export type AuthConfig = { local: boolean; google: boolean; facebook: boolean };
+export type AuthConfig = { local: boolean; google: boolean; facebook: boolean; reachable?: boolean };
 
 export type ApiResult<T> =
   | { ok: true; data: T; rev?: number }
@@ -49,7 +49,7 @@ async function request<T>(path: string, init?: { method?: string; body?: unknown
     if (res.ok) return { ok: true, data };
     return {
       ok: false,
-      error: typeof data?.error === 'string' ? data.error : 'Something went wrong. Try again.',
+      error: typeof data?.error === 'string' ? data.error : 'Cannot reach the Koro Maps relay. Check the connection and try again.',
       status: res.status,
       retryable: isRetryableStatus(res.status),
     };
@@ -60,8 +60,8 @@ async function request<T>(path: string, init?: { method?: string; body?: unknown
 
 export async function fetchAuthConfig(): Promise<AuthConfig> {
   const res = await request<{ google?: boolean; facebook?: boolean }>('/api/auth/config');
-  if (!res.ok) return { local: true, google: false, facebook: false };
-  return { local: true, google: !!res.data.google, facebook: !!res.data.facebook };
+  if (!res.ok) return { local: true, google: false, facebook: false, reachable: false };
+  return { local: true, google: !!res.data.google, facebook: !!res.data.facebook, reachable: true };
 }
 
 export async function fetchMe(): Promise<AccountUser | null> {

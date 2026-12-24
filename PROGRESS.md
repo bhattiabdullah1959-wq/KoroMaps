@@ -4616,3 +4616,35 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     reports `622424d`.
   - Limits: same as pass 110 (fake fixed position, desktop browser at phone sizes, not
     a real iPhone, no real 000 call or share sheet).
+- Pass 112, core flow sweep after the Safety work (24 Dec 2026, live `622424d`; no app change
+  needed):
+  - Home chip: Ballarat, 113 km / about 1 h 10 min, footer "Invite friends to this drive" +
+    "Safety and SOS".
+  - Search Geelong: 73.4 km / about 50 min. Add stop (input placeholder "Add a stop") ->
+    Ballarat: 199 km / about 2 h 12 min, "STOPS IN ORDER (1) | 1 | Ballarat". Remove stop
+    ("Remove stop Ballarat") -> back to 73.4 km / about 50 min and the "Stops stay in the
+    order you add them." hint. Footer kept both buttons throughout.
+  - Garage opens (1 car) and closes back to the map. Map layers opens ("Map layers", 4WD
+    tracks and grades text) and closes. Data panel opens (fuel prices from today, timetable
+    valid to 21 Mar 2027, "Check for updates", saved copy, close button) and closes.
+  - Dark theme: `data-theme` becomes dark, the toggle switches to "Switch to dark mode"'s
+    pair "Switch to light mode", and light restores it.
+  - Tracks: a recording left from the earlier fake-GPS test was restored as paused (1 point,
+    "The last recording was not finished. Tap Resume to keep going, or Finish to save it.",
+    Finish disabled because a track needs 2 points - by design). "Discard recording" asked
+    for confirm and cleared it. A new recording with moving fake fixes (a fix every 600 ms)
+    reached Time 0:02, Distance 180 m, Points 5, "GPS fix"; Finish saved "Track 25 Dec
+    2026, 04:31" (saved tracks 2); Delete asked for confirm, removed the test track (saved
+    tracks 1) and the recording pill was gone after closing the sheet.
+  - Offline: the "Offline - Using the map saved on this device..." notice shows and the
+    chips stay; the field guide card (snake bite, 5 steps) opened offline; a Lost or
+    off-track SOS made a code offline (`K1.AQRrLVYR_b8CoAij9hwAIVUw`) with position,
+    elevation about 33 m and battery 85%, and ended cleanly. After going back online the
+    'online' event fired and the offline notice cleared within about 1.2 s (the probe is a
+    HEAD request to `app/favicon.svg`, which answers 200 on the hosted copy).
+  - `#sos=` while a Geelong drive plan is open: the navigation changed the hash without a
+    reload; the app opened the Safety sheet on "SOS received - Snake bite", cleared the hash
+    and showed only the Safety sheet. Closing it returned to the Geelong plan with both
+    footer buttons.
+  - No page errors in any run (only the expected failed request while the browser was
+    offline). Limits: fake geolocation, desktop browser at phone sizes.

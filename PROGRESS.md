@@ -5117,3 +5117,23 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     again with Start and "City, Victoria · 570 m from you". No page errors.
   - Limits: fake moving geolocation in a desktop browser at phone size; real GPS and a
     real iPhone not tested.
+- Pass 131, guidance off-route reroute and the voice toggle (25 Dec 2026, live `66f0bd3`; no
+  app change):
+  - Geelong drive started from the CBD (fake position -37.8136, 144.9631): banner
+    "→ | 80 m | Turn right", bar "73.5 km · about 50 min | Following your position |
+    Voice on | End".
+  - Voice toggle: "Voice on" (aria-pressed false) → click → "Voice off" (pressed true) →
+    click → "Voice on" (pressed false).
+  - Jumped the fake position about 2.2 km west of the route (-37.8015, 144.9000). The
+    off-route threshold is 45 m for 4 fixes (about 1.6 s) and the recalculation finished
+    before a reading at 2 s, so the transient "You are off the route. Finding a new way…"
+    notice was not captured. At 2 s: banner "↗ | 60.8 km | Bear right", bar "65.4 km ·
+    about 44 min". At 4.5 s and 8.5 s: banner "↖ | 120 m | Bear left", bar "67.2 km ·
+    about 45 min" — a second recalculation from the off-road point (it is not on a
+    street, so the router snaps to the nearest road and may run again after the 5 s
+    cooldown). Moving the position east (-37.8030, 144.9060): banner "↗ | 80 m | Bear
+    right", bar "67.7 km · about 46 min".
+  - End closed guidance and the Geelong drive sheet was open again. Screenshots viewed
+    (60.8 km / 65.4 km; 120 m / 67.2 km with the new route line). No page errors.
+  - Limits: fake moving geolocation in a desktop browser at phone size; the off-route
+    notice was too brief to observe; real GPS, spoken voice and a real iPhone not tested.

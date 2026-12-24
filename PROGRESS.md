@@ -5158,3 +5158,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - No page errors.
   - Limits: hosted copy has no relay, so a real reset email was not tested; desktop
     browser at phone size.
+- Pass 133, map controls (zoom, rotate, locate, compass) and layer switches (25 Dec 2026, live
+  `66f0bd3`; no app change):
+  - Map at 360×740 light: scale "200 km", compass `map-compass` needle 0deg, no locate
+    button, tools Compass / Zoom in / Zoom out / Map layers / Record a GPS track, zoom
+    pill at [292,140,344,244].
+  - Zoom in ×3 changed the scale 200 km → 100 km → 50 km → 20 km; zoom out ×2 gave
+    50 km → 100 km.
+  - Right-drag rotated the map: compass gained `map-compass--turned`, needle
+    rotate(292.8deg). Left-drag panned: the "Recentre the map" button appeared. Tapping
+    the compass reset to 200 km, north up (needle 0deg) and removed the recentre button.
+    Screenshots of the zoomed and rotated map viewed.
+  - Map layers: three switches (4WD tracks and grades, Contour lines, Terrain shading),
+    all on, stored `{"tracks4wd":true,"contours":true,"hillshade":true}`. Contour lines
+    off → stored contours false; after a reload the switch was still off; back on →
+    stored contours true. Sheet text and legend viewed in a screenshot. Restored to all on.
+  - Console 404s were only `/api/auth/config` and `/api/auth/me` (the hosted copy has no
+    relay); no other failed requests, no page errors.
+  - Limits: mouse drag and a desktop browser at phone size; touch gestures, real GPS and a
+    real iPhone not tested.

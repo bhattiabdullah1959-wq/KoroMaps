@@ -5467,3 +5467,25 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: desktop browser at phone size; the group relay is not reachable from the
     hosted copy, so live member positions were not tested; real iPhone and real GPS not
     tested.
+- Pass 147, "Load or towing" on the active car and a saved track's "Show on map" /
+  "Hide on map" (25 Dec 2026, live `66f0bd3`; no app change):
+  - Garage → Edit the Toyota 86 → Load or towing "Loaded 4WD or full load (+20%)" →
+    Save changes. Card: "Premium 98 (98 only) · 9.5 L/100 km · with a full load about
+    11.4 L/100 km · 30 L tank · about 263 km on a full tank"; store held load "loaded".
+  - Geelong plan with the load: "73.4 km | about 50 min"; fuel block "Premium 98 · 9.5
+    L/100 km · with a full load about 11.4 L/100 km · 30 L tank", "One full tank covers
+    this drive, arriving with about 21.6 L.", "Cheapest Premium Unleaded 98 on this
+    route: 205.3 c/L at Burk Kingsville. The fuel this drive uses would cost about
+    $17.18 at that price." Screenshot viewed. (Checks: 9.5 × 1.2 = 11.4; 30 − 8.37 =
+    21.6 L; 8.37 × 2.053 = $17.18.)
+  - Restored Load or towing to "No load or towing": card back to 9.5 L/100 km and 316
+    km per tank; store had no load. Garage still one car, `carP` active.
+  - Tracks: the saved "Track 24 Dec 2026, 23:22" (370 m) button "Show on map" changed
+    to "Hide on map"; after closing the sheet the map had 4 chips, the Data pill, the
+    track button with the locate badge and no notice. Reopening Tracks still showed
+    "Hide on map"; clicking it restored "Show on map". Screenshot viewed (at the 20 km
+    map scale the 370 m line is too small to judge the drawn line). Tracks still 1,
+    chips 4, no page errors.
+  - Limits: desktop browser at phone size; the picked stop flow in the group sheet was
+    not reached (its button needs the relay, which the hosted copy cannot reach); real
+    iPhone and real GPS not tested.

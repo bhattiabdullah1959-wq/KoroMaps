@@ -5214,3 +5214,26 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     "● Start recording", active key cleared, saved tracks still 1. Sheet closed, chips
     back, old track intact. No page errors.
   - Limits: desktop browser at phone size; real GPS and a real iPhone not tested.
+- Pass 136, Garage car edit validation and the Create account form (25 Dec 2026, live
+  `66f0bd3`; no app change):
+  - Garage opened from the bottom bar: "2019 Toyota 86 GTS ACTIVE", "Premium 98 (98
+    only) · 9.5 L/100 km · 30 L tank · about 316 km on a full tank", buttons Edit 2019
+    Toyota 86 GTS / Remove / Add your own car, "Find your car" box, the official car
+    list note and the data credit. Stored `michi.garage.v1` held the one car (l100 9.5,
+    tankL 30, fuel P98).
+  - "Edit car" form: Year 2019, Make Toyota, Model 86, Variant GTS, Fuel type Premium
+    98, Fuel use 9.5, Tank size 30.0, Name it, lowest petrol grade 98, Load or towing
+    none, Hybrid checkbox, 18 fuel brand checkboxes, photo file input; buttons Cancel
+    and Save changes. Screenshot viewed.
+  - Fuel use set to 0 and Save changes: "Enter the fuel consumption in L/100 km, from
+    0.1 to 200." Cancel closed the form and the stored garage was unchanged (9.5).
+  - Account, Create account tab (Your name, Email, Password, the amber "Can't reach the
+    account relay" banner): empty submit gave "Enter your name."; name + bad email +
+    short password gave "Enter a valid email address." (one error at a time); a valid
+    email and 8+ character password gave the red "Cannot reach the Koro Maps relay.
+    Check the connection and try again." and the button returned to "Create account"
+    with the inputs kept. Screenshot viewed.
+  - Closing left 0 sheets and the 4 chips. No page errors. Garage and tracks unchanged.
+  - Limits: hosted copy has no relay, so a real account was not created; the password
+    length error was not reached (the email error came first); desktop browser at phone
+    size.

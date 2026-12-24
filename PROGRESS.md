@@ -3671,6 +3671,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     transport plan"; "Leave at" with 16:16 leaves at 16:16.
   - Tests: `tests/transit.test.ts` 23 (3 new: last trip that arrives in time, nothing in
     time, never a past departure).
+- Web pass 89, touch targets in the public transport plan:
+  - Measured every button, input and link in the plan sheet in the browser (390 x 1100,
+    Geelong, local build `michi-shell-e2ed59124321`): 12 controls; two were under 44 px:
+    the Leave at / Arrive by switch (34 px high, `.seg--sm .seg__btn`) and the
+    "Fares: Transport Victoria" link (17 px high).
+  - `client/src/styles/app.css`: `.seg--sm .seg__btn` min-height 34 -> 44 px (this also
+    covers the Adult / Concession switch on the ticket card); `.pt-ticket__src` is an
+    inline-flex link with min-height 44 px.
+  - Re-measured after the rebuild (`michi-shell-661ffb4651c2`): all 12 controls are at least
+    44 px (Leave at 175x44, Arrive by 175x44, Adult 57x44, Concession 93x44, fares link
+    324x44). Viewed the ticket area in a screenshot: the taller switch and link look
+    right.
+  - Not checked: the no-route / error sheet, other sheets, and a real phone.
 
 ## Next
 
@@ -3681,7 +3694,7 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   the first real compile on a Mac or tag CI → harden the live group relay (rooms in the real
   backend, code expiry, rate limits, notifications) → accounts round 2 (email verification,
   password reset, rate limits, real backend) → public transport round 2 (next-day services,
-  an "arrive by" search, walking legs along real footpaths, school/event services if wanted) and
+  walking legs along real footpaths, school/event services if wanted) and
   iOS parity for trails, activities and transit → finish the offline shell (install prompt,
   saved-copy screen; manifest and icons are done) and start release preparation → `replica-launch`;
   `replica-deploy` only when the user asks.

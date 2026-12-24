@@ -58,7 +58,7 @@ Each item: what to build, size, which file area in Michi, and the evidence. The 
 - [ ] **PT-11. Accessibility of the planner (S).**
   The step list uses a real list with text labels (no colour-only meaning): the badge text says Live, Late, Cancelled or Saved timetable; line chips carry the line number as text; touch targets at least 44 px.
   Evidence: "accessibility and alerts are regarded as very 2nd rate citizens on other apps".
-  Status in Michi: 
+  Status in Michi: the step list is an `<ol aria-label="Public transport steps">` with text badges (Live, Saved timetable, line chip text); the Leave at / Arrive by switch and the Adult / Concession switch are 44 px high, and the fares link is a 44 px target (measured in the browser at 390 px wide on 24 Dec 2026). Not checked on a real phone.
 
 ## Later (not in this pass)
 

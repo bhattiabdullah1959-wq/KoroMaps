@@ -3305,6 +3305,22 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   and deleted. No code change from this pass. The relay had no open rooms. Not checked: the
   "No route on this map" block, the far-route map view (map is at the origin end), a real
   phone and touch.
+- Web pass 69, Public transport to the far destination (Traralgon to Morwell Shared Path,
+  136 km) at 568 x 320. Plan opened (Car active). The Public transport chip sat at 473 to
+  632 (the right part cut at the edge of the 568 px screen); a real click on its visible
+  centre at (552, 206) hit "Public transport", selected it, and the row scrolled it into
+  view (395 to 554). The plan then showed a public transport trip: "about 3 h 21 min |
+  arrive 14:27 | Leaves now at 11:06. Times are from the saved Weekday, 15 Dec 2026
+  timetable. Walking legs are straight-line estimates at 4.8 km/h, not footpath routes. No
+  live delays. | LEAVE | PUBLIC TRANSPORT PLAN | Walk 2.4 km to Richmond Station |
+  11:06–11:37 · about 31 min | Train Traralgon towards Traralgo…"; foot "Invite friends to
+  this trip". No "No public transport route" error appeared. The LEAVE row (16 to 552, 454
+  to 558, 104 px: date field 24/12/2026 and calendar button) sat below the 60 px body;
+  after a scroll the date row showed in the body (188 to 292, its lower part behind the
+  foot, as known for this screen) and the time row further down. No sideways scroll. No
+  warning block or overflow. Screenshots checked and deleted. No code change from this
+  pass. The relay had no open rooms. Not checked: the "No public transport route" and "No
+  route on this map" error blocks, a real phone and touch.
 
 ## Next
 

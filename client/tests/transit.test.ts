@@ -383,18 +383,21 @@ test('real timetable: city and town buses reach places beyond the rail lines', (
 });
 
 test('real timetable: a chosen date and time plans on that day and from that hour', () => {
+  // The fixture is rebuilt monthly, so the days come from the fixture itself: the
+  // representative Saturday and weekday it keeps inside the feed's date window.
   const net = real();
-  // Saturday 19 December 2026 at 10:00: Geelong train then town bus 52 to Torquay.
-  const sat = planTransit(net, ORIGIN, town('Torquay'), melbourneTimeOn('20261219', 10 * 60), 'Torquay');
+  const satYmd = net.meta.days.sat;
+  const sat = planTransit(net, ORIGIN, town('Torquay'), melbourneTimeOn(satYmd, 10 * 60), 'Torquay');
   assert.ok(sat.ok, sat.ok ? '' : sat.error);
-  assert.ok(sat.plan.dayLabel.startsWith('Saturday, 19 Dec 2026'));
+  assert.ok(sat.plan.dayLabel.startsWith(`Saturday, ${formatYmd(satYmd)}`), sat.plan.dayLabel);
   assert.equal(sat.plan.startMin, 600);
   assert.ok(sat.plan.arriveMin > 600 + 60, 'arrives well after the chosen departure');
   assert.equal(rides(sat.plan)[rides(sat.plan).length - 1].mode, 'bus');
   assert.equal(sat.plan.dateNote, null);
 
   // A weekday evening chosen in advance: the 20:00 start still reaches Geelong by train.
-  const evening = planTransit(net, ORIGIN, town('Geelong'), melbourneTimeOn('20261215', 20 * 60), 'Geelong');
+  const wdYmd = net.meta.days.wd;
+  const evening = planTransit(net, ORIGIN, town('Geelong'), melbourneTimeOn(wdYmd, 20 * 60), 'Geelong');
   assert.ok(evening.ok, evening.ok ? '' : evening.error);
   assert.equal(evening.plan.startMin, 1200);
   assert.ok(rides(evening.plan).some((r) => r.mode === 'train'));

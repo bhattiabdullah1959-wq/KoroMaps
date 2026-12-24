@@ -3844,6 +3844,22 @@ Earlier entries, and the notes in `replica/`, keep the old name.
   `f8456f4a…6866cc`; the file downloaded from the page has the same size and sha256, contains
   `Payload/OffGrid.app`, `CFBundleDisplayName` `OffGrid`, bundle id `app.michi.ios`, no
   `_CodeSignature`. Not checked: installing it on an iPhone.
+- Pass 98, checks after the rename and a correction to `PROGRESS.md` "Broken":
+  - Download page (`https://bhattiabdullah1959-wq.github.io/OffGrid/`) at 390x844 in the
+    browser: title "OffGrid for iPhone — download the unsigned IPA", no console errors, no
+    failed requests, no sideways scroll; all IPA links point at `./OffGrid-unsigned.ipa`;
+    the page shows 6.3 MB and sha256 `f8456f4a…6866cc` from `build.json`; 0 uses of "Michi".
+  - Hosted web app (`/OffGrid/app/`) in the browser: title `OffGrid`, manifest
+    `OffGrid — open map and route planner` loads with 200, service worker active at scope
+    `/OffGrid/app/` with cache `michi-shell-bfb60c31a26b`, no sideways scroll. The only
+    failed requests are `/api/auth/config` and `/api/auth/me` (404), as designed on the
+    hosted copy where there is no relay.
+  - The "Broken" bullet said the iOS client "has never been compiled with Xcode" and listed
+    only old commits; it now says this VM has no Swift toolchain, that CI compiles and
+    builds the IPA (latest `a82955d` compile, `3746e58` IPA), and what is still unverified.
+  - GitHub repo description set to "OffGrid — self-hosted, open-data map and route planner
+    for Victoria, Australia: web app, relay and iOS app." (the homepage field already
+    pointed at the new Pages URL).
 
 ## Next
 
@@ -3870,15 +3886,15 @@ Earlier entries, and the notes in `replica/`, keep the old name.
   cloud browser instead. On the user's machine, `npx playwright install --with-deps chromium` fixes it.
 - No Docker or compose in this VM, so the PostGIS/Valhalla/Photon stack is authored but cannot be
   run here. The client runs against a static OSM fixture until M0 is on a host with Docker.
-- The iOS client has never been compiled with Xcode: this environment has no macOS, no Xcode
-  and no simulator. The 16 non-UI Swift files and 11 test files compile and pass 70 tests on Linux
-  with Swift 6.2 against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners have built
-  the tree: `compile` (build-for-testing) passed on `995d07c` (run 51297493503) after earlier
-  fixes, and `unsigned-ipa` archived, packaged and published the IPA for `bb367fe`
-  (51288045452) and `995d07c` (51297527199). Still unverified: no simulator or phone has run
-  the app, the layout has not been seen, MapLibre rendering, Core Location, spoken audio and
-  the Valhalla engine have only been compiled, and the airplane-mode test in
-  `ios/TEST-PROTOCOL.md` has not run.
+- This VM has no macOS, no Xcode and no simulator, so nothing here compiles Swift. The 16
+  non-UI Swift files and 11 test files compile and pass 70 tests on Linux with Swift 6.2
+  against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners build the tree:
+  `compile` (build-for-testing, app plus tests) passes, latest on `a82955d` (run 51533888858,
+  after the rename to OffGrid), and `unsigned-ipa` archives, packages and publishes the IPA,
+  latest on `3746e58` (run 51537942958; live `OffGrid-unsigned.ipa`, sha256
+  `f8456f4a…6866cc`). Still unverified: no simulator or phone has run the app, the layout has
+  not been seen, MapLibre rendering, Core Location, spoken audio and the Valhalla engine have
+  only been compiled, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
 - The iOS report loop has never run in a simulator: `ReportOutbox`'s rules pass under
   `ios/tools/linux-probe.sh` on Linux, with a stubbed CoreLocation, but the report sheet has
   never been rendered, so both the 390 pt layout and the two-tap flow are written rather than

@@ -281,7 +281,8 @@ test('multi-stop route with the real fuel list plans valid stops across the whol
   for (const stop of plan.stops) {
     assert.ok(stop.alongM > last, 'stops run forward along the multi-stop route');
     assert.ok(stop.alongM <= r.distanceM);
-    assert.ok(stop.station.prices.P95 === stop.price);
+    assert.ok(stop.station.prices[stop.fuelCode] === stop.price, `stop price is the price of the chosen grade ${stop.fuelCode}`);
+    assert.ok(plan.fuelCodes.includes(stop.fuelCode));
     last = stop.alongM;
   }
 });

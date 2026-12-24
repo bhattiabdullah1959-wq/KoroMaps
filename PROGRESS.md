@@ -5580,3 +5580,31 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: desktop browser at phone size; the landing page was measured and
     screenshotted, not read aloud or put through a screen reader; real iPhone and real
     GPS not tested.
+- Pass 152, sheets in landscape 740×360: Garage edit, Account form, Tracks recording and
+  Invite (25 Dec 2026, live `66f0bd3`; no app change):
+  - Garage edit: the form opened; the sheet body scrolls (1132 px in 152 px). After a
+    scroll the "Cancel / Save changes" row sits at [375,252,724,300] with the credit
+    under it. Real click on "Cancel" closed the form; the car count stayed 1. Screenshot
+    viewed.
+  - Account: the form body scrolls (1023 px in 198 px, no wide content). Tapping "Create
+    account" on the empty form showed "Enter your name." (the button sits mid-form, so
+    the user scrolls to it, as in portrait).
+  - Tracks recording: header "Tracks & GPS", stats (Time 0:00, Distance 0 m, Climb 0 m,
+    Elevation –) at the top of the body (557 px in 152 px); "Pause / Finish" come into
+    view when the body scrolls. A real click on "Pause" changed the text to "Paused. Tap
+    Resume to keep recording." "Discard recording" showed the confirm "Discard this
+    recording? It will not be saved."; accepted, the recording cleared (active null) and
+    the saved track count stayed 1. Screenshots viewed.
+  - Invite: the drive footer button is "Invite friends to this drive" at
+    [12,308,670,352], on screen. The Invite sheet (h2 "Invite friends") body scrolls
+    (520 px in 198 px, no wide content); at the top it shows "Drive to Geelong · 73.4 km",
+    the blue group note, the amber "Can't reach the group relay" warning and the "Invite
+    link" label; "Copy link" [16,504,365,552] and "Share" [375,504,724,552] are reached
+    by scrolling the body. Close [684,94,732,142] on screen. Screenshot viewed.
+  - Closed all sheets: 0 sheets, 4 chips, page width 740, no page errors.
+  - Note: my first script measured raw button rects, which can sit outside a clipped
+    scroll body while scrolled away; the real clicks and screenshots above confirm the
+    buttons are reachable by scrolling. In landscape the short sheet bodies (about 150 px)
+    need a scroll for most actions; this is layout behaviour, not a bug found.
+  - Limits: desktop browser at phone size; real touch scrolling, real iPhone and real
+    GPS not tested.

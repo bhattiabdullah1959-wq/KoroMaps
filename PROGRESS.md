@@ -5404,3 +5404,27 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: desktop browser at phone size; the copy and share buttons were not clicked;
     the "Clear and save a new copy" step was not run; real iPhone and real GPS not
     tested.
+- Pass 144, offline reload and plan on the live app, and the drive plan in landscape
+  (25 Dec 2026, live `66f0bd3`; no app change):
+  - Online at 360×740 light: no notice, Data pill "Saved data is current.", 4 chips,
+    "Where to?".
+  - With the browser context set offline: the notice appeared — "Offline. Using the map
+    saved on this device. Drives, rides, walks, the saved timetable and speed limits
+    work. G…" — chips and the Data pill stayed.
+  - Reloaded the page while offline: the service worker served the app (navigation ok,
+    chips present, notice still shown).
+  - Offline "Geelong": 6 RESULTS ("Geelong | City · Victoria | 65.0 km", "Geelong |
+    Suburb · Victoria | 65.0 km", …). Plan: "Geelong | City, Victoria · 65.0 km from
+    you", activities, STOPS IN ORDER, "73.4 km | about 50 min", Start enabled; the sheet
+    footer said "Offline. It uses the map, trails, saved timetable, fuel prices and
+    speed limits on this device. Group drives need the internet." Screenshot viewed.
+  - Back online and reloaded: notice gone, Data pill and 4 chips back.
+  - Landscape 740×360 car plan: sheet [0,72,740,360], header [0,72,740,128] with
+    "Geelong", a blue Start button and the close button [684,74,732,122]; body
+    [0,128,740,304] with 1090 px of scroll; footer Invite button [12,308,670,352] and
+    the red SOS button; activities, STOPS IN ORDER and "73.4 km about 50 min" visible.
+    Page width 740 (no side scroll). Screenshot viewed.
+  - Closed: 0 sheets, 4 chips, no page errors.
+  - Limits: `context.setOffline` in a desktop browser at phone sizes (navigator.onLine
+    stayed true; the app showed the notice from failed requests); map tiles offline were
+    not checked pixel by pixel; real iPhone, real rotation and real GPS not tested.

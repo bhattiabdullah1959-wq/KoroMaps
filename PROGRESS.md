@@ -3351,6 +3351,19 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   destination tried. No code change from this pass. No screenshot kept. The relay had no
   open rooms. Not checked: the "No route on this map" block, the "map data could not load"
   message, a real phone and touch.
+- Web pass 72, the "No route on this map" block and the "map data could not load" message at
+  568 x 320. In a fresh signed-out context (no service worker) the trail data request
+  (victoria-trails.json) was aborted once, then Road bike was planned to the Amaroo Road
+  Shared Use Path (26.0 km away; Car first gave "27.2 km | about 26 min"). Road bike showed
+  the warning block "No route on this map | The map data could not load. Check your
+  connection and try again." (536 x 64 at 16 to 552; no overflow). In this state the head
+  read "Drive plan", the plan had no foot, the body grew to 126 px (180 to 306, content
+  110 px): scrolled to the end the whole warning sat at 242 to 306 in view. No sideways
+  scroll. Then the block was lifted and a real click on Walk gave a route again: "27.6 km |
+  about 5 h 31 min", foot "Invite friends to this walk", body back to 60 px. The console
+  showed the expected failed request and one 401 for the signed-out account call. Screenshot
+  checked and deleted. No code change from this pass. The relay had no open rooms. Not
+  checked: a real phone and touch.
 
 ## Next
 

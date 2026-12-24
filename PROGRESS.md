@@ -5312,3 +5312,24 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - After each close the drive plan left 0 sheets, the 4 chips and an empty search box.
     No page errors.
   - Limits: desktop browser at phone size; the address fixture only, not a live geocoder.
+- Pass 140, "Add your own car" and removing a car (25 Dec 2026, live `66f0bd3`; no
+  app change):
+  - Before: `michi.garage.v1` held the one car (2019 Toyota 86 GTS, 9.5 L/100 km, 30 L
+    tank, P98, active `carP`).
+  - Garage → "Add your own car" opened "Your own car / ADD TO GARAGE": Year, Make,
+    Model, Variant, Fuel type (default Unleaded 91; U91, P95, P98, DSL, LPG), Fuel use,
+    Tank size, Name it, Lowest petrol grade (91/95/98), Load or towing
+    (none/roof/loaded/camper/caravan); Cancel and Add to garage.
+  - Empty save: "Enter a model year from 1900 to 2100." The message stayed visible
+    while the fields were filled and cleared on the next save (a minor point, not
+    changed).
+  - 2015 Holden Commodore, Unleaded 91, 11.5 L/100 km, 70 L: saved. Rows then showed
+    "2015 Holden Commodore YOUR CAR | Unleaded 91 · 11.5 L/100 km (your figure) · 70 L
+    tank · about 609 km on a full tank" with Edit / Use / Remove; the Toyota stayed
+    ACTIVE and `activeId` stayed `carP`; the store held 2 cars (the second with
+    custom true). Screenshot viewed.
+  - Remove on the Commodore row removed it at once (no confirm dialog): back to 1 car,
+    Toyota still active, store matched the start.
+  - Closed the sheet: 0 sheets, 4 chips, no page errors.
+  - Limits: desktop browser at phone size; the custom car's fuel estimates in a drive
+    plan were not run this pass; real iPhone and real GPS not tested.

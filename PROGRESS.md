@@ -4969,3 +4969,25 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: hosted copy has no relay, so the reachable case (no warning, sign-up works) was
     not tested in a browser here; account.test.ts covers the relay API. Real iPhone not
     tested.
+- Pass 125, long destination names and the Add Work flow (25 Dec 2026, live `66f0bd3`; no app
+  change needed):
+  - Long destination at 320x568: search "Lonsdale" gave Lonsdale Street (road, 740 m), Point
+    Lonsdale (town, 59.5 km) and Little Lonsdale Street (street, 780 m). Picking "Little
+    Lonsdale Street": the drive head title was two lines [16,226,252,286], not clipped, the
+    Close button [264,218,312,266] did not touch it, the Start pill sat on the map above the
+    sheet, the sheet was 364 px tall with a 154 px scrolling body, no horizontal overflow.
+    Screenshot viewed; the title and Close button looked right.
+  - Add Work: tapping the chip cleared the search box, focused it and changed its placeholder
+    to "Search for your work". Escape put the placeholder back to "Where to?", blurred the
+    box and cancelled the pick: a later search for "Geelong" opened its drive plan and the
+    stored places were unchanged (`work` stayed null).
+  - Tapping Add Work and picking Geelong saved Work as Geelong (town) next to Home
+    (Ballarat) in `michi.places.v1`, and the plan opened for Geelong. After closing, the
+    chips were Home (16-112) and Work (120-212) on row 1, Public transport (16-181) on row
+    2 and Safety (16-116) on row 3 at 320 wide: three rows, clear of the tool column.
+    Tapping Work opened the drive plan to Geelong. Screenshot viewed.
+  - There is no button in the app to remove a saved Home or Work. Work was set back to none
+    in storage and after a reload the chips read Home, Add Work, Public transport, Safety
+    again. (An earlier aborted test run had left Work saved; it was cleared the same way.)
+  - No page errors. Limits: fake geolocation; desktop browser at phone size; real iPhone
+    not tested.

@@ -3836,6 +3836,14 @@ Earlier entries, and the notes in `replica/`, keep the old name.
   (`continue-on-error`) and the fallback step (`steps.take_ipa.outcome != 'success'`) keeps
   the IPA already on the site. On `035fee8` `Web client checks` and `Hosted web app` pass;
   live `build.json` sha `035fee8`, `ipaFile` `OffGrid-unsigned.ipa` (6,640,061 bytes).
+- Pass 97, fresh unsigned IPA for OffGrid: ran `iOS unsigned IPA` by hand
+  (`workflow_dispatch`, run 51537942958) on `3746e58`. `asset-check` and `unsigned-ipa` pass;
+  the run holds artifact `offgrid-unsigned-ipa` (6,605,680 bytes zipped). The workflow_run
+  deploy (run 51538425346) took it and `Hosted web app` passes. Live `build.json` sha
+  `3746e58`, `ipaFile` `OffGrid-unsigned.ipa`, `ipaSize` 6,640,108, `ipaSha256`
+  `f8456f4a…6866cc`; the file downloaded from the page has the same size and sha256, contains
+  `Payload/OffGrid.app`, `CFBundleDisplayName` `OffGrid`, bundle id `app.michi.ios`, no
+  `_CodeSignature`. Not checked: installing it on an iPhone.
 
 ## Next
 

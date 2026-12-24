@@ -5019,3 +5019,34 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     hit themselves. "Close saved data" closed the panel. Screenshot viewed (scrolled).
   - No page errors. Limits: desktop browser at phone size; fake location; "Install Koro
     Maps" was not pressed; real iPhone not tested.
+- Pass 127, drive plan options: back roads and the public transport time picker (25 Dec 2026,
+  live `66f0bd3`; no app change):
+  - Scenic / back roads (car, Geelong, 360x740): off: 73.4 km, about 50 min, "Uses 59.9 km
+    of freeway."; switch on: 87.3 km, about 1 h 12 min, "No freeways on this route."; off
+    again: 73.4 km, about 50 min, 59.9 km of freeway, text the same as at the start.
+  - PT time picker (Public transport on, Geelong; Melbourne clock about 06:19-06:21 on
+    25 Dec 2026). Default: group "Departure date and time", "Leave at" pressed, date
+    25/12/2026, time 06:19, "15 minutes earlier" disabled, caption "Leaves now at 06:19.
+    Times are from the saved Weekday, 29 Dec 2026 timetable, not a live feed…", about
+    1 h 36 min, arrive 07:55, with the note "25 Dec 2026 is a Victorian public holiday:
+    trains, trams and buses usually run a Saturday or Sunday timetable, so the weekday
+    times here may not run."
+  - "Arrive by": group "Arrival date and time", label ARRIVE BY, inputs 25/12/2026 07:55,
+    caption "Arrives by 07:55 on Fri 25 Dec 2026. Leaves at 06:25…", about 1 h 30 min,
+    arrive 07:55. At 07:50 the sheet said "No public transport route arrives by 07:50 on
+    Fri 25 Dec 2026 on the saved timetable, leaving after 06:19. Try a later arrival time."
+  - Calendar: "Pick a date" opened a December 2026 popup over the sheet; "Sat 26 Dec 2026"
+    set the date to 26/12/2026 and replanned: "Arrives by 07:55 on Sat 26 Dec 2026. Leaves
+    at 00:52. Times are from the saved Saturday, 2 Jan 2027 timetable…", about 1 h 39 min,
+    arrive 02:31.
+  - Typed "99/99/9999": aria-invalid and hint "Use day/month/year and 24-hour time, like
+    19/12/2026 and 14:30."; typed past date "24/12/2026": aria-invalid and "Choose a date
+    and time from now on."; blur restored 26/12/2026 and cleared the hint.
+  - "Leave at" with 26/12/2026 07:55 showed the "Now" button and "Leaves at 07:55 on Sat
+    26 Dec 2026…", about 1 h 29 min, arrive 09:24. "Now" reset to 25/12/2026 06:21,
+    "Leaves now at 06:21…", about 1 h 34 min, arrive 07:55, "Now" hidden.
+  - Screenshots viewed (calendar popup; sheet after Now). Turning the PT chip off gave the
+    usual four chips. No page errors. (A first calendar attempt clicked the 25th because the
+    test pattern matched "2026"; the rerun used the exact "Sat 26 Dec 2026" button.)
+  - Limits: desktop browser at phone size; fake location; saved timetable only (no live PTV
+    times on the hosted copy); real iPhone not tested.

@@ -4,6 +4,9 @@ Michi is a self-hosted, MIT-licensed, open-data map and route planner for Victor
 It is an offline-first web app (PWA): after one online visit a service worker keeps the app,
 map data, addresses, fuel prices and timetable on the device, so search and route planning
 keep working without a network. Group drives and accounts use a small self-hosted relay.
+The **Data** pill on the map opens the saved data panel: fuel price and timetable dates,
+**Check for updates**, the size of the saved copy (about 127 MB, mostly the road map) with
+**Clear and save a new copy**, and an **Install Michi** button when the browser offers one.
 
 ## Hosted copy
 

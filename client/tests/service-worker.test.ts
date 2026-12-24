@@ -249,3 +249,112 @@ test('fuel prices come fresh from the network and fall back to the saved copy; a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a recache message saves a fresh copy into a holding cache, then replaces the old one; a failed download keeps the old copy', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'michi-sw-recache-'));
+  try {
+    mkdirSync(join(dir, 'assets'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html>old');
+    writeFileSync(join(dir, 'assets', 'a.js'), 'console.log(1)');
+    const { cacheName } = buildServiceWorker(dir);
+    const source = readFileSync(join(dir, 'sw.js'), 'utf8');
+    const origin = 'https://michi.test';
+    const keyOf = (req: Request | string) => (typeof req === 'string' ? new URL(req, origin).href : req.url);
+    const stores = new Map<string, Map<string, Response>>();
+    const cacheFor = (name: string) => {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const store = stores.get(name)!;
+      return {
+        keys: async () => [...store.keys()].map((u) => new Request(u)),
+        match: async (req: Request | string) => {
+          const hit = store.get(keyOf(req));
+          return hit ? hit.clone() : undefined;
+        },
+        put: async (req: Request | string, res: Response) => {
+          store.set(keyOf(req), res.clone());
+        },
+      };
+    };
+    const caches = {
+      open: async (name: string) => cacheFor(name),
+      keys: async () => [...stores.keys()],
+      delete: async (name: string) => stores.delete(name),
+    };
+    const bodies: Record<string, string> = { '/index.html': '<!doctype html>old', '/assets/a.js': 'console.log(1)' };
+    let fail = false;
+    const fetch = async (input: Request | string) => {
+      if (fail) throw new Error('offline');
+      const path = new URL(typeof input === 'string' ? input : input.url).pathname;
+      const body = bodies[path];
+      if (body === undefined) return new Response('missing', { status: 404 });
+      const res = new Response(body, { status: 200, headers: { 'content-type': 'text/html' } });
+      Object.defineProperty(res, 'type', { value: 'basic' });
+      return res;
+    };
+    const listeners = new Map<string, (event: unknown) => void>();
+    const self = {
+      location: { origin },
+      addEventListener: (type: string, fn: (event: unknown) => void) => {
+        listeners.set(type, fn);
+      },
+      skipWaiting: async () => {},
+      clients: { claim: async () => {} },
+    };
+    // A worker resolves "/index.html" against its own origin; Node's Request needs that done here.
+    const ScopedRequest = new Proxy(Request, {
+      construct(target, args: [string | Request, RequestInit | undefined]) {
+        const [url, init] = args;
+        return new target(typeof url === 'string' ? new URL(url, origin).href : url, init);
+      },
+    });
+    vm.runInContext(source, vm.createContext({ self, URL, Request: ScopedRequest, Response, Headers, fetch, caches }));
+
+    // The first copy comes from the install event.
+    let work: Promise<unknown> | null = null;
+    listeners.get('install')!({ waitUntil: (p: Promise<unknown>) => { work = p; } });
+    await work;
+    const saved = async (path: string) => {
+      const hit = await cacheFor(cacheName).match(`${origin}${path}`);
+      return hit ? hit.text() : null;
+    };
+    assert.equal(await saved('/index.html'), '<!doctype html>old');
+
+    // A recache message from the Data panel: the worker replies on the port it was given.
+    const recache = async () => {
+      let reply: unknown = null;
+      let done: Promise<unknown> | null = null;
+      listeners.get('message')!({
+        data: { type: 'recache' },
+        ports: [{ postMessage: (message: unknown) => { reply = message; } }],
+        waitUntil: (p: Promise<unknown>) => { done = p; },
+      });
+      await done;
+      // The reply is made inside the worker's own realm, so copy its fields for strict compare.
+      return reply ? { ...(reply as Record<string, unknown>) } : null;
+    };
+
+    // A failed download keeps the old copy and says so.
+    fail = true;
+    assert.deepEqual(await recache(), { type: 'recached', ok: false, files: 0 });
+    assert.equal(await saved('/index.html'), '<!doctype html>old', 'the old saved copy is still there');
+    assert.ok(!stores.has(`${cacheName}-new`), 'the holding cache is removed');
+
+    // A good download replaces every file and leaves no holding cache.
+    bodies['/index.html'] = '<!doctype html>new';
+    bodies['/assets/a.js'] = 'console.log(2)';
+    fail = false;
+    assert.deepEqual(await recache(), { type: 'recached', ok: true, files: 2 });
+    assert.deepEqual([...stores.keys()], [cacheName], 'only the fresh saved copy remains');
+    assert.equal(await saved('/index.html'), '<!doctype html>new');
+    assert.equal(await saved('/assets/a.js'), 'console.log(2)');
+
+    // Other messages are ignored.
+    let replied = false;
+    let ignored: Promise<unknown> | null = null;
+    listeners.get('message')!({ data: { type: 'something-else' }, ports: [{ postMessage: () => { replied = true; } }], waitUntil: (p: Promise<unknown>) => { ignored = p; } });
+    assert.equal(ignored, null);
+    assert.equal(replied, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

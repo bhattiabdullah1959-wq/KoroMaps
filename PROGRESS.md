@@ -3688,6 +3688,37 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     `actions/deploy-pages@v5` ("Found 0 artifact(s)... Fetching artifact metadata failed")
     after its build steps passed; a rerun of the same run deployed and live `build.json` shows
     sha 89ae210.
+- Web pass 90, saved-copy screen and install button in the Data panel:
+  - `client/src/data/offline.ts` (new): `formatBytes`, `savedCopyLabel`,
+    `readSavedCopy()` (counts the files and bytes of the `michi-shell-` caches, skipping a
+    `-new` holding cache), `refreshSavedCopy()` (asks the service worker to save a fresh
+    copy and waits up to 5 minutes; offline or without a worker it explains why) and the
+    install offer (`watchInstallPrompt`, `installAvailable`, `promptInstall`).
+  - `client/scripts/sw-template.js`: `saveFile` and `saveAll` moved to the top level; a
+    `message` listener handles `{ type: 'recache' }`. It downloads every file into
+    `michi-shell-<v>-new` first, and only when all files are in deletes the old cache,
+    copies the files over, removes the holding cache, and replies `{ type: 'recached', ok,
+    files }`. A failed download removes the holding cache and keeps the old copy.
+  - `DataStatus.tsx`: when the panel is opened it reads the saved copy and shows "24 files,
+    126.6 MB" (the dist files total 133 MB; `victoria-highways.geojson` is 92.7 MB), a
+    "Clear and save a new copy" button (disabled offline, with a note), and "Install Michi"
+    when the browser fires `beforeinstallprompt`. `main.tsx` calls `watchInstallPrompt()`.
+  - Checked in the browser (local relay, 390 x 1100, shell `michi-shell-2544b75f9825`):
+    the panel showed "Saved copy 24 files, 126.6 MB" and "Install Michi"; pressing "Clear
+    and save a new copy" showed "Saving a new copy..." (button disabled), a holding cache
+    grew while the old copy stayed, and after about two minutes (slow through the preview
+    proxy) the panel said "Saved a new copy: 24 files, 126.6 MB." with one shell cache of
+    24 files (index.html and the road map in it). After a reload the app started, the page
+    was controlled by the worker and the cache held index.html and the timetable.
+  - Tests: `tests/offline.test.ts` 3 pass (new); `tests/service-worker.test.ts` 4 pass
+    (one new: recache swaps the copy, a failed download keeps the old one, other messages
+    are ignored).
+  - After the browser check the wait in `refreshSavedCopy` was raised from 2 to 5 minutes
+    (the save took about 2 minutes through the preview proxy; the copy is 127 MB), which
+    changed the build hash to `michi-shell-cfc4b545c2a5`; that value was not checked in the
+    browser.
+  - Not checked: the timeout and offline messages in the panel (unit-tested logic only),
+    an installed app from "Install Michi", and a real phone.
 
 ## Next
 
@@ -3699,8 +3730,9 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   backend, code expiry, rate limits, notifications) → accounts round 2 (email verification,
   password reset, rate limits, real backend) → public transport round 2 (next-day services,
   walking legs along real footpaths, school/event services if wanted) and
-  iOS parity for trails, activities and transit → finish the offline shell (install prompt,
-  saved-copy screen; manifest and icons are done) and start release preparation → `replica-launch`;
+  iOS parity for trails, activities and transit → the offline shell (manifest, icons,
+  saved-copy screen and install button are done; saved-area packs wait for real routing) and
+  start release preparation → `replica-launch`;
   `replica-deploy` only when the user asks.
 - Remaining replica stages not yet run: `replica-backend`, `replica-test`, `replica-diff`,
   `replica-entrepreneur`, `replica-brand`. `replica-launch` and `replica-deploy` are skipped so

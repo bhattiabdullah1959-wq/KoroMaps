@@ -10,39 +10,44 @@ const inScope = (path) => SCOPE + String(path).replace(/^\/+/, '');
 /** The saved app page; null when the cache has none. ignoreVary: proxies add "Vary: Origin", which must not hide the saved copy. */
 const savedShell = () => caches.open(CACHE).then((cache) => cache.match(SHELL, { ignoreVary: true }));
 
-self.addEventListener('install', (event) => {
-  // Save every file the built app needs before the worker takes control. Files are saved
-  // one at a time (large fixtures included) so a slow or flaky connection is not hit by
-  // two dozen parallel downloads, and a failed file is tried once more before install fails.
-  const saveFile = async (cache, url) => {
-    // Read the whole file before storing it: a long streaming response through a proxy
-    // can break while being written to the cache, while the buffered copy stores cleanly.
-    const response = await fetch(new Request(url, { cache: 'reload' }));
-    if (!response.ok) throw new Error(`precache ${url}: ${response.status}`);
-    const body = await response.arrayBuffer();
-    const headers = new Headers();
-    const type = response.headers.get('content-type');
-    if (type) headers.set('Content-Type', type);
-    await cache.put(url, new Response(body, { status: 200, headers }));
-  };
-  const saveAll = async () => {
-    const cache = await caches.open(CACHE);
-    for (const path of PRECACHE) {
-      const url = inScope(path);
-      let lastError = null;
-      for (let attempt = 0; attempt < 2; attempt += 1) {
-        try {
-          await saveFile(cache, url);
-          lastError = null;
-          break;
-        } catch (err) {
-          lastError = err;
-        }
+// Saves one file into a cache. Read the whole file before storing it: a long streaming
+// response through a proxy can break while being written to the cache, while the
+// buffered copy stores cleanly.
+const saveFile = async (cache, url) => {
+  const response = await fetch(new Request(url, { cache: 'reload' }));
+  if (!response.ok) throw new Error(`precache ${url}: ${response.status}`);
+  const body = await response.arrayBuffer();
+  const headers = new Headers();
+  const type = response.headers.get('content-type');
+  if (type) headers.set('Content-Type', type);
+  await cache.put(url, new Response(body, { status: 200, headers }));
+};
+
+// Save every file the built app needs. Files are saved one at a time (large fixtures
+// included) so a slow or flaky connection is not hit by two dozen parallel downloads,
+// and a failed file is tried once more before giving up.
+const saveAll = async (cache) => {
+  for (const path of PRECACHE) {
+    const url = inScope(path);
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await saveFile(cache, url);
+        lastError = null;
+        break;
+      } catch (err) {
+        lastError = err;
       }
-      if (lastError) throw lastError;
     }
-  };
-  event.waitUntil(saveAll().then(() => self.skipWaiting()));
+    if (lastError) throw lastError;
+  }
+};
+
+self.addEventListener('install', (event) => {
+  // Save every file before the worker takes control.
+  event.waitUntil(
+    caches.open(CACHE).then(saveAll).then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -147,6 +152,43 @@ self.addEventListener('fetch', (event) => {
       }),
     ),
   );
+});
+
+// The Data panel asks for a fresh saved copy ("Clear and save a new copy"). Every file is
+// downloaded into a holding cache first, so a broken connection never leaves the app
+// without its saved copy: only when all files are in does the old copy get replaced. The
+// reply goes back on the port the page passed: { type: 'recached', ok, files }.
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type !== 'recache' || typeof event.waitUntil !== 'function') return;
+  const port = event.ports && event.ports[0];
+  const reply = (message) => {
+    try {
+      if (port) port.postMessage(message);
+    } catch {
+      // The page was closed while the copy was saving.
+    }
+  };
+  event.waitUntil((async () => {
+    const holding = CACHE + '-new';
+    try {
+      await caches.delete(holding);
+      await saveAll(await caches.open(holding));
+      const saved = await caches.open(holding);
+      const keys = await saved.keys();
+      await caches.delete(CACHE);
+      const cache = await caches.open(CACHE);
+      for (const key of keys) {
+        const res = await saved.match(key, { ignoreVary: true });
+        if (res) await cache.put(key, res);
+      }
+      await caches.delete(holding);
+      reply({ type: 'recached', ok: true, files: PRECACHE.length });
+    } catch {
+      await caches.delete(holding);
+      reply({ type: 'recached', ok: false, files: 0 });
+    }
+  })());
 });
 
 // Drive-invite notifications arrived through the relay's Web Push. The payload is

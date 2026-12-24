@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { appUrl } from './data/base';
+import { watchInstallPrompt } from './data/offline';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
@@ -29,6 +30,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       });
   });
 }
+
+// Remember the browser's "you can install this app" offer so the Data panel can show an
+// Install Michi button (Chrome and Edge fire beforeinstallprompt; Safari does not).
+watchInstallPrompt();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

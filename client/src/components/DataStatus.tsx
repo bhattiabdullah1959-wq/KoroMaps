@@ -3,6 +3,10 @@ import {
   Freshness, formatCheckedAgo, overallLevel,
   type CheckOutcome, type FreshnessState,
 } from '../data/freshness';
+import {
+  installAvailable, promptInstall, readSavedCopy, refreshSavedCopy, savedCopyLabel,
+  watchInstallPrompt, type SavedCopyInfo,
+} from '../data/offline';
 import '../styles/freshness.css';
 
 const shared = new Freshness();
@@ -17,7 +21,44 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
   const [state, setState] = useState<FreshnessState>(() => instance.state());
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [copy, setCopy] = useState<SavedCopyInfo | null | undefined>(undefined);
+  const [copyBusy, setCopyBusy] = useState(false);
+  const [copyMessage, setCopyMessage] = useState('');
+  const [canInstall, setCanInstall] = useState(false);
   const alive = useRef(true);
+
+  // The saved copy is only measured when the panel is opened: reading the stored files
+  // (the timetable alone is 5 MB) takes a moment and is not needed for the map.
+  const loadCopy = useCallback(async () => {
+    try {
+      const info = await readSavedCopy();
+      if (alive.current) setCopy(info);
+    } catch {
+      if (alive.current) setCopy(null);
+    }
+  }, []);
+
+  const resave = useCallback(async () => {
+    setCopyBusy(true);
+    setCopyMessage('');
+    try {
+      const outcome = await refreshSavedCopy();
+      if (!alive.current) return;
+      if (outcome.ok) {
+        setCopy(outcome.info);
+        setCopyMessage(`Saved a new copy: ${savedCopyLabel(outcome.info)}.`);
+      } else {
+        setCopyMessage(outcome.message);
+      }
+    } finally {
+      if (alive.current) setCopyBusy(false);
+    }
+  }, []);
+
+  const install = useCallback(async () => {
+    await promptInstall();
+    if (alive.current) setCanInstall(installAvailable());
+  }, []);
 
   const run = useCallback(async (manual: boolean) => {
     if (manual) {
@@ -45,9 +86,14 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
       if (instance.needsAutoCheck()) void run(false);
     };
     window.addEventListener('online', onOnline);
+    watchInstallPrompt();
+    const onInstall = () => { if (alive.current) setCanInstall(installAvailable()); };
+    window.addEventListener('michi-install-available', onInstall);
+    onInstall();
     return () => {
       alive.current = false;
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('michi-install-available', onInstall);
     };
   }, [instance, run]);
 
@@ -59,7 +105,11 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
       : 'Saved data is current';
 
   return (
-    <details className="data-status" data-level={level}>
+    <details
+      className="data-status"
+      data-level={level}
+      onToggle={(e) => { if (e.currentTarget.open && copy === undefined) void loadCopy(); }}
+    >
       <summary className="data-status__toggle" aria-label={`${label}. Open saved data details.`}>
         <span className="data-status__dot" aria-hidden="true" />
         <span>Data</span>
@@ -86,6 +136,29 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
         >
           {busy ? 'Checking…' : 'Check for updates'}
         </button>
+        <hr className="data-status__rule" />
+        <p className="data-status__head">Saved copy</p>
+        <p className="data-status__summary">{copy === undefined ? 'Looking at the saved copy…' : savedCopyLabel(copy)}</p>
+        <p className="data-status__detail">
+          The app, map data and timetable kept on this device, so Michi still opens offline.
+        </p>
+        {copyMessage && <p className="data-status__message" role="status">{copyMessage}</p>}
+        <button
+          type="button"
+          className="data-status__btn data-status__btn--second"
+          onClick={() => void resave()}
+          disabled={copyBusy || !state.online}
+        >
+          {copyBusy ? 'Saving a new copy…' : 'Clear and save a new copy'}
+        </button>
+        {!state.online && (
+          <p className="data-status__detail">Connect to the internet to clear and save a new copy.</p>
+        )}
+        {canInstall && (
+          <button type="button" className="data-status__btn data-status__btn--second" onClick={() => void install()}>
+            Install Michi
+          </button>
+        )}
       </div>
     </details>
   );

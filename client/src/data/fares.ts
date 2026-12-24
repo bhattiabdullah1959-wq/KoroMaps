@@ -6,9 +6,10 @@
  * 31 December 2026: $5.70 on a weekday, $4.00 on a weekend or public holiday.
  * From 1 January 2027 the cap is $11.40 on a weekday and $8.00 on a weekend or
  * public holiday. The 2026-27 Victorian public holidays are built in
- * (VIC_PUBLIC_HOLIDAYS) and use the weekend cap.
+ * (VIC_PUBLIC_HOLIDAYS) and use the weekend cap; a weekday after the list ends
+ * (HOLIDAY_CALENDAR_LAST) says so on the card.
  */
-import { melbourneTimeOn, type TransitPlan, type TransitRideLeg, type TransitStop } from './transit.ts';
+import { formatYmd, melbourneTimeOn, type TransitPlan, type TransitRideLeg, type TransitStop } from './transit.ts';
 
 /** A travel day: local date as YYYYMMDD and 0 Monday … 6 Sunday. */
 export type FareDay = { ymd: string; weekday: number };
@@ -36,6 +37,9 @@ export type TicketOptions = {
  * Australia Day 26 Jan 2027, Labour Day 8 Mar 2027, and Easter 26-29 Mar 2027.
  * The weekend cap applies on these days, as it does on a Saturday or Sunday.
  */
+/** Last day on the built-in holiday list; later weekdays may be holidays the list does not hold. */
+export const HOLIDAY_CALENDAR_LAST = '20270329';
+
 export const VIC_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
   '20261225',
   '20261226',
@@ -164,7 +168,14 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
 
   lines.push('Touch on before you board and touch off after you get off. The one daily cap covers every metropolitan train, tram and bus you take that day.');
   if (holiday) lines.push('A Victorian public holiday: the weekend cap applies all day.');
-  else if (!weekend) lines.push('Public holidays use the weekend cap (Victorian public holidays are built in).');
+  else if (!weekend) {
+    lines.push('Public holidays use the weekend cap (Victorian public holidays are built in).');
+    if (when.ymd > HOLIDAY_CALENDAR_LAST) {
+      lines.push(
+        `The built-in holiday list ends on ${formatYmd(HOLIDAY_CALENDAR_LAST)}. If this day is a Victorian public holiday, the weekend cap applies, not the weekday cap shown here.`,
+      );
+    }
+  }
   lines.push(
     concession
       ? 'Concession myki: half the adult cap. Check that you are eligible (for example a Health Care Card or a student card) before you travel.'

@@ -3604,6 +3604,16 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     Sunday (was four month/day pairs); `pick_dates` checked with four sample windows.
   - Tests: `tests/transit.test.ts` 18 tests (2 new: next-trip hint, holiday note), fares
     10 and ptlive 8 pass (36 together; 234 in the web suite).
+- Web pass 85, fare card after the built-in holiday list:
+  - `fares.ts` `HOLIDAY_CALENDAR_LAST` = 29 Mar 2027. A weekday after that date now adds
+    "The built-in holiday list ends on 29 Mar 2027. If this day is a Victorian public
+    holiday, the weekend cap applies, not the weekday cap shown here." Before, a later
+    holiday such as the King's Birthday in June 2027 showed the weekday cap with no hint.
+    Weekends after the list need no line (the weekend cap already applies).
+  - Checked in the browser (local build, Geelong 14/06/2027 09:00): cap "Up to $11.40 on
+    14 Jun 2027" with the new line and the out-of-window note; 29/12/2026 09:00 has no
+    such line and "Up to $5.70 on 29 Dec 2026".
+  - Tests: `tests/fares.test.ts` 11 (1 new); transit 18 and ptlive 8 still pass.
 
 ## Next
 

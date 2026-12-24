@@ -187,3 +187,19 @@ test('a V/Line coach needs a paper ticket, and a mixed trip shows both tickets',
   assert.ok(text.includes('myki daily cap'));
   assert.ok(text.includes('paper ticket or eTicket'));
 });
+
+test('a weekday after the built-in holiday list says the list has ended', () => {
+  const plan = trip([ride('train', 'Frankston', OUT_A, OUT_B)]);
+  // Monday 14 June 2027 (King's Birthday in Victoria) is after the list ends on 29 Mar 2027.
+  const later = ticketFor(plan, fareDay('20270614'));
+  assert.ok(
+    later.lines.some((l) => l === 'The built-in holiday list ends on 29 Mar 2027. If this day is a Victorian public holiday, the weekend cap applies, not the weekday cap shown here.'),
+    later.lines.join(' | '),
+  );
+  assert.equal(later.capAud, 11.4);
+  // Inside the list and on a weekend there is no such line.
+  assert.ok(!ticketFor(plan, fareDay('20261215')).lines.some((l) => l.includes('holiday list ends')));
+  assert.ok(!ticketFor(plan, fareDay('20270619')).lines.some((l) => l.includes('holiday list ends')));
+  // A weekend after the list keeps the weekend cap and needs no warning.
+  assert.equal(ticketFor(plan, fareDay('20270619')).capAud, 8);
+});

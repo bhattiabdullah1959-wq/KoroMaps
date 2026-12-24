@@ -163,7 +163,8 @@ full Waze or Google Maps replacement. Limits that matter:
 - Fares on the ticket card: adult and concession myki daily caps (half price until 31 Dec
   2026; $11.40 weekday / $8.00 weekend from 1 Jan 2027, half for concession), the weekend cap
   on Victorian public holidays (the 2026–27 holiday dates from Business Victoria are built
-  in), the Free Tram Zone, and the V/Line coach paper-ticket rule. V/Line train fares, regional
+  in; a weekday after the list ends on 29 Mar 2027 says so on the card), the Free Tram
+  Zone, and the V/Line coach paper-ticket rule. V/Line train fares, regional
   town-bus fares and single-trip fares are not worked out; the card links to Transport
   Victoria for the full table.
 - Fuel prices are a snapshot, about 24 hours behind the pump. The daily data refresh

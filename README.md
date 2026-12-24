@@ -88,6 +88,20 @@ of the same feed.
 - Map controls: compass (tap to put north back at the top and return to the whole-state home
   view), zoom buttons, scale bar, locate, garage, light/dark theme, and saved Home and Work
   places.
+- Safety (the **Safety** chip on the map): emergency SOS with six presets (snake bite, crash or
+  injury, stranded or bogged, lost or off-track, medical/heat/water, and general SOS behind a
+  3-second cancel countdown) and a pinned Call 000 button. The SOS code is 27 characters
+  (`K1.…`, 18 bytes) and carries the category, start time, position, elevation, battery and a
+  48-hour expiry. Share it as a message or a `#sos=` link, or paste a code or message from
+  someone else to see their position, status and matching guide card. While an SOS is active
+  the screen keeps breadcrumbs on the device (every 30 s in the first hour, 5 min to hour 12,
+  15 min after that or under 20% battery, and every 25 m of movement) and shows the live
+  position, elevation and battery. Nothing is uploaded and Koro Maps does not alert anyone by
+  itself.
+- Offline field guide: 18 cards in four topics (first aid, recovery and the track, bushfire and
+  weather, signalling and survival), stored in the app and opened from the Safety sheet, with
+  saved cards. The cards are Koro Maps' own short wording of widely taught Australian
+  practice; they are a guide, not a replacement for training or for calling 000.
 - Open an invite link to share a drive or run a live group drive with ordered stops and stop
   requests and votes.
 - Send a drive invite notification to a friend's account (Web Push), so it arrives even when
@@ -179,6 +193,13 @@ when tagged, and a point rounded to about 11 m.
 The web app is feature-complete for a Victoria-only release built on fixtures, but it is not a
 full Waze or Google Maps replacement. Limits that matter:
 
+- Safety: SOS codes and the field guide are made on the device; the hosted copy has no relay
+  for SOS. Koro Maps does not send an alert by itself, so the person must share the message,
+  code or link. The Call 000 button opens the phone dialler and needs some signal (an
+  emergency call can use any carrier's towers). Satellite SOS is only what the phone offers
+  (for example iPhone 14 or newer with a clear view of the sky). Breadcrumbs stay on the
+  device and are kept only while the SOS screen is open in the tab. The field guide is general
+  information, not medical advice.
 - Victoria only. `victoria-highways.geojson` holds the main roads and the local streets
   (tertiary, unclassified, residential, living streets); the router uses a local street at
   50 km/h when no sign is tagged. The file is about 94 MB (about 13 MB compressed on the wire)

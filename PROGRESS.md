@@ -4481,3 +4481,61 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: checked in a desktop browser at phone size, not on a real iPhone. The scroll is
     to the first stop; the "Fuel bought on the way" total and the price note are right below
     it in the same view.
+- Pass 109, safety features: emergency SOS and the offline field guide (24 Dec 2026):
+  - Added a **Safety** chip to the home chips row (after Public transport; still two rows at
+    320 and 360 wide) and a Safety sheet with a pinned red Call 000 bar (`tel:000`) under the
+    header on every view.
+  - Emergency SOS: six preset tiles (snake bite, crash or injury, stranded or bogged, lost or
+    off-track, medical/heat/water, general SOS). Five start at once; General SOS waits behind
+    a 3-second "General SOS starts in 3…" countdown with a focused Cancel button (Escape also
+    cancels).
+  - Active SOS screen: category, "Nothing has been sent yet" notice, started time, elapsed,
+    48-hour expiry, position with accuracy, elevation from the terrain grid, phone battery
+    (where the browser offers it), the preset's first actions, a button to the matching guide
+    card, the SOS code, Share SOS message (Web Share, else copy), Copy message, breadcrumb
+    count with the current update cadence, and End SOS behind a confirm.
+  - SOS code: `K1.` + base64url of 18 bytes (27 characters): version, category, start time in
+    seconds, lat and lng times 1e6, elevation (int16, -32768 unknown), battery (255 unknown),
+    TTL hours (48). Decoder reads a bare code, a pasted message or a `#sos=` link, and
+    rejects bad versions, categories, lengths and out-of-range coordinates.
+  - Breadcrumbs: kept in localStorage (newest 2,400 points, pruned after 48 hours) when the
+    first fix arrives, when the person moves 25 m or more, or when the timed interval has
+    passed: 30 s in the first hour, 5 min for hours 1-12, 15 min for hours 12-48 or as soon as
+    the battery is under 20%. Nothing is uploaded.
+  - Received SOS: paste a code or message in "Got an SOS code?" or open a `#sos=…` link (the
+    app opens the sheet on the received view and clears the hash). The view shows category,
+    sent time, status (active with time left, or expired after 48 h), position, elevation,
+    battery, a Copy coordinates button and the matching guide card.
+  - Offline field guide: 18 original cards in four topics (first aid 6, recovery and the track
+    5, bushfire and weather 3, signalling and survival 4), each with a summary, numbered
+    steps, "Do not" list where useful and a Call 000 flag; save-card bookmarks; every SOS
+    preset maps to a card (`guideForSos`).
+  - Files: `client/src/data/sos.ts`, `sosStore.ts`, `fieldGuide.ts`,
+    `client/src/screens/SafetySheet.tsx`, `client/src/styles/safety.css`, MapScreen wiring
+    (panel `'safety'`, Safety chip, `#sos=` effect), tests `sos.test.ts` (12) and
+    `fieldGuide.test.ts` (5).
+  - Bugs found during live checks and fixed: (1) an active SOS first read "(in 48 h 1 min)"
+    because the remaining time was rounded up from a stale clock; clamped to the 48-hour life,
+    now "48 h 0 min" (`1e5badb`). (2) Opening another view kept the old body scroll, hiding the
+    "Sent" row on the received screen; the body now scrolls to the top on every view change
+    and when the countdown opens (`1e5badb`). (3) Closing and reopening an active SOS dropped
+    the breadcrumb trail, because the code stores seconds and the trail stored milliseconds;
+    a new SOS now records whole seconds and the resume check allows one second (`1eb2988`).
+  - Checks on the live app (`1eb2988`): `imports`, `release`, `service-worker`, `sos`,
+    `fieldGuide`: 25 pass, 0 fail. Live: active SOS showed code
+    `K1.AQRrLU8a_b8CoAij9hwAIVUw` (27 chars), `-37.81360, 144.96310 (±12 m)`, elevation about
+    33 m, battery 85%, breadcrumbs 1; close and reopen kept the same code and the same trail
+    (same createdAt and first point); End SOS cleared `michi.sos.active.v1` and
+    `michi.sos.trail.v1`. General SOS countdown cancelled and ran; received code from a pasted
+    message and from a `#sos=` link showed the Sent row first (scrollTop 0, was 372). Field
+    guide card opened with the browser offline (`context.setOffline(true)`). Layouts: 360 x
+    740 (light and dark), 320 x 568 (tiles one column, chips two rows, sheet 120-568, no side
+    overflow), 740 x 360 (sheet 80-360, call bar 172-220, body 226-346, chips one row).
+  - Limits: the cloud browser leaves the location prompt pending (state "prompt", get
+    position timed out), so the active SOS was checked with a fake `navigator.geolocation`
+    injected by Playwright at a fixed Melbourne point; real GPS, a real share sheet and a real
+    000 call were not tested. Not tested on a real iPhone. The hosted copy has no relay for
+    SOS: nothing is sent automatically, and there is no SMS/relay alert; the person shares
+    the message, code or link. Breadcrumbs are kept only while the SOS screen is open in the
+    tab. The field guide was written for this pass from widely taught Australian practice and
+    has not been reviewed by a clinician.

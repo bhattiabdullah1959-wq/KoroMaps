@@ -3783,7 +3783,8 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     44 px, the "Data" pill (`summary.data-status__toggle`, 68 x 36). Drive plan (car,
     Geelong): one element rect under 44 px, the "Prefer back roads" switch (52 x 32), but
     its hit area is larger: `.toggle::before` in `tokens.css` extends it by 9 px above and
-    below and 4 px each side (60 x 50), so it was left as is.
+    below and 4 px each side (about 60 x 48; the CSS comment says 60 x 48), so it was left
+    as is.
   - `client/src/styles/freshness.css`: the Data pill has `min-height: 44px` and 14 px side
     padding. The panel moved down to match the taller pill (`top: 52px`; short-screen
     offsets 44 -> 52 px, max-height caps 34 -> 42, 132 -> 140, 150 -> 158).

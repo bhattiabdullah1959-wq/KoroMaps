@@ -5358,3 +5358,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: saved timetable only (no live PTV or relay on the hosted copy); the copy and
     share actions were not clicked in headless; the Call 000 link was checked by its
     href, not dialled; desktop browser at phone size.
+- Pass 142, "Find your car" official list flow and "Turn off" inside a PT plan (25 Dec 2026,
+  live `66f0bd3`; no app change):
+  - Find your car "Hilux": 30 matches, first "2026 Toyota HILUX Rugged X | Diesel · 7.6
+    L/100 km | Add" (also SR, Rogue). Picking it opened "ADD TO GARAGE / 2026 Toyota HILUX
+    Rugged X / Diesel · 7.6 L/100 km combined (official figure)" with Tank size in litres
+    and the hint that the government data has no tank size, Name it, "Edit details or
+    add photos", Back, Add to garage.
+  - Empty tank: "Enter the tank size in litres, from 5 to 400." With 80 L it saved: row
+    "2026 Toyota HILUX Rugged X | Diesel · 7.6 L/100 km · 80 L tank · about 1053 km on a
+    full tank" with Edit / Use / Remove; the Toyota 86 stayed ACTIVE; the store held 2
+    cars (DSL, 80 L, official). Screenshot viewed. Remove took it back to 1 car.
+  - PT chip on the map: "Public transport on" (pressed true), Garage button hidden,
+    `michi.ptmode` "1". Geelong PT plan: "about 1 h 32 min", "arrive 10:04".
+  - "Turn off" in the plan: `michi.ptmode` "0" and the same sheet became the car plan
+    for Geelong ("73.4 km | about 50 min | Uses 59.9 km of freeway."). Closing it
+    restored the 4 chips ("Public transport" pressed false) and the Garage button; the
+    stored garage matched the start. No page errors.
+  - Limits: desktop browser at phone size; the new car's fuel plans were not run; real
+    iPhone and real GPS not tested.

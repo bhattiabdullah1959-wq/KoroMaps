@@ -4378,3 +4378,43 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     the start, middle and end of each road. No real-device drive test was done: turn-by-turn
     GPS, map rotation and voice prompts still need a phone in a car (PMTiles basemap shipped in
     pass 104, unchanged here).
+- Pass 106, Phone layout fixes after a full retest (24 Dec 2026):
+  - Retest: full Node suite run locally before any change, 298 tests, 298 pass, 0 fail
+    (225 s). `npm run build` passes. Live hosted app checked in the cloud browser at
+    360 x 740, 390 x 844 and 320 x 568 (portrait) with the dark and light themes.
+  - Found on a phone: (1) the five travel mode chips were one scrolling row, so "Road bike"
+    was cut at the right edge and "Walk" and "Public transport" were off-screen (Walk at
+    x378-465, Public transport at x473-632 on 360 px); (2) the map tool column (y78-368) sat
+    behind the drive sheet (top 296 on 360 x 740), so the Layers button was cut and the
+    Record track button was covered; the same happened behind the Layers sheet and the
+    full-height sheets on desktop; (3) the Data details panel opened at mid-screen with no
+    close button inside it (only the pill behind it) and its last lines looked cut off;
+    (4) on the smallest phones a wrapped row that is a grid item needs an explicit height.
+  - Fixes in `client/src/styles/app.css`: below 600 px the travel chips wrap over two rows
+    (44 px tall, 13.5 px text, 6 px gaps) with `height: max-content` so the row keeps its
+    two lines; below 350 px the chip icons are hidden so all five modes still fit in two
+    rows; the drive sheet takes 64% of a tall phone screen so the distance and time stay in
+    view; `.map-tools--sheet` hides the map tools while any sheet is open (`MapScreen.tsx`
+    adds the class when `panel !== 'none'`) and they return when the sheet closes.
+  - Data panel (`DataStatus.tsx`, `freshness.css`): new Close button (44 x 50 hit area, 40 px
+    icon button) in the panel corner; a tap outside the panel also closes it; on screens up
+    to 600 px wide the panel is capped to the space above the bottom bar with `dvh` (with a
+    `vh` fallback) and scrolls inside; short-screen rules also use `dvh`.
+  - Live check after deploy (`c877c5a`): 360 x 740: chips in two rows, all inside x14-345;
+    Stops in order starts at y476 (below the row, no overlap); summary 96.5 km / 1 h 15 min
+    visible at y584-630 inside the body 366-660; Data panel 400-718 with Close at 40 x 40,
+    closes by button and by tapping the map; map tools hidden while the drive sheet and the
+    garage sheet are open and back (grid) after closing; no page errors, only the by-design
+    auth 404s. 390 x 844: same two rows, summary visible. 320 x 568: icons hidden, two rows
+    inside x14-276; the summary needs a scroll at that size. 360 x 740 garage edit form: no
+    horizontal overflow (document 360 wide).
+  - Tests: `imports`, `mapview`, `release`, `service-worker`, `freshness`: 29 pass, 0 fail;
+    Web client checks passed on `858295a` and `c877c5a`.
+  - Deploy note: the first Hosted web app run for `c877c5a` built and uploaded the artifact
+    but the Pages deploy step failed ("No artifacts named github-pages were found"); a
+    rerun failed the same way. A fresh `workflow_dispatch` run (51620353971) succeeded and
+    `build.json` now reports `c877c5a`.
+  - Limits: checked in a desktop browser at phone sizes, not on a real iPhone. Landscape
+    phone (740 x 360) was checked before the fix only: the drive sheet body there is about
+    100 px tall, so it stays tight; the map tools are now hidden while a sheet is open. The
+    iOS app was not changed.

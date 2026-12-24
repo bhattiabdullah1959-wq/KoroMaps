@@ -27,6 +27,8 @@ test('six SOS presets with unique codes and ids, each with a first action and a 
     assert.equal(sosCategory(c.code).code, c.code);
   }
   assert.equal(sosCategory(2).label, 'Crash or injury');
+  // The general label is used as "Start <label> SOS" on guide cards, so it must not end in SOS.
+  assert.equal(sosCategory(6).label, 'General');
 });
 
 test('a signal round-trips through the compact code', () => {

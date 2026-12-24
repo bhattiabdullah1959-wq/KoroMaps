@@ -490,7 +490,8 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
     : view.kind === 'active' ? 'SOS active'
       : view.kind === 'received' ? 'SOS received'
         : view.kind === 'guide-cat' && guideCat ? guideCat.title
-          : 'Field guide';
+          : view.kind === 'card' && card ? card.title
+            : 'Field guide';
 
   const subtitle = view.kind === 'home' ? 'Emergency SOS and the offline field guide'
     : view.kind === 'active' && cat ? cat.label

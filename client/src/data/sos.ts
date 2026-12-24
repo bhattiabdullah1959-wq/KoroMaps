@@ -57,7 +57,7 @@ export const SOS_CATEGORIES: SosCategory[] = [
     guideId: 'heatstroke',
   },
   {
-    code: 6, id: 'general', label: 'General SOS',
+    code: 6, id: 'general', label: 'General',
     short: 'Starts after a 3-second countdown',
     first: 'Share your position and stay where you are if it is safe. Call 000 if you can. Keep the phone warm.',
     guideId: 'emergency-call',

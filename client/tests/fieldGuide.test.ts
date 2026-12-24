@@ -37,6 +37,8 @@ test('every card is complete and has a unique id', () => {
     }
     if (card.sos != null) {
       assert.ok(SOS_CATEGORIES.some((c) => c.code === card.sos), `${card.id} sos code exists`);
+      const label = SOS_CATEGORIES.find((c) => c.code === card.sos)?.label ?? '';
+      assert.ok(!/SOS$/i.test(label), `${card.id} sos label does not repeat SOS: ${label}`);
     }
     assert.equal(guideCard(card.id)?.id, card.id);
   }

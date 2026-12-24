@@ -5635,3 +5635,31 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     car also shows Use.
   - Limits: desktop browser at phone sizes; real iPhone, real GPS and real touch not
     tested. The added test car was removed in the same browser profile.
+- Pass 154, fresh-profile Add Work, track rename and guide bookmarks (25 Dec 2026, live
+  `66f0bd3`; no app change):
+  - Fresh profile (new browser context, 360×740): chips "Add Home / Add Work / Public
+    transport / Safety", hint "No saved places yet…". "Add Work" focused the box with
+    placeholder "Search for your work"; "Geelong" gave "6 RESULTS" (Geelong City 65.0 km,
+    Suburb, Geelong West, East Geelong, North Geelong, South Geelong). Tapping the first
+    result opened the drive plan "Geelong / City, Victoria · 65.0 km from you" (73.4 km,
+    about 50 min) and saved `michi.places.v1` home=null, work=Geelong (town-36701460,
+    144.35982,-38.14932). After closing, chips read "Add Home / Work / Public transport
+    / Safety"; tapping "Work" reopened the Geelong plan. Screenshots viewed. Context
+    closed (no change to the used profile).
+  - Track rename (`michi-tracks-v1`, one track "Track 24 Dec 2026, 23:22"): Rename showed
+    the name in the field. "   " + "Save name" closed the editor and kept the old name
+    (empty names are ignored, as the unit test says). "  Test track  " + "Save name"
+    saved "Test track" (trimmed); it stayed after closing and reopening the Tracks
+    sheet. Renamed back to the original name; stored list is back to one track with the
+    original name.
+  - Field guide bookmarks (`michi.guide.bookmarks.v1` = ["snake-bite"]): Field guide rows
+    were the 4 topics plus "Snake or funnel-web bite / First aid" under Saved. "First aid"
+    showed 6 cards. "Snake or funnel-web bite" showed the button "Saved" with
+    aria-pressed true. "Severe bleeding" showed "Save card" (false); a click changed it
+    to "Saved" (true) and the store to ["snake-bite","bleeding"]; the Field guide view
+    then showed "Saved cards (2)" with both cards. Reopening "Severe bleeding" showed
+    "Saved"; a click returned it to "Save card" and the store to ["snake-bite"]; the
+    Saved cards list was gone again (the section shows only in the Field guide view).
+    Screenshot viewed. Closed: 0 sheets, 4 chips, bookmarks back to ["snake-bite"],
+    track name restored, garage 1 car, no page errors.
+  - Limits: desktop browser at phone size; real iPhone and real GPS not tested.

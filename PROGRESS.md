@@ -4800,3 +4800,30 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Focused tests (imports, release, service-worker, sos) 20 pass; build ok. No page
     errors. Limits: fake geolocation, desktop browser at phone sizes; real iPhone not
     tested.
+- Pass 119, Garage flow at 360x740 and a 320-wide form check (25 Dec 2026, live
+  `7470d90`; no app change needed):
+  - Garage opened on the list: "2019 Toyota 86 GTS" marked ACTIVE, "Premium 98 (98 only)
+    · 9.5 L/100 km · 30 L tank · about 316 km on a full tank", buttons Edit and Remove,
+    and "Add your own car". Source line: Australian Government Green Vehicle Guide
+    (2004-2026) and Fuel Consumption Guide (1990-2003) (CC BY 4.0).
+  - "Add your own car" opened the form. An empty submit showed "Enter a model year from
+    1900 to 2100." inside the form and nothing was added. Filled as 2006 Ford Ranger XD,
+    diesel, 10.5 L/100 km, 80 L tank, name "Test ute"; the form showed the diesel checkbox
+    ("Premium diesel only"), a "Load or towing" field and a list of fuel brands.
+  - Submitted: the list showed a second row "Test ute (2006 Ford Ranger XD) YOUR CAR" with
+    "Diesel · 10.5 L/100 km (your figure) · 80 L tank · about 762 km on a full tank" and
+    Edit / Use / Remove. The Toyota stayed the active car (an added car has a "Use"
+    button and does not become active by itself). Stored in `michi.garage.v1` with id
+    `own-my1vun8l-ph5p`.
+  - With two cars in the garage, the Home chip still planned Ballarat, 113 km, about 1 h
+    10 min, no fuel alert, footer "Invite friends to this drive" + "Safety and SOS".
+  - Official list search "hilux" gave 30 results (for example "2026 Toyota HILUX Rugged X
+    Diesel · 7.6 L/100 km"); picking one opened the add screen with "Edit details or add
+    photos", "Back" and "Add to garage"; Back returned to the list without adding.
+  - Removed the test car (no confirm prompt) and the list returned to the single Toyota
+    row; the stored garage matched the original (carP active, same fields).
+  - 320x568: the garage list and the add-your-own-car form had no horizontal overflow
+    (form rows 16-155 and 165-304) and no element off screen; Cancel returned to the
+    single-car list.
+  - No page errors. Limits: desktop browser at phone sizes; photos and account sync were
+    not tested.

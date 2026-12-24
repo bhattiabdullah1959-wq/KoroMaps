@@ -3893,6 +3893,36 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     said the app keeps data in `Application Support/OffGrid/`; the code keeps `Michi` (see
     `AppPaths.swift`), so the comments now say `Michi` too.
 
+- Pass 101, the Koro Maps build and live check:
+  - Two follow-up fixes were needed. `-scheme Koro Maps` (with a space) stayed in
+    `ios-ipa.yml` and the iOS docs, but the scheme is `KoroMaps`, so xcodebuild read "Maps"
+    as an action and run 51569388082 failed at Resolve packages; fixed in `abcd22d`. Then the
+    compile job failed on `abcd22d` (run 51570264199) with "There is no XCFramework found"
+    because the cached `ios/build/spm` workspace-state.json holds paths under
+    `/Users/runner/work/OffGrid/OffGrid`; cache prefix `spm-v2` -> `spm-v3` in `7a8d937`.
+    Two macOS runs queued from 11:11 UTC were cancelled around 15 minutes (11:26); the rerun
+    of the manual run passed, and the rerun of the push compile run passed at 11:44 UTC.
+  - On `7a8d937`: `Web client checks` pass; `iOS unsigned IPA` push run 51572674076 passes
+    `asset-check` and `compile` (app plus `KoroMapsTests`); manual run 51572693951 passes
+    `asset-check` and `unsigned-ipa` (artifact `koromaps-unsigned-ipa`), and the deploy it
+    called (run 51576258101) passes.
+  - Live `https://bhattiabdullah1959-wq.github.io/KoroMaps/` at 390x844 in the browser:
+    title "Koro Maps for iPhone — download the unsigned IPA", all IPA links point at
+    `./KoroMaps-unsigned.ipa`, the page shows 6.3 MB and sha256 `08c5c7cb…b712` from
+    `build.json`, no console errors, no sideways scroll, 0 uses of "OffGrid".
+  - Hosted web app (`/KoroMaps/app/`): title `Koro Maps`, manifest
+    `Koro Maps — open map and route planner` (short name `Koro Maps`), service worker active
+    at scope `/KoroMaps/app/` with cache `michi-shell-31d638b5ddbe`, no sideways scroll, no
+    "OffGrid"; the only failed requests are `/api/auth/config` and `/api/auth/me` (404), by
+    design on the hosted copy.
+  - Live `build.json`: sha `7a8d937`, `ipaFile` `KoroMaps-unsigned.ipa`, `ipaSize` 6,640,876,
+    `ipaSha256` `08c5c7cb0a92ddc894faf3a70b84825de67f16a9cd497b29451b75c8a1b9b712`; the file
+    downloaded from the page has the same size and sha256, contains `Payload/KoroMaps.app`,
+    `CFBundleDisplayName` `Koro Maps`, `CFBundleName`/`CFBundleExecutable` `KoroMaps`,
+    bundle id `app.michi.ios`, version 0.1.0, minimum iOS 16.4, no `_CodeSignature`.
+  - The old Pages paths (`/OffGrid/`, `/OffGrid/app/`) now give 404, as before after a
+    rename. Not checked: installing the renamed IPA on a real iPhone.
+
 ## Next
 
 - Follow `replica/final-plan.md` §5 in order: M0 backend on a Docker host → web client onto
@@ -3921,10 +3951,10 @@ Earlier entries, and the notes in `replica/`, keep the old names.
 - This VM has no macOS, no Xcode and no simulator, so nothing here compiles Swift. The 16
   non-UI Swift files and 11 test files compile and pass 70 tests on Linux with Swift 6.2
   against stand-in Apple modules (23 Dec 2026). GitHub's macOS runners build the tree:
-  `compile` (build-for-testing, app plus tests) passes, latest on `a82955d` (run 51533888858,
-  after the rename to OffGrid), and `unsigned-ipa` archives, packages and publishes the IPA,
-  latest on `3746e58` (run 51537942958; live `OffGrid-unsigned.ipa`, sha256
-  `f8456f4a…6866cc`). Still unverified: no simulator or phone has run the app, the layout has
+  `compile` (build-for-testing, app plus tests) passes, latest on `7a8d937` (run 51572674076,
+  after the rename to Koro Maps), and `unsigned-ipa` archives, packages and publishes the IPA,
+  latest on `7a8d937` (run 51572693951; live `KoroMaps-unsigned.ipa`, sha256
+  `08c5c7cb…b712`). Still unverified: no simulator or phone has run the app, the layout has
   not been seen, MapLibre rendering, Core Location, spoken audio and the Valhalla engine have
   only been compiled, and the airplane-mode test in `ios/TEST-PROTOCOL.md` has not run.
 - The iOS report loop has never run in a simulator: `ReportOutbox`'s rules pass under

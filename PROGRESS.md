@@ -4909,3 +4909,29 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     hidden) was not tested in a browser; it depends only on `status === 'reconnecting'`.
     The sandbox's 320 screenshot came out tiled, so the 320 result rests on the measured
     boxes. Real relay group drives are unchanged and not re-tested here.
+- Pass 123, phone-sideways sweep (25 Dec 2026, live `58ba401`):
+  - Checked cold, no change needed: `#drive=abc` was ignored (normal map, chips, no alert,
+    no error); a valid `#drive=…` invite link opened cold at 360 in the drive sheet
+    "Geelong" with "You were invited to this drive.", head buttons "Start", "Group drive,
+    1 in the drive", "Close drive plan", footer Invite/Safety, no notices or alerts, no
+    horizontal overflow. Escape closed the Safety sheet and the drive sheet.
+  - Bug found at 740x360 with a stored SOS: at 480 px tall or less the zoom buttons sit side
+    by side (`grid-auto-flow: column`) in an 88 px pill from x = width - 104. Header cards
+    kept 64 px clear (right edge 676), so the SOS banner [16,136,660,184] covered the Zoom
+    in button [636,128,680,172]: `elementFromPoint` at its centre hit the banner. The
+    offline and home notices [16,136,660,220] covered it too. Chips (one row, right 521) and
+    the corner buttons (Garage 610-662, theme 672-724, y292-344, record ends 272) were clear.
+  - Fix (`58ba401`): in `safety.css`,
+    `@media (max-height: 480px) { header.top > .sos-resume, header.top > .notice { margin-right: 112px; } }`.
+  - Live check at 740x360: banner [16,136,612,184], offline notice [16,194,612,278], home
+    notice [16,136,612,220]; Zoom in [636,128,680,172]. All five tools, four chips and both
+    corner buttons hit themselves; no card touches a tool; banner and notice do not
+    overlap; no horizontal overflow. At 568x320: chips two rows (right 414), banner
+    [16,192,440,240], offline notice [16,250,440,353], Zoom in [464,128,508,172]; all hit
+    themselves. The 740x360 and 568x320 screenshots showed the banner clear of the zoom pill.
+  - Portrait sanity at 360x740 after the deploy: chips two rows (right 288 < 292), banner
+    [16,192,280,252], all five tools and chips hit themselves.
+  - Limits: at 568x320 the offline notice bottom (353) lies below the 320 px screen, and the
+    Garage box touches the Record box by 4 px at the rounded corners (centres work); both
+    come from the compact landscape layout and were not changed. Desktop browser at phone
+    sizes; real iPhone and real rotation not tested.

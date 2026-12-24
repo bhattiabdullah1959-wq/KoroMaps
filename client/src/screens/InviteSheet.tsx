@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { CheckIcon, CloseIcon, CopyIcon, UsersIcon } from '../components/icons';
+import { AlertIcon, CheckIcon, CloseIcon, CopyIcon, UsersIcon } from '../components/icons';
 import { formatDistance } from '../data/geo';
 import { activityProfile, type Activity } from '../data/activity';
 import { notifyDriveInvite, validEmail } from '../data/notifications';
@@ -12,10 +12,12 @@ type Props = {
   activity?: Activity;
   /** Only a signed-in host can send a friend a notification through the relay. */
   signedIn?: boolean;
+  /** True when the group relay cannot be reached, so live positions will not work yet. */
+  relayDown?: boolean;
   onClose: () => void;
 };
 
-export function InviteSheet({ link, destinationName, distanceM, activity = 'car', signedIn = false, onClose }: Props) {
+export function InviteSheet({ link, destinationName, distanceM, activity = 'car', signedIn = false, relayDown = false, onClose }: Props) {
   const profile = activityProfile(activity);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -94,6 +96,15 @@ export function InviteSheet({ link, destinationName, distanceM, activity = 'car'
           <UsersIcon size={18} />
           Live group drive: friends who open this link appear on your map, and you on theirs.
         </p>
+        {relayDown && (
+          <div className="fuel-warn" role="alert">
+            <AlertIcon className="fuel-warn__icon" />
+            <div>
+              <b>Can't reach the group relay</b>
+              <p>Friends can open this link and get this drive. Live positions and stop votes work only when the relay is back. Retrying…</p>
+            </div>
+          </div>
+        )}
         <label className="field">
           <span className="field__label">Invite link</span>
           <textarea

@@ -2136,6 +2136,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           distanceM={routeResult.distanceM}
           activity={activity}
           signedIn={!!account}
+          relayDown={group.status === 'reconnecting'}
           onClose={() => setPanel('drive')}
         />
       )}

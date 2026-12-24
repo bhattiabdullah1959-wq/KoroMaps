@@ -102,12 +102,15 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
+      # The v2 prefix retires caches written under the old repository path (Michi): the
+      # workspace-state.json in them stores absolute artifact paths, and a restored cache
+      # from another path makes xcodebuild look for the XCFrameworks where they no longer are.
       - name: Cache Swift packages
         uses: actions/cache@v6
         with:
           path: ios/build/spm
-          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
-          restore-keys: spm-${{ runner.os }}-
+          key: spm-v2-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+          restore-keys: spm-v2-${{ runner.os }}-
 
       # One step, and nothing around it: build-for-testing resolves the packages itself, so
       # there is no separate resolve to drift from it, and the job log is the log. The
@@ -153,12 +156,15 @@ jobs:
 
       # The Swift packages include large binary XCFrameworks; caching their checkouts
       # turns a cold 3-4 minute resolve into seconds and cuts the macOS minutes we pay for.
+      # The v2 prefix retires caches written under the old repository path (Michi): the
+      # workspace-state.json in them stores absolute artifact paths, and a restored cache
+      # from another path makes xcodebuild look for the XCFrameworks where they no longer are.
       - name: Cache Swift packages
         uses: actions/cache@v6
         with:
           path: ios/build/spm
-          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
-          restore-keys: spm-${{ runner.os }}-
+          key: spm-v2-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+          restore-keys: spm-v2-${{ runner.os }}-
 
       - name: Resolve packages
         working-directory: ios

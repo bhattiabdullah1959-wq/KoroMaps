@@ -109,8 +109,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ios/build/spm
-          key: spm-v2-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
-          restore-keys: spm-v2-${{ runner.os }}-
+          key: spm-v3-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+          restore-keys: spm-v3-${{ runner.os }}-
 
       # One step, and nothing around it: build-for-testing resolves the packages itself, so
       # there is no separate resolve to drift from it, and the job log is the log. The
@@ -163,8 +163,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ios/build/spm
-          key: spm-v2-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
-          restore-keys: spm-v2-${{ runner.os }}-
+          key: spm-v3-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+          restore-keys: spm-v3-${{ runner.os }}-
 
       - name: Resolve packages
         working-directory: ios

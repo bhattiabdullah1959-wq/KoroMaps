@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   calendarCells, departureOnDate, formatClock, formatMonthYear, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
-  isPastDeparture, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransit, shiftMonth, stepDeparture, toTransitNetwork,
+  isPastDeparture, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransit, ROLLOVER_ARRIVE_BEFORE_MIN, shiftMonth, stepDeparture, toTransitNetwork,
   ymdToInputDate, type TransitFile, type TransitPlan, type TransitRideLeg, type TransitWalkLeg,
 } from '../src/data/transit.ts';
 
@@ -362,6 +362,48 @@ test('a direct ride still wins over a faster chain with two changes', () => {
   }
 });
 
+test('after the last trip of the day, the next morning\'s early service is offered', () => {
+  const A: Pt = [144.96, -37.81];
+  const B: Pt = [144.98, -37.81];
+  const C: Pt = [145.02, -37.81];
+  const D: Pt = [145.04, -37.81];
+  const next = network({
+    stops: [A, B, C, D],
+    routes: [['5', 'Test line', 'tram']],
+    patterns: [{ route: 0, stops: [[1, 0], [2, 12]], wd: [10, 600] }],
+  });
+  const from: Pt = [144.979, -37.81];
+  const to: Pt = [145.021, -37.81];
+  // Tuesday 23:50: both trips on the weekday table have gone. Wednesday's table (also the
+  // weekday table) has the 00:10 trip: the walk starts at 23:50 and the ride at 00:10.
+  const late = planTransit(next, from, to, W(23 * 60 + 50));
+  assert.ok(late.ok, late.ok ? '' : late.error);
+  if (late.ok) {
+    assert.equal(late.plan.walkOnly, false);
+    assert.equal(late.plan.startMin, 23 * 60 + 50);
+    assert.equal(rides(late.plan)[0].departMin, 24 * 60 + 10);
+    assert.equal(formatClock(rides(late.plan)[0].departMin), '00:10');
+    assert.ok(late.plan.arriveMin > 24 * 60 + 22 && late.plan.arriveMin < 24 * 60 + 25, `arrives about 00:23 (${late.plan.arriveMin})`);
+    const first = walks(late.plan)[0];
+    assert.equal(first.startMin, 23 * 60 + 50);
+    assert.ok(first.endMin < 24 * 60, 'the walk to the stop ends before midnight');
+    assert.equal(late.plan.dayIndex, 0);
+    assert.equal(planToRoute(late.plan).durationS, late.plan.totalS);
+  }
+  // When the next morning's first trip is at 05:00 (after 04:00), it is not offered as
+  // part of tonight; the error names it instead.
+  const morning = network({
+    stops: [A, B, C, D],
+    routes: [['5', 'Test line', 'tram']],
+    patterns: [{ route: 0, stops: [[1, 0], [2, 12]], wd: [300] }],
+  });
+  const none = planTransit(morning, from, to, W(23 * 60 + 50));
+  assert.equal(none.ok, false);
+  if (!none.ok) {
+    assert.match(none.error, /No service is left today\. Tomorrow \(Wed 16 Dec 2026\) the first trip leaves Stop 1 at 05:00 and arrives at 05:\d\d\./);
+  }
+});
+
 test('arrive by: leaves on the last trip that still arrives in time', () => {
   // One line, 30 minutes end to end, leaving at 09:00, 10:00 and 11:00. Stops 2.6 km apart,
   // so only stop 0 is near the start and only stop 1 is near the end.
@@ -590,6 +632,23 @@ test('real timetable: a trip just after midnight finds the early-morning service
   }
 });
 
+test('real timetable: arrive by a time after midnight uses the early-morning services', () => {
+  const net = real();
+  const satYmd = net.meta.days.sat;
+  const d = new Date(Date.UTC(Number(satYmd.slice(0, 4)), Number(satYmd.slice(4, 6)) - 1, Number(satYmd.slice(6, 8)) - 1));
+  const prevYmd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+  const res = planArriveByTransit(net, ORIGIN, [], town('Footscray'), { ymd: satYmd, minutes: 40 }, 'Footscray', 'your start point', [], { ymd: prevYmd, minutes: 23 * 60 });
+  assert.ok(res.ok, res.ok ? '' : res.error);
+  if (!res.ok) return;
+  assert.equal(res.plan.walkOnly, false);
+  assert.equal(res.plan.dayIndex, 1, 'the ride comes from the Saturday table');
+  assert.ok(res.plan.arriveMin <= 40 && res.plan.arriveMin > 30, `arrives by 00:40 (${formatClock(res.plan.arriveMin)})`);
+  const r = rides(res.plan);
+  assert.ok(r.length >= 1);
+  assert.ok(r[0].departMin >= res.plan.startMin && r[0].departMin < 60, `the ride leaves in the first hour (${formatClock(r[0].departMin)})`);
+  assert.equal(planToRoute(res.plan).durationS, res.plan.totalS);
+});
+
 test('real timetable: a short city street is quicker on foot than waiting for a ride', () => {
   const net = real();
   const res = planTransit(net, ORIGIN, street('Exhibition Street'), wd, 'Exhibition Street');
@@ -600,11 +659,32 @@ test('real timetable: a short city street is quicker on foot than waiting for a 
 
 test('real timetable: a trip with no service left tonight explains itself', () => {
   const net = real();
-  const res = planTransit(net, ORIGIN, town('Geelong'), W(23 * 60 + 20), 'Geelong');
-  assert.equal(res.ok, false, 'the last weekday train has gone by the time the walk to Southern Cross ends');
+  // Torquay is served by buses only: nothing runs there between midnight and 04:00, so
+  // even the next morning's early table has nothing and the message names tomorrow's
+  // first trip instead of only saying no.
+  const res = planTransit(net, ORIGIN, town('Torquay'), W(23 * 60 + 20), 'Torquay');
+  assert.equal(res.ok, false, 'no bus to Torquay is left tonight and none runs before 04:00');
   if (!res.ok) {
-    assert.match(res.error, /No public transport route to Geelong at this time/);
-    // The message names tomorrow's first trip instead of only saying no.
-    assert.match(res.error, /No service is left today\. Tomorrow \(\w{3} \d{1,2} \w{3} 2026\) the first trip leaves .+ at \d\d:\d\d and arrives at \d\d:\d\d\./);
+    assert.match(res.error, /No public transport route to Torquay at this time/);
+    assert.match(res.error, /No service is left today\. Tomorrow \(\w{3} \d{1,2} \w{3} \d{4}\) the first trip leaves .+ at \d\d:\d\d and arrives at \d\d:\d\d\./);
   }
+});
+
+test('real timetable: a trip with no service left tonight rolls into the early morning', () => {
+  const net = real();
+  // At 23:20 the last weekday train to Geelong has gone, but the 00:10 train (kept from
+  // the night before) is found: the walk starts now and the ride leaves after midnight.
+  const res = planTransit(net, ORIGIN, town('Geelong'), W(23 * 60 + 20), 'Geelong');
+  assert.ok(res.ok, res.ok ? '' : res.error);
+  if (!res.ok) return;
+  assert.equal(res.plan.walkOnly, false);
+  assert.equal(res.plan.startMin, 23 * 60 + 20);
+  const r = rides(res.plan);
+  assert.ok(r.length >= 1);
+  assert.ok(r[0].departMin >= 1440, `the first ride leaves after midnight (${formatClock(r[0].departMin)})`);
+  assert.equal(formatClock(r[0].departMin), '00:10', 'the 00:10 train to Geelong');
+  assert.ok(res.plan.arriveMin > 1440 && res.plan.arriveMin < ROLLOVER_ARRIVE_BEFORE_MIN + 1440, 'arrives before 04:00');
+  assert.match(formatClock(res.plan.arriveMin), /^0[01]:\d\d$/);
+  assert.ok(walks(res.plan)[0].startMin === 23 * 60 + 20, 'the walk to the stop still starts at 23:20');
+  assert.equal(planToRoute(res.plan).durationS, res.plan.totalS);
 });

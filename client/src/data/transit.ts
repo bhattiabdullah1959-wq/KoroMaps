@@ -379,11 +379,16 @@ type Ride = { pattern: number; boardIdx: number; alightIdx: number; dep: number;
 type Label = { at: number; rides: Ride[]; firstStop: number; accessM: number; accessMin: number; transferM: number };
 type Candidate = Label & { lastAlight: number; totalWalkM: number };
 
+/** After the last trip of the day, the next morning's table is tried only for trips that arrive before this many minutes after midnight (04:00). */
+export const ROLLOVER_ARRIVE_BEFORE_MIN = 4 * 60;
+
 /**
  * Plans a trip from `from` to `to` starting at `when` (Melbourne time). Direct
  * rides win on earliest arrival; if none reaches the destination, one change is
- * tried, and a second change only when neither found a route. Returns an error
- * message when no stop is in reach or nothing runs.
+ * tried, and a second change only when neither found a route. When nothing is
+ * left on the chosen day's table, the early morning of the next day is tried
+ * (trips that arrive before 04:00), with the walk still starting at `when`.
+ * Returns an error message when no stop is in reach or nothing runs.
  */
 export function planTransit(
   net: TransitNetwork,
@@ -396,18 +401,21 @@ export function planTransit(
 ): TransitResult {
   const day = when.dayIndex;
   const startMin = when.minutes;
-  const dayKey = (['wd', 'sat', 'sun'] as const)[day];
-  const dayLabel = `${['Weekday', 'Saturday', 'Sunday'][day]}, ${formatYmd(net.meta.days[dayKey])}`;
-  const outside = when.ymd < net.meta.validFrom || when.ymd > net.meta.validTo;
-  const outsideNote = outside && net.meta.validFrom && net.meta.validTo
-    ? `The saved timetable covers ${formatYmd(net.meta.validFrom)} to ${formatYmd(net.meta.validTo)}. This date is outside that window, so check times before you travel.`
-    : null;
-  // PTV runs a Saturday or Sunday timetable on a public holiday that falls on a weekday,
-  // and the saved timetable keeps only one weekday pattern, so name the limit.
-  const holidayNote = day === 0 && isPublicHoliday(when.ymd)
-    ? `${formatYmd(when.ymd)} is a Victorian public holiday: trains, trams and buses usually run a Saturday or Sunday timetable, so the weekday times here may not run.`
-    : null;
-  const dateNote = [outsideNote, holidayNote].filter(Boolean).join(' ') || null;
+  const dayName = (d: 0 | 1 | 2) => `${['Weekday', 'Saturday', 'Sunday'][d]}, ${formatYmd(net.meta.days[(['wd', 'sat', 'sun'] as const)[d]])}`;
+  const dayLabel = dayName(day);
+  // Outside the saved window, and PTV runs a Saturday or Sunday timetable on a public
+  // holiday that falls on a weekday while the saved timetable keeps only one weekday
+  // pattern, so name both limits for whichever day the trips come from.
+  const notesFor = (ymd: string, d: 0 | 1 | 2): string | null => {
+    const outside = (ymd < net.meta.validFrom || ymd > net.meta.validTo) && net.meta.validFrom && net.meta.validTo
+      ? `The saved timetable covers ${formatYmd(net.meta.validFrom)} to ${formatYmd(net.meta.validTo)}. This date is outside that window, so check times before you travel.`
+      : null;
+    const holiday = d === 0 && isPublicHoliday(ymd)
+      ? `${formatYmd(ymd)} is a Victorian public holiday: trains, trams and buses usually run a Saturday or Sunday timetable, so the weekday times here may not run.`
+      : null;
+    return [outside, holiday].filter(Boolean).join(' ') || null;
+  };
+  const dateNote = notesFor(when.ymd, day);
   const fromLabel = originName === 'your start point' ? 'Your start' : originName;
 
   // Short trips: walking straight there is offered when no ride gets in sooner.
@@ -475,6 +483,9 @@ export function planTransit(
     if (minutes < minEgress) minEgress = minutes;
   }
 
+  // Finds the earliest-arriving trip on one day table, starting `startTable` minutes
+  // after that table's midnight. Minutes returned are in that table's own clock.
+  const search = (day: 0 | 1 | 2, startTable: number): Candidate | null => {
   let best: Candidate | null = null;
   const consider = (cand: Candidate) => {
     if (!best) {
@@ -490,7 +501,7 @@ export function planTransit(
 
   const label1 = new Map<number, Label>();
   for (const a of access) {
-    const readyAt = startMin + a.walkMin;
+    const readyAt = startTable + a.walkMin;
     for (const occ of net.occurrences.get(a.stop.id) ?? []) {
       const p = net.patterns[occ.pattern];
       const deps = p.deps[day];
@@ -611,8 +622,30 @@ export function planTransit(
   const label2 = new Map<number, Label>();
   explore(label1, label2);
   if (!best && label2.size > 0) explore(label2, null);
+  return best;
+  };
 
-  if (walkOnlyAllowed && (!best || startMin + walkOnlyMin <= best.at + 0.5)) return walkOnly();
+  let best = search(day, startMin);
+  let offset = 0;
+  let planDay: 0 | 1 | 2 = day;
+  let planYmd = when.ymd;
+  // Nothing is left on this day's table. Look at the early morning of the next day, where
+  // the timetable keeps the trips that run on after midnight: the walk to the stop still
+  // starts now, so a plan at 23:50 can catch the 00:10 train. Only trips that arrive
+  // before 04:00 count as part of tonight; anything later would mean waiting hours at a
+  // stop, so it is left to the "no service" message below.
+  if (!best) {
+    const nextWhen = melbourneTimeOn(addDaysYmd(when.ymd, 1), 0);
+    const next = search(nextWhen.dayIndex, startMin - 1440);
+    if (next && next.at < ROLLOVER_ARRIVE_BEFORE_MIN) {
+      best = next;
+      offset = 1440;
+      planDay = nextWhen.dayIndex;
+      planYmd = nextWhen.ymd;
+    }
+  }
+
+  if (walkOnlyAllowed && (!best || startMin + walkOnlyMin <= best.at + offset + 0.5)) return walkOnly();
 
   if (!best) {
     // No service is left today. Look at the next day from its first minute, once,
@@ -679,8 +712,8 @@ export function planTransit(
       route,
       board,
       alight,
-      departMin: ride.dep,
-      arriveMin: ride.arr,
+      departMin: ride.dep + offset,
+      arriveMin: ride.arr + offset,
       stops: ride.alightIdx - ride.boardIdx,
       metres: Math.round(metres),
       towards: net.stops[p.stops[p.stops.length - 1].stop].name,
@@ -698,8 +731,8 @@ export function planTransit(
           minutes,
           fromName: alight.name,
           toName: nextBoard.name,
-          startMin: ride.arr,
-          endMin: ride.arr + minutes,
+          startMin: ride.arr + offset,
+          endMin: ride.arr + offset + minutes,
         });
         coordinates.push([nextBoard.lng, nextBoard.lat]);
       }
@@ -719,21 +752,22 @@ export function planTransit(
     minutes: eg.minutes,
     fromName: lastAlight.name,
     toName: destName,
-    startMin: chosen.at - eg.minutes,
-    endMin: chosen.at,
+    startMin: chosen.at - eg.minutes + offset,
+    endMin: chosen.at + offset,
   });
 
+  const arriveAbs = chosen.at + offset;
   const plan: TransitPlan = {
     legs,
     startMin,
-    arriveMin: chosen.at,
-    totalS: Math.max(60, Math.round((chosen.at - startMin) * 60)),
+    arriveMin: arriveAbs,
+    totalS: Math.max(60, Math.round((arriveAbs - startMin) * 60)),
     walkM: totalWalkM,
     rideM: Math.round(rideM),
     rides: chosen.rides.length,
-    dayIndex: day,
-    dayLabel,
-    dateNote,
+    dayIndex: planDay,
+    dayLabel: dayName(planDay),
+    dateNote: planDay === day ? dateNote : notesFor(planYmd, planDay),
     coordinates,
     walkOnly: false,
   };

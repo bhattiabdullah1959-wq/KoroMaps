@@ -163,9 +163,10 @@ full Waze or Google Maps replacement. Limits that matter:
   plans the latest trip that arrives by the chosen date and time: it looks up to 8 hours
   back and never offers a departure that has already gone. Trips that leave after midnight
   in the PTV feed are kept as early-morning departures (00:00 to 04:00) of the next day, so a
-  00:10 service is found when you travel that day. A plan that starts just before midnight
-  uses that day's table only; if nothing is left, the message names tomorrow's first trip.
-  Walking legs are
+  00:10 service is found when you travel that day. When nothing is left on the chosen day's
+  table, the planner also tries the next morning's early departures that arrive before 04:00
+  (the walk still starts at the chosen time). If none arrives before 04:00, the message names
+  tomorrow's first trip. Walking legs are
   straight-line estimates, not footpaths. The live check needs a relay with `PTV_DEV_ID` and
   `PTV_API_KEY`; it looks at departures within 600 m of the start and marks a ride only when a
   live departure matches its stop, route and time (±12 min). A ride with no match, the hosted

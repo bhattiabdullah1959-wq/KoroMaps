@@ -3753,6 +3753,30 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     plan for Sat 2 Jan 2027 at 00:05 leaves at 00:05, train 00:13 Town Hall to Footscray,
     arrives 00:33; the same trip at 16:48 arrives 17:14.
   - Not checked: the live PTV feed (no key), iOS app (no transit mode), real phone.
+- Web pass 92, a plan late at night rolls into the next morning's early table:
+  - `client/src/data/transit.ts`: the search inside `planTransit` is now a closure
+    `search(day, startTable)`. When it finds nothing on the chosen day's table, the planner
+    tries the next day's table starting `startMin - 1440` (the walk still starts at the
+    chosen time, so waiting at the stop can cross midnight). A next-morning trip is used
+    only when it arrives before `ROLLOVER_ARRIVE_BEFORE_MIN` (240 minutes, 04:00). Its
+    minutes carry an offset of 1440 (ride `departMin`/`arriveMin`, transfer and final
+    walks, `plan.arriveMin`, `totalS`); `dayIndex`, `dayLabel` and the holiday/outside
+    notes describe the service day the rides come from. Arrive-by and via plans needed no
+    change: they already work from `arriveMin - startMin`, so an arrive-by target after
+    midnight now works too.
+  - Checked in the browser (local relay, shell `michi-shell-071febaa0401`, Geelong):
+    Tue 29 Dec 2026 at 23:20 leaves 23:20, walk to Southern Cross 23:20–23:42, train
+    00:10 to Geelong, arrives 01:26 ("about 2 h 6 min arrive 01:26"); Sat 2 Jan 2027 at
+    23:50 leaves 23:50, Mernda train 00:00–00:03, change at Southern Cross, Geelong train
+    00:10, arrives 01:26.
+  - Tests: `tests/transit.test.ts` 28 pass (3 new or changed): a synthetic 23:50 plan
+    catches the next morning's 00:10 (walk ends before midnight, arrives about 00:23) and
+    a 05:00 next-morning trip is not offered as part of tonight (the error names it);
+    Geelong at 23:20 rolls into the 00:10 train arriving before 04:00; Torquay at 23:20
+    (buses only, nothing before 04:00) keeps the "No service is left today. Tomorrow …"
+    message; arrive by 00:40 on the Saturday table finds the 00:13 train, arriving 00:33.
+    With the fixture: stress 11, ptlive 8, fares 11 pass.
+  - Not checked: live PTV times (no key), iOS app (no transit mode), real phone.
 
 ## Next
 

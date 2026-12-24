@@ -5538,3 +5538,27 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - No page errors in either part.
   - Limits: `emulateMedia` dark and a fresh context in a desktop browser; no real
     iPhone, dark OS setting or offline clear-and-resave run.
+- Pass 150, "+ Add Home" on a fresh profile and Safety / SOS in landscape 740×360
+  (25 Dec 2026, live `66f0bd3`; no app change):
+  - Fresh profile (new context, 360×740): chips "Add Home / Add Work / Public transport /
+    Safety". Tapping "Add Home" focused the box with placeholder "Search for your
+    home". "Ballarat" → city result opened the drive plan "Ballarat | City, Victoria ·
+    102 km from you" and saved `michi.places.v1` home = Ballarat (town-189820294). After
+    closing the plan the chip read "Home"; tapping it opened the Ballarat plan again.
+    Screenshot viewed. Context closed (no change to the used profile).
+  - Landscape 740×360 Safety: sheet [0,80,740,360], page width 740, heading "Safety",
+    Call 000 bar, presets. General SOS showed "General SOS starts in 3… Cancel", then
+    "SOS active / General" with the code `K1.AQZrLaI3_b8CoAij9hwAIVUw` (27 chars), the
+    Call 000 link [16,172,724,220], the amber "Nothing has been sent yet…" notice and the
+    facts list; the sheet body is scrollable (719 px in a 120 px window), no element
+    past the screen. Screenshots viewed.
+  - End SOS in landscape: the sheet body scrolls to the "End SOS" button (real click);
+    the confirm "End this SOS? The code stops working and the breadcrumbs on this
+    device are deleted." then sits in the flow — after scrolling, [16,243,724,346] with
+    "Keep SOS active" [29,285,365,333] and "End SOS" [375,285,711,333], both on screen.
+    Real clicks: "Keep SOS active" closed the confirm and kept the SOS; "End SOS"
+    returned to the Safety home and cleared the stored SOS. Screenshot viewed. Closed:
+    0 sheets, 4 chips, no page errors.
+  - Limits: desktop browser at phone sizes; the confirm needs a scroll in landscape
+    (the sheet body is only 120 px tall); real iPhone, real rotation and real GPS not
+    tested.

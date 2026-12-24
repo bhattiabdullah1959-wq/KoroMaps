@@ -4648,3 +4648,32 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     footer buttons.
   - No page errors in any run (only the expected failed request while the browser was
     offline). Limits: fake geolocation, desktop browser at phone sizes.
+- Pass 113, field guide and offline reload check; two fixes (25 Dec 2026, live `3f93cc6`):
+  - Walked all 18 cards in 4 topics at 360x740: every card opens (5-6 steps, 1-4 "Do not"
+    items); 3 cards have a "more" note; no horizontal overflow.
+  - Fix: opening a card kept the sheet heading "Field guide" and showed only the topic
+    under it, so the card name was not on screen. The heading is now the card title (for
+    example "Snake or funnel-web bite") and the caption stays the topic ("First aid"). The
+    longest title, "Suspected broken bone or dislocation", wraps to 2 lines at 360 and 3 at
+    320 with no overlap with the back or close button.
+  - Fix: the general preset was labelled "General SOS", so the card button read "Start
+    General SOS SOS" and the shared message began "SOS - General SOS.". The label is now
+    "General": the home list shows "General - Starts after a 3-second countdown", the
+    countdown text stays "General SOS starts in 3...", the active view reads "SOS active -
+    General", and the card button reads "Start General SOS". Tests: `sos.test.ts` asserts
+    the label "General"; `fieldGuide.test.ts` asserts no SOS label ends with "SOS".
+    Focused tests 25 pass; build ok.
+  - Offline reload (the bush case): with the saved copy installed and the browser online,
+    the browser went offline and the page was reloaded. The app loaded from the saved copy,
+    showed "Offline" and the chips. The field guide opened (4 topics) and the "Snake or
+    funnel-web bite" card showed 5 steps; a General SOS made and ended with no signal.
+  - Bookmark toggle: "Saved" -> "Save card" removed the snake-bite bookmark, "Save card"
+    added it back; the saved row shows under the topic list and "Saved cards (0)" is hidden.
+  - 320x568: the card view, the SOS active view (code, 6 facts, Share / Copy / End), the
+    SOS received view ("Medical, heat or water", "Active for 6 min more", Copy coordinates,
+    guide button, Close this SOS) and the drive plan sheet had no horizontal overflow or
+    clipped text. The Mildura footer with three buttons (Invite 112 px, "Plan the fuel
+    stops" 108 px, Safety 48 px) fits inside 320 px; after "Plan the stops" it shows
+    "Invite friends to this drive" (230 px) and the Safety button (48 px).
+  - No page errors. Limits: fake geolocation, desktop browser at phone sizes; real iPhone
+    not tested.

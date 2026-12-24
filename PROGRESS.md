@@ -5377,3 +5377,30 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     stored garage matched the start. No page errors.
   - Limits: desktop browser at phone size; the new car's fuel plans were not run; real
     iPhone and real GPS not tested.
+- Pass 143, Geelong plan details, invite sheet, saved-data panel (25 Dec 2026, live
+  `66f0bd3`; no app change):
+  - Geelong car plan (73.4 km, about 50 min, "Uses 59.9 km of freeway.") lower half:
+    "ELEVATION ON THIS ROUTE | Climb 139 m | Descent 132 m | Steepest 8% | High point
+    39 m | 2 m climbed per km. From a 250 m terrain grid; rises under 3 m are ignored."
+    Scrolled to the end: "One full tank covers this drive, arriving with about 23.0 L.",
+    "Cheapest Premium Unleaded 98 on this route: 205.3 c/L at Burk Kingsville. The fuel
+    this drive uses would cost about $14.32 at that price.", the Service Victoria fuel
+    price credit (updated 2026-12-22, about 24 hours behind the pump), Invite button and
+    the red SOS button. Screenshot viewed.
+  - Invite from the plan: sheet "Invite friends", "Drive to Geelong · 73.4 km", live
+    group drive note, the amber "Can't reach the group relay — … Retrying…" alert, the
+    invite link (146 chars, `…/KoroMaps/app/#drive=…`), "Copy link" and "Share" buttons,
+    "Send a notification" section. Screenshot viewed. Closing returned to the drive
+    plan.
+  - Data pill: "Saved data is current." Panel: Fuel prices from today, "Timetable is
+    valid to 21 Mar 2027. Checked 3 h ago.", "Check for updates", "Saved copy: 30
+    files, 156.1 MB", "Clear and save a new copy", "Install Koro Maps". Screenshot
+    viewed.
+  - "Check for updates" changed the line to "Checked just now. A newer timetable is
+    saved. Reload Koro Maps to use it." (the pill label stayed "Saved data is current."
+    until the reload — a minor point, not changed). After a reload the panel read
+    "Checked just now." and the message was gone.
+  - Closed: 0 sheets, data panel closed, 4 chips, no page errors.
+  - Limits: desktop browser at phone size; the copy and share buttons were not clicked;
+    the "Clear and save a new copy" step was not run; real iPhone and real GPS not
+    tested.

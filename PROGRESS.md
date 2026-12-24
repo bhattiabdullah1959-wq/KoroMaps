@@ -5102,3 +5102,18 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     banner. Screenshots viewed (alert, countdown, active view). No page errors.
   - Limits: desktop browser at phone size; fake location and battery; real iPhone not
     tested.
+- Pass 130, guidance arrival (25 Dec 2026, live `66f0bd3`; no app change):
+  - Search "Melbourne" gave 7 results (suburb 400 m, city 570 m, airport 19.4 km, water track
+    41.6 km, road trail 62.8 km, East Melbourne, West Melbourne). Picking "Melbourne | City"
+    gave the drive plan "Melbourne": 910 m, about 1 min, Start visible.
+  - Start showed the guidance banner [12,80,348,160] "70 m to go | Arrive at your
+    destination" with the SOS button, and the bar "70 m · about 1 min | Following your
+    position | Voice on | End". Chips were hidden and no sheet was open.
+  - Moving the fake position toward the town point (144.96317, -37.81425): at 40 m the
+    banner read "40 m to go"; at the destination (within 25 m) it read "Arrived | You have
+    arrived at your destination." [12,80,348,176] and the bar "Arrived | Trip complete |
+    Voice on | Done". Screenshot viewed.
+  - "Done" closed the guidance (no banner, no bar) and the Melbourne drive sheet was open
+    again with Start and "City, Victoria · 570 m from you". No page errors.
+  - Limits: fake moving geolocation in a desktop browser at phone size; real GPS and a
+    real iPhone not tested.

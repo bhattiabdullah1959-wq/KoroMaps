@@ -3383,6 +3383,21 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
   time stepper (11:55). No sideways scroll. Screenshot checked and deleted. No code change
   from this pass. The relay had no open rooms. Not checked: distance errors from the start
   point (home or work more than 2.5 km from a stop), a real phone and touch.
+- Web pass 75, public transport with a date outside the saved timetable at 568 x 320. The
+  saved timetable covers 9 Dec 2026 to 14 Mar 2027. Public transport to Traralgon to
+  Morwell Shared Path with date 15/03/2027 and time 12:05 found a trip ("about 2 h 38 min
+  | arrive 14:43", foot "Invite friends to this trip"). With date 15/03/2027 and time
+  23:55 the plan showed the warning "No public transport route | No public transport
+  route to Traralgon to Morwell Shared Path at this time on the saved timetable. It covers
+  trains, trams, city and town buses, and regional coaches. The saved timetable covers 9
+  Dec 2026 to 14 Mar 2027. This date is outside that window, so check times before you
+  travel." (536 x 121 at 16 to 552; no overflow in width or height). The plan had no foot;
+  the body grew to 126 px (180 to 306, content 283 px); scrolled to the end the whole
+  warning sat at 185 to 306 in view. The LEAVE fields kept 15/03/2027 and 23:55. No
+  sideways scroll. Screenshot checked and deleted. No code change from this pass. The
+  relay had no open rooms. Not checked: the "stop within 2.5 km of your start point"
+  message (the web app starts every trip at the fixed city start point, which is near
+  stops), a real phone and touch.
 
 ## Next
 

@@ -5514,3 +5514,27 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - No page errors, no failed requests.
   - Limits: desktop browser at phone and laptop sizes; the IPA was not downloaded or
     installed and the GitHub links were not followed.
+- Pass 149, landing page dark scheme and FAQ, and the app's first run in a fresh
+  profile (25 Dec 2026, live `66f0bd3`; no app change):
+  - Landing page with `prefers-color-scheme: dark` at 360: body background
+    rgb(14,20,27), text rgb(238,243,248), docSw 360, yellow underline on "offline.",
+    readable buttons. Screenshot viewed.
+  - FAQ: 4 details; the first "Why is the IPA unsigned?" is open at load. Tapping "Is it
+    on the App Store?" opened it ("No. This is a personal sideload build. Free Apple ID
+    profiles last 7 days, so plan a refresh once a week with SideStore, AltStore or
+    Sideloadly."), tapping again closed it. Footer: "Koro Maps | A self-hosted,
+    open-data map for Victoria. | Map data © OpenStreetMap contributors (ODbL 1.0).
+    Routing by Valhalla; maps by MapLibre. MIT licence. | Built by GitHub Act…".
+  - Fresh browser profile (new context, empty storage) opening the app at 360: only
+    `michi-freshness-v1` stored; chips "+ Add Home", "+ Add Work", "Public transport",
+    "Safety"; hint "No saved places yet. Add Home and Work once and they appear here, on
+    every route."; Data pill "Saved data is current."; 200 km scale; no sheets, notices
+    or dialogs; theme light (no saved theme). Map tiles were still filling in.
+    Screenshot viewed.
+  - Data panel in the fresh profile: "Fuel prices are from today.", "Timetable is valid
+    to 21 Mar 2027. Checked just now. You have the latest saved data.", "Check for
+    updates", "Saved copy: 13 files, 45.9 MB" (the copy was still growing right after
+    the first load; the used profile has 30 files, 156.1 MB). Screenshot viewed.
+  - No page errors in either part.
+  - Limits: `emulateMedia` dark and a fresh context in a desktop browser; no real
+    iPhone, dark OS setting or offline clear-and-resave run.

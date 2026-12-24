@@ -316,6 +316,20 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
     };
   }, []);
 
+  // Escape keeps working when focus has fallen to the page body, for example after the
+  // focused button disappears on a view change. An Escape from inside the sheet is handled
+  // by the section and stopped there, so this listener does not run for it.
+  useEffect(() => {
+    const onDocKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (pending != null) cancelCountdown();
+      else if (view.kind !== 'home' && view.kind !== 'active') goBack();
+      else onClose();
+    };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, [pending, view, active, received, onClose]);
+
   // Each view starts at the top of the body: without this the previous view's scroll
   // position carried over and hid the first lines (for example the "Sent" row).
   const viewKey = view.kind === 'card'
@@ -526,6 +540,12 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
             </div>
           ) : (
             <>
+              {active && !activeExpired && (
+                <button className="sos-resume" type="button" onClick={() => setView({ kind: 'active' })}>
+                  <span className="sos-live__dot" aria-hidden="true" />
+                  <span>Your {cat ? `${cat.label} ` : ''}SOS is still active. Open it.</span>
+                </button>
+              )}
               <section className="safety-sec" aria-labelledby="sos-heading">
                 <h3 className="safety-sec__title" id="sos-heading">Emergency SOS</h3>
                 <p className="safety-sec__cap">

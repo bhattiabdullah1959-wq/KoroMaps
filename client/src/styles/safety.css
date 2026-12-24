@@ -109,6 +109,13 @@ header.top > .notice { margin-right: 64px; }
 /* .sos-resume is width:100% for the sheet; on the map it must shrink to the grid track so
    the right margin above takes effect. */
 header.top > .sos-resume { width: auto; }
+/* On a short screen (a phone on its side, at most 480 px tall) the zoom buttons sit side by
+   side in an 88 px pill that reaches 104 px from the right edge, so the header cards keep
+   112 px clear of it. */
+@media (max-height: 480px) {
+  header.top > .sos-resume,
+  header.top > .notice { margin-right: 112px; }
+}
 .sos-count {
   display: grid; gap: 14px; padding: 20px 16px;
   border-radius: var(--r-md); background: var(--danger-fill); color: var(--danger-ink);

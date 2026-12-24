@@ -3538,6 +3538,15 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     "today" for today (DriveSheet PtPlan, checked in the browser). Note: 25 Dec is a
     public holiday and the ticket still uses the weekday cap; the card says it does not
     read the public holiday calendar.
+- Web pass 82, public transport mode, short trips and an address destination:
+  - Checked: Swanston Street (250 m) in public transport mode gives a walking plan
+    ("about 4 min", one walk step 300 m, ticket "No ticket needed - Walking only"),
+    no live badge (no ride to check) and no invite footer.
+  - Checked: 100 Springvale Road, Glen Waverley 3150 plans walk 340 m to Flinders
+    Street Station, the Glen Waverley train 14:40 to 15:25 (19 stops, 45 min), then
+    walk 1.9 km to the address: about 1 h 19 min, myki ticket ($5.70 cap). The
+    address list showed one Glen Waverley row (the duplicate from pass 79 is gone).
+    No code change from this pass.
 
 ## Next
 

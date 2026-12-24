@@ -1858,7 +1858,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
               </button>
             )}
 
-            {state === 'denied' && (
+            {state === 'denied' && !navActive && (
               <div className="notice" role="status">
                 <AlertIcon className="notice__icon" />
                 <div>
@@ -1870,8 +1870,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
             )}
 
             {/* While a sheet is open the sheet itself carries the offline note, so the
-                notice does not sit over the destination pin and the chosen route. */}
-            {offline && !sheetOpen && (
+                notice does not sit over the destination pin and the chosen route. During
+                live guidance the header sits above the turn banner and would cover its SOS
+                button, so the guidance bar says "Offline" instead. */}
+            {offline && !sheetOpen && !navActive && (
               <div className="notice notice--warn" role="status">
                 <HazardIcon className="notice__icon" />
                 <div>
@@ -1881,7 +1883,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
               </div>
             )}
 
-            {state === 'loading' && (
+            {state === 'loading' && !navActive && (
               <div className="notice notice--quiet" role="status">
                 <span className="spinner" aria-hidden="true" />
                 <div><b>Locating you</b><p>Search works now; the map is still loading.</p></div>
@@ -1935,7 +1937,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 : `${formatDistance(navSnap.remainingM)} · ${formatDuration(navSnap.remainingS)}`}
             </span>
             <span className="nav-bar__sub">
-              {navSnap.arrived ? 'Trip complete' : driver ? 'Following your position' : 'Waiting for a GPS fix…'}
+              {navSnap.arrived
+                ? 'Trip complete'
+                : driver
+                  ? (offline ? 'Following your position · Offline' : 'Following your position')
+                  : (offline ? 'Offline · Waiting for a GPS fix…' : 'Waiting for a GPS fix…')}
             </span>
           </div>
           <div className="nav-bar__actions">

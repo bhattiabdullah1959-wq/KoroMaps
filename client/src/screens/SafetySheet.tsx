@@ -190,7 +190,9 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
   };
 
   function startSos(category: SosCategoryId) {
-    const createdAt = Date.now();
+    // Whole seconds: the SOS code stores the start time in seconds, so keeping milliseconds
+    // here would make the resumed SOS and its saved trail look like different SOSs.
+    const createdAt = Math.floor(Date.now() / 1000) * 1000;
     eleRequested.current = false;
     trailRef.current = null;
     setTrailCount(0);
@@ -331,7 +333,7 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
   useEffect(() => {
     if (!boot.stored) return;
     const saved = readSosTrail();
-    if (saved && saved.category === boot.stored.category && saved.createdAt === boot.stored.createdAt) {
+    if (saved && saved.category === boot.stored.category && Math.abs(saved.createdAt - boot.stored.createdAt) <= 1000) {
       trailRef.current = saved;
       setTrailCount(saved.points.length);
     }

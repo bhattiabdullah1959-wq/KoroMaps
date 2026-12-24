@@ -9,6 +9,7 @@
  * are no live delays.
  */
 import { appUrl } from './base.ts';
+import { isPublicHoliday } from './fares.ts';
 import { metresBetween, type LngLat } from './geo.ts';
 import type { RouteResult } from './network.ts';
 
@@ -390,15 +391,22 @@ export function planTransit(
   when: MelbourneTime,
   destName = 'this place',
   originName = 'your start point',
+  suggestTomorrow = true,
 ): TransitResult {
   const day = when.dayIndex;
   const startMin = when.minutes;
   const dayKey = (['wd', 'sat', 'sun'] as const)[day];
   const dayLabel = `${['Weekday', 'Saturday', 'Sunday'][day]}, ${formatYmd(net.meta.days[dayKey])}`;
   const outside = when.ymd < net.meta.validFrom || when.ymd > net.meta.validTo;
-  const dateNote = outside && net.meta.validFrom && net.meta.validTo
+  const outsideNote = outside && net.meta.validFrom && net.meta.validTo
     ? `The saved timetable covers ${formatYmd(net.meta.validFrom)} to ${formatYmd(net.meta.validTo)}. This date is outside that window, so check times before you travel.`
     : null;
+  // PTV runs a Saturday or Sunday timetable on a public holiday that falls on a weekday,
+  // and the saved timetable keeps only one weekday pattern, so name the limit.
+  const holidayNote = day === 0 && isPublicHoliday(when.ymd)
+    ? `${formatYmd(when.ymd)} is a Victorian public holiday: trains, trams and buses usually run a Saturday or Sunday timetable, so the weekday times here may not run.`
+    : null;
+  const dateNote = [outsideNote, holidayNote].filter(Boolean).join(' ') || null;
   const fromLabel = originName === 'your start point' ? 'Your start' : originName;
 
   // Short trips: walking straight there is offered when no ride gets in sooner.
@@ -581,12 +589,26 @@ export function planTransit(
   if (walkOnlyAllowed && (!best || startMin + walkOnlyMin <= best.at + 0.5)) return walkOnly();
 
   if (!best) {
+    // No service is left today. Look at the next day from its first minute, once,
+    // so the message can name tomorrow's first trip instead of only saying no.
+    let hint = '';
+    if (suggestTomorrow) {
+      const nextYmd = addDaysYmd(when.ymd, 1);
+      const next = planTransit(net, from, to, melbourneTimeOn(nextYmd, 0), destName, originName, false);
+      const firstRide = next.ok && !next.plan.walkOnly ? next.plan.legs.find((l): l is TransitRideLeg => l.kind === 'ride') : undefined;
+      if (next.ok && firstRide) {
+        hint =
+          ` No service is left today. Tomorrow (${formatYmdWeekday(nextYmd)}) the first trip leaves ` +
+          `${firstRide.board.name} at ${formatClock(firstRide.departMin)} and arrives at ${formatClock(next.plan.arriveMin)}.`;
+      }
+    }
     return {
       ok: false,
       error:
         `No public transport route to ${destName} at this time on the saved timetable. ` +
         'It covers trains, trams, city and town buses, and regional coaches.' +
-        (dateNote ? ` ${dateNote}` : ''),
+        (dateNote ? ` ${dateNote}` : '') +
+        hint,
     };
   }
 

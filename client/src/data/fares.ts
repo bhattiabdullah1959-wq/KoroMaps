@@ -5,8 +5,8 @@
  * myki Zone 1+2 daily cap (also the regional myki daily cap) is half price until
  * 31 December 2026: $5.70 on a weekday, $4.00 on a weekend or public holiday.
  * From 1 January 2027 the cap is $11.40 on a weekday and $8.00 on a weekend or
- * public holiday. The app does not carry the public holiday calendar, so a
- * weekday is treated as a weekday and the card says so.
+ * public holiday. The 2026-27 Victorian public holidays are built in
+ * (VIC_PUBLIC_HOLIDAYS) and use the weekend cap.
  */
 import { melbourneTimeOn, type TransitPlan, type TransitRideLeg, type TransitStop } from './transit.ts';
 

@@ -1387,8 +1387,20 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // Stops are in the list because adding or removing one on the no-route sheet leaves that
   // sheet in place while the picked result or the removed button loses focus.
   useEffect(() => {
-    if (driveSheetVisible && destination && !routeResult) fallbackCloseRef.current?.focus();
-  }, [driveSheetVisible, destination, routeResult, viaStops]);
+    if (!(driveSheetVisible && destination && !routeResult)) return;
+    // Public transport mode keeps the departure picker on this sheet. When a new date or
+    // time has no service the plan sheet swaps to this one; keep focus in the picker
+    // instead of moving it to Close, or the next Enter closes the whole plan.
+    if (activity === 'pt') {
+      const picker = fallbackCloseRef.current?.closest('.sheet')?.querySelector<HTMLInputElement>('.leave-picker__input--time');
+      if (picker) {
+        picker.focus({ preventScroll: true });
+        picker.setSelectionRange(picker.value.length, picker.value.length);
+        return;
+      }
+    }
+    fallbackCloseRef.current?.focus();
+  }, [driveSheetVisible, destination, routeResult, viaStops, activity]);
 
   return (
     <main className="screen">
@@ -1761,7 +1773,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           <div className="sheet__head">
             <div className="sheet__titles">
               <h2 className="t-title">{destination.name}</h2>
-              <p className="t-caption">Drive plan</p>
+              <p className="t-caption">{activity === 'pt' ? 'Public transport plan' : 'Drive plan'}</p>
             </div>
             <button ref={fallbackCloseRef} className="sheet__close" type="button" onClick={closePlan} aria-label="Close drive plan">
               <CloseIcon />

@@ -281,6 +281,44 @@ test('a date outside the saved timetable window still plans, with a note', () =>
   if (!late.ok) assert.match(late.error, /covers 9 Dec 2026 to 14 Mar 2027/);
 });
 
+test('no service left today: the error names the first trip tomorrow', () => {
+  const net = network({
+    stops: [[144.96, -37.81], [144.97, -37.81], [145.05, -37.81], [145.06, -37.81]],
+    routes: [['1', 'Line', 'train']],
+    patterns: [{ route: 0, stops: [[0, 0], [2, 30]], wd: [600], sat: [420] }],
+  });
+  const res = planTransit(net, [144.9605, -37.81], [145.055, -37.81], W(23 * 60, 0));
+  assert.equal(res.ok, false);
+  if (!res.ok) {
+    assert.match(res.error, /No service is left today\. Tomorrow \(Wed 16 Dec 2026\) the first trip leaves .+ at 10:\d\d and arrives at \d\d:\d\d\./);
+    assert.doesNotMatch(res.error, /outside that window/);
+  }
+  // When neither today nor tomorrow has a service, the message stays as it was.
+  const late = planTransit(net, [144.9605, -37.81], [145.055, -37.81], W(23 * 60, 1));
+  assert.equal(late.ok, false);
+  if (!late.ok) assert.doesNotMatch(late.error, /Tomorrow/);
+});
+
+test('a weekday public holiday says the timetable may not run', () => {
+  const net = network({
+    stops: [[144.96, -37.81], [144.97, -37.81], [145.05, -37.81], [145.06, -37.81]],
+    routes: [['1', 'Line', 'train']],
+    patterns: [{ route: 0, stops: [[0, 0], [2, 30]], wd: [600], sat: [600] }],
+  });
+  // Monday 28 December 2026 is a public holiday with a weekday pattern.
+  const mon = planTransit(net, [144.9605, -37.81], [145.055, -37.81], melbourneTimeOn('20261228', 560), 'End');
+  assert.ok(mon.ok);
+  assert.match(mon.ok ? mon.plan.dateNote ?? '' : '', /28 Dec 2026 is a Victorian public holiday: trains, trams and buses usually run a Saturday or Sunday timetable, so the weekday times here may not run\./);
+  // Saturday 26 December 2026 already uses the Saturday pattern: no such note.
+  const sat = planTransit(net, [144.9605, -37.81], [145.055, -37.81], melbourneTimeOn('20261226', 560), 'End');
+  assert.ok(sat.ok);
+  assert.equal(sat.ok ? sat.plan.dateNote : 'x', null);
+  // A normal weekday carries no note either.
+  const tue = planTransit(net, [144.9605, -37.81], [145.055, -37.81], melbourneTimeOn('20261229', 560), 'End');
+  assert.ok(tue.ok);
+  assert.equal(tue.ok ? tue.plan.dateNote : 'x', null);
+});
+
 // ---- the real fixture ------------------------------------------------------
 
 const fixtures = '../public/fixtures/';
@@ -417,5 +455,9 @@ test('real timetable: a trip with no service left tonight explains itself', () =
   const net = real();
   const res = planTransit(net, ORIGIN, town('Geelong'), W(23 * 60 + 20), 'Geelong');
   assert.equal(res.ok, false, 'the last weekday train has gone by the time the walk to Southern Cross ends');
-  if (!res.ok) assert.match(res.error, /No public transport route to Geelong at this time/);
+  if (!res.ok) {
+    assert.match(res.error, /No public transport route to Geelong at this time/);
+    // The message names tomorrow's first trip instead of only saying no.
+    assert.match(res.error, /No service is left today\. Tomorrow \(\w{3} \d{1,2} \w{3} 2026\) the first trip leaves .+ at \d\d:\d\d and arrives at \d\d:\d\d\./);
+  }
 });

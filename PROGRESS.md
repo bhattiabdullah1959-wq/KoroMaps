@@ -3573,13 +3573,37 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     plans with "The saved timetable covers 9 Dec 2026 to 14 Mar 2027. This date is outside
     that window, so check times before you travel." on the old local fixture, ticket "Up to
     $11.40 on 15 Apr 2027".
-  - Unit tests: 232 in the web suite (fares 12, transit 16); `tests/fares.test.ts` and
+  - Unit tests: 232 in the web suite (fares 10, transit 16 of them); `tests/fares.test.ts` and
     `tests/transit.test.ts` pass on the new fixture locally.
   - Not fixed in this pass: iOS app parity (the native SwiftUI app has no transit, fuel,
     garage, group drives or accounts), the live PTV check against a real key, real-phone and
     Safari/Firefox tests, the one-change limit, walking legs along real footpaths, vehicle
     positions and service-alert text, and the daily fuel cron has still not fired on its
     timer (only dispatch and push runs so far).
+- Web pass 84, night-time plans and holiday timetables in public transport mode:
+  - No service left today: the "No public transport route" message now looks at the next
+    day once and adds tomorrow's first trip. Checked in the browser (local build,
+    Geelong, 29/12/2026 23:30): "No service is left today. Tomorrow (Wed 30 Dec 2026) the
+    first trip leaves Southern Cross Station at 04:46 and arrives at 06:02." A day with no
+    service on either day keeps the old message (unit test).
+  - Bug found and fixed while checking that message: typing a time with no service made
+    the plan sheet swap to the no-route sheet and moved focus to its Close button, so the
+    next Enter closed the whole plan (focus moved to Close as soon as the last digit was
+    typed). In public transport mode the swap now keeps focus in the departure time
+    field, and the sheet caption reads "Public transport plan" instead of "Drive plan".
+    Checked in the browser: after typing 23:30 and pressing Enter the sheet stayed open
+    with focus in the time field and the message above.
+  - Public holidays on a weekday: the plan note now says PTV usually runs a Saturday or
+    Sunday timetable then and the weekday times may not run. Checked in the browser:
+    Geelong 28/12/2026 09:00 shows "28 Dec 2026 is a Victorian public holiday: trains,
+    trams and buses usually run a Saturday or Sunday timetable, so the weekday times here
+    may not run." and the ticket "Up to $4.00 on 28 Dec 2026"; 29/12/2026 09:00 has no
+    note and "Up to $5.70 on 29 Dec 2026". Saturday 26 Dec carries no such note (unit test).
+  - `scripts/build-pt-fixture.py` now skips the same Victorian public holiday dates as
+    `VIC_PUBLIC_HOLIDAYS` in `fares.ts` when it picks the saved weekday, Saturday and
+    Sunday (was four month/day pairs); `pick_dates` checked with four sample windows.
+  - Tests: `tests/transit.test.ts` 18 tests (2 new: next-trip hint, holiday note), fares
+    10 and ptlive 8 pass (36 together; 234 in the web suite).
 
 ## Next
 

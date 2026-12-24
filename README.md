@@ -157,7 +157,9 @@ full Waze or Google Maps replacement. Limits that matter:
   `PTV_API_KEY`; it looks at departures within 600 m of the start and marks a ride only when a
   live departure matches its stop, route and time (±12 min). A ride with no match, the hosted
   copy (no relay), an offline device, or a relay without keys all fall back to the saved
-  timetable and say so.
+  timetable and say so. When no service is left on the chosen day, the message names the
+  first trip on the next day. A public holiday that falls on a weekday uses the weekday
+  pattern (PTV usually runs a Saturday or Sunday timetable then) and the plan says so.
 - Fares on the ticket card: adult and concession myki daily caps (half price until 31 Dec
   2026; $11.40 weekday / $8.00 weekend from 1 Jan 2027, half for concession), the weekend cap
   on Victorian public holidays (the 2026–27 holiday dates from Business Victoria are built

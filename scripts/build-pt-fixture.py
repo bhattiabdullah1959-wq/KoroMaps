@@ -56,7 +56,14 @@ FOLDERS = {
     "5": "coach",   # regional coach (V/Line)
     "6": "bus",     # regional bus
 }
-HOLIDAYS = {(12, 25), (12, 26), (1, 1), (1, 26)}
+# Victorian public holidays that fall inside the usual feed window (same list as
+# VIC_PUBLIC_HOLIDAYS in client/src/data/fares.ts). A weekday, Saturday or Sunday
+# pick never lands on one of these days, because PTV runs a Sunday timetable then.
+HOLIDAYS = {
+    (2026, 12, 25), (2026, 12, 26), (2026, 12, 28),
+    (2027, 1, 1), (2027, 1, 26), (2027, 3, 8),
+    (2027, 3, 26), (2027, 3, 27), (2027, 3, 28), (2027, 3, 29),
+}
 # Two trips on the same route and stops are one pattern when every stop offset is
 # within this many minutes of the pattern's average.
 OFFSET_SPREAD_MIN = 3
@@ -82,7 +89,7 @@ def pick_dates(valid_from: str, valid_to: str, today: datetime.date):
     picked: dict[str, str] = {}
 
     def ok(d: datetime.date) -> bool:
-        return start <= d <= end and (d.month, d.day) not in HOLIDAYS
+        return start <= d <= end and (d.year, d.month, d.day) not in HOLIDAYS
 
     # Weekday: Tuesday is the quietest mid-week day (fewest special timetables).
     d = start

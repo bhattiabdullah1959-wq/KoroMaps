@@ -91,7 +91,9 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
 
   const editingKey = editing ? `${editing.mode}:${editing.carId ?? ''}` : '';
   useEffect(() => {
-    if (editingKey) yearRef.current?.focus();
+    // preventScroll: on a short screen (phone on its side) the Year field is below the fold;
+    // scrolling to it would push the form heading out of view as soon as the form opens.
+    if (editingKey) yearRef.current?.focus({ preventScroll: true });
   }, [editingKey]);
 
   // Photos live on this device in IndexedDB, separate from the synced garage.

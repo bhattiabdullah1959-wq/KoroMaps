@@ -3684,6 +3684,10 @@ Self-hosted, MIT, open-data navigation app. Working name "Michi" (rename-friendl
     324x44). Viewed the ticket area in a screenshot: the taller switch and link look
     right.
   - Not checked: the no-route / error sheet, other sheets, and a real phone.
+  - CI: `Web client checks` passed on 89ae210. `Hosted web app` run 51516755152 failed at
+    `actions/deploy-pages@v5` ("Found 0 artifact(s)... Fetching artifact metadata failed")
+    after its build steps passed; a rerun of the same run deployed and live `build.json` shows
+    sha 89ae210.
 
 ## Next
 

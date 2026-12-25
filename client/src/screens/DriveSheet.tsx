@@ -707,6 +707,14 @@ export function DriveSheet({
                         {(fuelPlan.arriveFuelL ?? Math.max(0, car.tankL - fuelPlan.tripFuelL)).toFixed(1)} L.
                       </span>
                     </p>
+                  ) : acceptedStops > 0 ? (
+                    // Once the stop plan is shown, the amber warning is replaced by the plan's outcome.
+                    <p className="fuel-ok">
+                      <span className="fuel-ok__dot" aria-hidden="true" />
+                      <span>
+                        One tank is not enough, so the plan adds {acceptedStops === 1 ? '1 fuel stop' : `${acceptedStops} fuel stops`} on the way.
+                      </span>
+                    </p>
                   ) : (
                     <div className="fuel-warn" role="status">
                       <AlertIcon className="fuel-warn__icon" />
@@ -716,7 +724,7 @@ export function DriveSheet({
                           This drive uses {fuelPlan.tripFuelL.toFixed(1)} L of {fuelPlan.fuelLabel}; the tank holds {car.tankL} L.
                         </p>
                         {fuelPlan.failure && <p>{fuelPlan.failure}</p>}
-                        {!fuelPlan.failure && !stopsAccepted && (
+                        {!fuelPlan.failure && (
                           <button className="btn btn--secondary btn--sm fuel-warn__btn" type="button" onClick={onShowStops}>
                             Show the fuel stop plan
                           </button>

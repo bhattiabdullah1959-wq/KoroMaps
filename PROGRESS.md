@@ -6294,3 +6294,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Note: shop names match at word starts only in the name and brand, so a nickname that is
     not in OpenStreetMap ("maccas") finds nothing. Multi-word searches work when all words
     are in the name, brand or locality.
+- Pass 177, mixed shop and place results, spaces around a query, and places synced between two
+  open tabs, fresh profiles at 360×740 with a fake Melbourne position (25 Dec 2026, live
+  `e6625ce`): no bug.
+  - "yarra" → 107 results (7 plain places + 100 shops): shops inside 2.6 km first ("Yarra
+    River Cruises · Ticket office, Melbourne · 270 m", "Yarra Botanica · Bar, Southbank ·
+    640 m", …), header wraps to "107 RESULTS / © OpenStreetMap contributors / Cancel" on
+    three lines at 360 wide, note "Showing the 107 closest matches. Type more of the name to
+    narrow the list." Viewed the list; no overlap or cut-off.
+  - "  kmart  " with spaces → 82 results, same order as "kmart".
+  - "swanston" → 7 results: Swanston Halal Food Centre (Restaurant, 200 m), Swanston Street
+    (Road · Melbourne, 250 m), Swanston Street Reserve (Park, Templestowe Lower, 13 km),
+    RMIT Swanston Library (Library, 1 km), Unilodge Swanston (Hotel, 820 m), Arrow on
+    Swanston (Hotel, Carlton, 1.3 km), "Biang! Biang! Swanston Street 古城秦味" (Restaurant,
+    610 m, non-Latin name shown).
+  - Two tabs in one browser: Add Home → "kmart" → Melbourne store in tab A; tab B showed the
+    "Home" chip without a reload, and tapping it opened "Kmart", "Department store,
+    Melbourne · 470 m from you"; a reload of tab B kept Home as kind "poi".
+  - Not checked: two devices through the account sync (no relay on the hosted copy), a real
+    phone.

@@ -7014,3 +7014,30 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   The car starts on a full tank.", and the footer returned to "Invite friends to this
   drive". No page errors. `npm run build` ok. The other open observation (road bike
   "Off-road" label) was already changed to "Sealed paths" in an earlier pass.
+- Pass 211, remove a saved Home or Work (25 Dec 2026, live `1b8bb9c`): fixed the
+  pre-existing limit noted in pass 174 (no control to remove a saved Home or Work).
+  - `client/src/screens/MapScreen.tsx`: new `removeSavedPlace(slot)` clears the slot in
+    state, saves it with `savePlaces` and pushes the places section to the account with
+    `pushSyncSection('places', next)` (same path as saving; blocked while sync is locked,
+    like saving). A saved slot now shows as a pill (`.saved-pair`): the chip opens the
+    drive, and a 44x48 px × button beside it has `aria-label="Remove Home (<name>)"` (or
+    Work) and `title="Remove Home"`. When a slot is empty the chip stays "Add Home" /
+    "Add Work".
+  - `client/src/styles/app.css`: `.saved-pair` (48 px pill, surface, shadow, pointer
+    events on), transparent inner chip without its own shadow, `.saved-pair__remove`
+    with a left border, hover, pressed and focus-visible states.
+  - Live check at 360x740 (`1b8bb9c`, seeded `michi.places.v1` with Home Edinburgh Gardens
+    and Work Kmart): two pills Home (126x48, x16-142) and Work (122x48, x150-272); remove
+    buttons 44x48, labels "Remove Home (Edinburgh Gardens)" and "Remove Work (Kmart)", no
+    page overflow. Clicked Remove Home: chips "Add Home" + Work pill, `michi.places.v1`
+    home null, work kept. Reloaded: Add Home stayed and home stayed null (removal
+    persists). Clicked the Work chip: drive plan opened for Kmart. With Work only,
+    clicked Add Home: search placeholder "Search for your home"; chose Edinburgh Gardens;
+    closed the plan: pills Home and Work both shown (right edge 272), `michi.places.v1`
+    home restored (real POI fields). Clicked Remove Home and Remove Work: chips
+    "Add Home", "Add Work", hint "No saved places yet. Add Home and Work once and they
+    appear here, on every route.", `michi.places.v1` `{home:null,work:null}`, no page
+    errors. Screenshots viewed (`saved.png`, `removed.png`, `resaved.png`, `none.png`).
+  - Not tested: removal syncing to a second device through a relay account (the live
+    copy has no relay); the code sends the empty slot the same way a save is sent.
+  - `npm run build` ok. No data logic changed, so the test suite was not rerun.

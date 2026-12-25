@@ -5995,3 +5995,39 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     transport / Safety, stored SOS null, theme light, no page errors.
   - Limits: desktop browser at phone size with a fake position; saved timetable only
     (hosted copy has no live PTV feed); no real phone.
+- Pass 165, garage end to end in a fresh profile, 360×740 (25 Dec 2026, live
+  `41e977f`; no app change):
+  - Geelong car plan, "Your car" block with no car: "No car in your garage yet." and
+    "Add your car". The button opened the Garage sheet: "Find your car", caption that
+    the list covers 1990–2026 petrol, diesel, hybrid and LPG cars, "Type at least two
+    letters to search 22,732 cars", "Add your own car", source line ends "Your garage is
+    saved in this browser only." No overflow.
+  - "zzzz": "No car called “zzzz” in the 1990–2026 list." with "Add your own car".
+    "Corolla": 30 rows, first "2025 Toyota Corolla Cross 2.0L Hybrid 2WD — Unleaded 91
+    · 4.2 L/100 km", note "Showing the 30 closest matches. Add a year or trim to narrow
+    it down." Picked row: "ADD TO GARAGE", "Unleaded 91 · 4.2 L/100 km combined (official
+    figure)", tank field with the note that government data does not list tank size,
+    name field, "Edit details or add photos", Back / Add to garage.
+  - "Add to garage" with empty tank and with 3 L: "Enter the tank size in litres, from
+    5 to 400." With 50 L and name "Daily": row "Daily (2025 Toyota Corolla Cross 2.0L
+    Hybrid 2WD) ACTIVE — Unleaded 91 · 4.2 L/100 km · 50 L tank · about 1190 km on a
+    full tank", Edit / Remove. Stored garage: one car, activeId set, year 2025, Toyota
+    Corolla Cross, 2.0L Hybrid 2WD, U91, l100 4.2, tankL 50, nickname Daily. Viewed
+    screenshot.
+  - Plan "Your car" block with the car: "Range on a full tank 1190 km", "Fuel this
+    drive uses 3.1 L", "One full tank covers this drive, arriving with about 46.9 L.",
+    "Cheapest unleaded petrol (91, E10, 95 or 98) on this route: 182.3 c/L at Burk
+    Kingsville. The fuel this drive uses would cost about $5.62 at that price. Fuel
+    prices: © State of Victoria … Updated 2026-12-22; about 24 hours behind the pump."
+    No overflow. Viewed screenshot.
+  - Edit: form showed Year 2025, Make Toyota, Model Corolla Cross, Variant 2.0L Hybrid
+    2WD, Fuel type U91, Fuel use 4.2, Tank 50.0, Name Daily, grade 91, no load. Fuel
+    use 999: "Enter the fuel consumption in L/100 km, from 0.1 to 200." Fuel use 7.5
+    and tank 45: "Unleaded 91 · 7.5 L/100 km (your figure) · 45 L tank · about 600 km on
+    a full tank".
+  - Remove: row gone, stored garage has 0 cars and activeId null, plan block back to
+    "No car in your garage yet." Closed plan with "Close drive plan": 0 sheets, chips
+    Add Home / Add Work / Public transport / Safety, stored SOS null, no page errors.
+  - Not checked: the "Fuel stops" list (a full tank covered this 73.4 km drive), car
+    photos, the "Add your own car" form, account sync (no relay on the hosted copy).
+    Limits: desktop browser at phone size, fresh profile only; no real phone.

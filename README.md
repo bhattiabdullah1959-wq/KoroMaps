@@ -104,7 +104,8 @@ of the same feed.
   the road graph.
 - Map controls: compass (tap to put north back at the top and return to the whole-state home
   view), zoom buttons, scale bar, locate, garage, light/dark theme, and saved Home and Work
-  places.
+  places. A saved Home or Work has a small × beside it that removes it from the device (and
+  from the account copy when signed in); it comes back as "Add Home" or "Add Work".
 - Safety (the **Safety** chip on the map, the alert button in a drive plan footer, or the red
   SOS button on the guidance banner): emergency SOS with six presets (snake bite, crash or
   injury, stranded or bogged, lost or off-track, medical/heat/water, and general SOS behind a
@@ -355,7 +356,8 @@ full Waze or Google Maps replacement. Limits that matter:
   session stops syncing and signs the browser out. A dirty garage merges with the account copy
   against the last synced copy: local removals apply and cars added on another device stay.
   This also works for edits made after an offline reload; the account signs in again when the
-  connection returns. Without that base (older data), every car from both sides is kept. Lucky Dip's
+  connection returns. A removed Home or Work is sent the same way (as an empty slot), so the
+  other device drops it on its next sync. Without that base (older data), every car from both sides is kept. Lucky Dip's
   past-trip list is not part of account sync: it stays on each device. A dirty Home or Work
   merges slot by slot: local changes stay, and an unchanged slot takes the account's saved
   place. Without a base, the account's place wins when both have one. The relay keeps a

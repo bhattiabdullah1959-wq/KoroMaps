@@ -847,6 +847,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
     requestAnimationFrame(() => searchInputRef.current?.focus());
   }, [savedPlaces, chooseDestination, syncLockedNow]);
 
+  /** Clears a saved Home or Work from this device (and from the account copy when signed in). */
+  const removeSavedPlace = useCallback((slot: 'home' | 'work') => {
+    if (syncLockedNow()) return;
+    if (!savedPlaces[slot]) return;
+    const next = { ...savedPlaces, [slot]: null };
+    setSavedPlaces(next);
+    savePlaces(next);
+    void pushSyncSection('places', next);
+    if (savingChip === slot) setSavingChip(null);
+  }, [savedPlaces, savingChip, pushSyncSection, syncLockedNow]);
+
   const toggleBackRoads = useCallback(() => {
     if (!destination || activity !== 'car') return;
     const next = !avoidBack;
@@ -1879,22 +1890,46 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 ) : (
                   <>
                     <div className="chips" role="list">
-                      <button
-                        className={`chip${savedPlaces.home ? '' : ' chip--ghost'}`}
-                        role="listitem"
-                        type="button"
-                        onClick={() => pickSavedPlace('home')}
-                      >
-                        {savedPlaces.home ? <HomeIcon /> : <PlusIcon />} {savedPlaces.home ? 'Home' : 'Add Home'}
-                      </button>
-                      <button
-                        className={`chip${savedPlaces.work ? '' : ' chip--ghost'}`}
-                        role="listitem"
-                        type="button"
-                        onClick={() => pickSavedPlace('work')}
-                      >
-                        {savedPlaces.work ? <WorkIcon /> : <PlusIcon />} {savedPlaces.work ? 'Work' : 'Add Work'}
-                      </button>
+                      {savedPlaces.home ? (
+                        <div className="saved-pair" role="listitem">
+                          <button className="chip chip--saved" type="button" onClick={() => pickSavedPlace('home')}>
+                            <HomeIcon /> Home
+                          </button>
+                          <button
+                            className="saved-pair__remove"
+                            type="button"
+                            aria-label={`Remove Home (${savedPlaces.home.name})`}
+                            title="Remove Home"
+                            onClick={() => removeSavedPlace('home')}
+                          >
+                            <CloseIcon size={16} />
+                          </button>
+                        </div>
+                      ) : (
+                        <button className="chip chip--ghost" role="listitem" type="button" onClick={() => pickSavedPlace('home')}>
+                          <PlusIcon /> Add Home
+                        </button>
+                      )}
+                      {savedPlaces.work ? (
+                        <div className="saved-pair" role="listitem">
+                          <button className="chip chip--saved" type="button" onClick={() => pickSavedPlace('work')}>
+                            <WorkIcon /> Work
+                          </button>
+                          <button
+                            className="saved-pair__remove"
+                            type="button"
+                            aria-label={`Remove Work (${savedPlaces.work.name})`}
+                            title="Remove Work"
+                            onClick={() => removeSavedPlace('work')}
+                          >
+                            <CloseIcon size={16} />
+                          </button>
+                        </div>
+                      ) : (
+                        <button className="chip chip--ghost" role="listitem" type="button" onClick={() => pickSavedPlace('work')}>
+                          <PlusIcon /> Add Work
+                        </button>
+                      )}
                       <button
                         className={`chip chip--pt${ptMode ? ' chip--on' : ''}`}
                         role="listitem"

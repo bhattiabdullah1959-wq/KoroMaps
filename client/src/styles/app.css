@@ -112,6 +112,24 @@ body { overflow: hidden; }
 .chip--ghost svg { color: var(--text-muted); }
 .chip--icon { width: 48px; padding: 0; justify-content: center; }
 .chip--icon svg { color: var(--text-muted); }
+/* A saved Home or Work: the chip opens the drive, the × beside it removes the saved place. */
+.saved-pair {
+  display: inline-flex; align-items: center;
+  height: 48px; background: var(--surface); border-radius: var(--r-pill); box-shadow: var(--shadow-float);
+  pointer-events: auto;
+}
+.saved-pair .chip { box-shadow: none; background: transparent; padding: 0 4px 0 14px; }
+.saved-pair__remove {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 48px; padding: 0;
+  background: transparent; border: 0; border-left: 1px solid var(--border);
+  border-radius: 0 var(--r-pill) var(--r-pill) 0;
+  color: var(--text-muted); cursor: pointer;
+}
+.saved-pair__remove:hover { color: var(--text); }
+.saved-pair__remove:active { background: var(--surface-2); }
+.saved-pair__remove:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.saved-pair__remove svg { color: inherit; }
 
 /* ---------- notices ---------- */
 .notice {

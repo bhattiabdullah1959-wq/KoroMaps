@@ -30,6 +30,12 @@ export type SavedTrack = {
   startedAt: number;
   endedAt: number | null;
   points: TrackPoint[];
+  /** Milliseconds spent paused, left out of the track time. */
+  pausedMs?: number;
+  /** Epoch milliseconds when the recording was paused and is still paused. */
+  pausedAt?: number | null;
+  /** Epoch milliseconds of the last resume, so the clock keeps going before the next fix. */
+  resumedAt?: number | null;
 };
 
 export type TrackStats = {
@@ -67,8 +73,13 @@ export function appendPoint(track: SavedTrack, p: TrackPoint): SavedTrack {
   return { ...track, points: [...track.points, p] };
 }
 
-/** Distance, time, climb and descent of a track. Pure. */
-export function trackStats(track: Pick<SavedTrack, 'points' | 'startedAt' | 'endedAt'>): TrackStats {
+/**
+ * Distance, time, climb and descent of a track. Pure.
+ * Paused time is not part of the track time: the clock stops at `pausedAt` while the
+ * recording is on hold, then carries on from `resumedAt`, and `pausedMs` is taken off
+ * the span from the first point to the end.
+ */
+export function trackStats(track: Pick<SavedTrack, 'points' | 'startedAt' | 'endedAt' | 'pausedMs' | 'pausedAt' | 'resumedAt'>): TrackStats {
   const pts = track.points;
   let distanceM = 0;
   let gainM = 0;
@@ -96,10 +107,10 @@ export function trackStats(track: Pick<SavedTrack, 'points' | 'startedAt' | 'end
   }
   const first = pts.length > 0 ? pts[0].t : track.startedAt;
   const last = pts.length > 0 ? pts[pts.length - 1].t : track.startedAt;
-  const end = track.endedAt ?? last;
+  const end = track.endedAt ?? track.pausedAt ?? Math.max(last, track.resumedAt ?? 0);
   return {
     distanceM,
-    durationS: Math.max(0, Math.round((end - first) / 1000)),
+    durationS: Math.max(0, Math.round((end - first - (track.pausedMs ?? 0)) / 1000)),
     gainM: Math.round(gainM),
     lossM: Math.round(lossM),
     minEle: minEle === null ? null : Math.round(minEle),
@@ -107,6 +118,30 @@ export function trackStats(track: Pick<SavedTrack, 'points' | 'startedAt' | 'end
     lastEle: lastEle === null ? null : Math.round(lastEle),
     points: pts.length,
   };
+}
+
+/** Puts a recording on hold at `now`: the track time stops counting. Pure. */
+export function pauseTrack(track: SavedTrack, now: number): SavedTrack {
+  if (track.pausedAt != null) return track;
+  return { ...track, pausedAt: now };
+}
+
+/** Starts the clock again at `now`, adds the pause to `pausedMs` and marks the resume. Pure. */
+export function resumeTrack(track: SavedTrack, now: number): SavedTrack {
+  if (track.pausedAt == null) return track;
+  const pausedMs = (track.pausedMs ?? 0) + Math.max(0, now - track.pausedAt);
+  const { pausedAt: _pausedAt, ...rest } = track;
+  return { ...rest, pausedMs, resumedAt: now };
+}
+
+/**
+ * Finishes a recording at `now`. A pause still on hold ends with it, so the time after
+ * the last point is not counted either. Pure.
+ */
+export function finishTrack(track: SavedTrack, now: number): SavedTrack {
+  const pausedMs = (track.pausedMs ?? 0) + (track.pausedAt != null ? Math.max(0, now - track.pausedAt) : 0);
+  const { pausedAt: _pausedAt, resumedAt: _resumedAt, ...rest } = track;
+  return { ...rest, pausedMs, endedAt: now };
 }
 
 /** Escapes text for XML element content and attributes. */

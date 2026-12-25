@@ -73,8 +73,9 @@ of the same feed.
   lines; terrain shading; and the elevation under the map centre. A car route shows climb,
   descent and steepest gradient, and warns before it uses a grade 4–5, 4WD-only, seasonal,
   gated, soft-surface or closed track.
-- GPS track recording: start, pause and finish a recording, watch live time, distance, climb and
-  points, keep saved tracks on the device, show them on the map, rename or delete them, and
+- GPS track recording: start, pause and finish a recording (paused time is left out of the track
+  time, and the paused tail is left out when a paused track is finished), watch live time, distance,
+  climb and points, keep saved tracks on the device, show them on the map, rename or delete them, and
   export GPX 1.1 files. The browser records while the tab stays open (it asks to keep the
   screen awake where supported); the iPhone app records in the background with the screen
   locked.

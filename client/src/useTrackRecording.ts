@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  appendPoint, buildGpx, downloadText, gpxFileName, loadActive, loadTracks, newTrack, renameInList,
-  saveActive, saveTracks, trackStats, type SavedTrack, type TrackPoint, type TrackStats,
+  appendPoint, buildGpx, downloadText, finishTrack, gpxFileName, loadActive, loadTracks, newTrack, pauseTrack,
+  renameInList, resumeTrack, saveActive, saveTracks, trackStats, type SavedTrack, type TrackPoint, type TrackStats,
 } from './data/tracker.ts';
 
 export type GeoState = 'idle' | 'requesting' | 'on' | 'denied' | 'unavailable' | 'error';
@@ -46,7 +46,11 @@ type WakeLockSentinelLike = { release: () => Promise<void> };
  */
 export function useTrackRecording(): Tracker {
   const [state, setState] = useState<RecordingState>(() => {
-    const active = loadActive();
+    const saved = loadActive();
+    // A restored recording starts paused at its last point, so the time the tab was
+    // closed does not count as part of the track.
+    const lastT = saved && saved.points.length > 0 ? saved.points[saved.points.length - 1].t : null;
+    const active = saved && saved.pausedAt == null ? { ...saved, pausedAt: lastT ?? saved.startedAt } : saved;
     return {
       active,
       paused: active != null,
@@ -163,13 +167,26 @@ export function useTrackRecording(): Tracker {
     stopWatch();
     releaseWake();
     pausedRef.current = true;
-    setState((s) => ({ ...s, paused: true, geo: 'idle', message: 'Paused. Tap Resume to keep recording.' }));
+    const cur = activeRef.current;
+    const next = cur ? pauseTrack(cur, Date.now()) : null;
+    if (next && next !== cur) {
+      activeRef.current = next;
+      saveActive(next);
+    }
+    const active = next ?? cur;
+    setState((s) => ({ ...s, active, paused: true, geo: 'idle', message: 'Paused. Tap Resume to keep recording.' }));
   }, [releaseWake, stopWatch]);
 
   const resume = useCallback(() => {
-    if (!activeRef.current) return;
+    const cur = activeRef.current;
+    if (!cur) return;
+    const next = resumeTrack(cur, Date.now());
+    if (next !== cur) {
+      activeRef.current = next;
+      saveActive(next);
+    }
     pausedRef.current = false;
-    setState((s) => ({ ...s, paused: false, geo: 'requesting', message: null }));
+    setState((s) => ({ ...s, active: next, paused: false, geo: 'requesting', message: null }));
     startWatch();
     requestWake();
   }, [requestWake, startWatch]);
@@ -185,7 +202,7 @@ export function useTrackRecording(): Tracker {
       setState((s) => ({ ...s, active: null, paused: true, geo: 'idle', message: 'The recording was too short to save. It needs at least 2 GPS points.' }));
       return null;
     }
-    const done: SavedTrack = { ...cur, endedAt: Date.now() };
+    const done: SavedTrack = finishTrack(cur, Date.now());
     const tracks = [done, ...tracksRef.current];
     tracksRef.current = tracks;
     saveTracks(tracks);

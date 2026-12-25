@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ACTIVE_TRACK_KEY, MIN_GAP_M, TRACKS_KEY, acceptPoint, appendPoint, buildGpx, defaultTrackName, escapeXml,
-  gpxFileName, loadActive, loadTracks, newTrack, renameInList, saveActive, saveTracks, trackStats,
+  finishTrack, gpxFileName, loadActive, loadTracks, newTrack, pauseTrack, renameInList, resumeTrack, saveActive,
+  saveTracks, trackStats,
   type SavedTrack, type TrackPoint,
 } from '../src/data/tracker.ts';
 import { DEFAULT_LAYER_PREFS, LAYER_PREFS_KEY, loadLayerPrefs, parseLayerPrefs, saveLayerPrefs } from '../src/data/layers.ts';
@@ -63,6 +64,44 @@ test('track statistics: distance, duration, gated climb and descent, elevation r
   assert.equal(s.lastEle, 104);
   assert.equal(s.points, 4);
   assert.equal(trackStats(newTrack(T0, 'empty')).points, 0);
+});
+
+test('paused time is left out of the track time', () => {
+  let track = newTrack(T0, 'p1');
+  track = appendPoint(track, pt(144.96, -37.81, T0, 100));
+  track = appendPoint(track, pt(144.961, -37.81, T0 + 60_000, 100));
+  // Walk 75 s, then pause: the clock freezes.
+  const paused = pauseTrack(track, T0 + 75_000);
+  assert.equal(trackStats(paused).durationS, 75);
+  assert.equal(pauseTrack(paused, T0 + 90_000), paused, 'a second pause changes nothing');
+  // On hold for 10 minutes, then resume: the clock carries on from 75 s before the next fix.
+  const resumed = resumeTrack(paused, T0 + 675_000);
+  assert.equal(resumed.pausedMs, 600_000);
+  assert.equal(resumed.pausedAt, undefined);
+  assert.equal(trackStats(resumed).durationS, 75, 'no jump and no drop right after Resume');
+  assert.equal(resumeTrack(resumed, T0 + 700_000), resumed, 'resume without a pause changes nothing');
+  // One more minute of walking, then Finish.
+  const later = appendPoint(resumed, pt(144.962, -37.81, T0 + 735_000, 100));
+  assert.equal(trackStats(later).durationS, 135);
+  const done = finishTrack(later, T0 + 740_000);
+  assert.equal(done.endedAt, T0 + 740_000);
+  assert.equal(done.pausedAt, undefined);
+  assert.equal(trackStats(done).durationS, 140);
+  // Finishing while paused leaves out the pause tail after the pause press.
+  const pausedAgain = pauseTrack(later, T0 + 740_000);
+  assert.equal(pausedAgain.pausedMs, 600_000);
+  const doneWhilePaused = finishTrack(pausedAgain, T0 + 900_000);
+  assert.equal(doneWhilePaused.pausedMs, 760_000);
+  assert.equal(trackStats(doneWhilePaused).durationS, 140);
+  // A track restored from storage while paused stops at its pause time; the gap while
+  // the tab was closed is not counted when it resumes.
+  const restored = { ...later, pausedAt: T0 + 735_000 };
+  assert.equal(trackStats(restored).durationS, 135);
+  const resumedLater = resumeTrack(restored, T0 + 1_335_000);
+  assert.equal(resumedLater.pausedMs, 1_200_000);
+  assert.equal(trackStats(resumedLater).durationS, 135);
+  // The track time never goes below zero, even with a bad clock or a long pause.
+  assert.equal(trackStats({ ...track, pausedMs: 999_000 }).durationS, 0);
 });
 
 test('GPX output is GPX 1.1 with UTC times, elevation when known, and escaped names', () => {

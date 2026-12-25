@@ -6429,3 +6429,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     no sheet left, chips back. Viewed the sheet.
   - Not checked: whether the layers actually hide or show on the map canvas after a toggle
     (not visible at this zoom on a blank first load), track recording, a real phone.
+- Pass 186, GPS track recorded, paused, resumed, saved and exported, fresh profile at 360×740
+  with a moving fake position in Melbourne (25 Dec 2026, live `e6625ce`): no bug.
+  - "Record a GPS track" → sheet "Tracks & GPS / Record where you go, save it on this device,
+    and export GPX." → "● Start recording". Moved the fake position twice: "Time 0:19 |
+    Distance 180 m | Climb 0 m | Points 3 | GPS fix".
+  - Pause: "Time 0:22 | Distance 180 m | Points 3 | Paused"; 3.6 s later still "0:22". Resume
+    and move again: "Time 0:23 | Distance 270 m | Points 4 | GPS fix".
+  - Finish: 'Saved "Track 25 Dec 2026, 17:42".', "SAVED TRACKS (1)", row "25 Dec 2026,
+    17:42 · 270 m · about 1 min · 0 m climb" with Show on map, Export GPX, Rename, Delete;
+    stored under `michi-tracks-v1` (368 characters). Export GPX downloaded "Track 25 Dec
+    2026, 17-42.gpx" with the notice "Saved Track 25 Dec 2026, 17-42.gpx to your
+    downloads…". Close tracks: the tool reads "Record a GPS track" again, chips back. No
+    page errors. Viewed the recording and saved screens.
+  - Not checked: Rename, Delete, Show on map, Discard recording, a reload with a paused
+    recording (pass 166 covered the paused-time logic and the stored `pausedMs`), a real
+    phone.

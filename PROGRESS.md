@@ -6445,3 +6445,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not checked: Rename, Delete, Show on map, Discard recording, a reload with a paused
     recording (pass 166 covered the paused-time logic and the stored `pausedMs`), a real
     phone.
+- Pass 187, saved-track actions: Show on map, Rename, reload, Discard recording, Delete, fresh
+  profile at 360×740 with a moving fake position in Melbourne (25 Dec 2026, live `e6625ce`):
+  no bug.
+  - Recorded 160 m, finished: row "Track 25 Dec 2026, 17:52 · 25 Dec 2026, 17:52 · 160 m ·
+    about 1 min · 0 m climb · Show on map | Export GPX | Rename | Delete". "Show on map"
+    turned into the blue "Hide on map". Viewed the sheet.
+  - Rename → "Morning walk" (meta kept, "Hide on map" kept). Reload → tracks sheet lists
+    "Morning walk · 160 m · 0 m climb" with "Show on map" again.
+  - Start recording → "Discard recording" → dialog "Discard this recording? It will not be
+    saved." → notice "Recording discarded.", back to "Start recording", saved list intact.
+  - "Delete" → dialog 'Delete "Morning walk"? This cannot be undone.' → notice 'Deleted
+    "Morning walk".', saved list gone, storage `michi-tracks-v1` is `[]`. No page errors.
+  - Not checked: if the GPX/lines of several tracks draw together, the map drawing itself
+    (only the button state was read), a real phone.

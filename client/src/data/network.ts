@@ -247,9 +247,26 @@ export function buildGraph(features: RoadFeature[], options: { twoWay?: boolean 
   return builder.finish();
 }
 
+let yieldChannel: MessageChannel | null = null;
+let yieldResolve: (() => void) | null = null;
+
 /** Lets the browser paint and take taps between chunks of work. */
 function yieldToMain(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 0));
+  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  if (scheduler?.yield) return scheduler.yield();
+  if (typeof window === 'undefined') return new Promise((resolve) => setTimeout(resolve, 0));
+  return new Promise((resolve) => {
+    if (!yieldChannel) {
+      yieldChannel = new MessageChannel();
+      yieldChannel.port1.onmessage = () => {
+        const next = yieldResolve;
+        yieldResolve = null;
+        next?.();
+      };
+    }
+    yieldResolve = resolve;
+    yieldChannel.port2.postMessage(null);
+  });
 }
 
 /**
@@ -261,7 +278,7 @@ function yieldToMain(): Promise<void> {
 export async function buildGraphChunked(
   features: RoadFeature[],
   options: { twoWay?: boolean } = {},
-  chunk = 4000,
+  chunk = 500,
 ): Promise<Graph> {
   const builder = graphBuilder(options);
   const size = Math.max(1, Math.floor(chunk));

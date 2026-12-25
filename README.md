@@ -242,7 +242,7 @@ full Waze or Google Maps replacement. Limits that matter:
   50 km/h when no sign is tagged. The file is about 94 MB (about 13 MB compressed on the wire)
   and is fetched only when a long route needs the road graph, not on open; the first long
   route in a tab takes a few seconds while the browser builds the road graph. The car graph
-  is built in chunks (every 4,000 road ways it pauses for a moment), so the page keeps
+  is built in chunks (every 500 road ways it pauses for a moment), so the page keeps
   painting and taking taps while it builds. Roads outside Victoria are not in the file.
   Times use speed limits, not live traffic.
 - The basemap shows water, parks and reserves of 2 ha and more (read from OpenStreetMap

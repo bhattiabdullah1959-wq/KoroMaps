@@ -6570,3 +6570,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     box "Where to?", chips present.
   - Not checked: installing the IPA on an iPhone (needs a real phone and sideloading), the
     download of the 6.4 MB file itself.
+- Pass 196, the lower sections of the iPhone download page, fresh profile at 360×740
+  (25 Dec 2026, live `e6625ce`): no bug.
+  - Build card: "main · e6625ce", "PUBLISHED 25 Dec 2026", "FILE KoroMaps-unsigned.ipa",
+    "SIZE 6.4 MB", "SHA-256 904ab1cc…936a", links "Build log" and "Source on GitHub",
+    minimum "an iPhone on iOS 16.4 or newer, a free Apple ID, a computer for the first
+    install, and a Victoria region pack".
+  - Install steps: 3 cards (Turn on Developer Mode, Sign with your own Apple ID, Refresh
+    every 7 days), "Before the first drive" region pack note, the web-app note, and a
+    "Full sideloading guide" link. What's inside: On-device routing, Turn-by-turn guidance,
+    Offline map and packs, Local by default, plus the "Also in the build" line.
+  - FAQ: 4 cards (Why is the IPA unsigned?, Is it on the App Store?, Does it work without a
+    signal?, How do I check the download?). Tapping a card opens and closes its answer (the
+    +/- sign flips). Viewed the FAQ and the page bottom.
+  - Page height 5,384 px, no sideways scroll (360 = 360), no broken images, no page errors.
+    Footer: OpenStreetMap ODbL 1.0 data, Valhalla routing, MapLibre maps, MIT licence,
+    "Built by GitHub Actions on 25 Dec 2026 from main (e6625ce)".

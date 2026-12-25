@@ -9,7 +9,7 @@
 import { isActivity, type Activity } from './activity.ts';
 import { MAX_ROUTE_STOPS } from './network.ts';
 
-export type InviteKind = 'street' | 'town' | 'trail' | 'address';
+export type InviteKind = 'street' | 'town' | 'trail' | 'address' | 'poi';
 
 export type InviteStop = {
   name: string;
@@ -25,7 +25,7 @@ export type DriveInvite = {
   lng: number;
   lat: number;
   avoidFreeways: boolean;
-  /** Road class for a street, "city" / "town" for a town, the trail kind, or "suburb postcode" for an address; keeps the sheet's heading right. */
+  /** Road class for a street, "city" / "town" for a town, the trail kind, "suburb postcode" for an address, or "Category, Locality" for a shop or service; keeps the sheet's heading right. */
   klass?: string;
   /** Group-drive room code; joins the friend to the live group drive when present. */
   room?: string;
@@ -40,7 +40,7 @@ export const ROOM_RE = /^[a-z0-9]{6,24}$/;
 /** Longest heading text kept in a link. An address keeps its locality and postcode ("Bridgewater on Loddon 3516"). */
 const MAX_KLASS = 40;
 
-const KIND_CODE: Record<InviteKind, string> = { street: 's', town: 't', trail: 'r', address: 'a' };
+const KIND_CODE: Record<InviteKind, string> = { street: 's', town: 't', trail: 'r', address: 'a', poi: 'p' };
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = '';
@@ -78,7 +78,7 @@ function encodeStops(stops: InviteStop[]): (string | number)[][] {
  * Version 3: [3, name, kind, lng, lat, avoidFreeways, klass ('' if none), room ('' if none), activity ('' if car)]
  * Version 4: [4, ...v3 slots, stops], where stops is [] or up to MAX_ROUTE_STOPS
  *   entries of [name, kind, lng, lat, klass ('' if none)].
- * kind is 's' street, 't' town, 'r' trail or 'a' address.
+ * kind is 's' street, 't' town, 'r' trail, 'a' address or 'p' shop or service.
  */
 export function encodeInvite(invite: DriveInvite): string {
   const base: (string | number)[] = [
@@ -122,7 +122,7 @@ export function decodeInvite(payload: string): DriveInvite | null {
     number, unknown, unknown, unknown, unknown, unknown, unknown?, unknown?, unknown?, unknown?,
   ];
   if (typeof name !== 'string' || name.length === 0 || name.length > 80) return null;
-  if (kind !== 't' && kind !== 's' && kind !== 'r' && kind !== 'a') return null;
+  if (kind !== 't' && kind !== 's' && kind !== 'r' && kind !== 'a' && kind !== 'p') return null;
   if (typeof lng !== 'number' || !Number.isFinite(lng) || Math.abs(lng) > 180) return null;
   if (typeof lat !== 'number' || !Number.isFinite(lat) || Math.abs(lat) > 90) return null;
   let cleanKlass: string | undefined;
@@ -156,13 +156,13 @@ export function decodeInvite(payload: string): DriveInvite | null {
       if (!Array.isArray(stop) || stop.length !== 5) return null;
       const [stopName, stopKind, stopLng, stopLat, stopKlass] = stop as unknown[];
       if (typeof stopName !== 'string' || stopName.length === 0 || stopName.length > 80) return null;
-      if (stopKind !== 't' && stopKind !== 's' && stopKind !== 'r' && stopKind !== 'a') return null;
+      if (stopKind !== 't' && stopKind !== 's' && stopKind !== 'r' && stopKind !== 'a' && stopKind !== 'p') return null;
       if (typeof stopLng !== 'number' || !Number.isFinite(stopLng) || Math.abs(stopLng) > 180) return null;
       if (typeof stopLat !== 'number' || !Number.isFinite(stopLat) || Math.abs(stopLat) > 90) return null;
       if (typeof stopKlass !== 'string' || stopKlass.length > MAX_KLASS) return null;
       cleanStops.push({
         name: stopName,
-        kind: stopKind === 't' ? 'town' : stopKind === 'r' ? 'trail' : stopKind === 'a' ? 'address' : 'street',
+        kind: stopKind === 't' ? 'town' : stopKind === 'r' ? 'trail' : stopKind === 'a' ? 'address' : stopKind === 'p' ? 'poi' : 'street',
         lng: stopLng,
         lat: stopLat,
         ...(stopKlass ? { klass: stopKlass } : {}),
@@ -171,7 +171,7 @@ export function decodeInvite(payload: string): DriveInvite | null {
   }
   return {
     name,
-    kind: kind === 't' ? 'town' : kind === 'r' ? 'trail' : kind === 'a' ? 'address' : 'street',
+    kind: kind === 't' ? 'town' : kind === 'r' ? 'trail' : kind === 'a' ? 'address' : kind === 'p' ? 'poi' : 'street',
     lng,
     lat,
     avoidFreeways: avoid === 1 || avoid === true,

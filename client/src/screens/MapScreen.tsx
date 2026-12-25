@@ -6,9 +6,10 @@ import {
 } from '../map/useMap';
 import { CONTOUR_LAYER_IDS, HILLSHADE_LAYER_ID, TRACKS4WD_LAYER_IDS } from '../map/style';
 import {
-  alreadyOnDriveText, findOnDrive, loadFixture, loadTrailHeads, loadTowns, rankDestinations, toStreets,
-  type Destination, type Street, type Town, type TrailHead,
+  MAX_POI_RESULTS, alreadyOnDriveText, findOnDrive, isDestinationSearch, loadFixture, loadTrailHeads, loadTowns,
+  rankDestinations, toStreets, type Destination, type Street, type Town, type TrailHead,
 } from '../data/streets';
+import { loadPoiIndex, type PoiIndex } from '../data/pois';
 import { appUrl } from '../data/base';
 import { buildGraph, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
@@ -165,6 +166,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [basemapState, setBasemapState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [trailHeads, setTrailHeads] = useState<TrailHead[]>([]);
   const [addresses, setAddresses] = useState<AddressIndex | null>(null);
+  const [pois, setPois] = useState<PoiIndex | null>(null);
   const [savedPlaces, setSavedPlaces] = useState<SavedPlaces>(() => loadPlaces());
   /** Which Home/Work chip asked for a place; the next picked result is saved there. */
   const [savingChip, setSavingChip] = useState<'home' | 'work' | null>(null);
@@ -384,6 +386,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
       .catch(() => { /* no addresses: street and place search still work */ });
     return () => { alive = false; };
   }, [query, addresses]);
+
+  // Shops and services are about 1 MB compressed: load them on the first real query.
+  useEffect(() => {
+    if (pois || !isDestinationSearch(query)) return;
+    let alive = true;
+    loadPoiIndex()
+      .then((idx) => { if (alive) setPois(idx); })
+      .catch(() => { /* no shop list: street and place search still work */ });
+    return () => { alive = false; };
+  }, [query, pois]);
 
   // ---- graph + routing -------------------------------------------------
 
@@ -995,7 +1007,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         kind: invite.kind,
         lng: invite.lng,
         lat: invite.lat,
-        klass: invite.klass ?? (invite.kind === 'town' ? 'town' : invite.kind === 'trail' ? 'trail' : invite.kind === 'address' ? 'Victoria' : 'local'),
+        klass: invite.klass ?? (invite.kind === 'town' ? 'town' : invite.kind === 'trail' ? 'trail' : invite.kind === 'address' ? 'Victoria' : invite.kind === 'poi' ? 'Shop' : 'local'),
         distance: metresBetween(ORIGIN, [invite.lng, invite.lat]),
       };
       const invitedActivity = invite.activity ?? 'car';
@@ -1005,7 +1017,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         kind: s.kind,
         lng: s.lng,
         lat: s.lat,
-        klass: s.klass ?? (s.kind === 'town' ? 'town' : s.kind === 'trail' ? 'trail' : s.kind === 'address' ? 'Victoria' : 'local'),
+        klass: s.klass ?? (s.kind === 'town' ? 'town' : s.kind === 'trail' ? 'trail' : s.kind === 'address' ? 'Victoria' : s.kind === 'poi' ? 'Shop' : 'local'),
         distance: metresBetween(ORIGIN, [s.lng, s.lat]),
       }));
       viaStopsRef.current = invitedStops;
@@ -1507,8 +1519,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // ---- search ------------------------------------------------------------
 
   const results = useMemo(
-    () => rankDestinations(streets, towns, query, ORIGIN, 7, trailHeads, addresses),
-    [streets, towns, query, trailHeads, addresses],
+    () => rankDestinations(streets, towns, query, ORIGIN, 7, trailHeads, addresses, pois),
+    [streets, towns, query, trailHeads, addresses, pois],
   );
   const searching = focused && query.trim().length >= 2;
 
@@ -2010,6 +2022,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           query={query}
           results={results}
           notice={addingStop ? stopNotice : null}
+          capped={results.length >= MAX_POI_RESULTS}
           onPick={(d) => chooseDestination(d)}
           onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); setAddingStop(false); setStopNotice(null); }}
         />

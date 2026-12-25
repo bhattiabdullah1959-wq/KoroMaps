@@ -1,0 +1,140 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MAX_POI_RESULTS, rankDestinations, type Town } from '../src/data/streets.ts';
+import { parsePoiIndex, poiKlass, poiMatch } from '../src/data/pois.ts';
+import { decodeInvite, encodeInvite, type DriveInvite } from '../src/data/invite.ts';
+import { parsePlacesValue } from '../src/data/savedPlaces.ts';
+
+const ORIGIN: [number, number] = [144.9631, -37.8136]; // Melbourne city
+
+function fixture() {
+  return {
+    v: 1,
+    licence: 'ODbL 1.0',
+    attribution: '© OpenStreetMap contributors',
+    count: 8,
+    cats: ['Department store', 'Supermarket', 'Petrol station'],
+    pois: [
+      ['Kmart', '', 0, 'Mildura', -34.2078, 142.1402],
+      ['Kmart', '', 0, 'Footscray', -37.801, 144.8973],
+      ['K Hub', 'Kmart', 0, 'Leongatha', -38.4774, 145.944],
+      ['Kmart', '', 0, 'Airport West', -37.727, 144.8077],
+      ['Woolworths Metro', 'Woolworths', 1, 'Melbourne', -37.8118, 145.0112],
+      ['Shell', 'Shell', 2, 'Carlton', -37.804, 144.966],
+      ['Kmart Tyre & Auto', '', 0, 'Braybrook', -37.786, 144.852],
+      ['Kmart', '', 0, 'Geelong', -38.149, 144.36],
+    ],
+  };
+}
+
+test('the shop fixture is read strictly and bad rows are left out', () => {
+  const index = parsePoiIndex(fixture());
+  assert.equal(index.count, 8);
+  const kmart = index.places.find((p) => p.name === 'Kmart' && p.loc === 'Footscray');
+  assert.ok(kmart);
+  assert.equal(kmart.fn, 'kmart');
+  assert.equal(kmart.fb, '');
+  assert.equal(poiKlass(kmart), 'Department store, Footscray');
+  // A brand that is not in the name shows in brackets and is searched too.
+  const hub = index.places.find((p) => p.name === 'K Hub (Kmart)');
+  assert.ok(hub);
+  assert.equal(hub.brand, 'Kmart');
+  assert.equal(hub.fb, 'kmart');
+  assert.equal(poiMatch(hub, 'kmart')?.exact, true);
+  // A brand already in the name is not repeated.
+  const metro = index.places.find((p) => p.loc === 'Melbourne' && p.cat === 'Supermarket');
+  assert.ok(metro);
+  assert.equal(metro.name, 'Woolworths Metro');
+  assert.equal(metro.fb, '');
+  assert.equal(poiMatch(metro, 'woolworths')?.at, 0);
+  // Bad rows and bad files are refused or skipped.
+  const mixed = parsePoiIndex({
+    v: 1, cats: ['Park'], pois: [
+      ['Flagstaff Gardens', '', 0, 'Melbourne', -37.81, 144.95],
+      ['No point', '', 0, '', 'x', 144.9],
+      ['Wrong category', '', 9, '', -37.8, 144.9],
+      ['', '', 0, '', -37.8, 144.9],
+      'not a row',
+    ],
+  });
+  assert.equal(mixed.count, 1);
+  assert.equal(mixed.places[0].name, 'Flagstaff Gardens');
+  assert.throws(() => parsePoiIndex(null), /not an object/);
+  assert.throws(() => parsePoiIndex({ v: 2, cats: [], pois: [] }), /layout/);
+  assert.throws(() => parsePoiIndex({ v: 1, cats: ['Park'], pois: [] }), /no places/);
+});
+
+test('every Kmart is listed, nearest first, including K Hub stores and beyond seven results', () => {
+  const index = parsePoiIndex(fixture());
+  const res = rankDestinations([], [], 'kmart', ORIGIN, 7, [], null, index);
+  assert.deepEqual(
+    res.map((d) => d.name),
+    ['Kmart', 'Kmart', 'Kmart', 'K Hub (Kmart)', 'Kmart', 'Kmart Tyre & Auto'],
+    'the four Kmart stores and the K Hub come first, nearest first; the tyre shop comes last',
+  );
+  assert.deepEqual(res.map((d) => d.klass).slice(0, 5), [
+    'Department store, Footscray',
+    'Department store, Airport West',
+    'Department store, Geelong',
+    'Department store, Leongatha',
+    'Department store, Mildura',
+  ]);
+  assert.ok(res.every((d) => d.kind === 'poi'));
+  const metres = res.map((d) => d.distance ?? 0);
+  assert.ok(metres[0] < metres[1] && metres[1] < metres[2] && metres[2] < metres[3] && metres[3] < metres[4], 'distances rise');
+  // Not cut at the seven-place limit: twelve Kmarts come back.
+  const many = parsePoiIndex({
+    v: 1, cats: ['Department store'],
+    pois: Array.from({ length: 12 }, (_, i) => ['Kmart', '', 0, `Town ${i}`, -37.9 + i * 0.05, 144.8 - i * 0.1]),
+  });
+  const all = rankDestinations([], [], 'kmart', ORIGIN, 7, [], null, many);
+  assert.equal(all.length, 12);
+  const d = all.map((x) => x.distance ?? 0);
+  assert.deepEqual(d, [...d].sort((a, b) => a - b), 'nearest to farthest');
+  // The cap still applies when a query matches more places than the list can show.
+  const capped = rankDestinations([], [], 'kmart', ORIGIN, 7, [], null, many, 3);
+  assert.equal(capped.length, 3);
+  assert.ok(MAX_POI_RESULTS >= 100, 'the default cap leaves room for every Kmart');
+});
+
+test('a town still comes first, a town name alone does not list every shop in it, and a name plus town finds the store', () => {
+  const index = parsePoiIndex(fixture());
+  const towns: Town[] = [{ id: 1, name: 'Melbourne', place: 'city', lng: 144.9631, lat: -37.8136 }];
+  const res = rankDestinations([], towns, 'melbourne', ORIGIN, 7, [], null, index);
+  assert.deepEqual(res.map((d) => d.name), ['Melbourne'], 'the town only: shops in Melbourne are not listed');
+  assert.equal(res[0].kind, 'town');
+  // "zzz" matches nothing anywhere.
+  assert.deepEqual(rankDestinations([], towns, 'zzz', ORIGIN, 7, [], null, index), []);
+  // "kmart mildura" finds the Mildura store; "kmart geelong" the Geelong one.
+  const m = rankDestinations([], [], 'kmart mildura', ORIGIN, 7, [], null, index);
+  assert.equal(m.length, 1);
+  assert.equal(m[0].klass, 'Department store, Mildura');
+  const g = rankDestinations([], [], 'kmart geelong', ORIGIN, 7, [], null, index);
+  assert.equal(g.length, 1);
+  assert.equal(g[0].klass, 'Department store, Geelong');
+  // A word that is not in the name, brand or locality finds nothing.
+  assert.deepEqual(rankDestinations([], [], 'kmart ballarat', ORIGIN, 7, [], null, index), []);
+  // A word inside another word is not a match: "kmart" does not find "Dae Bark Mart".
+  const bark = parsePoiIndex({ v: 1, cats: ['Supermarket'], pois: [['Dae Bark Mart', '', 0, 'Melbourne', -37.81, 144.96]] });
+  assert.deepEqual(rankDestinations([], [], 'kmart', ORIGIN, 7, [], null, bark), []);
+  assert.equal(rankDestinations([], [], 'bark', ORIGIN, 7, [], null, bark).length, 1, 'a word start still matches');
+  // Shops match at the start of any word in the name; "woolworths" finds Woolworths Metro.
+  const wool = rankDestinations([], [], 'woolworths', ORIGIN, 7, [], null, index);
+  assert.deepEqual(wool.map((d) => d.name), ['Woolworths Metro']);
+  const shell = rankDestinations([], [], 'shell', ORIGIN, 7, [], null, index);
+  assert.equal(shell.length, 1);
+  assert.equal(shell[0].name, 'Shell');
+  assert.equal(shell[0].klass, 'Petrol station, Carlton');
+});
+
+test('a drive to a shop keeps its kind and heading in an invite link and in saved places', () => {
+  const invite: DriveInvite = {
+    name: 'Kmart', kind: 'poi', lng: 144.8973, lat: -37.801, avoidFreeways: false,
+    klass: 'Department store, Footscray',
+    stops: [{ name: 'K Hub (Kmart)', kind: 'poi', lng: 145.944, lat: -38.4774, klass: 'Department store, Leongatha' }],
+  };
+  assert.deepEqual(decodeInvite(encodeInvite(invite)), invite);
+  const place = { id: 'poi-kmart', name: 'Kmart', kind: 'poi', lng: 144.8973, lat: -37.801, klass: 'Department store, Footscray' };
+  const saved = parsePlacesValue({ home: place, work: null });
+  assert.deepEqual(saved?.home, place);
+});

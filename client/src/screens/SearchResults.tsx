@@ -7,6 +7,8 @@ type Props = {
   results: Destination[];
   /** Short message when the picked place is already on the drive. */
   notice?: string | null;
+  /** True when the shop list hit its cap and some matches are not shown. */
+  capped?: boolean;
   onPick: (destination: Destination) => void;
   onClose: () => void;
 };
@@ -15,10 +17,11 @@ function subtitle(d: Destination): string {
   if (d.kind === 'trail') return `${TRAIL_KIND_LABEL[d.klass] ?? 'Trail'} · Victoria`;
   if (d.kind === 'town') return `${placeKindLabel(d.klass)} · Victoria`;
   if (d.kind === 'address') return `Address · ${d.klass}`;
+  if (d.kind === 'poi') return d.klass;
   return `${CLASS_LABEL[d.klass] ?? 'Road'} · Melbourne`;
 }
 
-export function SearchResults({ query, results, notice, onPick, onClose }: Props) {
+export function SearchResults({ query, results, notice, capped = false, onPick, onClose }: Props) {
   const empty = results.length === 0;
   // Two typed characters that fold to fewer than two letters, like "!!" or "a-", are
   // not a search yet: say to keep typing instead of "Nothing called …".
@@ -46,10 +49,11 @@ export function SearchResults({ query, results, notice, onPick, onClose }: Props
           <p className="t-caption">
             {tooShort
               ? 'Search needs at least two letters.'
-              : 'This map holds Melbourne CBD street names, Victorian addresses, suburbs and towns and named trails. Try a street in the CBD, an address with a number like 265 Union Street Brunswick West, a suburb like Werribee, a town like Bendigo, or a trail like Main Yarra Trail.'}
+              : 'This map holds Melbourne CBD street names, Victorian addresses, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try a street in the CBD, an address with a number like 265 Union Street Brunswick West, a suburb like Werribee, a town like Bendigo, a trail like Main Yarra Trail, or a shop like Kmart or Bunnings.'}
           </p>
         </div>
       ) : (
+        <>
         <ul className="results__list">
           {results.map((r) => (
             <li key={r.id}>
@@ -64,6 +68,12 @@ export function SearchResults({ query, results, notice, onPick, onClose }: Props
             </li>
           ))}
         </ul>
+        {capped && (
+          <p className="t-caption results__more">
+            Showing the {results.length} closest matches. Type more of the name to narrow the list.
+          </p>
+        )}
+        </>
       )}
     </section>
   );

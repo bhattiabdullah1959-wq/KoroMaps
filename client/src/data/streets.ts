@@ -2,6 +2,7 @@ import type { Feature, Point } from 'geojson';
 import { appUrl } from './base.ts';
 import { metresBetween } from './geo.ts';
 import { searchAddresses, type AddressIndex } from './addresses.ts';
+import { poiMatch, poiKlass, type PoiIndex } from './pois.ts';
 import type { RoadFeature } from './network.ts';
 
 export type Street = {
@@ -25,10 +26,13 @@ export type Town = {
 export type Destination = {
   id: string;
   name: string;
-  kind: 'street' | 'town' | 'trail' | 'address';
+  kind: 'street' | 'town' | 'trail' | 'address' | 'poi';
   lng: number;
   lat: number;
-  /** Road class for a street; the OSM place kind for a town; the trail kind for a trail; "suburb postcode" for an address. */
+  /**
+   * Road class for a street; the OSM place kind for a town; the trail kind for a trail;
+   * "suburb postcode" for an address; "Category, Locality" for a shop or service ("poi").
+   */
   klass: string;
   distance?: number;
 };
@@ -190,7 +194,7 @@ const compactFolded = (folded: string) => folded.replace(/ /g, '');
 
 /** Where `needle` sits in a folded name, and whether the whole name matches. Tries the
  * spaces as typed first, then with all spaces joined ("abeckett" finds "A'Beckett"). */
-function foldedMatch(folded: string, needle: string): { at: number; exact: boolean } | null {
+export function foldedMatch(folded: string, needle: string): { at: number; exact: boolean } | null {
   const at = folded.indexOf(needle);
   if (at >= 0) return { at, exact: folded === needle };
   const compactName = compactFolded(folded);
@@ -230,15 +234,22 @@ export function alreadyOnDriveText(place: Destination, match: DrivePlaceMatch): 
     : `${place.name} is already stop ${match.index + 1}.`;
 }
 
+/** Most shop and service rows one search returns; the list is nearest first. */
+export const MAX_POI_RESULTS = 100;
+
 /**
- * One ranked list of streets in the dev map, Victorian places (cities, towns,
- * suburbs and villages), named trails and (when the query has a house number)
- * addresses.
+ * One ranked list of places: streets in the CBD map, Victorian places (cities, towns,
+ * suburbs and villages), named trails, addresses (when the query has a house number)
+ * and shops and services (when the shop index is loaded).
  *
- * An exact name comes first (so "Ballarat" beats "Ballarat East" and
- * "Werribee" beats "Werribee River Trail"); after that the earliest match in
- * the folded name, then the nearest, then alphabetical. A query with fewer
+ * An exact name comes first (so "Ballarat" beats "Ballarat East", "Werribee" beats
+ * "Werribee River Trail" and "Kmart" beats "Kmart Tyre"), after that the earliest
+ * match in the folded name, then the nearest, then alphabetical. A query with fewer
  * than two letters or digits after folding returns nothing.
+ *
+ * Plain places stop at `limit` (seven) so a town is never buried. Shops and services
+ * are not cut at seven: every store that matches is listed, nearest first, up to
+ * `poiLimit` (so "kmart" shows every Kmart in Victoria).
  */
 export function rankDestinations(
   streets: Street[],
@@ -248,15 +259,17 @@ export function rankDestinations(
   limit = 7,
   trailHeads: TrailHead[] = [],
   addresses: AddressIndex | null = null,
+  pois: PoiIndex | null = null,
+  poiLimit = MAX_POI_RESULTS,
 ): Destination[] {
   if (!isDestinationSearch(query)) return [];
   const needle = fold(query);
 
-  const ranked: { destination: Destination; offset: number; exact: boolean; order: number }[] = [];
+  const ranked: { destination: Destination; offset: number; exact: boolean; order: number; poi: boolean }[] = [];
   const consider = (name: string, make: () => Destination) => {
     const hit = foldedMatch(fold(name), needle);
     if (!hit) return;
-    ranked.push({ destination: make(), offset: hit.at, exact: hit.exact, order: ranked.length });
+    ranked.push({ destination: make(), offset: hit.at, exact: hit.exact, order: ranked.length, poi: false });
   };
 
   for (const s of streets) {
@@ -311,6 +324,29 @@ export function rankDestinations(
         offset: hit.exactWords ? 0 : 1,
         exact: foldedMatch(fold(name), needle)?.exact ?? false,
         order: ranked.length,
+        poi: false,
+      });
+    }
+  }
+
+  if (pois) {
+    for (const p of pois.places) {
+      const hit = poiMatch(p, needle);
+      if (!hit) continue;
+      ranked.push({
+        destination: {
+          id: `poi-${p.fn.replace(/ /g, '-')}-${p.lat.toFixed(4)},${p.lng.toFixed(4)}`,
+          name: p.name,
+          kind: 'poi',
+          lng: p.lng,
+          lat: p.lat,
+          klass: poiKlass(p),
+          distance: metresBetween(origin, [p.lng, p.lat]),
+        },
+        offset: hit.at,
+        exact: hit.exact,
+        order: ranked.length,
+        poi: true,
       });
     }
   }
@@ -322,5 +358,18 @@ export function rankDestinations(
       (a.destination.distance ?? 0) - (b.destination.distance ?? 0) ||
       a.destination.name.localeCompare(b.destination.name),
   );
-  return ranked.slice(0, limit).map((r) => r.destination);
+  const out: Destination[] = [];
+  let plain = 0;
+  let shops = 0;
+  for (const r of ranked) {
+    if (r.poi) {
+      if (shops >= poiLimit) continue;
+      shops += 1;
+    } else {
+      if (plain >= limit) continue;
+      plain += 1;
+    }
+    out.push(r.destination);
+  }
+  return out;
 }

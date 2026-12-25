@@ -81,6 +81,7 @@ function kindLine(d: Destination): string {
   if (d.kind === 'trail') return `${TRAIL_KIND_LABEL[d.klass] ?? 'Trail'}, Victoria`;
   if (d.kind === 'town') return `${placeKindLabel(d.klass)}, Victoria`;
   if (d.kind === 'address') return `Address, ${d.klass}`;
+  if (d.kind === 'poi') return d.klass;
   return `${CLASS_LABEL[d.klass] ?? 'Road'}, Melbourne`;
 }
 

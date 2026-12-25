@@ -27,7 +27,7 @@ iPhone bundle id `app.michi.ios`, and the iPhone pack folder `Application Suppor
 
 The workflow runs on a push to `main`, when the iOS workflow finishes, every day, and once
 a month. The daily run rebuilds only the fuel prices. The monthly run rebuilds the road,
-place, address, public transport timetable and fuel fixtures with the scripts in `scripts/`,
+place, address, shop, public transport timetable and fuel fixtures with the scripts in `scripts/`,
 runs the web tests on the new data, commits the files when they changed, and publishes the
 result. To refresh by hand: Actions → Hosted web app → Run workflow → tick `refresh_data`
 (everything) or `refresh_fuel` (fuel only). Set the repository secret `MICHI_FAIR_FUEL_CONSUMER_ID` to use the official
@@ -37,7 +37,10 @@ of the same feed.
 ## What it does
 
 - Search Melbourne CBD streets, 2.4 million Victorian street addresses (with a house number),
-  1,188 cities, towns, suburbs and villages, and 7,066 named trails.
+  1,188 cities, towns, suburbs and villages, 7,066 named trails, and shops and services from
+  OpenStreetMap (supermarkets, department stores, fuel stations, post offices, parks and more).
+  A search for a shop or brand lists every matching store nearest first and shows its category
+  and locality, so "kmart" shows every Kmart in Victoria from the nearest to the farthest.
 - Plan car routes with speed limits, "Scenic / back roads", and a garage of real Australian cars
   with a fuel-stop planner using published fuel prices. Lock a petrol car to 95 or 98 octane, a
   diesel to premium diesel, or tick the fuel brands you use. Add roof racks, a full load, a
@@ -186,6 +189,7 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 | State basemap: water, parks, built-up areas, rivers and roads, PMTiles vector tiles (`scripts/build-victoria-basemap.py`) | OpenStreetMap and the elevation grid (sea derived from it) | ODbL 1.0; terrain attribution on screen |
 | Melbourne CBD streets | OpenStreetMap | ODbL 1.0 |
 | Victorian main roads, places, trails and addresses | OpenStreetMap, extracted with `scripts/fetch-victoria-*.py` | ODbL 1.0 |
+| Victorian shops and services | OpenStreetMap, `scripts/fetch-victoria-pois.py` | ODbL 1.0 |
 | Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py` | CC BY 4.0 |
 | Fuel prices | Service Victoria Fair Fuel Open Data (snapshot), `scripts/fetch-fuel-prices.py` | CC BY 4.0 |
 | Car list | Australian Government Green Vehicle Guide (2004–2026) and Fuel Consumption Guide (1990–2003), `scripts/fetch-vehicles.py` | CC BY 4.0 |
@@ -195,6 +199,12 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 Attribution is shown on screen. The address fixture is built from OSM address nodes in Victoria
 (`scripts/fetch-victoria-addresses.py`, 2026-12-16): house number, street, locality, postcode
 when tagged, and a point rounded to about 11 m.
+
+The shop fixture (`scripts/fetch-victoria-pois.py`, 2026-12-25) holds named shops and services
+from OSM nodes and ways in Victoria: name, brand when it is not part of the name, category,
+locality and a point rounded to about 1 m. It loads on the first search, about 1 MB gzipped,
+and searches the name and the brand, so a brand search finds shops whose name differs (for
+example K Hub stores carry the brand Kmart). A brand search lists every match nearest first.
 
 ## Status and limits
 

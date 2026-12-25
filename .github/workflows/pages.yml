@@ -76,7 +76,7 @@ jobs:
         with:
           ref: main
 
-      # Roads and addresses are the slow, large part: only the monthly run and a
+      # Roads, addresses and shops are the slow, large part: only the monthly run and a
       # refresh_data dispatch rebuild them. A daily run and refresh_fuel only need Python
       # for the fuel script, without pyosmium.
       - name: Decide what to rebuild
@@ -86,7 +86,7 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "23 3 2 * *" ]; then full=true; fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.refresh_data }}" = "true" ]; then full=true; fi
           echo "full=$full" >> "$GITHUB_OUTPUT"
-          echo "Full rebuild (roads, addresses, fuel): $full"
+          echo "Full rebuild (roads, addresses, shops, fuel): $full"
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -104,6 +104,10 @@ jobs:
       - name: Rebuild the addresses
         if: steps.scope.outputs.full == 'true'
         run: python3 scripts/fetch-victoria-addresses.py
+
+      - name: Rebuild the shops and services
+        if: steps.scope.outputs.full == 'true'
+        run: python3 scripts/fetch-victoria-pois.py
 
       # The PTV GTFS Schedule feed (about 280 MB, updated weekly) gives the rolling
       # timetable window. The fixture keeps one weekday, Saturday and Sunday inside it.

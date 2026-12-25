@@ -6500,3 +6500,13 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     "Public transport" (`aria-pressed=false`). No page errors.
   - Note: after the picker, the first Escape did not bring the chips back in that run (the
     picker kept focus); the chip toggle was checked in a second fresh load instead.
+- Pass 191, live guidance to a shop, fresh profile at 360×740 with a fake position in
+  Melbourne (25 Dec 2026, live `e6625ce`): no bug.
+  - Kmart Footscray plan → Start: banner "→ 1.3 km Turn right", bar "7.2 km · about 8 min |
+    Following your position | Voice on | End | © OpenStreetMap contributors".
+  - Moved the fake position west twice: banner "↖ 90 m Bear left", bar "4.8 km · about 5
+    min"; then "↖ 2.8 km Bear left", bar "3.3 km · about 4 min". Viewed both screens.
+  - "End": guidance closed, the Start button came back, the plan sheet stayed (Kmart, car
+    tab, 7.6 km). No page errors.
+  - Not checked: arriving at the Kmart, a route off the planned line (rerouting), voice
+    prompts, a real phone.

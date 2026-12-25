@@ -2298,7 +2298,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
             <RecordIcon />
           </button>
           <button
-            className="fab map-state"
+            className="fab fab--state"
             type="button"
             onClick={recentre}
             aria-label="Show all of Victoria"

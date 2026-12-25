@@ -164,6 +164,8 @@ export function useMap(
   const [panned, setPanned] = useState(false);
   const [bearing, setBearing] = useState(0);
   const [scale, setScale] = useState<{ width: number; label: string } | null>(null);
+  // The device dot spot chosen by the last locate, so the zoom buttons can keep it still.
+  const locatedRef = useRef<{ lng: number; lat: number; offsetY: number } | null>(null);
 
   const refresh = useCallback(() => {
     const map = mapRef.current;
@@ -331,6 +333,7 @@ export function useMap(
 
   /** Shows the whole of Victoria, north-up (the state view). */
   const recentre = useCallback(() => {
+    locatedRef.current = null;
     mapRef.current?.fitBounds(HOME_BOUNDS, { padding: 24, bearing: 0, duration: 0 });
     setBearing(0);
     setPanned(false);
@@ -350,11 +353,13 @@ export function useMap(
       ? [current.follow.lng, current.follow.lat]
       : current.me ?? null;
     if (!position) {
+      locatedRef.current = null;
       map.fitBounds(HOME_BOUNDS, { padding: 24, bearing: 0, duration: 0 });
       setBearing(0);
       setPanned(false);
       return;
     }
+    locatedRef.current = { lng: position[0], lat: position[1], offsetY };
     setPanned(false);
     map.easeTo({
       center: position,
@@ -372,15 +377,37 @@ export function useMap(
     setBearing(0);
   }, []);
 
-  const zoomIn = useCallback(() => {
+  /**
+   * Zooms one step. Right after locate the dot sits low in the clear map band; zooming
+   * around the screen centre would push it under the bottom bar and then off screen, so
+   * in that state the zoom is centred on the dot and it stays where it is.
+   */
+  const zoomStep = useCallback((delta: number) => {
     const map = mapRef.current;
-    if (map) map.jumpTo({ zoom: map.getZoom() + 1 });
+    if (!map) return;
+    const current = overlayRef.current;
+    const position: LngLat | null = current.follow
+      ? [current.follow.lng, current.follow.lat]
+      : current.me ?? null;
+    if (position) {
+      const p = map.project(position);
+      const box = map.getContainer();
+      const located = locatedRef.current;
+      const onScreen = p.x >= 0 && p.x <= box.clientWidth && p.y >= 0 && p.y <= box.clientHeight;
+      const atLocatedSpot = located != null && located.offsetY !== 0
+        && Math.abs(p.x - box.clientWidth / 2) < 16
+        && Math.abs(p.y - (box.clientHeight / 2 + located.offsetY)) < 16;
+      if (onScreen && atLocatedSpot) {
+        map.easeTo({ zoom: map.getZoom() + delta, around: position, duration: 0 });
+        return;
+      }
+    }
+    map.jumpTo({ zoom: map.getZoom() + delta });
   }, []);
 
-  const zoomOut = useCallback(() => {
-    const map = mapRef.current;
-    if (map) map.jumpTo({ zoom: map.getZoom() - 1 });
-  }, []);
+  const zoomIn = useCallback(() => zoomStep(1), [zoomStep]);
+
+  const zoomOut = useCallback(() => zoomStep(-1), [zoomStep]);
 
   return {
     labels, stops, waypoints, friends, groupStops, draftPin, me, startPin, destPin, loaded, panned, bearing, scale,

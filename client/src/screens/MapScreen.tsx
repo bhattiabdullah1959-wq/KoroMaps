@@ -187,6 +187,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [stopNotice, setStopNotice] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const luckyChipRef = useRef<HTMLButtonElement>(null);
+  const safetyChipRef = useRef<HTMLButtonElement>(null);
+  const safetyOpenerRef = useRef<HTMLElement | null>(null);
   const pickCancelRef = useRef<HTMLButtonElement>(null);
   const planSeqRef = useRef(0);
   const [trailLines, setTrailLines] = useState<TrailLine[] | null>(null);
@@ -1606,6 +1608,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // Safety (SOS and the field guide) is reachable from the map chips, the drive plan
   // footer and the guidance banner. Closing it returns to where it was opened from.
   const openSafety = useCallback((back: 'auto' | 'drive' | 'none') => {
+    // Remember what had keyboard focus so closing Safety puts focus back on it.
+    safetyOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setReceivedSos(null);
     setSafetyReturn(back);
     setPanel('safety');
@@ -1948,6 +1952,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                         <TransitIcon /> {ptMode ? 'Public transport on' : 'Public transport'}
                       </button>
                       <button
+                        ref={safetyChipRef}
                         className="chip chip--safety"
                         type="button"
                         onClick={() => openSafety('auto')}
@@ -2305,7 +2310,20 @@ export function MapScreen({ state }: { state: ScreenState }) {
       {panel === 'safety' && (
         <SafetySheet
           initialReceived={receivedSos}
-          onClose={() => { setReceivedSos(null); setPanel(safetyReturn === 'auto' ? (destination ? 'drive' : 'none') : safetyReturn); }}
+          onClose={() => {
+            setReceivedSos(null);
+            setPanel(safetyReturn === 'auto' ? (destination ? 'drive' : 'none') : safetyReturn);
+            requestAnimationFrame(() => {
+              const opener = safetyOpenerRef.current;
+              safetyOpenerRef.current = null;
+              if (opener && opener.isConnected) {
+                opener.focus();
+                return;
+              }
+              // The chip that opened it was re-mounted: focus the new Safety chip.
+              safetyChipRef.current?.focus();
+            });
+          }}
         />
       )}
 

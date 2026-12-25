@@ -768,7 +768,7 @@ export function DriveSheet({
                     </p>
                   )}
 
-                  {fuelPlan.closed.length > 0 && (
+                  {fuelPlan.closed.length > 0 && (fuelPlan.stops.length > 0 || fuelPlan.failure) && (
                     <p className="t-caption fuel-closed" role="status">
                       Closed when you arrive, so left out of the stops:{' '}
                       {fuelPlan.closed.slice(0, 3).map((s) =>

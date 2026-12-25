@@ -6721,3 +6721,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     "Flinders Street Station Pharmacy / Pharmacy, Melbourne · 270 m from you", "360 m /
     about 1 min", no-freeways note and the elevation block. Viewed the screen. No page
     errors.
+- Pass 203, the Data panel after the new build and a kmart search, fresh profile at
+  360×740 (25 Dec 2026, live `5df817c`): no bug.
+  - "kmart" gave 82 results; Cancel closed the list and the chips came back.
+  - Data panel: "Fuel prices are 1 day old." / "Prices are a snapshot, about a day behind
+    the pump." / "Timetable is valid to 21 Mar 2027." / "Checked just now." / "You have
+    the latest saved data." / "Check for updates" / "Saved copy 13 files, 45.9 MB — The
+    app, map data and timetable kept on this device, so Koro Maps still opens offline." /
+    "Clear and save a new copy".
+  - Cache `michi-shell-9d341a034ad8` — the same name the local build wrote for `5df817c` —
+    held 13 files: the two app bundles, the map worker, favicon, fuel prices, Melbourne
+    streets, vehicles, 4WD tracks, addresses, basemap, contours and elevation. The shop
+    file is not in the cache at this point (it loads from the network on the first
+    search; the full saved copy of 31 files was checked in pass 172). Viewed the panel. No
+    page errors.

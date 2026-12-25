@@ -342,7 +342,7 @@ body { overflow: hidden; }
 /* Short phones: the START FROM row and its "Start from this place instead" link must be
    fully visible before scrolling, so the drive plan takes a little more height there. */
 @media (max-width: 720px) and (min-height: 481px) and (max-height: 640px) {
-  .sheet--drive { max-height: 68%; }
+  .sheet--drive { max-height: 70%; }
 }
 .sheet__head {
   display: flex; align-items: flex-start; gap: 12px;

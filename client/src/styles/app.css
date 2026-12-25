@@ -209,8 +209,10 @@ body { overflow: hidden; }
   position: absolute; right: 16px;
   top: calc(max(12px, env(safe-area-inset-top)) + 66px);
   z-index: 5;
-  display: grid; gap: 10px; justify-items: center;
+  display: grid; gap: 10px; justify-items: end;
 }
+.fab--state { width: auto; height: 40px; padding: 0 12px; gap: 6px; font-size: 13px; }
+.fab--state svg { color: var(--text); }
 /* An open sheet covers the bottom of the map, so the map tool column would sit half behind
    it. Hide the tools while a sheet is open (pinch or wheel zoom still works); they return
    when the sheet closes. */
@@ -270,6 +272,7 @@ body { overflow: hidden; }
 }
 .results__close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
 .results .results__notice { margin: 0 16px 8px; }
+.results--quick { max-height: 50%; }
 .results__start { display: flex; padding: 0 16px 10px; }
 .results__list { list-style: none; margin: 0; padding: 0 0 4px; overflow-y: auto; }
 .result {

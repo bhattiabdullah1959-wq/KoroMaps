@@ -169,6 +169,14 @@ export const MinusIcon = ({ size = 18, className }: Props) => (
   </svg>
 );
 
+/** A folded map for the whole-state view button. */
+export const StateIcon = ({ size = 18, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" />
+    <path d="M9 4v13.5M15 6.5V20" />
+  </svg>
+);
+
 /** Compass needle: the north half is filled, the south half outlined. */
 export const CompassIcon = ({ size = 22, className }: Props) => (
   <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true">

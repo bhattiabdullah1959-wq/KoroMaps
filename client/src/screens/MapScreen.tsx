@@ -50,7 +50,7 @@ import {
 import { useGroup } from '../useGroup';
 import {
   AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, DiceIcon, HazardIcon, HomeIcon, LayersIcon, LocateIcon,
-  MinusIcon, MoonIcon, PersonIcon, PlusIcon, RecordIcon, StopGlyph, SunIcon, TransitIcon, WorkIcon,
+  MinusIcon, MoonIcon, PersonIcon, PlusIcon, RecordIcon, StateIcon, StopGlyph, SunIcon, TransitIcon, WorkIcon,
 } from '../components/icons';
 import { loadVisits, luckyDip, recordVisit, saveVisits, visitToDestination, type Visit } from '../data/visits';
 import { LuckyDipDialog } from './LuckyDipDialog';
@@ -1639,7 +1639,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const {
     labels, stops: stopLabels, waypoints: waypointLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, startPin, destPin,
-    loaded, panned, bearing, scale, recentre, zoomIn, zoomOut, mapRef,
+    loaded, panned, bearing, scale, recentre, locateMe, resetNorth, zoomIn, zoomOut, mapRef,
   } = useMap(mapEl, features, overlay, onMapClick, mapTheme);
 
   // Long-distance roads from the road fixture: only the motorway and primary classes are
@@ -1737,6 +1737,18 @@ export function MapScreen({ state }: { state: ScreenState }) {
     [streets, towns, query, trailHeads, addresses, pois, origin],
   );
   const searching = focused && query.trim().length >= 2;
+  // Clicking "Where to?" with an empty box opens a small panel with Lucky Dip.
+  const quickOpen = focused && query.trim() === '' && !pickingStart && !addingStop && !savingChip && !navActive && !picking;
+
+  const clearSearch = useCallback(() => {
+    setFocused(false);
+    setQuery('');
+    setAddingStop(false);
+    setStopNotice(null);
+    setSavingChip(null);
+    setPickingStart(false);
+    searchInputRef.current?.blur();
+  }, []);
 
   const openGarage = useCallback(() => {
     if (vehiclesFailed) setVehiclesFailed(false);
@@ -1997,17 +2009,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 onChange={(e) => { setQuery(e.target.value); setStopNotice(null); }}
                 onFocus={() => setFocused(true)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
-                    setQuery('');
-                    setFocused(false);
-                    setAddingStop(false);
-                    setStopNotice(null);
-                    // Escape also cancels "Add Home" / "Add Work" and the start picker, so a
-                    // later search does not save its destination there or move the start.
-                    setSavingChip(null);
-                    setPickingStart(false);
-                    (e.target as HTMLInputElement).blur();
-                  }
+                  // Escape also cancels "Add Home" / "Add Work" and the start picker, so a
+                  // later search does not save its destination there or move the start.
+                  if (e.key === 'Escape') clearSearch();
                 }}
               />
               <button
@@ -2039,7 +2043,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
               </div>
             )}
 
-            {!searching && !sheetOpen && !navActive && (
+            {!searching && !quickOpen && !sheetOpen && !navActive && (
               <div className="chips-wrap">
                 {syncPending ? (
                   syncLoadError ? (
@@ -2249,13 +2253,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
         </div>
       )}
 
-      {!searching && !picking && !navActive && (
+      {!searching && !quickOpen && !picking && !navActive && (
         <div className={`map-tools${panel !== 'none' ? ' map-tools--sheet' : ''}`} role="group" aria-label="Map controls">
           <button
             className={`fab fab--small map-compass${Math.abs(bearing) > 0.5 ? ' map-compass--turned' : ''}`}
             type="button"
-            onClick={recentre}
-            aria-label="Compass: north up and the whole Victoria view"
+            onClick={resetNorth}
+            aria-label="Compass: point the map north"
+            title="Point the map north"
           >
             <span className="map-compass__needle" style={{ transform: `rotate(${compassAngle(bearing)}deg)` }}>
               <CompassIcon />
@@ -2280,7 +2285,40 @@ export function MapScreen({ state }: { state: ScreenState }) {
           >
             <RecordIcon />
           </button>
+          <button
+            className="fab map-state"
+            type="button"
+            onClick={recentre}
+            aria-label="Show all of Victoria"
+            title="Show all of Victoria"
+          >
+            <StateIcon /> All Victoria
+          </button>
         </div>
+      )}
+
+      {quickOpen && (
+        <section className="results results--quick" aria-label="Search suggestions">
+          <div className="results__head">
+            <span className="t-micro faint">Where to?</span>
+            <button className="results__close" type="button" onClick={clearSearch}>Cancel</button>
+          </div>
+          <ul className="results__list">
+            <li>
+              <button
+                className="result"
+                type="button"
+                onClick={() => { clearSearch(); openLucky(); }}
+              >
+                <span className="result__icon"><DiceIcon size={20} /></span>
+                <span className="result__main">
+                  <span className="result__name">Lucky Dip</span>
+                  <span className="result__sub">A random place from your past trips</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </section>
       )}
 
       {searching && !picking && (
@@ -2291,7 +2329,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           capped={results.length >= MAX_POI_RESULTS}
           onPick={(d) => chooseDestination(d)}
           onUseMyLocation={pickingStart && myLoc ? () => applyStart(null) : null}
-          onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); setAddingStop(false); setPickingStart(false); setStopNotice(null); }}
+          onClose={clearSearch}
         />
       )}
 
@@ -2557,7 +2595,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         </div>
       )}
 
-      <div className={`bottom ${searching || sheetOpen || picking || navActive || groupAlerts.length > 0 ? 'bottom--hidden' : ''}`}>
+      <div className={`bottom ${searching || quickOpen || sheetOpen || picking || navActive || groupAlerts.length > 0 ? 'bottom--hidden' : ''}`}>
         <div className="bottom__left">
           {tracker.state.active && (
             <button type="button" className="rec-pill" onClick={() => setPanel('tracks')}>
@@ -2579,8 +2617,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
           <span className="attrib">© OpenStreetMap contributors</span>
         </div>
         <div className="bottom__actions">
-          {panned && (
-            <button className="fab fab--small fab--locate" type="button" onClick={recentre} aria-label="Recentre the map">
+          {(myLoc != null || panned) && (
+            <button
+              className="fab fab--small fab--locate"
+              type="button"
+              onClick={locateMe}
+              aria-label={myLoc != null ? 'Centre the map on my location' : 'Show all of Victoria'}
+              title={myLoc != null ? 'Centre the map on my location' : 'Show all of Victoria'}
+            >
               <LocateIcon />
             </button>
           )}

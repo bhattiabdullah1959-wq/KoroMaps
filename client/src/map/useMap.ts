@@ -315,15 +315,43 @@ export function useMap(
     source?.setData?.(data);
   }, [overlay.track, loaded]);
 
+  /** Shows the whole of Victoria, north-up (the state view). */
   const recentre = useCallback(() => {
     mapRef.current?.fitBounds(HOME_BOUNDS, { padding: 24, bearing: 0, duration: 0 });
     setBearing(0);
     setPanned(false);
   }, []);
 
-  /** Puts north back at the top of the map. */
+  /**
+   * Centres and zooms on the device position in free mode, north-up. When the
+   * browser has no position it falls back to the whole-state view, north-up.
+   */
+  const locateMe = useCallback(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const current = overlayRef.current;
+    const position: LngLat | null = current.follow
+      ? [current.follow.lng, current.follow.lat]
+      : current.me ?? null;
+    if (!position) {
+      map.fitBounds(HOME_BOUNDS, { padding: 24, bearing: 0, duration: 0 });
+      setBearing(0);
+      setPanned(false);
+      return;
+    }
+    setPanned(false);
+    map.easeTo({
+      center: position,
+      zoom: Math.max(map.getZoom(), ZOOM),
+      bearing: 0,
+      pitch: 0,
+      duration: 450,
+    });
+  }, []);
+
+  /** Puts north back at the top of the map and puts the tilt flat again. */
   const resetNorth = useCallback(() => {
-    mapRef.current?.jumpTo({ bearing: 0 });
+    mapRef.current?.jumpTo({ bearing: 0, pitch: 0 });
     setBearing(0);
   }, []);
 
@@ -339,7 +367,7 @@ export function useMap(
 
   return {
     labels, stops, waypoints, friends, groupStops, draftPin, me, startPin, destPin, loaded, panned, bearing, scale,
-    recentre, resetNorth, zoomIn, zoomOut, mapRef,
+    recentre, locateMe, resetNorth, zoomIn, zoomOut, mapRef,
   };
 }
 

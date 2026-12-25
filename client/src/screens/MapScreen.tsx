@@ -1750,6 +1750,18 @@ export function MapScreen({ state }: { state: ScreenState }) {
     searchInputRef.current?.blur();
   }, []);
 
+  /** Where the blue dot should sit vertically after locate: the middle of the map area
+   * that the chips, hint cards and bottom controls do not cover. */
+  const locateOffset = useCallback(() => {
+    const h = mapEl.current?.clientHeight ?? window.innerHeight;
+    const topEl = document.querySelector('.top');
+    const bottomEl = document.querySelector('.bottom');
+    const clearTop = topEl ? topEl.getBoundingClientRect().bottom + 14 : 0;
+    const clearBottom = bottomEl ? bottomEl.getBoundingClientRect().top - 14 : h;
+    if (clearBottom - clearTop < 96) return 0;
+    return Math.round((clearTop + clearBottom) / 2 - h / 2);
+  }, [mapEl]);
+
   const openGarage = useCallback(() => {
     if (vehiclesFailed) setVehiclesFailed(false);
     setPanel('garage');
@@ -2621,7 +2633,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
             <button
               className="fab fab--small fab--locate"
               type="button"
-              onClick={locateMe}
+              onClick={() => locateMe(locateOffset())}
               aria-label={myLoc != null ? 'Centre the map on my location' : 'Show all of Victoria'}
               title={myLoc != null ? 'Centre the map on my location' : 'Show all of Victoria'}
             >

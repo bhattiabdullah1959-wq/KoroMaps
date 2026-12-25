@@ -337,10 +337,12 @@ export function useMap(
   }, []);
 
   /**
-   * Centres and zooms on the device position in free mode, north-up. When the
-   * browser has no position it falls back to the whole-state view, north-up.
+   * Centres and zooms on the device position in free mode, north-up. `offsetY` moves
+   * the dot away from the exact centre (positive is down) so it sits in the clear map
+   * area between the top chips and the bottom controls. When the browser has no
+   * position it falls back to the whole-state view, north-up.
    */
-  const locateMe = useCallback(() => {
+  const locateMe = useCallback((offsetY = 0) => {
     const map = mapRef.current;
     if (!map) return;
     const current = overlayRef.current;
@@ -359,6 +361,7 @@ export function useMap(
       zoom: Math.max(map.getZoom(), ZOOM),
       bearing: 0,
       pitch: 0,
+      offset: [0, offsetY],
       duration: 450,
     });
   }, []);

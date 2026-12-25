@@ -13,17 +13,17 @@ const base = {
 /** Koro Maps' mark: a cat holding an amber steering wheel inside a cobalt tile. */
 export const BrandMark = ({ size = 30, className }: Props) => (
   <svg width={size} height={size} viewBox="0 0 32 32" className={className} aria-hidden="true">
-    <rect x="1" y="1" width="30" height="30" rx="9" fill="currentColor" />
+    <rect x="1" y="1" width="30" height="30" rx="9" fill="var(--primary)" />
     <g fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round">
       <circle cx="16" cy="22.2" r="5.8" />
       <path d="M10.5 22.2h11M16 24.2v1.8" />
     </g>
     <circle cx="16" cy="22.2" r="1.6" fill="var(--accent)" />
-    <path fill="var(--surface)" d="M16 17.9C11.5 17.9 8.1 15.3 8.1 11.7L9.7 3.4L14 6.9Q16 6.2 18 6.9L22.3 3.4L23.9 11.7C23.9 15.3 20.5 17.9 16 17.9Z" />
-    <ellipse cx="12.1" cy="17.65" rx="2.15" ry="1.85" fill="var(--surface)" transform="rotate(-18 12.1 17.65)" />
-    <ellipse cx="19.9" cy="17.65" rx="2.15" ry="1.85" fill="var(--surface)" transform="rotate(18 19.9 17.65)" />
-    <circle cx="12.7" cy="11.6" r="1.35" fill="currentColor" />
-    <circle cx="19.3" cy="11.6" r="1.35" fill="currentColor" />
+    <path fill="var(--on-primary)" d="M16 17.9C11.5 17.9 8.1 15.3 8.1 11.7L9.7 3.4L14 6.9Q16 6.2 18 6.9L22.3 3.4L23.9 11.7C23.9 15.3 20.5 17.9 16 17.9Z" />
+    <ellipse cx="12.1" cy="17.65" rx="2.15" ry="1.85" fill="var(--on-primary)" transform="rotate(-18 12.1 17.65)" />
+    <ellipse cx="19.9" cy="17.65" rx="2.15" ry="1.85" fill="var(--on-primary)" transform="rotate(18 19.9 17.65)" />
+    <circle cx="12.7" cy="11.6" r="1.35" fill="var(--primary)" />
+    <circle cx="19.3" cy="11.6" r="1.35" fill="var(--primary)" />
     <path d="M14.9 13h2.2l-1.1 1.4z" fill="var(--accent)" />
   </svg>
 );

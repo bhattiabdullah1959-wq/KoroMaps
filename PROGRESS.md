@@ -7391,3 +7391,60 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     FROM row y188..288 fully inside the body, "Start from this place instead" link y254..278
     fully visible; header Start button shown; clicking the link closed the sheet, opened the
     Lucky Dip quick panel, focused "Where to?" and showed the blue Start pin. No bug.
+- Pass 222, search states, no-match, address search and the one-letter search box;
+  chips hidden under a partial search and an in-box clear button (25 Dec 2026, letter `s`,
+  live `fc63215` and `239379e`): fresh contexts at 360x740 unless noted, device at Ballarat
+  (-37.5622, 143.8503), light theme, no page errors.
+  - No match: "zzzzqqq" showed "NO MATCH", the OpenStreetMap credit, Cancel and "Nothing
+    called “zzzzqqq” in this map" with the dev-map hint; Cancel cleared the box, closed the
+    panel, gave focus back to nothing and brought the chips, the hint and "From: My
+    location" back. One letter "k" opened no panel (two letters are needed) and left the
+    chips and hint in place.
+  - Address search: "1 collins street" loaded the address list in about 1.8 s and showed
+    "7 RESULTS", nearest first: 1 Collins Street, Address · Ballarat Central 970 m; then
+    Maryborough 58.9 km, Belmont 80.2 km, Taylors Hill 80.8 km, Werribee 81.2 km, St Albans
+    Park 83.7 km, St Albans 3021 86.1 km. Picking the first opened the drive sheet with
+    "1 Collins Street", "Address, Ballarat Central · 970 m from you", 1.2 km about 1 min,
+    no freeways, focus on the close button; closing returned the empty box, the chips and
+    the hint. No bug.
+  - Bug found (one letter): because the results panel opens only at two letters, a single
+    typed letter (for example "k") left the home chips and hint visible and active. Tapping
+    Safety then left "k" sitting in the search box above the Safety sheet, and the "k" was
+    still there after closing it (screenshot seen). The same path could reach Add Home,
+    Add Work, From, Public transport and Lucky Dip with the old letter still in the box.
+    There was also no clear button inside the box while the results panel was closed (the
+    native search cancel is hidden in CSS), so the only ways to clear were Backspace or
+    Escape. Seen again after blurring the box with the letter inside: the chips came back
+    under the letter.
+  - Fix `fc63215` (MapScreen.tsx, app.css): the chips and hint now show only when the
+    search box is empty (`query.trim() === ''` as well as the existing checks). A small
+    clear button (36 px, CloseIcon, aria-label "Clear search") shows in the search box when
+    it holds text and the results panel is closed (one letter, or a blurred box). It
+    empties the box, keeps the current mode (start picker, stop adder, Add Home/Work) and
+    focuses the box; in the normal "Where to?" mode that opens the Lucky Dip quick panel.
+    The results panel still opens at two letters, keeping the pass 124 rule.
+  - Follow-up `239379e` (app.css): with the clear button shown, the 360 px bar widened from
+    328 to 338 px and lost its right margin (grid track grew to the input's content width).
+    `.top` now uses `grid-template-columns: minmax(0, 1fr)` and `.searchbar` has
+    `min-width: 0`, so the bar holds its 16 px side margins.
+  - Live checks on `239379e`:
+    - 360x740: home bar x16..344 (328 px), input 218 px, chips Add Home, Add Work, From: My
+      location, Public transport, Safety, Lucky Dip, hint shown. Typing "k" hid the chips
+      and hint, opened no panel, showed the clear button (x248..284) and kept the bar at
+      x16..344 with the input at 172 px. Tapping the clear button emptied the box, focused
+      it, removed the clear button and opened the Where to? quick panel (WHERE TO? Cancel
+      Lucky Dip A random place from your past trips); quick-panel Cancel brought the
+      chips, the hint and From: My location back. Screenshot seen.
+    - 320x568: home bar x16..304 (288 px), input 178 px; typing "k" hid the chips and hint,
+      kept the bar at x16..304, input 132 px, clear button x208..244; the clear button
+      opened the quick panel; quick Cancel brought the chips and hint back; no sideways
+      scroll; the All Victoria button stayed icon-only. Screenshot seen.
+    - On `fc63215` (same search logic, before the margin tweak): clicking the map with "k"
+      in the box left the chips hidden and the clear button shown; the clear button cleared
+      the box onto the quick panel. Start picker: the From chip showed "Search for a start
+      point"; typing "b" hid the chips and showed the clear button; the clear button kept
+      the start picker ("Search for a start point", empty, focused); Escape left it and
+      returned the home chips. Two letters "ka" showed "107 RESULTS" with Cancel and no
+      clear button in the bar; Cancel returned the chips.
+  - `npm run build` ok (cache `michi-shell-e26c5ae01a27`); 14 tests pass (`mapview`, `map`,
+    `visits`, `service-worker`). No README change.

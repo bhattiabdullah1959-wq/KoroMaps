@@ -7723,3 +7723,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     dark drive sheet were seen in screenshots. At 320x568 the sheet was x0..320, page width
     320, 0 elements past the viewport; the Invite button wraps to two lines but fits.
     Screenshots reviewed and deleted.
+- Pass 236, offline mode retest and offline notice layout fix (26 Dec 2026): code change.
+  - Retest on live `e03cc20` (360x740, Ballarat, light theme, hosted copy): after planning
+    Melbourne online and going offline, the map showed "Offline. Using the map saved on this
+    device. Drives, rides, walks, the saved timetable and speed limits work. Group drives
+    need the internet." Planning Geelong while offline worked: 86.7 km, about 1 h 2 min, no
+    freeways. The drive sheet added "Offline. It uses the map, trails, saved timetable, fuel
+    prices and speed limits on this device. Group drives need the internet." and disabled
+    "Invite friends to this drive". Going back online removed the banner. No page errors.
+  - Found: at 360 px wide the offline notice was 264 px wide (x16..280, margin-right 64 px)
+    and overlapped the left 50 px of the "All Victoria" pill (x230..344, y378..418) by
+    1599 px². The pill was partly covered and hard to tap.
+  - Fix in `client/src/styles/safety.css`: header notices now leave 124 px clear on the right
+    (64 px at 340 px wide and below, 112 px on short landscape screens where the state button
+    moves to the bottom row). Client build passes.

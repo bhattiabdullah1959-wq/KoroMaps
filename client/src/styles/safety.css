@@ -104,8 +104,14 @@
 .sos-resume--map { box-shadow: var(--shadow-float); }
 /* Header cards stop short of the map tool column on the right (16 px padding, 52 px wide
    tools, 12 px gap), so the compass, zoom, layers and record buttons stay tappable. */
-header.top > .sos-resume,
-header.top > .notice { margin-right: 64px; }
+header.top > .sos-resume { margin-right: 64px; }
+/* On screens wider than 340 px the "All Victoria" button at the bottom of that column is a
+   labelled pill about 114 px wide (44 px at 340 px and below), so a notice needs 124 px
+   clear on the right to keep that button tappable too. */
+header.top > .notice { margin-right: 124px; }
+@media (max-width: 340px) {
+  header.top > .notice { margin-right: 64px; }
+}
 /* .sos-resume is width:100% for the sheet; on the map it must shrink to the grid track so
    the right margin above takes effect. */
 header.top > .sos-resume { width: auto; }

@@ -7623,3 +7623,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Closing the sheet showed "Your Snake bite SOS is still active. Open it." and the banner
     stayed after a reload. A first attempt at 2.2 s had no banner because the first fix had not
     arrived yet; after the fix at 5 s it worked. Screenshots seen; test screenshots deleted.
+- Pass 229, public transport planner retest on live `6035232` (26 Dec 2026): no code change.
+  - Fresh context 360x740, device at Ballarat, light theme, hosted copy. The map chip
+    "Public transport" toggled to "Public transport on" (`aria-pressed="true"`).
+  - Planned Melbourne (102 km): sheet showed the "Public transport planner" badge, "Turn off",
+    "Saved timetable" and 5 steps: Walk 1.1 km to Ballarat Station 04:28–04:42; Ballarat line
+    train 05:58 Ballarat Station → 07:20 Footscray Station (10 stops, 82 min, 96.7 km); change
+    at Footscray; Sunbury train 07:26 → 07:39 Town Hall Station (4 stops, 13 min, 7.0 km);
+    walk 460 m to Melbourne 07:39–07:45. Summary "about 3 h 17 min arrive 07:45", using the
+    saved Saturday, 2 Jan 2027 timetable and labelled not a live feed.
+  - Ticket: Adult "Up to $4.00 today", weekend myki daily cap with half price until 31 Dec
+    2026; switching the Adult/Concession control changed it to "Concession myki card Up to
+    $2.00 today" and the concession notes. Narrow check at 320x568: sheet x0..320, page width
+    320, 0 elements past the viewport. No page errors. Screenshots reviewed and deleted.
+  - Note: choosing the "Public transport" activity chip without PT mode shows the shorter
+    itinerary list (no ticket); the full planner and ticket appear with PT mode on, as the
+    README describes.

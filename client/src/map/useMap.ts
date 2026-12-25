@@ -225,15 +225,29 @@ export function useMap(
 
     map.on('error', (e) => console.error('[maplibre]', e.error?.message ?? e));
     map.on('load', () => { setLoaded(true); refresh(); });
+    // The street labels, pins, dot and scale are DOM elements projected from the map
+    // camera. Keep them in step with every camera frame (drag, pinch, wheel, ease), not
+    // just at the end of the movement, so they stay on the map while it moves.
+    let frame = 0;
+    const onMove = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        refresh();
+      });
+    };
+    map.on('move', onMove);
     map.on('moveend', refresh);
-    // While following, the dot and the scale bar must keep up with the moving camera.
-    map.on('move', () => { if (overlayRef.current.follow) refresh(); });
     map.on('rotate', () => setBearing(map.getBearing()));
     map.on('dragstart', () => setPanned(true));
     map.on('resize', refresh);
     map.on('click', (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
 
-    return () => { map.remove(); mapRef.current = null; };
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      map.remove();
+      mapRef.current = null;
+    };
   }, [container, ready, refresh]);
 
   useEffect(() => {

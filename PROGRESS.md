@@ -7695,3 +7695,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     The alert also noted ASTRON BALLARAT CENTRAL was left out because it is closed on arrival
     (about 05:42). No page errors. Screenshots reviewed and deleted.
   - Note: the sheet heading shows straight-line "404 km from you"; the drive itself is 442 km.
+- Pass 234, stops in order and changing the start point on live `e03cc20` (26 Dec 2026): no code change.
+  - Fresh context 360x740, Ballarat, light theme, hosted copy. Search "Melbourne" listed
+    "Melbourne City · Victoria · 102 km" first. Its drive plan: 115 km, about 1 h 10 min,
+    102 km of freeway, climb 599 m.
+  - "Add stop" changed the search box to "Add a stop". "Geelong" listed "Geelong Suburb"
+    and "Geelong City" at 79.1 km first. Choosing it added stop "Geelong": the header read
+    "STOPS IN ORDER (1)", the route became 160 km, about 1 h 52 min, 60.2 km of freeway,
+    climb 488 m, and the map showed the route through Geelong with stop marker 1.
+  - Removing the stop restored 115 km, about 1 h 10 min and the hint "Stops stay in the order
+    you add them." No page errors.
+  - "Change" under START FROM changed the search box to "Search for a start point".
+    "Ballarat Station" listed "Ballarat Station · Bus station, Ballarat · 840 m" first
+    (the pass 232 ranking fix holds). Choosing it showed "START FROM Ballarat Station",
+    heading "101 km from Ballarat Station", route 114 km / about 1 h 9 min, and a
+    "My location" button. Tapping "My location" restored "102 km from you" and 115 km /
+    1 h 10 min. Screenshots reviewed and deleted.

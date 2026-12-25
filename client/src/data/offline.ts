@@ -23,17 +23,56 @@ export function savedCopyLabel(info: SavedCopyInfo | null | undefined): string {
 }
 
 /**
+ * Asks the service worker for the current cache name and the build's file sizes. The
+ * worker answers from constants written into it at build time, so this never opens the
+ * saved cache.
+ */
+async function copyInfoFromWorker(timeoutMs = 1500): Promise<{ cache: string; bytes: number[] } | null> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  const worker = navigator.serviceWorker.controller;
+  if (!worker) return null;
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const timer = setTimeout(() => {
+      channel.port1.close();
+      resolve(null);
+    }, timeoutMs);
+    channel.port1.onmessage = (event) => {
+      const data = event.data as { type?: string; cache?: string; files?: { path?: unknown; bytes?: unknown }[] } | null;
+      if (!data || data.type !== 'saved-copy-info') return;
+      clearTimeout(timer);
+      channel.port1.close();
+      if (!data.cache || !Array.isArray(data.files)) {
+        resolve(null);
+        return;
+      }
+      const bytes = data.files
+        .filter((item) => item && typeof item.path === 'string' && typeof item.bytes === 'number' && Number.isFinite(item.bytes) && item.bytes >= 0)
+        .map((item) => item.bytes as number);
+      resolve({ cache: data.cache, bytes });
+    };
+    worker.postMessage({ type: 'saved-copy-info' }, [channel.port2]);
+  });
+}
+
+/**
  * Counts the files and bytes in the saved copy (every `michi-shell-` cache, except a
  * holding cache that is still being filled). Null when this browser has no saved copy.
  *
- * Each current saved copy holds a small `.saved-copy.json` list of file sizes, written by
- * the worker at install and by the refresh below. Only that small list is read: reading
- * the large saved files here kept the old copy charged to the browser cache space, so a
- * fresh copy then ran out of room (QuotaExceededError in the live tests). Older copies
- * without the list fall back to reading each file size.
+ * When a worker controls the page, the worker gives the current cache name and the
+ * build-time file sizes; only the global cache name list is checked. The saved cache is
+ * never opened or listed: listing its keys kept the old files charged to the browser
+ * cache space, so "Clear and save a new copy" then ran out of room (QuotaExceededError in
+ * the live tests). Without a worker, read the files directly.
  */
 export async function readSavedCopy(): Promise<SavedCopyInfo | null> {
   if (typeof caches === 'undefined') return null;
+  const fromWorker = await copyInfoFromWorker();
+  if (fromWorker) {
+    const names = await caches.keys();
+    if (!names.includes(fromWorker.cache)) return null;
+    return { files: fromWorker.bytes.length, bytes: fromWorker.bytes.reduce((sum, n) => sum + n, 0) };
+  }
   let files = 0;
   let bytes = 0;
   let found = false;
@@ -41,24 +80,7 @@ export async function readSavedCopy(): Promise<SavedCopyInfo | null> {
     if (!name.startsWith(SHELL_CACHE_PREFIX) || name.endsWith('-new')) continue;
     found = true;
     const cache = await caches.open(name);
-    const keys = await cache.keys();
-    const manifestKey = keys.find((key) => new URL(key.url).pathname.endsWith('/.saved-copy.json'));
-    if (manifestKey) {
-      try {
-        const res = await cache.match(manifestKey, { ignoreVary: true });
-        const data = res ? (await res.json()) as { files?: { bytes?: unknown }[] } : null;
-        const listed = Array.isArray(data?.files) ? data.files : null;
-        if (listed && listed.every((item) => typeof item?.bytes === 'number' && Number.isFinite(item.bytes) && item.bytes >= 0)) {
-          files += listed.length;
-          for (const item of listed) bytes += item.bytes as number;
-          continue;
-        }
-      } catch {
-        // A broken list falls back to reading the files.
-      }
-    }
-    for (const key of keys) {
-      if (key.url === manifestKey?.url) continue;
+    for (const key of await cache.keys()) {
       const res = await cache.match(key, { ignoreVary: true });
       files += 1;
       if (res) bytes += (await res.blob()).size;

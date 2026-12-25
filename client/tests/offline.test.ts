@@ -75,31 +75,37 @@ test('the saved copy is measured from the shell caches only, not a holding cache
   }
 });
 
-test('the saved copy size comes from the small size list without reading the large saved files', async () => {
-  const g = globalThis as { caches?: unknown };
-  const before = g.caches;
-  const url = (path: string) => `https://michi.test${path}`;
-  const manifest = new Response(JSON.stringify({
-    files: [{ path: '/index.html', bytes: 1000 }, { path: '/fixtures/big.bin', bytes: 2048 }],
-  }), { status: 200 });
+test('the saved copy size comes from the worker build sizes without opening the saved cache', async () => {
+  const g = globalThis as Record<string, unknown>;
+  const beforeCaches = g.caches;
+  const beforeNavigator = Object.getOwnPropertyDescriptor(g, 'navigator');
+  let asked = '';
+  const worker = {
+    postMessage: (message: { type: string }, ports?: MessagePort[]) => {
+      asked = message.type;
+      setTimeout(() => ports?.[0]?.postMessage({
+        type: 'saved-copy-info',
+        cache: 'michi-shell-abc123',
+        files: [{ path: '/index.html', bytes: 1000 }, { path: '/fixtures/big.bin', bytes: 2048 }],
+      }), 0);
+    },
+  };
   g.caches = {
     keys: async () => ['michi-shell-abc123'],
-    open: async () => ({
-      keys: async () => [new Request(url('/index.html')), new Request(url('/fixtures/big.bin')), new Request(url('/.saved-copy.json'))],
-      match: async (req: Request | string) => {
-        const key = typeof req === 'string' ? req : req.url;
-        if (key.endsWith('/.saved-copy.json')) return manifest.clone();
-        throw new Error(`the saved file body must not be read: ${key}`);
-      },
-    }),
+    open: async () => { throw new Error('the saved cache must not be opened'); },
   };
+  Object.defineProperty(g, 'navigator', { value: { serviceWorker: { controller: worker } }, configurable: true });
   try {
     const info = await readSavedCopy();
+    assert.equal(asked, 'saved-copy-info');
     assert.deepEqual(info, { files: 2, bytes: 3048 });
     assert.equal(savedCopyLabel(info), '2 files, 3 KB');
+    // A saved copy that is not in the cache list reads as none.
+    g.caches = { keys: async () => ['other-app-cache'], open: async () => { throw new Error('not opened'); } };
+    assert.equal(await readSavedCopy(), null);
   } finally {
-    if (before === undefined) delete g.caches;
-    else g.caches = before;
+    if (beforeCaches === undefined) delete g.caches; else g.caches = beforeCaches;
+    if (beforeNavigator) Object.defineProperty(g, 'navigator', beforeNavigator); else delete g.navigator;
   }
 });
 
@@ -140,6 +146,11 @@ function resaveHarness(options: { failPath?: string; oldCopy?: boolean } = {}) {
     postMessage: (message: { type: string }, ports?: MessagePort[]) => {
       asked.push(message.type);
       const port = ports?.[0];
+      if (message.type === 'saved-copy-info') {
+        const files = Object.entries(bodies).map(([path, body]) => ({ path, bytes: body.length }));
+        setTimeout(() => port?.postMessage({ type: 'saved-copy-info', cache: 'michi-shell-new', files }), 0);
+        return;
+      }
       setTimeout(() => port?.postMessage({ type: 'recached-list', cache: 'michi-shell-new', manifest: '/app/.saved-copy.json', files: Object.keys(bodies) }), 0);
     },
   };
@@ -178,7 +189,7 @@ test('refreshSavedCopy asks the worker for the list, clears the old copy and sav
       assert.equal(outcome.info.files, 2);
       assert.equal(outcome.info.bytes, '<!doctype html>new'.length + 'console.log(2)'.length);
     }
-    assert.deepEqual(h.asked, ['recache-list'], 'the page asks the worker for the cache name and file list');
+    assert.deepEqual(h.asked, ['recache-list', 'saved-copy-info'], 'the page asks the worker for the list, then for the saved-copy size');
     assert.ok(!h.stores.has('michi-shell-old'), 'the old saved copy is cleared first');
     const saved = h.stores.get('michi-shell-new')!;
     assert.equal(await saved.get(`${h.origin}/app/index.html`)?.text(), '<!doctype html>new');

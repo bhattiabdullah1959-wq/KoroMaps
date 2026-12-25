@@ -1,6 +1,8 @@
 /* Koro Maps service worker template. scripts/build-sw.mjs fills in the cache version and file list. */
 const CACHE = 'michi-shell-__VERSION__';
 const PRECACHE = __PRECACHE__;
+// Sizes of the files in PRECACHE, filled in by the build.
+const PRECACHE_BYTES = __PRECACHE_BYTES__;
 // Folder the app is served from: "/" at the host root, "/app/" in a folder under it.
 // Every path below lives inside that folder. Test stubs have no scope and get "/".
 const SCOPE = (self.registration && self.registration.scope) ? new URL(self.registration.scope).pathname : '/';
@@ -168,29 +170,35 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// The Data panel refreshes the saved copy itself ("Clear and save a new copy"): it asks the
-// worker for the file list and the current cache name, clears the old copy, then downloads
-// and saves each file. The download runs in the page because a refresh started inside the
-// worker message handler hit QuotaExceededError in the live tests after the old copy was
-// cleared (cache space from deleted entries was not reclaimed), while the same
-// clear-and-save loop in the page stayed at one copy (80.4 MB in use). The worker's fetch
-// handler also saves same-origin responses that are not in the cache yet. The reply goes
-// back on the port the page passed: { type: 'recached-list', cache, files }.
+// The Data panel asks the worker about the saved copy without opening the saved cache:
+// listing a cache's keys kept its old files charged to the browser cache space, so a fresh
+// copy then ran out of room (QuotaExceededError in the live tests).
+//   saved-copy-info -> { type, cache, files: [{ path, bytes }] } from build constants
+//   recache-list    -> { type, cache, manifest, files: [scoped path] } for "Clear and save a
+//                      new copy"; the page clears the old copy and downloads each file itself
+// The reply goes back on the port the page passed.
 self.addEventListener('message', (event) => {
   const data = event.data || {};
-  if (data.type !== 'recache-list') return;
+  if (data.type !== 'recache-list' && data.type !== 'saved-copy-info') return;
   const port = event.ports && event.ports[0];
   try {
-    if (port) {
+    if (!port) return;
+    if (data.type === 'saved-copy-info') {
       port.postMessage({
-        type: 'recached-list',
+        type: 'saved-copy-info',
         cache: CACHE,
-        manifest: MANIFEST,
-        files: PRECACHE.map((path) => inScope(path)),
+        files: PRECACHE.map((path) => ({ path, bytes: PRECACHE_BYTES[path] || 0 })),
       });
+      return;
     }
+    port.postMessage({
+      type: 'recached-list',
+      cache: CACHE,
+      manifest: MANIFEST,
+      files: PRECACHE.map((path) => inScope(path)),
+    });
   } catch {
-    // The page was closed before it got the list.
+    // The page was closed before it got the reply.
   }
 });
 

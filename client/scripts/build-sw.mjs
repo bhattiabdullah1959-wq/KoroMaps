@@ -37,6 +37,11 @@ export function listPrecache(distDir) {
 
 export function buildServiceWorker(distDir) {
   const files = listPrecache(distDir);
+  // File sizes are written into the worker so the Data panel can show the saved-copy size
+  // without opening the saved cache (listing a cache's keys kept its old files charged to
+  // the browser cache space and made "Clear and save a new copy" run out of room).
+  const sizes = {};
+  for (const url of files) sizes[url] = statSync(join(distDir, url)).size;
   const template = readFileSync(new URL('./sw-template.js', import.meta.url), 'utf8');
   // The worker's own code is part of the version, so a changed template also
   // retires the old cache.
@@ -53,7 +58,8 @@ export function buildServiceWorker(distDir) {
   const cacheName = `michi-shell-${version}`;
   const code = template
     .replace('__VERSION__', version)
-    .replace('__PRECACHE__', JSON.stringify(files, null, 2));
+    .replace('__PRECACHE__', JSON.stringify(files, null, 2))
+    .replace('__PRECACHE_BYTES__', JSON.stringify(sizes, null, 2));
   writeFileSync(join(distDir, 'sw.js'), code);
   return { version, cacheName, files };
 }

@@ -301,6 +301,16 @@ test('the recache list message returns the current cache name and every scoped f
     assert.deepEqual([...(reply.files as string[])], files.map((f: string) => `/app${f}`));
     assert.ok((reply.files as string[]).includes('/app/index.html'));
     assert.ok((reply.files as string[]).includes('/app/assets/a.js'));
+
+    // The Data panel gets the saved-copy sizes from build constants, without opening a cache.
+    const info = ask('saved-copy-info');
+    assert.ok(info);
+    assert.equal(info.type, 'saved-copy-info');
+    assert.equal(info.cache, cacheName);
+    assert.deepEqual(
+      [...(info.files as { path: string; bytes: number }[])].map((f) => [f.path, f.bytes]),
+      [['/assets/a.js', 'console.log(1)'.length], ['/index.html', '<!doctype html>'.length]],
+    );
     assert.equal(ask('something-else'), null, 'other messages are ignored');
   } finally {
     rmSync(dir, { recursive: true, force: true });

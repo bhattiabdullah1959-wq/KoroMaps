@@ -6489,3 +6489,14 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - "Now" is not on the plan sheet itself (it sits inside the open time picker; picker
     covered in pass 164). Not checked: turning PT mode off from the chip after this, the
     picker "Now" button live, a real phone.
+- Pass 190, public transport time picker (+15 minutes, Now) and turning the mode off from
+  the chip, fresh profile at 360×740 with a fake Melbourne position (25 Dec 2026, live
+  `e6625ce`): no bug.
+  - Kmart Footscray in Public transport mode: picker showed date 25/12/2026, time 18:22,
+    "Leaves now at 18:22", "about 32 min, arrive 18:54". "15 minutes later": 18:37,
+    "about 33 min, arrive 19:10". "Now": 18:22 again, "Leaves now at 18:22, arrive 18:54".
+    Viewed the picker.
+  - Public transport chip toggled: "Public transport" → "Public transport on" → back to
+    "Public transport" (`aria-pressed=false`). No page errors.
+  - Note: after the picker, the first Escape did not bring the chips back in that run (the
+    picker kept focus); the chip toggle was checked in a second fresh load instead.

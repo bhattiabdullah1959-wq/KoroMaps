@@ -6135,3 +6135,30 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     a drive that needs two or more stops, the below-reserve note after stops, the
     "Not now" / "Plan the stops" keyboard focus trap, starting navigation with a stop
     plan. Limits: desktop browser at phone size with a fake position; no real phone.
+- Pass 169, search box states in a fresh profile, 360×740 (25 Dec 2026, started on
+  live `08bf7ee`, fixes live in `8ab14e8`):
+  - One letter "k": no results panel; the letter stays in the box. "!!": head "Type two
+    letters", "Keep typing", "Search needs at least two letters.", Cancel. "zzzz": head
+    "No match", "Nothing called “zzzz” in this map", Cancel.
+  - **Bug 1**: the no-match caption began "The dev map holds Melbourne CBD street
+    names…" on the live app. Changed to "This map holds …".
+  - **Bug 2**: a query with no spaces (140 "a"s) pushed the "Nothing called …" heading
+    past the right edge; the results panel scrolled sideways (`scrollWidth` over
+    `clientWidth`). Fixed with `overflow-wrap: anywhere` on `.results__empty h2`.
+  - HTML in the query (`<img src=x onerror="window.__x=1">`) showed as plain text: no
+    image in the panel, no script ran, no dialog. Long query in the fix: heading rect
+    16–344 inside 360, five lines, no sideways scroll, nothing past the edge.
+  - Results: "Main Yarra Trail" → "2 RESULTS": "Main Yarra Trail · Cycleway · Victoria ·
+    1.8 km" and "Main Yarra Trail Capital City Trail · Cycleway · Victoria · 290 m";
+    picked the first: plan "Main Yarra Trail", "Cycleway, Victoria · 1.8 km from you",
+    "2.5 km about 3 min". "265 Union Street Brunswick West" → "1 RESULT": "265 Union
+    Street · Address · Brunswick West 3055 · 5.6 km"; plan "265 Union Street",
+    "Address, Brunswick West 3055 · 5.6 km from you", "6.3 km about 6 min". "bendigo"
+    → 6 results. Cancel closed the results and cleared the box. Chips and plan close
+    normal, no page errors. Viewed the no-match and long-query screenshots (before and
+    after the fix).
+  - Checks on `8ab14e8`: copy and wrapping confirmed live, the XSS text still escaped,
+    the trail and Cancel flows unchanged; build ok, 10 tests pass (map, release,
+    service worker).
+  - Not checked: the "already on the drive" notice, VoiceOver/screen reader reading
+    of the results, a real phone.

@@ -7835,3 +7835,23 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     and planned Melbourne: 115 km, about 1 h 10 min. Screenshot reviewed; no page errors.
     Note for retests: the test script must not open the old cache or list its keys before
     tapping the button, or the same cache-limit failure appears.
+- Pass 241, invite friends and group drive retest on live `6bee2a7` (26 Dec 2026): no code change.
+  - Host, Ballarat to Melbourne by car: "Invite friends to this drive" opened the "Invite
+    friends" sheet with "Drive to Melbourne · 115 km", the live group drive note, a relay
+    warning ("Can't reach the group relay … Retrying…"), the invite link box and Copy
+    link / Share buttons. Copy link changed the button to "Link copied" and the clipboard
+    held the same 148-character link (`#drive=WzMs…`).
+  - At 320×568 the invite sheet had no element past the viewport and no horizontal scroll
+    (screen width and content width 320); the body scrolled inside the sheet (676 px of
+    content in 366 px). Copy link and Share are 139×48 px each and fit.
+  - Opened the copied link in a new tab like a friend: page status 200, the app opened the
+    planned drive (Melbourne, 102 km away, 115 km and about 1 h 10 min by car, 102 km of
+    freeway) with the same route warnings (142 m closed track, 164 m unrated track, 49 m
+    gate). The drive sheet had the group button "1" (“Group drive, 1 in the drive”), the
+    same count as the host.
+  - Friend's "Group drive" sheet: "Can't reach the group relay — Live positions and stop
+    votes need the Koro Maps relay. Retrying…", unchanged after 4 s, empty stop requests,
+    "Request a stop" shown greyed, no element past the viewport. No page errors on either
+    tab. Screenshots reviewed.
+  - Not checked: live positions, stop requests or notifications with a reachable relay (the
+    GitHub Pages copy has no relay); signed-in "Send notification" form.

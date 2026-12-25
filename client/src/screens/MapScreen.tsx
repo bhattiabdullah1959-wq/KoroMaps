@@ -2026,6 +2026,22 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   if (e.key === 'Escape') clearSearch();
                 }}
               />
+              {query !== '' && !searching && (
+                <button
+                  className="searchbar__clear"
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    // Keep the current mode (start picker, stop adder, Add Home/Work) but empty the box.
+                    setQuery('');
+                    setStopNotice(null);
+                    setFocused(true);
+                    requestAnimationFrame(() => searchInputRef.current?.focus());
+                  }}
+                >
+                  <CloseIcon size={18} />
+                </button>
+              )}
               <button
                 className={`searchbar__account ${account ? `avatar--${avatarIndex(account.id)} searchbar__account--in` : ''}`}
                 type="button"
@@ -2055,7 +2071,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
               </div>
             )}
 
-            {!searching && !quickOpen && !sheetOpen && !navActive && (
+            {!searching && !quickOpen && !sheetOpen && !navActive && query.trim() === '' && (
               <div className="chips-wrap">
                 {syncPending ? (
                   syncLoadError ? (

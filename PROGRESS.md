@@ -6351,3 +6351,15 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     "kmart"); a row must be chosen. Existing behaviour, not changed.
   - The results panel has no `aria-live` or `role="listbox"` (pre-existing); rows are plain
     buttons with full text. Not checked: a real screen reader, a real phone.
+- Pass 181, "Scenic / back roads" on a shop drive and the "Data" sheet, fresh profile at
+  360×740 with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Kmart Footscray plan: "7.6 km", "Scenic / back roads" switch off (`aria-checked=false`).
+    Tapped the switch: `aria-checked=true`, route "7.7 km", heading still "Kmart",
+    "Department store, Footscray · 6.5 km from you"; toggled off: "7.6 km" again. Viewed
+    the sheet (blue switch on, speed limits "40, 50, 60, 70 km/h").
+  - "Data" control on the map (`summary` "Saved data is current. Open saved data details."):
+    sheet "Saved data / Fuel prices are 1 day old / Timetable is valid to 21 Mar 2027 /
+    Checked just now / You have the latest saved data / Check for updates / Saved copy 13
+    files, 45.9 MB / …". Close button closed it. Viewed the sheet; the saved copy was still
+    filling at that moment (13 of 31 files; the full copy is covered in pass 172).
+  - Not checked: the "Clear and save a new copy" button, a real phone.

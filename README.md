@@ -107,8 +107,11 @@ of the same feed.
 - Map controls: compass (tap to point the map north again and make the tilt flat), zoom
   buttons, layers, GPS track recording, "All Victoria" (returns to the whole-state home
   view, north-up), scale bar, locate (centres and zooms on the device position when it is
-  known, and returns to the whole-state view north-up when it is not), garage, light/dark
-  theme, and saved Home and Work places. A saved Home or Work has a small × beside it that
+  known, placing the blue dot in the clear map area below the chips, and returns to the
+  whole-state view north-up when it is not), garage, light/dark theme, and saved Home and
+  Work places. On narrow phones (340 px or less) the "All Victoria" button shows only its
+  map icon, and on short landscape screens it sits in the bottom row; the "No saved places
+  yet" hint is hidden on narrow or short screens so it cannot cover the map tools. A saved Home or Work has a small × beside it that
   removes it from the device (and from the account copy when signed in); it comes back as
   "Add Home" or "Add Work". Street labels, pins, the blue dot and the scale bar follow
   the map while it is dragged, pinched or zoomed, not only when the movement stops.

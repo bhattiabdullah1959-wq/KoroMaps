@@ -7272,3 +7272,47 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     iOS code (`RoutePreviewSheet.plan()`) routes from `location.location?.coordinate` and
     waits for a fix when there is none; what it lacks is the start chooser, the chosen
     start, "Start from this place instead" and the start pin. README now says so.
+- Pass 219, the located blue dot stays clear of the top chips, the saved-places hint no
+  longer covers map tools on small screens, and the All Victoria button fits every size
+  (25 Dec 2026, live `7df8816`): started from the open issue in pass 217 (the "No saved
+  places yet" hint card covered the blue dot after locate at 360x740).
+  - Reproduced on the live app (build `5ba8681`) at 360x740 with the device at Ballarat
+    (-37.5622, 143.8503): hint card y302..376, located dot at (180, 370) and
+    `elementsFromPoint` at the dot returned `.chips-hint`, not the canvas.
+  - Fix (`useMap.ts`, `MapScreen.tsx`, commit `5ae706d`): `locateMe(offsetY)` takes a
+    vertical pixel offset and passes `offset: [0, offsetY]` to `easeTo`. `MapScreen`
+    computes `locateOffset()` from `.top` bottom + 8 and `.bottom` top - 8 (the middle of
+    the clear map band). At 360x740 after locate the dot is at (180, 517), hint card
+    y302..376, bottom bar top 658; `elementsFromPoint` returns the canvas. Drag still moves
+    the dot (+40, +20 for a 40 x 20 drag) and All Victoria returns to the 200 km view.
+  - Small screens (320x568) found during the retest: the hint card still covered the map
+    tools and the clear band was too small for the 96 px threshold, so the dot stayed at
+    the centre under the chips, and the All Victoria pill overlapped the hint card. Fixes:
+    * `app.css` (`a6be70a`): `.chips-hint` is hidden at `max-width: 340px` or
+      `max-height: 540px`.
+    * `MapScreen.tsx` (`309b8a9`): `locateOffset()` uses 8 px margins and accepts a band of
+      40 px or more, so the dot goes to (160, 402) at 320x568.
+    * `app.css` (`309b8a9`, `0d78f5d`): the All Victoria pill uses `.fab.fab--state`
+      (40 px tall; 114 px wide). The JSX had `className="fab map-state"` so none of the
+      `.fab--state` styles applied before. At `max-width: 340px` it is a 44 px round map
+      icon (text size 0, aria-label and title still "Show all of Victoria").
+  - Landscape 740x360 found during the retest: with the state pill in the tool column the
+    column ended at y318 while the bottom row starts at y292, so the pill covered the
+    garage/theme buttons. Fix (`7df8816`): on `max-height: 480px` the tool-column state
+    button is hidden and a second copy (`.fab--state--bottom`, same label) shows in
+    `.bottom__actions` at 44 px tall. Checked: tool column ends at y272, bottom row top
+    292, All Victoria at x424..538, locate x548..600, garage x610..662, theme x672..724
+    all visible; locate dot at (370, 237) on the canvas; the bottom state button returns
+    to the 100 km state view.
+  - Live checks on `7df8816` (fresh contexts, device at Ballarat, light theme):
+    * 360x740: hint shown; state pill 114 x 40 at x230..344, y378..418; located dot at
+      (180, 517) on the canvas; All Victoria click returned to 200 km, dot (127, 407).
+    * 320x568: hint hidden; state button 44 x 44 at x260..304, y378..422, font-size 0;
+      located dot at (160, 402) on the canvas (halo clear too); All Victoria click returned
+      to 200 km, dot (114, 316).
+    * 740x360: hint hidden; state pill at x424..538 in the bottom row; located dot at
+      (370, 237) on the canvas; All Victoria click returned to 100 km, dot (294, 233).
+    * No page errors. Screenshots of all three sizes viewed. `npm run build` ok; 14 tests
+      pass (`mapview`, `map`, `visits`, `service-worker`).
+  - README: locate line now notes the dot is placed in the clear map area; the narrow and
+    short screen hint and the landscape bottom-row state button are covered by this entry.

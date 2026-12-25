@@ -47,13 +47,16 @@ export async function readSavedCopy(): Promise<SavedCopyInfo | null> {
 export type ResaveOutcome = { ok: true; info: SavedCopyInfo } | { ok: false; message: string };
 
 /**
- * Asks the service worker to download a fresh saved copy ("Clear and save a new copy").
- * The worker clears the old copy first and then saves every file again, because browsers
- * count a second full copy (or overwritten files) against the cache space before the old
- * space is reclaimed. If the download fails, the worker removes the partial copy; the
- * caller should read the saved-copy state again to show that there is no copy now. Offline
- * or without a worker it says why and does nothing. The saved copy is large (about 80 MB,
- * mostly the road map and the state basemap), so the wait is up to five minutes.
+ * Downloads a fresh saved copy ("Clear and save a new copy"). The page asks the service
+ * worker for the current cache name and file list, clears the old copy, then downloads and
+ * saves every file itself. Clearing first keeps one copy on the device: browsers count a
+ * second full copy (and overwritten entries) against the cache space before old space is
+ * reclaimed, which made the same refresh fail with QuotaExceededError when it ran inside
+ * the worker. If a download fails, the partial copy is removed so the app never calls a
+ * half copy complete; the caller should read the saved-copy state again to show that there
+ * is no copy now. Offline or without a worker it says why and does nothing. The saved copy
+ * is large (about 80 MB, mostly the road map and the state basemap), so the wait is up to
+ * five minutes.
  */
 export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
@@ -62,35 +65,89 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
   if (!navigator.onLine) {
     return Promise.resolve({ ok: false, message: 'You are offline. Connect to the internet to save a new copy.' });
   }
-  return navigator.serviceWorker.getRegistration().then((registration) => {
+  if (typeof caches === 'undefined') {
+    return Promise.resolve({ ok: false, message: 'This browser has no saved copy to refresh.' });
+  }
+  const notReady = { ok: false as const, message: 'The saved copy is not ready yet. Reload Koro Maps and try again.' };
+  return navigator.serviceWorker.getRegistration().then(async (registration) => {
     const worker = navigator.serviceWorker.controller ?? registration?.active ?? null;
-    if (!worker) {
-      return { ok: false, message: 'The saved copy is not ready yet. Reload Koro Maps and try again.' };
-    }
-    return new Promise<ResaveOutcome>((resolve) => {
+    if (!worker) return notReady;
+
+    // The worker knows the current cache name and every file the build needs.
+    const list = await new Promise<{ cache: string; files: string[] } | ResaveOutcome>((resolve) => {
       const channel = new MessageChannel();
-      const finish = (outcome: ResaveOutcome) => {
+      const timer = setTimeout(() => {
+        channel.port1.close();
+        resolve(notReady);
+      }, 15000);
+      channel.port1.onmessage = (event) => {
+        const data = event.data as { type?: string; cache?: string; files?: unknown } | null;
+        if (!data || data.type !== 'recached-list') return;
         clearTimeout(timer);
         channel.port1.close();
-        resolve(outcome);
-      };
-      const timer = setTimeout(() => {
-        finish({ ok: false, message: 'The new copy took too long. Try again when the connection is better.' });
-      }, timeoutMs);
-      channel.port1.onmessage = (event) => {
-        const data = event.data as { type?: string; ok?: boolean; files?: number } | null;
-        if (!data || data.type !== 'recached') return;
-        if (!data.ok) {
-          finish({ ok: false, message: 'Could not save a new copy. Check your connection and try again.' });
+        const files = Array.isArray(data.files) ? data.files.filter((x): x is string => typeof x === 'string') : [];
+        if (!data.cache || files.length === 0) {
+          resolve(notReady);
           return;
         }
-        void readSavedCopy().then(
-          (info) => finish({ ok: true, info: info ?? { files: data.files ?? 0, bytes: 0 } }),
-          () => finish({ ok: true, info: { files: data.files ?? 0, bytes: 0 } }),
-        );
+        resolve({ cache: data.cache, files });
       };
-      worker.postMessage({ type: 'recache' }, [channel.port2]);
+      worker.postMessage({ type: 'recache-list' }, [channel.port2]);
     });
+    if ('ok' in list) return list;
+
+    const abort = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      abort.abort();
+    }, timeoutMs);
+    // Clear old copies and the target cache. A legacy holding cache (ending -new) is only
+    // cleared when it is the target.
+    const clearShell = async () => {
+      for (const name of await caches.keys()) {
+        if (name === list.cache || (name.startsWith(SHELL_CACHE_PREFIX) && !name.endsWith('-new'))) await caches.delete(name);
+      }
+    };
+    try {
+      await clearShell();
+      const cache = await caches.open(list.cache);
+      let files = 0;
+      let bytes = 0;
+      for (const path of list.files) {
+        const response = await fetch(path, { cache: 'reload', signal: abort.signal });
+        if (!response.ok) throw new Error(`precache ${path}: ${response.status}`);
+        const body = await response.arrayBuffer();
+        const headers = new Headers();
+        const type = response.headers.get('content-type');
+        if (type) headers.set('Content-Type', type);
+        await cache.put(path, new Response(body, { status: 200, headers }));
+        files += 1;
+        bytes += body.byteLength;
+      }
+      clearTimeout(timer);
+      let info: SavedCopyInfo | null = null;
+      try {
+        info = await readSavedCopy();
+      } catch {
+        info = null;
+      }
+      return { ok: true as const, info: info ?? { files, bytes } };
+    } catch {
+      clearTimeout(timer);
+      // Remove a partial copy so the panel does not call it complete.
+      try {
+        await clearShell();
+      } catch {
+        // Nothing left to clean up.
+      }
+      return {
+        ok: false as const,
+        message: timedOut
+          ? 'The new copy took too long. Try again when the connection is better.'
+          : 'Could not save a new copy. Check your connection and try again.',
+      };
+    }
   });
 }
 

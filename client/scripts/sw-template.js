@@ -156,40 +156,23 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// The Data panel asks for a fresh saved copy ("Clear and save a new copy"). The old copy is
-// cleared first, then every file is saved again. A saved copy is about 80 MB, and browsers
-// count a second copy or overwritten files against the cache space before the old space is
-// reclaimed: in the live tests a holding copy and an in-place overwrite both failed with
-// QuotaExceededError, while clearing first and saving again stayed at one copy (80.4 MB in
-// use). If the download breaks, the partial copy is removed so the app never calls a half
-// copy complete; the person can try again when the connection is better. The reply goes
-// back on the port the page passed: { type: 'recached', ok, files }.
+// The Data panel refreshes the saved copy itself ("Clear and save a new copy"): it asks the
+// worker for the file list and the current cache name, clears the old copy, then downloads
+// and saves each file. The download runs in the page because a refresh started inside the
+// worker message handler hit QuotaExceededError in the live tests after the old copy was
+// cleared (cache space from deleted entries was not reclaimed), while the same
+// clear-and-save loop in the page stayed at one copy (80.4 MB in use). The worker's fetch
+// handler also saves same-origin responses that are not in the cache yet. The reply goes
+// back on the port the page passed: { type: 'recached-list', cache, files }.
 self.addEventListener('message', (event) => {
   const data = event.data || {};
-  if (data.type !== 'recache' || typeof event.waitUntil !== 'function') return;
+  if (data.type !== 'recache-list') return;
   const port = event.ports && event.ports[0];
-  const reply = (message) => {
-    try {
-      if (port) port.postMessage(message);
-    } catch {
-      // The page was closed while the copy was saving.
-    }
-  };
-  event.waitUntil((async () => {
-    let step = 'open';
-    try {
-      await caches.delete(CACHE);
-      const cache = await caches.open(CACHE);
-      for (const path of PRECACHE) {
-        step = path;
-        await saveFile(cache, inScope(path));
-      }
-      reply({ type: 'recached', ok: true, files: PRECACHE.length });
-    } catch (err) {
-      await caches.delete(CACHE).catch(() => {});
-      reply({ type: 'recached', ok: false, files: 0, reason: `${step} ${err && err.name}: ${err && err.message}` });
-    }
-  })());
+  try {
+    if (port) port.postMessage({ type: 'recached-list', cache: CACHE, files: PRECACHE.map((path) => inScope(path)) });
+  } catch {
+    // The page was closed before it got the list.
+  }
 });
 
 // Drive-invite notifications arrived through the relay's Web Push. The payload is

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { formatBytes, readSavedCopy, savedCopyLabel } from '../src/data/offline.ts';
+import { formatBytes, readSavedCopy, refreshSavedCopy, savedCopyLabel } from '../src/data/offline.ts';
 
 test('saved copy size is written in KB and MB', () => {
   assert.equal(formatBytes(0), '0 KB');
@@ -72,5 +72,106 @@ test('the saved copy is measured from the shell caches only, not a holding cache
   } finally {
     if (before === undefined) delete g.caches;
     else g.caches = before;
+  }
+});
+
+// A fake Cache Storage, page navigator and fetch for the "Clear and save a new copy" flow.
+function resaveHarness(options: { failPath?: string; oldCopy?: boolean } = {}) {
+  const g = globalThis as Record<string, unknown>;
+  const origin = 'https://michi.test';
+  const keyOf = (req: Request | string) => (typeof req === 'string' ? new URL(req, origin).href : req.url);
+  const stores = new Map<string, Map<string, Response>>();
+  if (options.oldCopy) {
+    stores.set('michi-shell-old', new Map([[`${origin}/app/index.html`, new Response('old')]]));
+  }
+  stores.set('other-app-cache', new Map([[`${origin}/other.bin`, new Response('keep')]]));
+  const caches = {
+    keys: async () => [...stores.keys()],
+    delete: async (name: string) => stores.delete(name),
+    open: async (name: string) => {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const store = stores.get(name)!;
+      return {
+        keys: async () => [...store.keys()].map((u) => new Request(u)),
+        match: async (req: Request | string) => {
+          const hit = store.get(keyOf(req));
+          return hit ? hit.clone() : undefined;
+        },
+        put: async (req: Request | string, res: Response) => {
+          store.set(keyOf(req), res.clone());
+        },
+      };
+    },
+  };
+  const bodies: Record<string, string> = {
+    '/app/index.html': '<!doctype html>new',
+    '/app/assets/a.js': 'console.log(2)',
+  };
+  const asked: string[] = [];
+  const worker = {
+    postMessage: (message: { type: string }, ports?: MessagePort[]) => {
+      asked.push(message.type);
+      const port = ports?.[0];
+      setTimeout(() => port?.postMessage({ type: 'recached-list', cache: 'michi-shell-new', files: Object.keys(bodies) }), 0);
+    },
+  };
+  const navigator = {
+    onLine: true,
+    serviceWorker: { controller: worker, getRegistration: async () => ({ active: worker }) },
+  };
+  const beforeCaches = g.caches;
+  const beforeFetch = g.fetch;
+  const beforeNavigator = Object.getOwnPropertyDescriptor(g, 'navigator');
+  g.caches = caches;
+  g.fetch = async (input: string | Request) => {
+    const path = new URL(typeof input === 'string' ? input : input.url, origin).pathname;
+    if (options.failPath === path) throw new Error('offline');
+    const body = bodies[path];
+    if (body === undefined) return new Response('missing', { status: 404 });
+    return new Response(body, { status: 200, headers: { 'content-type': 'text/html' } });
+  };
+  Object.defineProperty(g, 'navigator', { value: navigator, configurable: true });
+  return {
+    stores, asked, origin,
+    restore: () => {
+      if (beforeCaches === undefined) delete g.caches; else g.caches = beforeCaches;
+      if (beforeFetch === undefined) delete g.fetch; else g.fetch = beforeFetch;
+      if (beforeNavigator) Object.defineProperty(g, 'navigator', beforeNavigator); else delete g.navigator;
+    },
+  };
+}
+
+test('refreshSavedCopy asks the worker for the list, clears the old copy and saves every file in the new cache', async () => {
+  const h = resaveHarness({ oldCopy: true });
+  try {
+    const outcome = await refreshSavedCopy(5000);
+    assert.equal(outcome.ok, true);
+    if (outcome.ok) {
+      assert.equal(outcome.info.files, 2);
+      assert.equal(outcome.info.bytes, '<!doctype html>new'.length + 'console.log(2)'.length);
+    }
+    assert.deepEqual(h.asked, ['recache-list'], 'the page asks the worker for the cache name and file list');
+    assert.ok(!h.stores.has('michi-shell-old'), 'the old saved copy is cleared first');
+    const saved = h.stores.get('michi-shell-new')!;
+    assert.equal(await saved.get(`${h.origin}/app/index.html`)?.text(), '<!doctype html>new');
+    assert.equal(await saved.get(`${h.origin}/app/assets/a.js`)?.text(), 'console.log(2)');
+    assert.ok(h.stores.has('other-app-cache'), 'unrelated caches are left alone');
+  } finally {
+    h.restore();
+  }
+});
+
+test('refreshSavedCopy removes a partial copy when a file fails and says so', async () => {
+  const h = resaveHarness({ oldCopy: true, failPath: '/app/assets/a.js' });
+  try {
+    const outcome = await refreshSavedCopy(5000);
+    assert.equal(outcome.ok, false);
+    if (!outcome.ok) assert.equal(outcome.message, 'Could not save a new copy. Check your connection and try again.');
+    assert.ok(!h.stores.has('michi-shell-old'), 'the old copy was cleared before saving');
+    assert.ok(!h.stores.has('michi-shell-new'), 'the partial copy is removed so it is not called complete');
+    assert.ok(h.stores.has('other-app-cache'), 'unrelated caches are left alone');
+    assert.equal(await readSavedCopy(), null, 'the panel will show that there is no saved copy now');
+  } finally {
+    h.restore();
   }
 });

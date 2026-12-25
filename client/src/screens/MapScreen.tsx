@@ -2629,6 +2629,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
           <span className="attrib">© OpenStreetMap contributors</span>
         </div>
         <div className="bottom__actions">
+          <button
+            className="fab fab--state fab--state--bottom"
+            type="button"
+            onClick={recentre}
+            aria-label="Show all of Victoria"
+            title="Show all of Victoria"
+          >
+            <StateIcon /> All Victoria
+          </button>
           {(myLoc != null || panned) && (
             <button
               className="fab fab--small fab--locate"

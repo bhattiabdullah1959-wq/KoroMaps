@@ -223,6 +223,9 @@ body { overflow: hidden; }
 @media (max-width: 340px) {
   .fab.fab--state { width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
 }
+/* Second copy of the state button, shown only in the bottom row on short (landscape)
+   screens where the tool column has no room for it. */
+.fab.fab--state--bottom { display: none; }
 /* An open sheet covers the bottom of the map, so the map tool column would sit half behind
    it. Hide the tools while a sheet is open (pinch or wheel zoom still works); they return
    when the sheet closes. */
@@ -1248,6 +1251,10 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
   /* A horizontal zoom pill makes the tool column short enough to clear the bottom buttons. */
   .zoom-pill { grid-auto-flow: column; grid-auto-columns: 44px; }
   .zoom-btn + .zoom-btn { border-top: 0; border-left: 1px solid var(--border); }
+  /* On a short screen the state button moves to the bottom row, so the tool column
+     ends above the bottom buttons instead of sitting on top of them. */
+  .map-tools .fab.fab--state { display: none; }
+  .fab.fab--state--bottom { display: inline-flex; height: 44px; }
   /* Drive plan: a tighter head, chips, stops row and footer leave room for the distance and
      time above the fold. The destination kind and distance line is dropped from the head. */
   .sheet--drive {

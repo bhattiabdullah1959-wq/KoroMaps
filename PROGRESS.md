@@ -7082,3 +7082,34 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Close button, focus was on BUTTON "Lucky Dip" (`chip chip--lucky`), dialog closed.
   - Live checks had no page errors. `tests/visits.test.ts` (2 tests) pass; `npm run
     build` ok.
+- Pass 214, Safety sheet and SOS retest on the live app (25 Dec 2026, live `abeea4c`):
+  the SOS flow worked; one focus bug found and fixed.
+  - Home view at 360x740: subtitle "Emergency SOS and the offline field guide", the
+    "Call 000" link, six presets (Snake bite, Crash or injury, Stranded or bogged, Lost or
+    off-track, Medical heat or water, General after a 3-second countdown), the "Got an
+    SOS code?" box with placeholder "K1.… or paste the message", focus on "Close safety".
+    Screenshot viewed (safety-home.png).
+  - Chose preset 4 (Lost or off-track) with position -37.8136, 144.9631: "SOS active ·
+    Lost or off-track", warning "Nothing has been sent yet…", Started "Sat 26 Dec 2026
+    at 00:43" (Melbourne time), Elapsed "under 1 minute", Code expires "Mon 28 Dec 2026
+    at 00:43 (in 48 h 0 min)", Position "-37.81360, 144.96310 (±0 m)", Elevation "about
+    33 m", Battery "85%"; code "K1.AQRrLnL4_b8CoAij9hwAIVUw" (27 chars); breadcrumbs 1,
+    updates every 30 s; stored keys `michi.sos.active.v1` and `michi.sos.trail.v1`.
+    "Copy SOS code" put the same code on the clipboard; "Copy message" put "SOS - Lost or
+    off-track. I need help. Position: -37.81360, 144.96310 Time: Sat 26 Dec 2026 at
+    00:43 (Melbourne time). Elevation: about 33 m. Phone battery: 85%. Koro Maps SOS
+    code: K1.AQRrLnL4_b8CoAij9hwAIVUw Open on a map: https://…/app/#sos=K1…" and flashed
+    "Copied the SOS message.". Screenshot viewed (sos-active.png).
+  - Reload: map showed "Your Lost or off-track SOS is still active. Open it."; opening
+    it showed the same code and facts. "End SOS" asked "End this SOS? …"; "Keep SOS
+    active" kept it; confirming "End SOS" returned to "Emergency SOS" and removed both
+    storage keys.
+  - Bug, fixed: closing the Safety sheet with Escape left focus on the page body. In
+    `MapScreen`, `openSafety` now records the focused element, and closing Safety puts
+    focus back on it if it is still in the page, else on the Safety chip; when Safety was
+    opened from the drive plan footer, the returned drive plan focuses "Close drive plan".
+    Live after the fix (`abeea4c`): chip -> Escape and chip -> "Close safety" left focus
+    on BUTTON "Safety" (`chip chip--safety`); drive plan -> footer Safety -> Escape
+    returned to the drive plan ("Edinburgh Gardens") with focus on BUTTON "Close drive
+    plan" inside the sheet. No page errors.
+  - `npm run build` ok; no data logic changed, so the test suite was not rerun.

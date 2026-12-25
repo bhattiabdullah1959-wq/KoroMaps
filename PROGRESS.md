@@ -6228,3 +6228,21 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     © OpenStreetMap contributors / Cancel".
   - Not checked: the saved-copy download time on a slow phone, the Home chip sheet after
     closing the plan (the close step in the test did not reach the chips), dark mode look.
+- Pass 173, a far shop by car, walk, bike and public transport, dark mode list, saved Home,
+  fresh profiles at 360×740 with a fake Melbourne position (25 Dec 2026, live `e6625ce`):
+  no bug.
+  - "kmart mildura" → one row "Kmart · Department store, Mildura · 475 km". Picked it:
+    plan "Kmart", "Department store, Mildura · 475 km from you". Car "540 km about 5 h 22
+    min"; Walk "550 km about 110 h 3 min", "Invite friends to this walk"; Road bike "543 km
+    about 24 h 42 min", "Invite friends to this ride"; Public transport opened the time
+    picker (Leave at, 25/12/2026, 15:37) with heading "Kmart / Public transport plan"
+    (the journey answer is below the first screen; the picker itself passed in pass 164).
+    Viewed all three route screens.
+  - Close drive plan (X), then dark mode: theme dark, list surface rgb(22, 31, 41), text
+    rgb(238, 243, 248). "k hub" in dark mode → 27 rows, Woodend 64.2 km first, no sideways
+    scroll (360 = 360). Viewed the dark list.
+  - Add Home → "kmart" → Melbourne store: Escape closed the plan; chips showed "Home" (not
+    "Add Home"). Tapped Home: the Kmart plan opened with "Department store, Melbourne ·
+    470 m from you"; the stored place is kind "poi" (same as pass 172).
+  - Not checked: the public transport journeys list for a shop in Melbourne, removing a
+    saved Home that is a shop (no remove control on the plan), a real phone.

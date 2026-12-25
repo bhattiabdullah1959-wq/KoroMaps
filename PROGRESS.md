@@ -7316,3 +7316,48 @@ Earlier entries, and the notes in `replica/`, keep the old names.
       pass (`mapview`, `map`, `visits`, `service-worker`).
   - README: locate line now notes the dot is placed in the clear map area; the narrow and
     short screen hint and the landscape bottom-row state button are covered by this entry.
+- Pass 220, saved Home/Work, Lucky Dip with a past trip, field guide and a 320x568 drive plan
+  retest; short-phone drive plan height fix (25 Dec 2026, live `9494df2`): started from the
+  letter `f` and tested four areas on the live app (`7df8816`) at 360x740 unless noted.
+  - Saved Home/Work (device at Ballarat -37.5622, 143.8503): "Add Home" put the placeholder
+    "Search for your home", focused the box and did not open the Lucky Dip quick panel.
+    Searching "lal lal falls" showed "3 RESULTS"; choosing Lal Lal Falls Attraction saved
+    Home in `michi.places.v1`, planned "Attraction, Lal Lal · 19.3 km from you", and the
+    drive sheet opened with focus on its close button. After closing, the chips were Home,
+    Add Work, From: My location, Public transport, Safety, Lucky Dip; the hint card was
+    gone; the remove button was labelled "Remove Home (Lal Lal Falls)". The Home chip
+    planned the same 19.3 km from you route. Removing Home returned "Add Home", the hint
+    card and `{home:null,work:null}`. "Add Work" then saved Daylesford ("town-60303319") in
+    the same way. No bug found in this flow (the reload-persistence step was covered by
+    the stored value check only; no reload in this run).
+  - Lucky Dip with a real past trip: after planning Lal Lal Falls, the empty "Where to?"
+    panel showed "WHERE TO? Cancel Lucky Dip A random place from your past trips". Choosing
+    Lucky Dip opened the dialog with the place ("Lal Lal Falls", "Planned once, last on
+    26 Dec 2026"), focus on "Plan trip", and buttons Close / Spin again / Plan trip. Spin
+    again with one visit kept the same place. "Plan trip" closed the dialog and planned
+    "Attraction, Lal Lal · 19.3 km from you", 23.7 km about 22 min. The chip then showed
+    "Planned 2 times"; closing the dialog from the chip put focus back on the chip. No bug
+    found.
+  - Field guide (Safety): home showed "Emergency SOS and the offline field guide"; the guide
+    row opened "18 cards in 4 topics" (First aid, Recovery and the track, Bushfire and
+    weather, Signalling and survival). First aid showed 6 cards. "Snake or funnel-web bite"
+    showed 6 steps, 4 "Do not" items, "Start Snake bite SOS" and "Save card". Saving set
+    aria-pressed true, wrote `["snake-bite"]`, and back on the guide home showed "Saved
+    cards (1)" with that card. After a page reload the saved card was still listed and
+    opened; "Start Snake bite SOS" showed "SOS active · Snake bite", the "Nothing has been
+    sent yet" warning, "Open the Snake or funnel-web bite guide", Share SOS message, Copy
+    message and End SOS. No bug found.
+  - 320x568 drive plan (the bug found): planning Lal Lal Falls showed the sheet at y204..568
+    (64% high, 364 px) with a 184 px scroll body (y304..488). The new START FROM row sat at
+    y414..515 and "Start from this place instead" at y480..505, so only 8 px of the link
+    was inside the body and the rest was clipped under the footer (sheet scroll body
+    1355 px, would need a small scroll). Fixes `app.css` (`44c0faf`, `9494df2`): for
+    `(max-width: 720px) and (min-height: 481px) and (max-height: 640px)` `.sheet--drive`
+    max-height is 70% (was 64%). Checked on `9494df2` at 320x568: sheet y170..568 (398 px),
+    body y270..488 (218 px), START FROM row y380..481 fully inside the body, link y446..471
+    fully visible, footer y488..554, no horizontal overflow. Clicking the link (no scroll)
+    closed the sheet, showed the Lucky Dip quick panel ("Where to?", focus in the search
+    box) and the blue Start pin on the map; Cancel showed the chip "From: Lal Lal Falls"
+    and kept the pin. Screenshot viewed (plan-320-final.png).
+  - No page errors in any run. `npm run build` ok; 14 tests pass (`mapview`, `map`, `visits`,
+    `service-worker`). No README change for the height tweak.

@@ -1889,9 +1889,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   )
                 ) : (
                   <>
-                    <div className="chips" role="list">
+                    {/* Plain buttons, not list items: a button with role="listitem" stops being read as a button. */}
+                    <div className="chips">
                       {savedPlaces.home ? (
-                        <div className="saved-pair" role="listitem">
+                        <div className="saved-pair">
                           <button className="chip chip--saved" type="button" onClick={() => pickSavedPlace('home')}>
                             <HomeIcon /> Home
                           </button>
@@ -1906,12 +1907,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
                           </button>
                         </div>
                       ) : (
-                        <button className="chip chip--ghost" role="listitem" type="button" onClick={() => pickSavedPlace('home')}>
+                        <button className="chip chip--ghost" type="button" onClick={() => pickSavedPlace('home')}>
                           <PlusIcon /> Add Home
                         </button>
                       )}
                       {savedPlaces.work ? (
-                        <div className="saved-pair" role="listitem">
+                        <div className="saved-pair">
                           <button className="chip chip--saved" type="button" onClick={() => pickSavedPlace('work')}>
                             <WorkIcon /> Work
                           </button>
@@ -1926,13 +1927,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
                           </button>
                         </div>
                       ) : (
-                        <button className="chip chip--ghost" role="listitem" type="button" onClick={() => pickSavedPlace('work')}>
+                        <button className="chip chip--ghost" type="button" onClick={() => pickSavedPlace('work')}>
                           <PlusIcon /> Add Work
                         </button>
                       )}
                       <button
                         className={`chip chip--pt${ptMode ? ' chip--on' : ''}`}
-                        role="listitem"
                         type="button"
                         aria-pressed={ptMode}
                         onClick={() => changePtMode(!ptMode)}
@@ -1941,7 +1941,6 @@ export function MapScreen({ state }: { state: ScreenState }) {
                       </button>
                       <button
                         className="chip chip--safety"
-                        role="listitem"
                         type="button"
                         onClick={() => openSafety('auto')}
                       >
@@ -1949,7 +1948,6 @@ export function MapScreen({ state }: { state: ScreenState }) {
                       </button>
                       <button
                         className="chip chip--lucky"
-                        role="listitem"
                         type="button"
                         onClick={openLucky}
                       >

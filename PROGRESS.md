@@ -7610,3 +7610,16 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - `DESIGN.md` brand note updated. Checks: `make-web-icons.py --check`,
     `make-app-icon.py --check` and `--self-test`, contrast gate 46/0, `release`/`service-worker`/
     `theme` tests pass, `npm run build` ok, icon proof sheet and 1024 icon seen.
+- Pass 228, route guidance and Safety retest on live `6035232` (26 Dec 2026): no code change.
+  - Route: fresh context 360x740, device at Ballarat, light theme, hosted copy. Searched
+    "Melbourne": result "Melbourne City · Victoria 102 km"; plan "115 km about 1 h 10 min".
+    Start floated above the drive sheet; live guidance showed "130 m Turn left" and
+    "115 km · about 1 h 10 min Following your position Voice on End". End closed guidance and
+    returned the drive plan with Start; no page errors. Screenshot seen.
+  - Safety: home showed the six SOS categories, "Friends and emergency contacts" row and
+    "18 short cards"; header still had the cat mark. Snake bite SOS on the hosted copy (no
+    relay): position resolved to -37.56220, 143.85030, the code was saved as `K1.…`, and the
+    sheet read "SOS relay: not sent to the relay yet." and "Emergency contacts: none set.".
+    Closing the sheet showed "Your Snake bite SOS is still active. Open it." and the banner
+    stayed after a reload. A first attempt at 2.2 s had no banner because the first fix had not
+    arrived yet; after the fix at 5 s it worked. Screenshots seen; test screenshots deleted.

@@ -417,7 +417,9 @@ full Waze or Google Maps replacement. Limits that matter:
   not in the web app or the relay. Mesh chat and walkie-talkie are iOS-only plans (Multipeer
   Connectivity, audio clips) and need a Mac and real phones. The iPhone app does not have the
   field guide, SOS relay or friends; its Safety part is still only the local incident report
-  queue, and it has not been compiled or tested here.
+  queue, and it has not been compiled or tested here. `ios/MAC-CHECKLIST.md` lists the
+  Mac-only work, the build and test commands, and how to publish the IPA and update the
+  hosted copy and your relay by hand.
 - Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another
   already-open device does not update live. Edits wait until the account copy loads. A rejected
   session stops syncing and signs the browser out. A dirty garage merges with the account copy

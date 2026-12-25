@@ -59,6 +59,9 @@ Not in this tree yet:
 - Sending reports. The queue is local until `replica-backend` exists; until then a report
   is a note on this phone. Camera and school-zone alerts, and KIRA, are later phases.
 - Restoring an in-progress trip if iOS kills the app while backgrounded.
+- Field guide, SOS (with the relay and data mule), friends and live pins, smart
+  connectivity checks, and mesh chat or walkie-talkie. See `MAC-CHECKLIST.md` for the
+  Mac-only work and steps to build, install and update the app.
 
 ## Requirements
 

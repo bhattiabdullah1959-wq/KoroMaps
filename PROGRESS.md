@@ -7579,3 +7579,20 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     mesh chat and walkie-talkie are not built; true Wi-Fi/cellular automatic switching is not
     possible in a browser; push notifications on a real phone; two real devices; hosted GitHub
     Pages copy has no relay so friend and SOS-relay features need a self-hosted relay.
+- Pass 226, quality fixes after pass 225 and Mac checklist (26 Dec 2026):
+  - Relay fixes: `relay/friends.mjs` now treats a missing battery or accuracy as unknown
+    (`null`), not 0%; a live position is no longer shown after 10 minutes without a fresh
+    ping (was 48 hours) and friends fall back to the cached last known spot. `relay/sos.mjs`
+    inbox returns up to 500 codes (was 50) so a phone can receive the whole board, and upload
+    uses one timestamp.
+  - Web fixes: `MapScreen.endNavigation` no longer depends on the whole friends object (it
+    changed each render); `useFriends` posts `/api/friends/sos` only when the SOS state
+    changes, not on every position update; the Friends sheet refresh effect depends on the
+    signed-in state and refresh callback; Safety preamble now says a reachable relay sends
+    the SOS code (no sign-in needed).
+  - Tests: `friends.test.ts` adds a null battery/accuracy check and a stale-position check.
+    `friends`, `sos`, `account`, `group`: 60 tests pass; build ok.
+  - New `ios/MAC-CHECKLIST.md`: Mac-only work (compile/test on Xcode, field guide, SOS,
+    friends and SOS relay, connectivity, mesh chat/walkie-talkie, real-phone checks) and how
+    to build the IPA and update the hosted copy and relay by hand. Linked from `README.md`
+    and `ios/README.md`. No iOS code changed; iOS was not compiled.

@@ -5887,3 +5887,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: desktop browser at phone size with a fake position; a real download was
     started but its bytes were read from the blob, not the saved file; nothing tested on
     a real phone.
+- Pass 161, Road bike "Off-road" label fixed (25 Dec 2026, app change):
+  - The bike/walk stats block labelled the off-road distance "Off-road" for every
+    profile. On Road bike that figure is sealed shared paths (rough tracks and steps
+    are already left out), so it read like dirt. `DriveSheet.tsx` now shows
+    "Sealed paths" for Road bike; Mountain bike and Walk keep "Off-road".
+  - Build ok. Pushed `41e977f`; "Hosted web app" and "Web client checks" success; live
+    build.json sha 41e977f.
+  - Live check (fresh 360×740 profile, Geelong plan): Road bike 81.7 km, about 3 h
+    43 min, "Average pace 22 km/h", "Sealed paths 34.6 km", caption "Motorways are
+    left out. Rough tracks, steps and rough trails are left out too."; the label is one
+    line and inside its cell (right edge 318 of 330). Mountain bike 82.8 km, 5 h
+    10 min, "Off-road 48.2 km"; Walk 82.1 km, 16 h 26 min, "Off-road 44.7 km"; back to
+    Car then Road bike again gave the same result; closed with 0 sheets, stored SOS
+    null, no page errors. Viewed screenshot of the Road bike block.
+  - Limits: desktop browser at phone size with a fake position; not viewed on a real
+    phone.

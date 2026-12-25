@@ -33,6 +33,22 @@ body { overflow: hidden; }
   color: var(--danger);
   filter: drop-shadow(0 2px 3px rgba(20, 33, 46, 0.35));
 }
+/* The route start when it is a chosen place or the fallback start, not the device dot. */
+.start-pin {
+  position: absolute; z-index: 3; pointer-events: none;
+  transform: translate(-50%, -100%);
+  display: flex; flex-direction: column; align-items: center;
+}
+.start-pin__label {
+  padding: 4px 8px; border-radius: var(--r-pill);
+  background: var(--primary); color: #fff;
+  font: 700 11px/1 var(--font-sans); white-space: nowrap;
+  box-shadow: var(--shadow-float);
+}
+.start-pin__dot {
+  width: 10px; height: 10px; margin-top: 3px; border-radius: 50%;
+  background: var(--primary); border: 2px solid var(--surface);
+}
 
 /* ---------- street labels (fixture only, no glyphs yet) ---------- */
 .street-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -112,6 +128,8 @@ body { overflow: hidden; }
 .chip--ghost svg { color: var(--text-muted); }
 .chip--icon { width: 48px; padding: 0; justify-content: center; }
 .chip--icon svg { color: var(--text-muted); }
+.chip--from { max-width: 218px; }
+.chip--from .chip__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A saved Home or Work: the chip opens the drive, the × beside it removes the saved place. */
 .saved-pair {
   display: inline-flex; align-items: center;
@@ -252,6 +270,7 @@ body { overflow: hidden; }
 }
 .results__close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
 .results .results__notice { margin: 0 16px 8px; }
+.results__start { display: flex; padding: 0 16px 10px; }
 .results__list { list-style: none; margin: 0; padding: 0 0 4px; overflow-y: auto; }
 .result {
   display: flex; align-items: center; gap: 12px; width: 100%;
@@ -359,6 +378,22 @@ body { overflow: hidden; }
   font-size: 14px; line-height: 19px; color: var(--text);
 }
 .invite-note svg { flex: 0 0 auto; color: var(--primary-ink); }
+
+/* where the route starts, inside the drive plan */
+.from-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface-2); border-radius: var(--r-sm);
+}
+.from-row__main { display: grid; gap: 2px; min-width: 0; flex: 1 1 100px; }
+.from-row__name { font: 600 14px/1.25 var(--font-sans); overflow-wrap: anywhere; }
+.from-row__actions { display: flex; gap: 6px; margin-left: auto; }
+.from-row__here {
+  flex: 0 0 100%; align-self: flex-start; width: fit-content;
+  padding: 4px 0; background: none; border: 0; cursor: pointer;
+  color: var(--primary); font: 600 13px/1.25 var(--font-sans); text-decoration: underline;
+}
+.from-row__here:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
 
 /* ordered stops on the route */
 .route-stops { display: grid; gap: 6px; }

@@ -1,6 +1,6 @@
 import { formatDistance } from '../data/geo';
 import { CLASS_LABEL, TRAIL_KIND_LABEL, isDestinationSearch, placeKindLabel, type Destination } from '../data/streets';
-import { PinIcon } from '../components/icons';
+import { LocateIcon, PinIcon } from '../components/icons';
 
 type Props = {
   query: string;
@@ -10,6 +10,8 @@ type Props = {
   /** True when the shop list hit its cap and some matches are not shown. */
   capped?: boolean;
   onPick: (destination: Destination) => void;
+  /** Shown while the search box is asking for the route start and the device position is known. */
+  onUseMyLocation?: (() => void) | null;
   onClose: () => void;
 };
 
@@ -21,7 +23,7 @@ function subtitle(d: Destination): string {
   return `${CLASS_LABEL[d.klass] ?? 'Road'} · Melbourne`;
 }
 
-export function SearchResults({ query, results, notice, capped = false, onPick, onClose }: Props) {
+export function SearchResults({ query, results, notice, capped = false, onPick, onUseMyLocation = null, onClose }: Props) {
   const empty = results.length === 0;
   // Two typed characters that fold to fewer than two letters, like "!!" or "a-", are
   // not a search yet: say to keep typing instead of "Nothing called …".
@@ -40,6 +42,14 @@ export function SearchResults({ query, results, notice, capped = false, onPick, 
       </div>
 
       {notice && <p className="info-line info-line--warn results__notice" role="status">{notice}</p>}
+
+      {onUseMyLocation && (
+        <div className="results__start">
+          <button className="btn btn--secondary btn--sm" type="button" onClick={onUseMyLocation}>
+            <LocateIcon size={18} /> Use my location
+          </button>
+        </div>
+      )}
 
       {empty ? (
         <div className="results__empty">

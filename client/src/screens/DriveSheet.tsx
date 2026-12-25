@@ -81,6 +81,20 @@ type Props = {
   trackWarnings?: TrackWarning[];
   /** Climb, descent and steepness of the route from the elevation grid. */
   elevation?: RouteElevation | null;
+  /** Where the route starts: "My location", "Melbourne CBD" or the chosen place name. */
+  startName: string;
+  /** True when the route starts at the device position. */
+  startIsMyLocation: boolean;
+  /** True when the browser knows the device position, so My location can be chosen. */
+  hasMyLocation: boolean;
+  /** True when no place was chosen: the start is My location, or Melbourne CBD without location. */
+  startIsDefault: boolean;
+  /** Opens the search box to pick a different start point. */
+  onPickStart: () => void;
+  /** Puts the start back to My location (or Melbourne CBD when location is unknown). */
+  onUseMyLocation: () => void;
+  /** Makes this destination the start and asks for a new destination. */
+  onStartFromHere: () => void;
 };
 
 function kindLine(d: Destination): string {
@@ -353,6 +367,7 @@ export function DriveSheet({
   destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
   onOpenGroup, onOpenGarage, onOpenSafety, onInvite, onShowStops, onStart, onClose, trackWarnings = [], elevation = null,
+  startName, startIsMyLocation, hasMyLocation, startIsDefault, onPickStart, onUseMyLocation, onStartFromHere,
 }: Props) {
   const profile = activityProfile(activity);
   const isCar = profile.id === 'car';
@@ -408,7 +423,7 @@ export function DriveSheet({
             <span>{destination.name}</span>
           </h2>
           <p className="t-caption">
-            {kindLine(destination)} · {formatDistance(destination.distance ?? 0)} from you
+            {kindLine(destination)} · {formatDistance(destination.distance ?? 0)} from {startIsMyLocation ? 'you' : startName}
           </p>
         </div>
         {onStart && (
@@ -453,6 +468,29 @@ export function DriveSheet({
         ) : (
           <ActivityRow activity={activity} onChange={onChangeActivity} />
         )}
+
+        <div className="from-row" role="group" aria-label="Start point">
+          <div className="from-row__main">
+            <span className="t-micro faint">START FROM</span>
+            <span className="from-row__name">{startName}</span>
+          </div>
+          <div className="from-row__actions">
+            {!startIsDefault && (
+              <button className="btn btn--ghost btn--sm" type="button" onClick={onUseMyLocation}>
+                {hasMyLocation ? 'My location' : 'Melbourne CBD'}
+              </button>
+            )}
+            <button className="btn btn--secondary btn--sm" type="button" onClick={onPickStart}>Change</button>
+          </div>
+          <button
+            className="from-row__here"
+            type="button"
+            aria-label={`Start from this place instead: ${destination.name}`}
+            onClick={onStartFromHere}
+          >
+            Start from this place instead
+          </button>
+        </div>
 
         {!ptMode && onAddStop && onRemoveStop && (
           <RouteStops stops={stops} onAddStop={onAddStop} onRemoveStop={onRemoveStop} maxStops={maxStops} />

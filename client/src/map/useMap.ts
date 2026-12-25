@@ -41,6 +41,10 @@ export type MapOverlay = {
   groupStops?: GroupStopPin[];
   /** Where a new stop request would land while picking a spot for it. */
   draft?: LngLat | null;
+  /** Where the device is in free mode: the "me" dot follows it instead of the city centre. */
+  me?: LngLat | null;
+  /** Where the route starts when that is not the device position (a chosen place or the fallback). */
+  origin?: LngLat | null;
   /**
    * Live guidance: the driver's position. The map centres on it, turns so the
    * direction of travel is up when a heading is known, and the "me" dot follows
@@ -52,7 +56,7 @@ export type MapOverlay = {
 };
 
 export const NO_OVERLAY: MapOverlay = {
-  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null,
+  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, me: null, origin: null,
 };
 
 const CENTRE: [number, number] = [144.969, -37.8165];
@@ -154,6 +158,7 @@ export function useMap(
   const [groupStops, setGroupStops] = useState<GroupStopLabel[]>([]);
   const [draftPin, setDraftPin] = useState<{ x: number; y: number } | null>(null);
   const [me, setMe] = useState<{ x: number; y: number } | null>(null);
+  const [startPin, setStartPin] = useState<{ x: number; y: number } | null>(null);
   const [destPin, setDestPin] = useState<{ x: number; y: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [panned, setPanned] = useState(false);
@@ -171,9 +176,14 @@ export function useMap(
     setGroupStops(collectGroupStops(map, current.groupStops));
     const draft = current.draft;
     setDraftPin(draft ? map.project(draft) : null);
-    const position: LngLat = current.follow ? [current.follow.lng, current.follow.lat] : CENTRE;
-    const point = map.project(position);
-    setMe({ x: point.x, y: point.y });
+    // Live guidance follows the driver; in free mode the dot sits at the device position
+    // (and is hidden when the browser has no location).
+    const position: LngLat | null = current.follow
+      ? [current.follow.lng, current.follow.lat]
+      : current.me ?? null;
+    setMe(position ? map.project(position) : null);
+    const origin = current.origin ?? null;
+    setStartPin(origin ? map.project(origin) : null);
     const dest = current.destination;
     setDestPin(dest ? map.project(dest) : null);
     const centre = map.getCenter();
@@ -228,7 +238,7 @@ export function useMap(
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, followLng, followLat, loaded, refresh]);
+  }, [features, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, overlay.me, overlay.origin, followLng, followLat, loaded, refresh]);
 
   // Live guidance camera: centre on the driver and turn so their heading is up.
   // An ease, not a jump, so each GPS fix glides instead of flickering.
@@ -328,7 +338,7 @@ export function useMap(
   }, []);
 
   return {
-    labels, stops, waypoints, friends, groupStops, draftPin, me, destPin, loaded, panned, bearing, scale,
+    labels, stops, waypoints, friends, groupStops, draftPin, me, startPin, destPin, loaded, panned, bearing, scale,
     recentre, resetNorth, zoomIn, zoomOut, mapRef,
   };
 }

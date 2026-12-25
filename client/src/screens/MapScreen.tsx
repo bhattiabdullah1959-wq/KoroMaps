@@ -118,6 +118,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
   const destinationRef = useRef<Destination | null>(null);
   destinationRef.current = destination;
+  /** The browser's own position: the "you are here" dot and the default route start. */
+  const [myLoc, setMyLoc] = useState<LngLat | null>(null);
+  const myLocRef = useRef<LngLat | null>(myLoc);
+  myLocRef.current = myLoc;
+  /** A chosen start point for routes; null means start from my location (Melbourne CBD when unknown). */
+  const [startPlace, setStartPlace] = useState<Destination | null>(null);
+  /** True while the search box is asking where the route starts. */
+  const [pickingStart, setPickingStart] = useState(false);
+  const origin = useMemo<LngLat>(
+    () => (startPlace ? [startPlace.lng, startPlace.lat] : myLoc ?? ORIGIN),
+    [startPlace, myLoc],
+  );
+  const originRef = useRef<LngLat>(origin);
+  originRef.current = origin;
+  /** "My location", "Melbourne CBD" (no location permission yet) or the chosen place name. */
+  const originLabel = startPlace ? startPlace.name : myLoc ? 'My location' : 'Melbourne CBD';
+  const startIsMyLocation = !startPlace && myLoc != null;
   /** Past trips for Lucky Dip: kept on this device only (no account copy). */
   const [visits, setVisits] = useState<Visit[]>(() => loadVisits());
   const visitsRef = useRef<Visit[]>(visits);
@@ -262,6 +279,30 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // drives need the internet.
   const offline = state === 'offline';
 
+  // The browser's position: the "you are here" dot, the default route start and the
+  // distances in search. Without permission the start falls back to Melbourne CBD.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    let alive = true;
+    const watch = navigator.geolocation.watchPosition(
+      (p) => {
+        if (!alive) return;
+        const next: LngLat = [p.coords.longitude, p.coords.latitude];
+        const prev = myLocRef.current;
+        // Small GPS shifts should not redraw the map or move the default start.
+        if (prev && metresBetween(prev, next) < 15) return;
+        myLocRef.current = next;
+        setMyLoc(next);
+      },
+      () => {},
+      { enableHighAccuracy: false, maximumAge: 30000, timeout: 15000 },
+    );
+    return () => {
+      alive = false;
+      if (typeof navigator !== 'undefined' && navigator.geolocation) navigator.geolocation.clearWatch(watch);
+    };
+  }, []);
+
   // Stay in the room while the drive is open, also while a new route or stop is being worked out:
   // replanning briefly clears routeResult, and leaving then would drop the person from the group
   // and settle open votes as if they had gone.
@@ -272,7 +313,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     name: myName,
     role: groupRole,
     enabled: groupOn,
-    fallback: ORIGIN,
+    fallback: origin,
   });
 
   const cbdGraphRef = useRef<Graph | null>(null);
@@ -514,6 +555,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const profile = activityProfile(act);
     const through = stops.length > 0 ? ` through ${stops.map((s) => s.name).join(', ')}` : '';
     try {
+      const from = originRef.current;
       if (profile.id === 'pt') {
         const net = await ensureTransit();
         if (!current()) return;
@@ -521,8 +563,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
         const when = chosen ? melbourneTimeOn(chosen.ymd, chosen.minutes) : melbourneTime();
         const viaPoints = stops.map((s): LngLat => [s.lng, s.lat]);
         const res = arriveByRef.current && chosen
-          ? planArriveByTransit(net, ORIGIN, viaPoints, [dest.lng, dest.lat], chosen, dest.name, 'your start point', stops.map((s) => s.name), melbourneTime())
-          : planTransitVia(net, ORIGIN, viaPoints, [dest.lng, dest.lat], when, dest.name, 'your start point', stops.map((s) => s.name));
+          ? planArriveByTransit(net, from, viaPoints, [dest.lng, dest.lat], chosen, dest.name, 'your start point', stops.map((s) => s.name), melbourneTime())
+          : planTransitVia(net, from, viaPoints, [dest.lng, dest.lat], when, dest.name, 'your start point', stops.map((s) => s.name));
         if (!current()) return;
         if (!res.ok) {
           setTransitPlan(null);
@@ -542,16 +584,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
         if (!current()) return;
         const carOptions = await carRouteOptions(avoid);
         if (!current()) return;
-        result = routeVia(graph, ORIGIN, via, [dest.lng, dest.lat], carOptions);
+        result = routeVia(graph, from, via, [dest.lng, dest.lat], carOptions);
       } else if (dest.kind === 'street' && stops.length === 0) {
         // Short city trips stay on the CBD street graph, which is already loaded.
         const graph = await ensureCbdGraph();
         if (!current()) return;
-        result = routeVia(graph, ORIGIN, [], [dest.lng, dest.lat], { profile: profile.id, fixedSpeedKph: profile.avgKph ?? 5 });
+        result = routeVia(graph, from, [], [dest.lng, dest.lat], { profile: profile.id, fixedSpeedKph: profile.avgKph ?? 5 });
       } else {
         const fast = await ensureActiveGraph();
         if (!current()) return;
-        result = routeFastVia(fast, ORIGIN, via, [dest.lng, dest.lat], {
+        result = routeFastVia(fast, from, via, [dest.lng, dest.lat], {
           profile: profile.id === 'roadbike' ? 'roadbike' : profile.id === 'walk' ? 'walk' : 'mtb',
           fixedSpeedKph: profile.avgKph ?? 5,
         });
@@ -580,6 +622,24 @@ export function MapScreen({ state }: { state: ScreenState }) {
       if (current()) setPlanning(false);
     }
   }, [carRouteOptions, ensureActiveGraph, ensureCbdGraph, ensureFullGraph, ensureTransit]);
+
+  // The first real GPS fix takes over the default start. If a drive was opened in the
+  // moment before it arrived, plan that drive again from the device position.
+  const firstFixDoneRef = useRef(false);
+  useEffect(() => {
+    if (!myLoc || firstFixDoneRef.current) return;
+    firstFixDoneRef.current = true;
+    const dest = destinationRef.current;
+    if (startPlace || !dest || panel !== 'drive') return;
+    const moved = { ...dest, distance: metresBetween(originRef.current, [dest.lng, dest.lat]) };
+    destinationRef.current = moved;
+    setDestination(moved);
+    setStopsAccepted(false);
+    setAlertOpen(false);
+    alertedKeyRef.current = null;
+    setRouteResult(null);
+    void plan(moved, avoidBackRef.current, activityRef.current, viaStopsRef.current);
+  }, [myLoc, startPlace, panel, plan]);
 
   // ---- live guidance: GPS follow mode, spoken prompts, automatic reroute ---
 
@@ -753,7 +813,83 @@ export function MapScreen({ state }: { state: ScreenState }) {
     seededRoomRef.current = null;
   }, []);
 
+  /** Sets where the next route starts: a chosen place, or null for the device position. */
+  const applyStart = useCallback((place: Destination | null) => {
+    const next: LngLat = place ? [place.lng, place.lat] : (myLocRef.current ?? ORIGIN);
+    setStartPlace(place);
+    originRef.current = next;
+    setPickingStart(false);
+    setQuery('');
+    setFocused(false);
+    setAddingStop(false);
+    setSavingChip(null);
+    setStopNotice(null);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const dest = destinationRef.current;
+    if (!dest) return;
+    const moved = { ...dest, distance: metresBetween(next, [dest.lng, dest.lat]) };
+    destinationRef.current = moved;
+    setDestination(moved);
+    if (panel === 'drive') {
+      setStopsAccepted(false);
+      setAlertOpen(false);
+      alertedKeyRef.current = null;
+      setRouteResult(null);
+      void plan(moved, avoidBackRef.current, activityRef.current, viaStopsRef.current);
+    }
+  }, [panel, plan]);
+
+  const openStartPick = useCallback(() => {
+    setPickingStart(true);
+    setSavingChip(null);
+    setAddingStop(false);
+    setStopNotice(null);
+    setQuery('');
+    setFocused(true);
+    requestAnimationFrame(() => searchInputRef.current?.focus());
+  }, []);
+
+  /** Makes the open destination the start and asks where to go from there. */
+  const startFromHere = useCallback(() => {
+    const dest = destinationRef.current;
+    if (!dest) return;
+    leaveGroup();
+    stopNavigation();
+    planSeqRef.current += 1;
+    setStartPlace(dest);
+    originRef.current = [dest.lng, dest.lat];
+    if (window.location.hash.startsWith('#drive=')) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+    viaStopsRef.current = [];
+    setViaStops([]);
+    destinationRef.current = null;
+    setDestination(null);
+    setRouteResult(null);
+    setRouteError(null);
+    setTransitPlan(null);
+    setPlanning(false);
+    setStopsAccepted(false);
+    setAlertOpen(false);
+    setInvited(false);
+    invitedRef.current = false;
+    alertedKeyRef.current = null;
+    setAddingStop(false);
+    setStopNotice(null);
+    setPickingStart(false);
+    setSavingChip(null);
+    setPanel('none');
+    setQuery('');
+    setFocused(true);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    requestAnimationFrame(() => searchInputRef.current?.focus());
+  }, [leaveGroup, stopNavigation]);
+
   const chooseDestination = useCallback((dest: Destination, byInvite = false, avoid = avoidBack, act = activity) => {
+    if (pickingStart) {
+      applyStart(dest);
+      return;
+    }
     if (addingStop && destination && !byInvite) {
       const match = findOnDrive(destination, viaStopsRef.current, dest);
       if (match) {
@@ -813,7 +949,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setArriveBy(false);
     setPanel('drive');
     void plan(dest, avoid, act, []);
-  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, stopNavigation, pushSyncSection, syncLockedNow]);
+  }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, stopNavigation, pushSyncSection, syncLockedNow, pickingStart, applyStart]);
 
   const openLucky = useCallback(() => {
     setQuery('');
@@ -839,7 +975,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setLuckyOpen(false);
     // A past visit has no stored distance; work it out from the start point so the
     // plan header does not read "0 m from you".
-    chooseDestination({ ...visitToDestination(lucky), distance: metresBetween(ORIGIN, [lucky.lng, lucky.lat]) });
+    chooseDestination({ ...visitToDestination(lucky), distance: metresBetween(originRef.current, [lucky.lng, lucky.lat]) });
   }, [lucky, chooseDestination]);
 
   const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
@@ -847,8 +983,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const saved = savedPlaces[slot];
     if (saved) {
       setSavingChip(null);
-      // Older saved places may have no distance; fill it in from the start point.
-      chooseDestination({ ...saved, distance: saved.distance ?? metresBetween(ORIGIN, [saved.lng, saved.lat]) });
+      // Work the distance out from the current start point, so the plan header is right
+      // when the start is My location or a chosen place.
+      chooseDestination({ ...saved, distance: metresBetween(originRef.current, [saved.lng, saved.lat]) });
       return;
     }
     setSavingChip(slot);
@@ -977,7 +1114,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const seq = ++liveSeqRef.current;
     setLiveCheck({ status: 'checking', updates: [] });
     const ymd = leaveAt?.ymd ?? melbourneTime().ymd;
-    void fetchLive(ORIGIN[1], ORIGIN[0], ymd, 16).then((res) => {
+    void fetchLive(originRef.current[1], originRef.current[0], ymd, 16).then((res) => {
       if (seq !== liveSeqRef.current) return;
       if (res.status === 'live') {
         setLiveCheck({ status: 'live', updates: applyLive(transitPlan, res.departures), source: res.source });
@@ -1039,6 +1176,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setFocused(false);
     setQuery('');
     setSavingChip(null);
+    setPickingStart(false);
+    // A chosen start belongs to that drive; the next drive starts from My location again.
+    setStartPlace(null);
     leaveGroup();
   }, [leaveGroup, stopNavigation]);
 
@@ -1065,7 +1205,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         lng: invite.lng,
         lat: invite.lat,
         klass: invite.klass ?? (invite.kind === 'town' ? 'town' : invite.kind === 'trail' ? 'trail' : invite.kind === 'address' ? 'Victoria' : invite.kind === 'poi' ? 'Shop' : 'local'),
-        distance: metresBetween(ORIGIN, [invite.lng, invite.lat]),
+        distance: metresBetween(originRef.current, [invite.lng, invite.lat]),
       };
       const invitedActivity = invite.activity ?? 'car';
       const invitedStops: Destination[] = (invite.stops ?? []).map((s, i) => ({
@@ -1075,7 +1215,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         lng: s.lng,
         lat: s.lat,
         klass: s.klass ?? (s.kind === 'town' ? 'town' : s.kind === 'trail' ? 'trail' : s.kind === 'address' ? 'Victoria' : s.kind === 'poi' ? 'Shop' : 'local'),
-        distance: metresBetween(ORIGIN, [s.lng, s.lat]),
+        distance: metresBetween(originRef.current, [s.lng, s.lat]),
       }));
       viaStopsRef.current = invitedStops;
       setViaStops(invitedStops);
@@ -1461,7 +1601,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [routeResult, elevationGrid, activity]);
 
   const overlay = useMemo<MapOverlay>(() => {
-    if (!routeResult && !destination && !trackLine) return NO_OVERLAY;
+    if (!routeResult && !destination && !trackLine && !myLoc && !startPlace) return NO_OVERLAY;
     return {
       route: routeResult ? routeResult.coordinates : null,
       waypoints: waypointPins,
@@ -1477,8 +1617,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
       draft: pickSnap ? pickSnap.point : null,
       follow: navActive && driver ? { lng: driver.lng, lat: driver.lat, heading: driver.heading, zoom: 16.2 } : null,
       track: trackLine,
+      me: myLoc,
+      origin: startPlace || (!myLoc && destination) ? origin : null,
     };
-  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine]);
+  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, myLoc, startPlace, origin]);
 
   const onMapClick = useCallback((lngLat: LngLat) => {
     if (picking) setPickPoint(lngLat);
@@ -1496,7 +1638,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [panel, picking, routeResult, destination]);
 
   const {
-    labels, stops: stopLabels, waypoints: waypointLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, destPin,
+    labels, stops: stopLabels, waypoints: waypointLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, startPin, destPin,
     loaded, panned, bearing, scale, recentre, zoomIn, zoomOut, mapRef,
   } = useMap(mapEl, features, overlay, onMapClick, mapTheme);
 
@@ -1591,8 +1733,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // ---- search ------------------------------------------------------------
 
   const results = useMemo(
-    () => rankDestinations(streets, towns, query, ORIGIN, 7, trailHeads, addresses, pois),
-    [streets, towns, query, trailHeads, addresses, pois],
+    () => rankDestinations(streets, towns, query, origin, 7, trailHeads, addresses, pois),
+    [streets, towns, query, trailHeads, addresses, pois, origin],
   );
   const searching = focused && query.trim().length >= 2;
 
@@ -1808,6 +1950,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
         </div>
       )}
 
+      {startPin && (
+        <div className="start-pin" style={{ left: startPin.x, top: startPin.y }} aria-hidden="true">
+          <span className="start-pin__label">Start</span>
+          <span className="start-pin__dot" />
+        </div>
+      )}
+
       <header className="top">
         {picking ? (
           <div className="pickbar">
@@ -1842,8 +1991,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 className="searchbar__input"
                 type="search"
                 inputMode="search"
-                placeholder={addingStop ? 'Add a stop' : savingChip === 'home' ? 'Search for your home' : savingChip === 'work' ? 'Search for your work' : 'Where to?'}
-                aria-label={addingStop ? 'Search for a stop to add' : 'Search for a destination'}
+                placeholder={pickingStart ? 'Search for a start point' : addingStop ? 'Add a stop' : savingChip === 'home' ? 'Search for your home' : savingChip === 'work' ? 'Search for your work' : 'Where to?'}
+                aria-label={pickingStart ? 'Search for a start point' : addingStop ? 'Search for a stop to add' : 'Search for a destination'}
                 value={query}
                 onChange={(e) => { setQuery(e.target.value); setStopNotice(null); }}
                 onFocus={() => setFocused(true)}
@@ -1853,9 +2002,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
                     setFocused(false);
                     setAddingStop(false);
                     setStopNotice(null);
-                    // Escape also cancels "Add Home" / "Add Work", so a later search does not
-                    // save its destination there.
+                    // Escape also cancels "Add Home" / "Add Work" and the start picker, so a
+                    // later search does not save its destination there or move the start.
                     setSavingChip(null);
+                    setPickingStart(false);
                     (e.target as HTMLInputElement).blur();
                   }
                 }}
@@ -1872,6 +2022,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   setAddingStop(false);
                   setStopNotice(null);
                   setSavingChip(null);
+                  setPickingStart(false);
                   setAccountNotice(null);
                   setPanel('account');
                 }}
@@ -1943,6 +2094,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
                           <PlusIcon /> Add Work
                         </button>
                       )}
+                      <button
+                        className="chip chip--from"
+                        type="button"
+                        title="Choose where the route starts"
+                        aria-label={`Choose where the route starts. Now: ${originLabel}`}
+                        onClick={openStartPick}
+                      >
+                        <LocateIcon size={16} /> <span className="chip__text">From: {originLabel}</span>
+                      </button>
                       <button
                         className={`chip chip--pt${ptMode ? ' chip--on' : ''}`}
                         type="button"
@@ -2127,10 +2287,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
         <SearchResults
           query={query}
           results={results}
-          notice={addingStop ? stopNotice : null}
+          notice={pickingStart ? 'Pick where this route starts.' : addingStop ? stopNotice : null}
           capped={results.length >= MAX_POI_RESULTS}
           onPick={(d) => chooseDestination(d)}
-          onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); setAddingStop(false); setStopNotice(null); }}
+          onUseMyLocation={pickingStart && myLoc ? () => applyStart(null) : null}
+          onClose={() => { setFocused(false); setQuery(''); setSavingChip(null); setAddingStop(false); setPickingStart(false); setStopNotice(null); }}
         />
       )}
 
@@ -2180,6 +2341,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onStart={activity === 'car' && !navActive ? startNavigation : undefined}
           trackWarnings={trackWarningList}
           elevation={routeElev}
+          startName={originLabel}
+          startIsMyLocation={startIsMyLocation}
+          hasMyLocation={myLoc != null}
+          startIsDefault={startPlace == null}
+          onPickStart={openStartPick}
+          onUseMyLocation={() => applyStart(null)}
+          onStartFromHere={startFromHere}
           onClose={closePlan}
         />
       )}

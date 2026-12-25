@@ -2,8 +2,8 @@
 """Draw the web app icons for the PWA manifest and home screens.
 
 The mark is the same as the brand mark in `client/src/components/icons.tsx`: a
-cobalt tile, a white winding road and an amber destination dot. Icons are drawn
-at 4x and reduced with Lanczos, full-bleed on cobalt so masks and rounded
+cobalt tile, a white cat with two paws on an amber steering wheel. Icons are
+drawn at 4x and reduced with Lanczos, full-bleed on cobalt so masks and rounded
 corners never cut the mark.
 
     python3 scripts/make-web-icons.py           # write the PNG icons
@@ -53,6 +53,26 @@ def bezier(p0, p1, p2, p3, steps=48):
     return points
 
 
+def ellipse_points(cx, cy, rx, ry, rotation_deg=0.0, steps=48):
+    """Points around an ellipse; a positive rotation turns clockwise on screen."""
+    import math
+    angle = math.radians(rotation_deg)
+    cos_a, sin_a = math.cos(angle), math.sin(angle)
+    points = []
+    for i in range(steps):
+        t = 2 * math.pi * i / steps
+        dx, dy = rx * math.cos(t), ry * math.sin(t)
+        points.append((cx + dx * cos_a - dy * sin_a, cy + dx * sin_a + dy * cos_a))
+    return points
+
+
+def capsule(pen, a, b, fill, width):
+    pen.line([a, b], fill=fill, width=width)
+    r = width / 2
+    for x, y in (a, b):
+        pen.ellipse([x - r, y - r, x + r, y + r], fill=fill)
+
+
 def draw_icon(size: int, mark_fraction: float) -> Image.Image:
     big = size * SUPERSAMPLE
     image = Image.new("RGB", (big, big), COBALT)
@@ -61,22 +81,40 @@ def draw_icon(size: int, mark_fraction: float) -> Image.Image:
     scale = (big * mark_fraction) / 32
     off = (big - 32 * scale) / 2
     at = lambda x, y: (off + x * scale, off + y * scale)
+    pts = lambda xy: [at(x, y) for x, y in xy]
 
-    curve = bezier((9.5, 24.5), (13.7, 21.3), (10.7, 17.1), (14.7, 14.9)) + bezier(
-        (14.7, 14.9), (18.1, 13.0), (19.9, 10.9), (21.3, 7.8)
-    )[1:]
-    points = [at(x, y) for x, y in curve]
-    width = max(1, round(2.8 * scale))
-    pen.line(points, fill=WHITE, width=width, joint="curve")
-    r = width / 2
-    for x, y in (points[0], points[-1]):
-        pen.ellipse([x - r, y - r, x + r, y + r], fill=WHITE)
+    # Steering wheel: an amber ring, three spokes and a hub.
+    cx, cy = at(16, 22.2)
+    w = max(1, round(2.5 * scale))
+    r = 5.8 * scale
+    pen.ellipse([cx - r - w / 2, cy - r - w / 2, cx + r + w / 2, cy + r + w / 2], fill=AMBER)
+    inner = max(1.0, r - w / 2)
+    pen.ellipse([cx - inner, cy - inner, cx + inner, cy + inner], fill=COBALT)
+    spoke = max(1, round(2.2 * scale))
+    hub = at(16, 22.2)
+    for end in ((11.45, 22.2), (20.55, 22.2), (16, 26.75)):
+        capsule(pen, hub, at(*end), AMBER, spoke)
+    h = 1.6 * scale
+    pen.ellipse([cx - h, cy - h, cx + h, cy + h], fill=AMBER)
 
-    cx, cy = at(22.4, 7.6)
-    outer = 2.5 * scale + 1.2 * scale / 2
-    inner = 2.5 * scale
-    pen.ellipse([cx - outer, cy - outer, cx + outer, cy + outer], fill=WHITE)
-    pen.ellipse([cx - inner, cy - inner, cx + inner, cy + inner], fill=AMBER)
+    # Cat head: two pointed ears, a rounded face and two paws on the wheel rim.
+    face = (
+        bezier((16, 17.9), (11.5, 17.9), (8.1, 15.3), (8.1, 11.7))
+        + [(9.7, 3.4), (14.0, 6.9)]
+        + bezier((14.0, 6.9), (15.3, 6.3), (16.7, 6.3), (18.0, 6.9))[1:]
+        + [(22.3, 3.4), (23.9, 11.7)]
+        + bezier((23.9, 11.7), (23.9, 15.3), (20.5, 17.9), (16, 17.9))[1:]
+    )
+    pen.polygon(pts(face), fill=WHITE)
+    for px, py, rot in ((12.1, 17.65, -18), (19.9, 17.65, 18)):
+        pen.polygon(pts(ellipse_points(px, py, 2.15, 1.85, rot)), fill=WHITE)
+
+    # Eyes show the cobalt tile; the nose is amber.
+    er = 1.35 * scale
+    for eye_x in (12.7, 19.3):
+        ex, ey = at(eye_x, 11.6)
+        pen.ellipse([ex - er, ey - er, ex + er, ey + er], fill=COBALT)
+    pen.polygon(pts([(14.9, 13), (17.1, 13), (16, 14.4)]), fill=AMBER)
     return image.resize((size, size), Image.LANCZOS)
 
 

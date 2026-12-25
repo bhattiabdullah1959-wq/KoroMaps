@@ -19,7 +19,8 @@ the thumb-corner controls. Familiar map-app conventions are kept on purpose: top
 chips under it, round white floating buttons bottom right, a bottom sheet that slides over the
 map, blue pill buttons. Koro Maps' own voice comes from the warm paper map, the signage type
 (Barlow Semi Condensed for titles, drive numbers and stop numbers; IBM Plex Sans for sentences),
-the winding-road brand mark and the amber roadside signs.
+the cat-at-the-wheel brand mark (a white cat holding an amber steering wheel on a cobalt tile)
+and the amber roadside signs.
 
 There are no gradients, no glass, no glow, no coloured shadows and no decorative motion.
 

@@ -2,9 +2,10 @@
 """Draw Koro Maps' app icon, and check it and the LaunchBackground colourset against the theme.
 
 
-The mark is drawn, not rendered as a picture. It has to survive 20 px, where a
-switchback's two bends and two dots collapsed into one smear, and a drawn shape
-is deterministic: same tokens and geometry in, same pixels out, every run.
+The mark is drawn, not rendered as a picture: a white cat with two paws on an
+amber steering wheel. It has to survive 20 px, so the shapes are few and bold,
+and a drawn shape is deterministic: same tokens and geometry in, same pixels
+out, every run.
 
     python3 ios/tools/make-app-icon.py                 # write the asset catalog PNG
     python3 ios/tools/make-app-icon.py --check         # verify the icon, the launch colour, and their wiring
@@ -65,36 +66,82 @@ def theme_colour(name: str, fallback: tuple[int, int, int]) -> tuple[int, int, i
     return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
 
 
+def bezier(p0, p1, p2, p3, steps=36):
+    points = []
+    for i in range(steps + 1):
+        t = i / steps
+        u = 1 - t
+        x = u**3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t**3 * p3[0]
+        y = u**3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t**3 * p3[1]
+        points.append((x, y))
+    return points
+
+
+def ellipse_points(cx, cy, rx, ry, rotation_deg=0.0, steps=64):
+    """Points around an ellipse; a positive rotation turns clockwise on screen."""
+    import math
+    angle = math.radians(rotation_deg)
+    cos_a, sin_a = math.cos(angle), math.sin(angle)
+    points = []
+    for i in range(steps):
+        t = 2 * math.pi * i / steps
+        dx, dy = rx * math.cos(t), ry * math.sin(t)
+        points.append((cx + dx * cos_a - dy * sin_a, cy + dx * sin_a + dy * cos_a))
+    return points
+
+
+def capsule(pen, a, b, fill, width):
+    pen.line([a, b], fill=fill, width=width)
+    r = width / 2
+    for x, y in (a, b):
+        pen.ellipse([x - r, y - r, x + r, y + r], fill=fill)
+
+
 def draw(args: argparse.Namespace) -> Image.Image:
     bg = theme_colour("bg", (0x0B, 0x0E, 0x0F))
     accent = theme_colour("accent", (0xFF, 0xD2, 0x4A))
-    origin = theme_colour("success", (0x5F, 0xD0, 0x8A))
-    destination = theme_colour("text", (0xED, 0xF3, 0xF2)) if args.dest_colour == "text" else accent
+    face = theme_colour("text", (0xED, 0xF3, 0xF2))
 
-    k = SUPERSAMPLE  # icon units -> canvas px
+    # The mark lives in a 32-unit box, centred and about 70% of the icon wide, so
+    # the rounded corners iOS masks off never touch it.
+    k = BASE * SUPERSAMPLE * 0.70 / 32  # brand units -> canvas px
+    off = (BASE * SUPERSAMPLE - 32 * k) / 2
     canvas = Image.new("RGB", (BASE * SUPERSAMPLE, BASE * SUPERSAMPLE), bg)
     pen = ImageDraw.Draw(canvas)
-    at = lambda x, y: (x * k, y * k)
+    at = lambda x, y: (off + x * k, off + y * k)
+    pts = lambda xy: [at(x, y) for x, y in xy]
 
-    near, far = args.margin, BASE - args.margin
-    # Axis-aligned Z: right along the bottom, diagonal up-left, right along the top.
-    route = [at(near, far), at(far, far), at(near, near), at(far, near)]
-    pen.line(route, fill=accent, width=round(args.stroke * k), joint="curve")
-    for point in (route[0], route[-1]):  # round caps on the two open ends
-        r = args.stroke * k / 2
-        pen.ellipse([point[0] - r, point[1] - r, point[0] + r, point[1] + r], fill=accent)
+    # Steering wheel: an amber ring, three spokes and a hub.
+    cx, cy = at(16, 22.2)
+    w = round(2.5 * k)
+    r = 5.8 * k
+    pen.ellipse([cx - r - w / 2, cy - r - w / 2, cx + r + w / 2, cy + r + w / 2], fill=accent)
+    inner = max(1.0, r - w / 2)
+    pen.ellipse([cx - inner, cy - inner, cx + inner, cy + inner], fill=bg)
+    hub = at(16, 22.2)
+    for end in ((11.45, 22.2), (20.55, 22.2), (16, 26.75)):
+        capsule(pen, hub, at(*end), accent, round(2.2 * k))
+    h = 1.6 * k
+    pen.ellipse([cx - h, cy - h, cx + h, cy + h], fill=accent)
 
-    x, y = at(near, far)  # origin
-    r = args.dot * k
-    pen.ellipse([x - r, y - r, x + r, y + r], fill=origin)
+    # Cat head: two pointed ears, a rounded face and two paws on the wheel rim.
+    outline = (
+        bezier((16, 17.9), (11.5, 17.9), (8.1, 15.3), (8.1, 11.7))
+        + [(9.7, 3.4), (14.0, 6.9)]
+        + bezier((14.0, 6.9), (15.3, 6.3), (16.7, 6.3), (18.0, 6.9))[1:]
+        + [(22.3, 3.4), (23.9, 11.7)]
+        + bezier((23.9, 11.7), (23.9, 15.3), (20.5, 17.9), (16, 17.9))[1:]
+    )
+    pen.polygon(pts(outline), fill=face)
+    for px, py, rot in ((12.1, 17.65, -18), (19.9, 17.65, 18)):
+        pen.polygon(pts(ellipse_points(px, py, 2.15, 1.85, rot)), fill=face)
 
-    x, y = at(far + args.dest_overhang, near)  # destination
-    r = args.dest_radius * k
-    if args.collar:  # a background gap, if the dot needs separating from the bar
-        gap = r + args.collar * k
-        pen.ellipse([x - gap, y - gap, x + gap, y + gap], fill=bg)
-    pen.ellipse([x - r, y - r, x + r, y + r], fill=destination)
-
+    # Eyes show the background; the nose is amber.
+    er = 1.35 * k
+    for eye_x in (12.7, 19.3):
+        ex, ey = at(eye_x, 11.6)
+        pen.ellipse([ex - er, ey - er, ex + er, ey + er], fill=bg)
+    pen.polygon(pts([(14.9, 13), (17.1, 13), (16, 14.4)]), fill=accent)
     return canvas.resize((BASE, BASE), Image.LANCZOS)
 
 
@@ -462,13 +509,6 @@ def main() -> int:
         description="Draw Koro Maps' app icon; --check verifies it and the LaunchBackground colourset against the theme tokens."
     )
     parser.add_argument("--output", type=Path, default=DEFAULT_OUT, help="where to write the 1024 PNG")
-    parser.add_argument("--margin", type=int, default=250, help="icon units kept clear on every edge")
-    parser.add_argument("--stroke", type=int, default=104, help="route weight, in icon units")
-    parser.add_argument("--dot", type=int, default=132, help="origin dot radius")
-    parser.add_argument("--dest-radius", type=int, default=160, help="destination dot radius")
-    parser.add_argument("--dest-overhang", type=int, default=22, help="push the destination dot past the bar end")
-    parser.add_argument("--dest-colour", choices=("accent", "text"), default="accent")
-    parser.add_argument("--collar", type=int, default=0, help="background gap around the destination dot")
     parser.add_argument(
         "--check",
         action="store_true",

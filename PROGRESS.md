@@ -7596,3 +7596,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     friends and SOS relay, connectivity, mesh chat/walkie-talkie, real-phone checks) and how
     to build the IPA and update the hosted copy and relay by hand. Linked from `README.md`
     and `ios/README.md`. No iOS code changed; iOS was not compiled.
+- Pass 227, new cat-at-the-wheel logo (26 Dec 2026): the old winding-road mark is replaced
+  everywhere by a minimalist white cat with two pointed ears, two paws and an amber steering
+  wheel on a cobalt tile.
+  - Web: `BrandMark` in `client/src/components/icons.tsx`, `client/public/favicon.svg`,
+    `client/public/icons/{icon-192,icon-512,icon-maskable-512,apple-touch-icon}.png` drawn by
+    `scripts/make-web-icons.py` (Pillow geometry rewritten for the cat and wheel).
+  - Download page: `site/index.html` header and footer marks, `site/assets/favicon.svg` and
+    `site/assets/apple-touch-icon.png`.
+  - iOS: `ios/KoroMaps/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png` redrawn by
+    `ios/tools/make-app-icon.py` (white cat, amber wheel, Theme.bg ground; 0 corner slivers).
+    iOS icon only; no Swift code changed.
+  - `DESIGN.md` brand note updated. Checks: `make-web-icons.py --check`,
+    `make-app-icon.py --check` and `--self-test`, contrast gate 46/0, `release`/`service-worker`/
+    `theme` tests pass, `npm run build` ok, icon proof sheet and 1024 icon seen.

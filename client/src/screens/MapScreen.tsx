@@ -154,8 +154,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [receivedSos, setReceivedSos] = useState<SosSignal | null>(null);
   /** The SOS saved on this device, shown on the map so it can be reopened after a reload. */
   const [storedSos, setStoredSos] = useState<SosSignal | null>(() => readActiveSos());
+  const [sosSheetActive, setSosSheetActive] = useState(false);
   const onSosActiveChange = useCallback((active: boolean) => {
-    setStoredSos(active ? readActiveSos() : null);
+    setSosSheetActive(active);
+    if (!active) setStoredSos(null);
   }, []);
   /** Where closing the safety sheet goes back to: the drive plan, the map, or the usual place. */
   const [safetyReturn, setSafetyReturn] = useState<'auto' | 'drive' | 'none'>('auto');
@@ -285,7 +287,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // drives need the internet.
   const offline = state === 'offline';
   // SOS relay board (RAM only on the relay) and friends' live pins.
-  const sosActive = !!storedSos;
+  const sosActive = !!storedSos || sosSheetActive;
   const sosRelay = useSosRelay(offline, sosActive);
   const friends = useFriends({ user: account, offline, myLoc, sosActive });
 
@@ -2578,6 +2580,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onActiveChange={onSosActiveChange}
           onClose={() => {
             setReceivedSos(null);
+            setSosSheetActive(false);
             setPanel(safetyReturn === 'auto' ? (destination ? 'drive' : 'none') : safetyReturn);
             requestAnimationFrame(() => {
               const opener = safetyOpenerRef.current;

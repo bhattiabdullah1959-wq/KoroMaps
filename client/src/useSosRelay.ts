@@ -77,9 +77,15 @@ export function useSosRelay(offline: boolean, sosActive: boolean): SosRelayInfo 
       setQueued(outboxCount() > 0);
       return;
     }
+    let retry: ReturnType<typeof setTimeout> | null = null;
     const work = async () => {
       await flushOutbox();
       const active = readActiveSos();
+      // The sheet has started an SOS but its first position fix (and stored code) is
+      // not ready yet: look again shortly instead of waiting for the 15 s round.
+      if (!active && sosActive && aliveRef.current) {
+        retry = setTimeout(() => { void work(); }, 700);
+      }
       const activeKey = active && !isSosExpired(active) ? `${active.createdAt}:${active.category}` : null;
       let ownCode: string | null = null;
       if (active && activeKey) {
@@ -153,6 +159,7 @@ export function useSosRelay(offline: boolean, sosActive: boolean): SosRelayInfo 
     window.addEventListener('online', onOnline);
     return () => {
       clearInterval(id);
+      if (retry) clearTimeout(retry);
       window.removeEventListener('online', onOnline);
     };
   }, [offline, sosActive]);

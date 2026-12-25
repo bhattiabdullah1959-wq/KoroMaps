@@ -7679,3 +7679,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     name-plus-town fallback matches; nearest-first order stays inside each group. Added a test
     in `client/tests/pois.test.ts`. Focused tests (pois, cars, addresses) 22/22 pass and the
     client build passes.
+- Pass 233, garage and fuel stop planner retest on live `e03cc20` (26 Dec 2026): no code change.
+  - Fresh context 360x740, Ballarat, light theme, hosted copy. With no car, the drive sheet
+    showed "No car in your garage yet." and "Add your car". Garage search "Toyota Corolla"
+    listed 2022 models (e.g. Unleaded 91, 3.9 L/100 km). Choosing one and entering a 25 L tank
+    saved "2022 Toyota Corolla ACTIVE · Unleaded 91 · 3.9 L/100 km · 25 L tank · about 641 km
+    on a full tank", "saved in this browser only".
+  - Melbourne drive (102 km): uses 4.4 L, arrives with about 20.6 L; cheapest unleaded on the
+    route 181.9 c/L at SHELL EXPRESS PLEASANT CORNER; cost about $8.07.
+  - With a 15 L tank (range 385 km), the 442 km Mildura drive (17.2 L) showed the "One tank is
+    not enough" alert. "Plan the stops" added 1 stop: Shell Ouyen - Unmanned, 87 Hughes
+    Street, OUYEN 3490; Unleaded 91 199.9 c/L; 340 km along; 1082 m off route; open when you
+    arrive (about 09:16); put in 6.2 L for $12.43. The total fuel bought was $12.43, the
+    car starts on a full tank, and the footer changed to "Invite friends to this drive".
+    The alert also noted ASTRON BALLARAT CENTRAL was left out because it is closed on arrival
+    (about 05:42). No page errors. Screenshots reviewed and deleted.
+  - Note: the sheet heading shows straight-line "404 km from you"; the drive itself is 442 km.

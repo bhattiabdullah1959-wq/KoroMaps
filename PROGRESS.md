@@ -6805,4 +6805,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - README fixture note, data table row and the Pages workflow step name updated.
     `node --test tests/pois.test.ts tests/cars.test.ts tests/addresses.test.ts
     tests/map.test.ts tests/invite.test.ts`: 35 pass, 0 fail. `npm run build`: ok, sw.js
-    caches 31 files. Live app check follows after deploy.
+    caches 31 files.
+  - Deployed: "Hosted web app" success on `3d51d21`; live `build.json` sha `3d51d21`; live
+    `app/fixtures/victoria-pois.json.gz` 200, 1,373,078 bytes. Live app, fresh profile at
+    360×740 with position in the CBD: "you yangs" 2 results — "You Yangs Regional Park /
+    Regional park, Lara / 52.7 km" first, then "You Yangs Medical Clinic / Medical centre,
+    Lara / 54.3 km"; the park's plan sheet reads "Regional park, Lara · 52.7 km from you",
+    "64.8 km / about 44 min / Uses 44.6 km of freeway…" with the elevation block (Climb
+    134 m, Descent 94 m, Steepest 8%, High point 64 m). "wilsons prom" 6 results, rising:
+    Wilsons Prom Cafe & Pizza 155 km, Wilderness Zone 173 km, Marine Park 177 km,
+    National Park 177 km, Marine Reserve 181 km, Marine National Park 187 km. "grampians"
+    28 results, rising: Grampians Way Reserve (Park, Caroline Springs) 22.2 km first,
+    Grampians National Park (Mirranatwa Lot 188) 228 km and Grampians (Gariwerd) National
+    Park (Halls Gap) 232 km in the list. "kmart" still 82, rising from Melbourne 470 m to
+    Mildura 475 km. No page errors. Viewed the results and plan screens.

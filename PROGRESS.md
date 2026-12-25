@@ -6703,3 +6703,21 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     branches 550 m, 1.6 km … Wonthaggi 103 km. No page errors. Viewed the pharmacy list.
     Plain places (tracks, roads, towns) keep their match-quality order; shops alone are
     nearest first.
+- Pass 202, brand searches and the first pharmacy result on the new nearest-first order,
+  fresh profile at 360×740 with position in the CBD (25 Dec 2026, live `5df817c`): no bug.
+  - "hungry jack's": 100 capped, distances rise: Melbourne 410 m, Melbourne 970 m …
+    Wangaratta 201 km. "7-eleven": 100 capped, rise: Melbourne 130 m, 190 m … Chadstone
+    14.4 km. "woolworths": 100 capped, rise: Woolworths Metro Melbourne 400 m, Woolworths
+    Melbourne 670 m … Doncaster East 18.5 km.
+  - "mcdonalds": 107 capped, first McDonald's Melbourne 220 m and 410 m; the list also
+    holds the plain track "Jim McDonalds Road, Track · Victoria 289 km", the only reason
+    the distances do not rise from top to bottom (plain places keep their match order).
+  - "k hub": 27, distances rise: "Kensington Compost Hub, Community centre, Kensington
+    4.7 km", "Hub, Restaurant, St Kilda West 5.0 km" … last "K Hub (Kmart), Department
+    store, Swan Hill 303 km". Under the nearest-first rule the nearer places whose name
+    has a word starting with "k" and the word "hub" come before the K Hub stores; the
+    multi-word match is the one added in pass 171.
+  - First "pharmacy" row (Flinders Street Station Pharmacy, 270 m) opens the plan sheet:
+    "Flinders Street Station Pharmacy / Pharmacy, Melbourne · 270 m from you", "360 m /
+    about 1 min", no-freeways note and the elevation block. Viewed the screen. No page
+    errors.

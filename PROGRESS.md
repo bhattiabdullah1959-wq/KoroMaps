@@ -7651,3 +7651,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     "You have the latest saved data."; no page errors. Screenshot seen; screenshots deleted.
   - Note: the fuel fixture was fetched on 24 Dec; no scheduled workflow run has happened yet,
     so "2 days old" is honest. The next daily run is 03:23 UTC.
+- Pass 231, shop and address search retest on live `6035232` (26 Dec 2026): no code change.
+  - Fresh context 360x740, Ballarat, light theme, hosted copy. "Kmart Wendouree" gave 1 result
+    "Kmart Department store, Wendouree 3.8 km". Tapping it opened the drive plan: heading
+    "Kmart", "Department store, Wendouree · 3.8 km from you", car route 4.8 km / about 5 min,
+    climb 20 m, descent 6 m, steepest 2.7%, high point 463 m. Screenshot seen.
+  - "Woolworths Ballarat" gave "Woolworths Supermarket, Ballarat Central 1.1 km";
+    "McDonald's Ballarat" gave "McDonald's Fast food, Ballarat Central 230 m".
+  - "265 Union Street Brunswick West" gave "265 Union Street · Address · Brunswick West 3055 ·
+    98.6 km" about 0.5 s after the address index was loaded. Screenshot seen; no page errors.
+  - No-match checks gave the clear "Nothing called …" message: "Kmart Ballarat" (the OSM
+    locality is Wendouree), "Bunnings Ballarat" (no Bunnings row for that locality) and
+    "143 Sturt Street Ballarat" (the OSM fixture has no 143 house row on Sturt Street,
+    Ballarat; its numbers jump from 14-14A and 15-21 to 133). These are data coverage gaps,
+    not search faults. Screenshots deleted.

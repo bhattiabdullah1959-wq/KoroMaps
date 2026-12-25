@@ -7786,3 +7786,10 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     give the saved copy as about 80 MB. Tests added in `offline.test.ts` and
     `service-worker.test.ts`; focused tests 9/9 pass and the client build passes. The built
     precache now has 31 files, 80.3 MB, largest 19.2 MB.
+  - Live verify on `464c647`: fresh context loaded the app, the worker installed in about 2
+    seconds and took control; cache `michi-shell-9a920e1495d6` held 31 files, with the gzip
+    road file and without the raw one. Data panel read "Saved copy 31 files, 80.3 MB".
+    After going offline, a reload returned status 200 from the saved copy: title "Koro
+    Maps", 6 chips and the Offline banner. Searching "Melbourne" and planning it offline
+    worked: 115 km, about 1 h 10 min, 102 km of freeway, climb 599 m. Screenshots reviewed.
+    No page errors.

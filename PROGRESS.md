@@ -6649,3 +6649,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     like "kmart" are nearest-first because nearly every name starts with the word. If all
     shop results should be purely nearest-first, that is a one-line sort change plus test
     update, to be asked for.
+- Pass 200, small phone window (320×568), home to kmart guidance, fresh profile (25 Dec
+  2026, live `e6625ce`): no bug. Viewed the home, results, plan, scrolled plan and
+  guidance screens.
+  - Home: no sideways scroll (320 = 320); chips stack in one column on the left (Add Home
+    16,78 125×31; Add Work 16,134; Public transport 16,190 165×31; Safety 16,246), map
+    tools on the right, scale bar "200 km", hint "No saved places yet…".
+  - "kmart": 82 results. Header wraps on two or three lines ("82 / RESULTS",
+    "© OpenStreetMap / contributors", Cancel on the right) without sideways scroll. First
+    rows: Kmart, Department store, Melbourne, 470 m; Richmond 3.7 km; Princes Hill 4.6 km;
+    Footscray 6.5 km; Moonee Ponds 6.9 km.
+  - Plan sheet for Kmart Footscray: floating Start 102,138 117×52 above the sheet; head
+    "Kmart / ✕", "Department store, Footscray · 6.5 km from you", mode chips wrap in two
+    rows, "STOPS IN ORDER / Add stop", "Invite friends to this drive" and the SOS button in
+    view. The sheet body scrolls (1,038 px of content in 168 px): scrolled to show "7.6 km
+    about 8 min", the no-freeways note and the elevation block (Climb 23 m, Descent 23 m,
+    Steepest 8%, High point 24 m, "3 m climbed per km…").
+  - Guidance: banner 12,80 296×80 "→ 1.3 km Turn right"; bar 0,414 320×154 "7.2 km · about
+    8 min | Following your position | Voice on | End | © OpenStreetMap contributors"; Voice
+    on 16,476 92×48 and End 116,476 61×48 fully in view, no bar overflow. No page errors.

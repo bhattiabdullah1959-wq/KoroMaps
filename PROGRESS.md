@@ -6527,3 +6527,15 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     min" while the phone was about 6.3 km from the shop, because the nearest point of the
     CBD route is its end at the shop. Making routes start from the device position would
     be a separate design change, not done in this pass.
+- Pass 193, guidance without a GPS fix, the SOS button in the banner and the Voice switch,
+  fresh profiles at 360×740 (25 Dec 2026, live `e6625ce`): no bug.
+  - No geolocation permission: Kmart Footscray → Start: banner "→ 60 m Turn right", bar
+    "7.6 km · about 8 min | Waiting for a GPS fix… | Voice on | End | © OpenStreetMap
+    contributors", route drawn on the map, no error notice. Viewed the screen.
+  - Red SOS button in the banner opened the Safety sheet ("Safety / Emergency SOS and the
+    offline field guide / Call 000 / …"); "Close safety" returned to the same guidance
+    screen (banner and bar still there); "End" closed guidance.
+  - "Voice on" → "Voice off" → "Voice on" in the nav bar, remainder "7.2 km · about 8 min"
+    unchanged. No page errors.
+  - Not checked: if speech is actually spoken (no audio check), the "Waiting for a GPS
+    fix…" state turning into a fix on a real phone.

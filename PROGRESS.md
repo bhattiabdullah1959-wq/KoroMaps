@@ -7665,3 +7665,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     "143 Sturt Street Ballarat" (the OSM fixture has no 143 house row on Sturt Street,
     Ballarat; its numbers jump from 14-14A and 15-21 to 133). These are data coverage gaps,
     not search faults. Screenshots deleted.
+- Pass 232, saved places, Lucky Dip and place search ranking (26 Dec 2026): code change.
+  - Retest on live `6035232`: "Add Home" switched the search box to "Search for your home";
+    choosing the first result saved Home (chips read "Home", remove button labelled "Remove Home
+    (Fire Station No. 67)", hint gone) and opened its drive plan. Lucky Dip with no trips showed
+    the empty explanation; after one trip it showed that place ("Planned once, last on 26 Dec
+    2026", Close / Spin again / Plan trip) and "Plan trip" opened its plan. No page errors.
+  - Found: searching "Ballarat Station" listed "Fire Station No. 67" (660 m) first and the
+    exact "Ballarat Station" (840 m) third, because Fire Station No. 67 matches the query only
+    by the name-plus-town fallback ("Station" in its name, "Ballarat" in its locality) and the
+    list is otherwise nearest first.
+  - Fix in `client/src/data/streets.ts`: direct name or brand matches now rank above
+    name-plus-town fallback matches; nearest-first order stays inside each group. Added a test
+    in `client/tests/pois.test.ts`. Focused tests (pois, cars, addresses) 22/22 pass and the
+    client build passes.

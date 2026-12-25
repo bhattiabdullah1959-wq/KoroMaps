@@ -195,6 +195,29 @@ test('a town still comes first, a town name alone does not list every shop in it
   assert.equal(shell[0].klass, 'Petrol station, Carlton');
 });
 
+test('an exact place name ranks above a nearer name-plus-town fallback match', () => {
+  const index = parsePoiIndex({
+    v: 1, cats: ['Fire station', 'Bus station'],
+    pois: [
+      ['Fire Station No. 67', '', 0, 'Ballarat Central', -37.5622, 143.846],
+      ['Fire Station No. 68', '', 0, 'Ballarat Central', -37.5622, 143.845],
+      ['Ballarat Station', '', 1, 'Ballarat', -37.5626, 143.856],
+    ],
+  });
+  const fire = index.places.find((p) => p.name === 'Fire Station No. 67');
+  const station = index.places.find((p) => p.name === 'Ballarat Station');
+  assert.ok(fire && station);
+  assert.equal(poiMatch(station, 'ballarat station')?.exact, true);
+  assert.equal(poiMatch(fire, 'ballarat station')?.at, 30);
+  const res = rankDestinations([], [], 'Ballarat Station', ORIGIN, 7, [], null, index);
+  assert.deepEqual(res.map((d) => d.name), ['Ballarat Station', 'Fire Station No. 67', 'Fire Station No. 68']);
+  // Direct matches are still nearest first among themselves.
+  const kmart = parsePoiIndex(fixture());
+  const shops = rankDestinations([], [], 'kmart', ORIGIN, 7, [], null, kmart);
+  assert.equal(shops[0].name, 'Kmart');
+  assert.equal(shops[0].klass, 'Department store, Footscray');
+});
+
 test('a drive to a shop keeps its kind and heading in an invite link and in saved places', () => {
   const invite: DriveInvite = {
     name: 'Kmart', kind: 'poi', lng: 144.8973, lat: -37.801, avoidFreeways: false,

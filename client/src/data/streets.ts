@@ -243,9 +243,12 @@ export const MAX_POI_RESULTS = 100;
  * and shops and services (when the shop index is loaded).
  *
  * The whole list is nearest first, whatever the kind of place and wherever the word
- * sits in the name: a shop or a track 350 m away beats one 40 km or 84 km away. The one
- * exception is an exact town name, which stays at the top (so "Ballarat" beats
- * "Ballarat East" and "Werribee" beats "Werribee River Trail"). Ties go by name.
+ * sits in the name: a shop or a track 350 m away beats one 40 km or 84 km away. Two
+ * groups stay above that order: an exact town name (so "Ballarat" beats "Ballarat
+ * East" and "Werribee" beats "Werribee River Trail"), and a direct name or brand
+ * match above a name-plus-town fallback match (so "Ballarat Station" beats the nearer
+ * "Fire Station No. 67", whose name only shares "Station" and gets "Ballarat" from
+ * its locality). Ties go by name.
  *
  * Plain places stop at `limit` (seven) and shops and services at `poiLimit` (so
  * "kmart" shows every Kmart in Victoria), both taken from the nearest first. A query
@@ -265,12 +268,12 @@ export function rankDestinations(
   if (!isDestinationSearch(query)) return [];
   const needle = fold(query);
 
-  type Ranked = { destination: Destination; offset: number; exact: boolean; order: number; poi: boolean };
+  type Ranked = { destination: Destination; offset: number; exact: boolean; fallback: boolean; order: number; poi: boolean };
   const ranked: Ranked[] = [];
   const consider = (name: string, make: () => Destination) => {
     const hit = foldedMatch(fold(name), needle);
     if (!hit) return;
-    ranked.push({ destination: make(), offset: hit.at, exact: hit.exact, order: ranked.length, poi: false });
+    ranked.push({ destination: make(), offset: hit.at, exact: hit.exact, fallback: false, order: ranked.length, poi: false });
   };
 
   for (const s of streets) {
@@ -324,6 +327,7 @@ export function rankDestinations(
         },
         offset: hit.exactWords ? 0 : 1,
         exact: foldedMatch(fold(name), needle)?.exact ?? false,
+        fallback: false,
         order: ranked.length,
         poi: false,
       });
@@ -346,18 +350,23 @@ export function rankDestinations(
         },
         offset: hit.at,
         exact: hit.exact,
+        // poiMatch returns at 30 only for the name-plus-town fallback match.
+        fallback: hit.at >= 30,
         order: ranked.length,
         poi: true,
       });
     }
   }
 
-  // Nearest first for the whole list. Only an exact town name ("Bendigo") is lifted to
-  // the top, so a town is never buried under nearer streets or shops of the same name.
+  // Nearest first for the whole list. An exact town name ("Bendigo") stays on top, so a
+  // town is never buried under nearer streets or shops of the same name. Direct name
+  // matches stay above the name-plus-town fallback, so "Ballarat Station" is not beaten
+  // by a nearer "Fire Station No. 67" in Ballarat Central.
   const isExactTown = (r: Ranked) => r.exact && r.destination.kind === 'town';
   ranked.sort(
     (a, b) =>
       Number(isExactTown(b)) - Number(isExactTown(a)) ||
+      Number(a.fallback) - Number(b.fallback) ||
       (a.destination.distance ?? 0) - (b.destination.distance ?? 0) ||
       a.destination.name.localeCompare(b.destination.name),
   );

@@ -334,3 +334,33 @@ test('point of no return: gaps longer than the safe range are flagged', () => {
   assert.equal(empty.gaps[0].to, 'the finish');
   assert.ok(Math.abs((empty.noReturn?.atM ?? 0) - empty.safeRangeM) < 1);
 });
+
+test('a station closed when the drive arrives is left out of the stops and listed as closed', () => {
+  // 600 km drive, 6 hours: leave Monday 10:00; 300 km is reached at 13:00, 450 km at 14:30.
+  const r = { ...straightRoute(600), durationS: 6 * 3600 };
+  const cheap = stationOn(600, 300, 150);
+  const late = stationOn(600, 450, 190);
+  const hours = { departMs: new Date(2026, 11, 28, 10, 0).getTime(), stationHours: new Map([
+    [cheap.id, 'Mo-Fr 06:00-12:00'], // shut at 13:00
+    [late.id, 'Mo-Su 06:00-22:00'], // open at 14:30
+  ]) };
+  const plan = planFuel(r, car(), [cheap, late], null, 2000, hours);
+  assert.equal(plan.failure, null);
+  assert.equal(plan.stops.length, 1);
+  assert.equal(plan.stops[0].station.id, late.id, 'the open station is used');
+  assert.equal(plan.stops[0].open, true);
+  assert.equal(plan.stops[0].arriveMs, hours.departMs + 4.5 * 3600 * 1000, 'arrival time is proportional to the distance along the drive');
+  assert.deepEqual(plan.closed.map((c) => c.station.id), [cheap.id]);
+  assert.equal(plan.closed[0].open, false);
+  assert.equal(plan.cheapest?.station.id, late.id, 'a closed station is not called the cheapest');
+  // Without hours the cheaper station at 300 km is the stop, and nothing is marked closed.
+  const blind = planFuel(r, car(), [cheap, late]);
+  assert.equal(blind.stops[0].station.id, cheap.id);
+  assert.equal(blind.closed.length, 0);
+  assert.equal(blind.stops[0].open, null);
+  // When every station is closed at arrival the plan says so and stops empty.
+  const allClosed = planFuel(r, car(), [cheap], null, 2000, hours);
+  assert.equal(allClosed.stops.length, 0);
+  assert.match(allClosed.failure ?? '', /closed when you arrive/);
+  assert.equal(allClosed.closed.length, 1);
+});

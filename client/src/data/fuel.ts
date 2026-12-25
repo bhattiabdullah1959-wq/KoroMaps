@@ -1,3 +1,4 @@
+import { isOpenAt } from './hours.ts';
 import { projectOntoRoute, type RouteResult } from './network.ts';
 
 /** Extra load or towing that raises fuel use above the car's own figure. */
@@ -62,6 +63,10 @@ export type StationOnRoute = {
   fuelCode: string;
   offRouteM: number;
   alongM: number;
+  /** Open when the drive arrives: true, false, or null when the hours are not known. */
+  open: boolean | null;
+  /** Planned arrival time in ms, when a departure time was given; else null. */
+  arriveMs: number | null;
 };
 
 export type FuelStop = StationOnRoute & {
@@ -114,6 +119,8 @@ export type FuelPlan = {
   tripCostAud: number | null;
   /** How many stations near the route publish a price for a fuel the car accepts. */
   stationCount: number;
+  /** Stations left out of the stops because their opening hours say closed at arrival. */
+  closed: StationOnRoute[];
   /** Fuel left on arrival in the planned case; null when no plan could be made. */
   arriveFuelL: number | null;
   /** True when the planned arrival fuel is below the reserve. */
@@ -321,6 +328,11 @@ function pointName(name: string): string {
  * fuel: a stretch longer than the safe range (a full tank down to the reserve) is a
  * gap, and the end of the safe range at the start of the first gap is the point of
  * no return. Arrival fuel below the reserve sets `belowReserve`.
+ *
+ * When `hours` is given (departure time and the opening hours of each station from
+ * OpenStreetMap), a station whose hours say it is closed at the planned arrival time
+ * is not used: it is kept out of the gaps, the cheapest price and the stops, and
+ * listed in `closed`. Stations with no readable hours count as open.
  */
 export function planFuel(
   route: RouteResult,
@@ -328,6 +340,7 @@ export function planFuel(
   stations: Station[],
   fuelTypes?: Record<string, string> | null,
   maxOffRouteM = 2000,
+  hours?: { departMs: number; stationHours: Map<string, string> } | null,
 ): FuelPlan {
   const label = fuelRequirement(car, fuelTypes);
   const fuelCodes = acceptedFuelCodes(car);
@@ -339,7 +352,19 @@ export function planFuel(
   const perMetre = car.l100 > 0 ? useL100 / 100 / 1000 : 0;
   const safeRangeM = perMetre > 0 ? Math.max(0, (car.tankL - reserveL) / perMetre) : 0;
 
-  const candidates = stationsOnRoute(route, stations, fuelCodes, maxOffRouteM, car.brands);
+  const arriveMsAt = (alongM: number): number => {
+    if (!hours) return 0;
+    const frac = route.distanceM > 0 ? Math.min(1, Math.max(0, alongM / route.distanceM)) : 0;
+    return hours.departMs + route.durationS * 1000 * frac;
+  };
+  const judged: StationOnRoute[] = stationsOnRoute(route, stations, fuelCodes, maxOffRouteM, car.brands).map((c) => {
+    const arriveMs = hours ? arriveMsAt(c.alongM) : null;
+    const oh = hours?.stationHours.get(c.station.id);
+    const open = hours && oh ? isOpenAt(oh, new Date(arriveMs as number)) : null;
+    return { ...c, open, arriveMs };
+  });
+  const closed = judged.filter((c) => c.open === false).sort((a, b) => a.alongM - b.alongM);
+  const candidates = judged.filter((c) => c.open !== false);
   const cheapest =
     candidates.length > 0
       ? candidates.reduce((best, c) => (c.price < best.price || (c.price === best.price && c.alongM < best.alongM) ? c : best))
@@ -385,6 +410,7 @@ export function planFuel(
     cheapest,
     tripCostAud,
     stationCount: candidates.length,
+    closed,
     gaps,
     noReturn,
   };
@@ -398,11 +424,14 @@ export function planFuel(
   }
   const brandNote = car.brands && car.brands.length > 0 ? ` from ${car.brands.join(', ')}` : '';
   if (candidates.length === 0) {
+    const failure = judged.length > 0
+      ? `Every station${brandNote} selling ${label} near this route is closed when you arrive, so Koro Maps cannot plan a fuel stop.`
+      : `No station${brandNote} selling ${label} is near this route, so Koro Maps cannot plan a fuel stop.`;
     return {
       ...base,
       needsStop: true,
       stops: [],
-      failure: `No station${brandNote} selling ${label} is near this route, so Koro Maps cannot plan a fuel stop.`,
+      failure,
       arriveFuelL: null,
       belowReserve: false,
     };

@@ -50,7 +50,9 @@ of the same feed.
   diesel to premium diesel, or tick the fuel brands you use. Add roof racks, a full load, a
   camper trailer or a caravan to raise the fuel figure. The planner keeps a 15% reserve, warns
   when you arrive below it, and shows a "Point of no return" when the next matching station is
-  further than a full tank minus the reserve. Add your own car when the list has no
+  further than a full tank minus the reserve. Stations with opening hours in OpenStreetMap are
+  checked at the planned arrival time: a station that is closed then is left out of the stops
+  and named under the plan, and the fuel stops say "Open when you arrive". Add your own car when the list has no
   match, edit any garage car (fuel use, tank, name and more), and attach up to 4 photos that
   stay on this device.
 - Live turn-by-turn guidance on the web map for a car route: a Start button follows your GPS
@@ -210,7 +212,9 @@ peaks and the protected areas mapped as relations (54 national parks such as Gra
 (Gariwerd) and Wilsons Promontory, 31 marine parks, 35 regional parks such as You Yangs, 24
 state parks, 22 wilderness areas and 3,300 other reserves). Each row has the name, brand when
 it is not part of the name, category, locality and a point rounded to about 1 m; a park mapped
-as a relation takes the average of its member ways' points as its place. The file loads on
+as a relation takes the average of its member ways' points as its place. Petrol stations with
+an `opening_hours` tag carry it as a seventh value, which the fuel-stop planner reads at the
+planned arrival time. The file loads on
 the first search, about 1.4 MB gzipped, and searches the name and the brand, so a brand search
 finds shops whose name differs (for example K Hub stores carry the brand Kmart). Every match
 is listed nearest first, by brand ("kmart") or by a word in the name such as a category
@@ -266,7 +270,12 @@ full Waze or Google Maps replacement. Limits that matter:
   Zone, and the V/Line coach paper-ticket rule. V/Line train fares, regional
   town-bus fares and single-trip fares are not worked out; the card links to Transport
   Victoria for the full table.
-- Fuel prices are a snapshot, about 24 hours behind the pump. The daily data refresh
+- Fuel prices are a snapshot, about 24 hours behind the pump. Opening hours come from
+  OpenStreetMap (about 330 of the 1,570 named fuel stations in the state are tagged) and
+  cover the simple forms: 24/7, day ranges, times, overnight spans and days off. A station
+  with no tagged hours, or hours the app cannot read (public holidays, sunrise-sunset),
+  counts as open. The arrival time is worked out when the plan is made, from the distance
+  along the drive (leave now, no stops, no traffic). The daily data refresh
   (03:23 UTC) rebuilds only the fuel prices and commits them when they changed; the monthly
   refresh also rebuilds roads, places, addresses and the public transport timetable. The Data status panel checks the site's
   fixture files when online, so a host must publish newer files for an update to be found; a

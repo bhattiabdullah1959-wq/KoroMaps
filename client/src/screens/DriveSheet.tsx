@@ -14,6 +14,12 @@ import { loadConcession, saveConcession } from '../data/ptMode';
 import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, LocateIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 
+/** "14:20" for a planned arrival time in ms, on the device's clock. */
+function arrivalClock(ms: number): string {
+  const d = new Date(ms);
+  return formatClock(d.getHours() * 60 + d.getMinutes());
+}
+
 /** What the live PTV check has for the plan on screen. */
 export type LiveCheck = {
   status: 'idle' | 'checking' | 'live' | 'not-configured' | 'unavailable' | 'offline';
@@ -762,6 +768,16 @@ export function DriveSheet({
                     </p>
                   )}
 
+                  {fuelPlan.closed.length > 0 && (
+                    <p className="t-caption fuel-closed" role="status">
+                      Closed when you arrive, so left out of the stops:{' '}
+                      {fuelPlan.closed.slice(0, 3).map((s) =>
+                        `${s.station.name}${s.arriveMs != null ? ` (about ${arrivalClock(s.arriveMs)})` : ''}`,
+                      ).join(', ')}
+                      {fuelPlan.closed.length > 3 ? ` and ${fuelPlan.closed.length - 3} more` : ''}.
+                    </p>
+                  )}
+
                   {stopsAccepted && fuelPlan.stops.length > 0 && fuelPlan.belowReserve && (
                     <p className="fuel-warn" role="status">
                       <AlertIcon className="fuel-warn__icon" />
@@ -785,6 +801,11 @@ export function DriveSheet({
                                 {FUEL_NAMES[stop.fuelCode] ?? stop.fuelCode} {formatCents(stop.price)} · {formatDistance(stop.alongM)} along ·{' '}
                                 {Math.round(stop.offRouteM)} m off route
                               </span>
+                              {stop.open === true && (
+                                <span className="stop__sub stop__open">
+                                  Open when you arrive{stop.arriveMs != null ? ` (about ${arrivalClock(stop.arriveMs)})` : ''}
+                                </span>
+                              )}
                               <span className="stop__buy">
                                 Put in {stop.fillL.toFixed(1)} L for {formatAud(stop.costAud)}
                               </span>

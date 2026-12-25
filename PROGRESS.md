@@ -6819,3 +6819,36 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Grampians National Park (Mirranatwa Lot 188) 228 km and Grampians (Gariwerd) National
     Park (Halls Gap) 232 km in the list. "kmart" still 82, rising from Melbourne 470 m to
     Mildura 475 km. No page errors. Viewed the results and plan screens.
+- Pass 206, petrol stations closed on arrival are left out of the fuel stops and shown as
+  closed (25 Dec 2026): design limit "stale fuel prices / no open check" partly fixed.
+  - Data: `scripts/fetch-victoria-pois.py` writes `opening_hours` as an optional seventh
+    value for rows tagged `amenity=fuel`. Rebuilt fixture: 75,989 rows (same as pass 205),
+    304 rows carry hours (of 1,570 named fuel stations in the extract); 287 of the 1,749
+    price-list stations match an OSM fuel station within 80 m.
+  - New `client/src/data/hours.ts`: reads the simple OSM forms (24/7, 24 hours, day
+    ranges, HH:MM-HH:MM, overnight spans, several spans a day, days off); rules it cannot
+    read (public holidays, months, sunrise-sunset, appointments) are ignored, and when no
+    rule is readable the answer is null (station counts as open).
+    `matchStationHours` pairs each price-list station with the nearest OSM place with
+    hours within 80 m.
+  - `pois.ts`: `Poi.oh` (opening hours) read from the seventh value; rows of 6 or 7 values
+    accepted. `fuel.ts`: `planFuel` takes `{ departMs, stationHours }`; arrival time at a
+    station is depart + route time × distance along / total; each candidate gets
+    `open: true | false | null` and `arriveMs`; stations with `open === false` are kept
+    out of the gaps, the cheapest price and the stops, listed in `FuelPlan.closed`, and
+    when no open station is left the failure says "Every station … is closed when you
+    arrive".
+  - UI: `MapScreen` loads the shop list when a car plan exists (it carries the hours) and
+    passes the hours to `planFuel`. `DriveSheet`: each planned stop shows "Open when you
+    arrive (about HH:MM)" when its hours say open; under the fuel block a line
+    "Closed when you arrive, so left out of the stops: name (about HH:MM), …" lists up to
+    3 closed stations. Arrival time is worked out when the plan is made (leave now, no
+    stops, no traffic).
+  - Tests: new `client/tests/hours.test.ts` (3 tests: simple forms incl. overnight and
+    days off; unknown text is not guessed; station pairing); new fuel test: a cheaper
+    station closed at arrival is skipped, the open one chosen, listed as closed, not
+    called cheapest, and the all-closed failure message. `node --test
+    tests/hours.test.ts tests/fuel.test.ts tests/pois.test.ts tests/imports.test.ts
+    tests/service-worker.test.ts`: 33 pass, 0 fail. `npm run build`: ok, sw.js caches 31
+    files. README updated (feature, limits and fixture note). Live app check follows
+    after deploy.

@@ -8,7 +8,11 @@ Writes `client/public/fixtures/victoria-pois.json.gz`: gzip JSON (UTF-8):
 
     { v, licence, attribution, source, retrieved, note, count,
       cats: [category label, ...],
-      pois: [[name, brand, catIndex, locality, lat, lng], ...] }
+      pois: [[name, brand, catIndex, locality, lat, lng] or
+           [name, brand, catIndex, locality, lat, lng, openingHours], ...] }
+
+Petrol stations (`amenity=fuel`) with an `opening_hours` tag carry it as a seventh value,
+so the fuel-stop planner can tell whether a station is open when the driver arrives.
 
 What goes in (named or branded features only, from nodes, ways and relations):
   - every `shop=*` except vacant or closed;
@@ -521,8 +525,9 @@ def main() -> int:
         key = (fold(brand) or fold(name))[:40]
         score = len(list(tags.keys())) + (2 if brand else 0) + (1 if loc else 0) + (1 if tags.get("addr:housenumber") else 0)
         seen_id += 1
+        oh = clean_text(tags.get("opening_hours", ""), 120) if tags.get("amenity") == "fuel" else ""
         cand = {"name": name, "brand": brand if fold(brand) != fold(name) else "", "cat": cat, "loc": loc,
-                "lat": lat5, "lng": lng5, "key": key, "score": score, "order": seen_id}
+                "lat": lat5, "lng": lng5, "oh": oh, "key": key, "score": score, "order": seen_id}
         cx, cy = int(lng5 / CELL), int(lat5 / CELL)
         merged = False
         for ix in range(cx - 1, cx + 2):
@@ -578,7 +583,8 @@ def main() -> int:
     cats = sorted({p["cat"] for p in kept})
     cat_index = {c: i for i, c in enumerate(cats)}
     kept.sort(key=lambda p: (fold(p["name"]), p["loc"], p["lat"], p["lng"], p["brand"]))
-    rows = [[p["name"], p["brand"], cat_index[p["cat"]], p["loc"], p["lat"], p["lng"]] for p in kept]
+    rows = [[p["name"], p["brand"], cat_index[p["cat"]], p["loc"], p["lat"], p["lng"]] + ([p["oh"]] if p["oh"] else [])
+            for p in kept]
     doc = {
         "v": 1,
         "licence": "ODbL 1.0",
@@ -602,6 +608,7 @@ def main() -> int:
     print("top categories:", ", ".join(f"{k} {v}" for k, v in counts.most_common(12)))
     kms = [p for p in kept if "kmart" in fold(p["name"]) or "kmart" in fold(p["brand"])]
     print(f"Kmart rows: {len(kms)}; by name:", dict(collections.Counter(p["name"] for p in kms)))
+    print("petrol stations with opening hours:", sum(1 for p in kept if p["oh"]))
     if tmp is not None:
         tmp.cleanup()
     return 0

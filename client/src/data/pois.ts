@@ -2,7 +2,8 @@
  * Shops and services for search, from OpenStreetMap (ODbL), read from one gzipped
  * JSON fixture: `victoria-pois.json.gz`.
  *
- * Each row in the fixture is [name, brand, category index, locality, lat, lng].
+ * Each row in the fixture is [name, brand, category index, locality, lat, lng], and a
+ * petrol station with opening hours has a seventh value: the `opening_hours` text.
  * When the brand is not part of the name (for example "K Hub" with brand "Kmart"),
  * the place is shown as "K Hub (Kmart)" and the brand is searched too, so "kmart"
  * finds every Kmart and K Hub store. The names are folded once when the index is
@@ -28,6 +29,8 @@ export type Poi = {
   fb: string;
   /** Folded locality, so "kmart mildura" finds the Mildura store. */
   floc: string;
+  /** Opening hours text for petrol stations; "" when not tagged. */
+  oh: string;
 };
 
 export type PoiIndex = {
@@ -52,8 +55,9 @@ export function parsePoiIndex(doc: unknown): PoiIndex {
   const cats = d.cats.map((c) => (typeof c === 'string' ? c : ''));
   const places: Poi[] = [];
   for (const raw of d.pois) {
-    if (!Array.isArray(raw) || raw.length !== 6) continue;
+    if (!Array.isArray(raw) || raw.length < 6 || raw.length > 7) continue;
     const [name, brand, catIdx, loc, lat, lng] = raw as [unknown, unknown, unknown, unknown, unknown, unknown];
+    const oh = raw.length === 7 && typeof raw[6] === 'string' ? raw[6].replace(/\s+/g, ' ').trim() : '';
     if (typeof name !== 'string' || name.length === 0 || typeof lat !== 'number' || typeof lng !== 'number') continue;
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
     const cat = cats[typeof catIdx === 'number' ? catIdx : -1] ?? '';
@@ -72,6 +76,7 @@ export function parsePoiIndex(doc: unknown): PoiIndex {
       fn,
       fb,
       floc: fold(typeof loc === 'string' ? loc : ''),
+      oh,
     });
   }
   if (places.length === 0) throw new Error('poi fixture has no places');

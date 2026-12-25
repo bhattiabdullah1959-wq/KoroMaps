@@ -9,6 +9,7 @@ import {
   MAX_POI_RESULTS, alreadyOnDriveText, findOnDrive, isDestinationSearch, loadFixture, loadTrailHeads, loadTowns,
   rankDestinations, toStreets, type Destination, type Street, type Town, type TrailHead,
 } from '../data/streets';
+import { matchStationHours } from '../data/hours';
 import { loadPoiIndex, type PoiIndex } from '../data/pois';
 import { appUrl } from '../data/base';
 import { buildGraph, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
@@ -396,6 +397,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
       .catch(() => { /* no shop list: street and place search still work */ });
     return () => { alive = false; };
   }, [query, pois]);
+
+  // A drive with a car needs the shop list too: it carries the opening hours of
+  // petrol stations, so fuel stops can skip a station that is closed on arrival.
+  useEffect(() => {
+    if (pois || !routeResult || !activeCar || !fuelFile || activity !== 'car') return;
+    let alive = true;
+    loadPoiIndex()
+      .then((idx) => { if (alive) setPois(idx); })
+      .catch(() => { /* no shop list: fuel stops still work, hours stay unknown */ });
+    return () => { alive = false; };
+  }, [pois, routeResult, activeCar, fuelFile, activity]);
 
   // ---- graph + routing -------------------------------------------------
 
@@ -1295,8 +1307,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const fuelPlan = useMemo<FuelPlan | null>(() => {
     if (!routeResult || !activeCar || !fuelFile || activity !== 'car') return null;
-    return planFuel(routeResult, activeCar, fuelFile.stations, fuelFile.fuelTypes);
-  }, [routeResult, activeCar, fuelFile, activity]);
+    const stationHours = pois ? matchStationHours(pois, fuelFile.stations) : null;
+    return planFuel(routeResult, activeCar, fuelFile.stations, fuelFile.fuelTypes, 2000, {
+      departMs: Date.now(),
+      stationHours: stationHours ?? new Map<string, string>(),
+    });
+  }, [routeResult, activeCar, fuelFile, activity, pois]);
 
   // The popup appears whenever one tank cannot cover the drive: with stops to offer,
   // or with the reason no stop could be planned.

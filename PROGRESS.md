@@ -7947,3 +7947,31 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     errors; screenshots reviewed.
   - Not checked: live PTV departures (GitHub Pages has no relay or PTV key), dates outside
     the timetable window, and the picker with ordered stops or a custom start.
+- Pass 246, GPS track recording, rename, export, delete and discard retest on live `6bee2a7` (26 Dec 2026): no code change.
+  - The "Record a GPS track" button opened "Tracks & GPS" with "Saved tracks (0)" and
+    "No saved tracks yet…". Start recording created a track; simulated Ballarat fixes
+    (moving about 78 m per step) gave: after 1 point Time 0:00, Distance 0 m, Points 1;
+    after 4 points Time 0:07, Distance 230 m, Climb 0 m, Elevation —, Points 4, "GPS fix".
+    Finish was enabled at 2 or more points.
+  - Pause showed "Paused" and Resume; a 122 m move during a 2.2 s pause added no point
+    (Points 4, Distance 230 m stayed). After Resume the watcher delivered the current fix
+    and one more move: Points 6, Distance 380 m, Time 0:08.
+  - Finish showed "Saved "Track 26 Dec 2026, 09:54"." and one saved item with meta
+    "26 Dec 2026, 09:54 · 380 m · about 1 min · 0 m climb". localStorage had 1 track with
+    6 points and no active track.
+  - Show on map changed the button to Hide on map, and Hide on map changed it back.
+  - Export GPX fired a browser download named "Track 26 Dec 2026, 09-54.gpx" and showed
+    "Saved Track 26 Dec 2026, 09-54.gpx to your downloads. Open it in any app that reads
+    GPX.". The sandbox could not read the downloaded file, so the GPX text was not checked.
+  - Rename opened the field with the old name. Saving only spaces kept the old name. Saving
+    "Ballarat walk" renamed it, and after an online reload it was still the one saved track
+    with the same meta.
+  - Delete asked `Delete "Ballarat walk"? This cannot be undone.`, showed
+    `Deleted "Ballarat walk".`, left 0 items with "No saved tracks yet…" and stored `[]`.
+  - A second recording with 2 points, then Discard recording, asked "Discard this
+    recording? It will not be saved.", showed "Recording discarded.", returned the Start
+    recording button, left no saved track and no active track in localStorage.
+  - No page errors; screenshots reviewed.
+  - Not checked: elevation and climb (the test geolocation delivered no altitude, so
+    Elevation stayed —), the GPX file text, whether the line drew on the map after Show on
+    map, wake lock, and background recording.

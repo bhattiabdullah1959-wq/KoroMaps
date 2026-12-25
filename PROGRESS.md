@@ -7113,3 +7113,26 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     returned to the drive plan ("Edinburgh Gardens") with focus on BUTTON "Close drive
     plan" inside the sheet. No page errors.
   - `npm run build` ok; no data logic changed, so the test suite was not rerun.
+- Pass 215, "Got an SOS code?" receive flow retest on the live app (25 Dec 2026, live
+  `abeea4c`): no bug found, no app change.
+  - Invalid code "K1.AAAA" in the Safety "Got an SOS code?" box: error "That is not a
+    Koro Maps SOS code. Check the code and try again.", stayed on the Safety home view,
+    input kept "K1.AAAA", focus stayed in the input.
+  - Pasted the whole share message from pass 214 (not just the code): decoded and opened
+    "SOS received / Lost or off-track", "Lost or off-track · sent 7 min ago", warning
+    "Stop and stay where you are if it is safe. Keep the phone warm and share this SOS
+    code. Stay visible in an open spot.", Sent "Sat 26 Dec 2026 at 00:43", Status "Active
+    for 47 h 53 min more", Position "-37.81360, 144.96310", Elevation "about 33 m",
+    Battery "85%", buttons "Copy coordinates", "Open the Stay put or walk out guide",
+    "Close this SOS". "Copy coordinates" put "-37.81360, 144.96310" on the clipboard.
+    Screenshot viewed (received-active.png).
+  - Opened the "Stay put or walk out" guide from received SOS: back button shown, title
+    "Stay put or walk out / Signalling and survival"; Escape stepped back to the
+    received SOS (sheet stayed open).
+  - Expired code (made here: 3 days old, Snake bite, -37.8, 144.96, 120 m, 55%):
+    "Snake bite · expired", warning "This code is older than 48 hours. Treat the
+    position as a last known position. …", Sent "Wed 23 Dec 2026 at 00:51", Status
+    "Expired (older than 48 hours)", Position "-37.80000, 144.96000", Elevation "about
+    120 m", Battery "55%". Screenshot viewed (received-expired.png).
+  - Deep link `app/#sos=K1…` in a fresh tab opened the Safety sheet with the received
+    SOS (same facts, hash cleared from the address). No page errors in either tab.

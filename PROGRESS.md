@@ -6363,3 +6363,18 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     files, 45.9 MB / …". Close button closed it. Viewed the sheet; the saved copy was still
     filling at that moment (13 of 31 files; the full copy is covered in pass 172).
   - Not checked: the "Clear and save a new copy" button, a real phone.
+- Pass 182, a shop saved as Work and the Safety sheet, fresh profile at 360×740 with a fake
+  Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Add Work → box placeholder "Search for your work" → "kmart" (82 rows) → picked "Kmart ·
+    Department store, Footscray · 6.5 km": plan "Kmart", "Department store, Footscray ·
+    6.5 km from you", "7.6 km about 8 min", "No freeways on this route". Escape closed the
+    plan; the chip read "Work"; stored `work` as kind "poi", klass "Department store,
+    Footscray", `home` stayed null. Tapped "Work": the same Kmart plan opened (7.6 km).
+    Viewed the sheet.
+  - Safety chip: sheet "Safety / Emergency SOS and the offline field guide", "Call 000",
+    "Emergency SOS" with the six choices (Snake bite, Crash or injury, Stranded or bogged,
+    Lost or off-track, Medical heat or water, General), "Got an SOS code? Open", "Offline
+    field guide — 18 short cards that open with no signal", the guide-only note, "Data".
+    Close control is labelled "Close safety". Viewed the sheet.
+  - Not checked: tapping "Close safety" or starting an SOS (the test used another close
+    label), sending an SOS code, a real phone.

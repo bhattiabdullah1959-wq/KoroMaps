@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildGraph, carReachability, nearestNode, projectOntoRoute, route, type RoadFeature, type RoadProps,
+  buildGraph, buildGraphChunked, carReachability, nearestNode, projectOntoRoute, route, type RoadFeature, type RoadProps,
 } from '../src/data/network.ts';
 import { formatSpeedLimits, type LngLat } from '../src/data/geo.ts';
 
@@ -333,4 +333,20 @@ test('the scenic option adds a bonus for a climbing road when heights are known'
   const unknown = route(graph, a, b, { scenic: true, elevation: () => null });
   assert.ok(unknown);
   assert.ok(unknown.coordinates.some((c) => Math.abs(c[1] - (-37.8 + 0.0012)) < 5e-5));
+});
+
+test('the chunked graph build gives the same graph and routes as the single-step build', async () => {
+  const mel = fixture('melbourne.geojson').features as RoadFeature[];
+  const one = buildGraph(mel, { twoWay: true });
+  const chunked = await buildGraphChunked(mel, { twoWay: true }, 40);
+  assert.equal(chunked.keys.length, one.keys.length);
+  assert.equal(chunked.adjacency.size, one.adjacency.size);
+  const from: LngLat = [144.9631, -37.8136];
+  const to: LngLat = [144.969, -37.8165];
+  const a = route(one, from, to);
+  const b = route(chunked, from, to);
+  assert.ok(a && b);
+  assert.equal(b.distanceM, a.distanceM);
+  assert.equal(b.durationS, a.durationS);
+  assert.equal(b.coordinates.length, a.coordinates.length);
 });

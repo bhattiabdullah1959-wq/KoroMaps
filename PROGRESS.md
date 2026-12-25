@@ -6954,3 +6954,37 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     capacity), and after a rerun it succeeded on 25 Dec 2026 at 12:30 UTC, so the app and
     `LuckyDipTests` compile. The Swift tests were not run (no simulator job); the Lucky
     Dip chip, the notice and the route preview on a phone were not seen.
+- Pass 209, small parks, creeks and a chunked road-graph build (25 Dec 2026): the fixes
+  that are possible in code from the "missing map details / freezes" limit list.
+  - Basemap (`scripts/build-victoria-basemap.py`, new `victoria-basemap.pmtiles`
+    19,237,540 bytes = 18.35 MB, was 15,004,376 bytes): parks are read from 1 ha (was 5 ha)
+    and drawn from 2 ha (was 10 ha): 66,156 park polygons in the file (was 34,539; 63,282
+    dropped under 1 ha). Creeks (`waterway=stream`) are read: 227,109 stream ways; they
+    are in the `rivers` layer with `class = stream` at zoom 10 only, and rivers/canals
+    carry `class = river`. `test-victoria-basemap.py /tmp/basemap-new.pmtiles`: PASS
+    (water 24,297, parks 181,642, rivers 305,594, roads 656,312 features; max gzip tile
+    478 KB; z10 Port Phillip Bay and Otways tiles carry river and stream features).
+    Rebuild took 322 s (OSM prep 145 s, tiles 172 s). Buildings and house numbers are
+    still not drawn: they would need street-zoom tiles for the whole state and a much
+    larger file.
+  - Web map (`client/src/map/style.ts`, `tests/mapview.test.ts`): the rivers layer draws
+    only `class = river`; a new `basemap-streams` line layer draws `class = stream` from
+    map zoom 12 (width 0.4 at 12, 1.2 at 14, 2.2 at 17; 60% opacity; same theme colour as
+    rivers, repainted with the theme). Basemap layers 12 → 13.
+  - Road graph freeze (`client/src/data/network.ts`): `buildGraph` is now a thin loop
+    over a `graphBuilder`; new `buildGraphChunked(features, options, chunk = 4000)`
+    yields to the browser (`setTimeout 0`) after each chunk. `MapScreen.ensureFullGraph`
+    (the car graph for long trips) uses it, so the page keeps painting and taking taps
+    while the state road graph is built. New test in `tests/network.test.ts`: the chunked
+    build gives the same node count, adjacency size, distance, duration and route shape
+    as the single-step build on the Melbourne fixture.
+  - Tests: `node --test tests/network.test.ts tests/mapview.test.ts tests/hours.test.ts
+    tests/visits.test.ts`: 23 pass, 0 fail. `npm run build`: ok. Live check follows after
+    deploy.
+  - Not fixed from the same list (and why): live traffic ETAs need a paid traffic feed;
+    4WD track grades, gates and seasonal closures depend on OpenStreetMap tags and land
+    manager notices; iPhone push delivery needs a physical phone with HTTPS and a relay
+    account (still untested); satellite SOS is an Apple system service with no app API,
+    so Koro Maps can only give the person a message to share; the 94 MB road file and the
+    per-drive graph stay in memory (chunking removes the freeze, not the size); iOS
+    background GPS uses battery while a track records with the screen locked.

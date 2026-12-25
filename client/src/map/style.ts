@@ -240,6 +240,7 @@ function basemapPaints(): { id: string; prop: PaintProp; colour: (p: MapPalette)
     { id: 'basemap-parks', prop: 'fill-color', colour: (p) => p.park },
     { id: 'basemap-urban', prop: 'fill-color', colour: (p) => p.urban },
     { id: 'basemap-rivers', prop: 'line-color', colour: (p) => p.river },
+    { id: 'basemap-streams', prop: 'line-color', colour: (p) => p.river },
     { id: 'basemap-road-residential-casing', prop: 'line-color', colour: (p) => p.casing.local },
     { id: 'basemap-road-residential', prop: 'line-color', colour: (p) => p.road.local },
     { id: 'basemap-road-secondary-casing', prop: 'line-color', colour: (p) => p.casing.secondary },
@@ -381,6 +382,7 @@ export const BASEMAP_LAYER_IDS = [
   'basemap-parks',
   'basemap-urban',
   'basemap-rivers',
+  'basemap-streams',
   'basemap-road-residential-casing',
   'basemap-road-residential',
   'basemap-road-secondary-casing',
@@ -393,11 +395,12 @@ export const BASEMAP_LAYER_IDS = [
 
 /**
  * The whole-state basemap from the PMTiles vector tiles: water (sea, bays, lakes),
- * parks and forests, built-up areas, rivers, and roads in four classes. Zoom 0-10
- * tiles hold water, parks, urban areas and rivers; zoom 11-12 tiles hold roads only,
- * so the page uses two vector sources on the same archive. Draw order is bottom to
- * top: water, parks, urban, rivers, then local streets (from zoom 11), secondary,
- * primary and motorways. Each road class has a casing under its fill.
+ * parks and forests (down to 2 ha), built-up areas, rivers and streams, and roads in
+ * four classes. Zoom 0-10 tiles hold water, parks, urban areas, rivers and streams
+ * (streams only at zoom 10); zoom 11-12 tiles hold roads only, so the page uses two
+ * vector sources on the same archive. Draw order is bottom to top: water, parks,
+ * urban, rivers, streams (from map zoom 12), then local streets (from zoom 11),
+ * secondary, primary and motorways. Each road class has a casing under its fill.
  */
 export function basemapLayers(theme: MapTheme = 'light'): NonNullable<StyleSpecification['layers']> {
   const colours = MAP_PALETTES[theme];
@@ -447,10 +450,25 @@ export function basemapLayers(theme: MapTheme = 'light'): NonNullable<StyleSpeci
       type: 'line',
       source: 'basemap',
       'source-layer': 'rivers',
+      filter: ['==', ['get', 'class'], 'river'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': colours.river,
         'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.3, 10, 0.9, 14, 1.8] as never,
+      },
+    } as never,
+    {
+      id: 'basemap-streams',
+      type: 'line',
+      source: 'basemap',
+      'source-layer': 'rivers',
+      filter: ['==', ['get', 'class'], 'stream'],
+      minzoom: 12,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': colours.river,
+        'line-opacity': 0.6,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.4, 14, 1.2, 17, 2.2] as never,
       },
     } as never,
     road('residential', 'local', 'casing', 11, [[11, 1], [13, 2.4], [16, 4.4]]),

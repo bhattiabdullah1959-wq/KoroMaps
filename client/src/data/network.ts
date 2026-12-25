@@ -177,7 +177,10 @@ export function nodeKey(lng: number, lat: number): string {
  * may, cars and bikes may not. Without the option (the default) a one-way way is
  * one edge, as before.
  */
-export function buildGraph(features: RoadFeature[], options: { twoWay?: boolean } = {}): Graph {
+type GraphBuilder = { add: (feature: RoadFeature) => void; finish: () => Graph };
+
+/** The state of one graph build, with each feature added by `add`. */
+function graphBuilder(options: { twoWay?: boolean }): GraphBuilder {
   const adjacency = new Map<string, Edge[]>();
   const coordinates = new Map<string, LngLat>();
   const seen = new Set<string>();
@@ -188,17 +191,17 @@ export function buildGraph(features: RoadFeature[], options: { twoWay?: boolean 
     else adjacency.set(from, [edge]);
   };
 
-  for (const feature of features) {
+  const addFeature = (feature: RoadFeature) => {
     const props = feature.properties ?? {};
-    if (!feature.geometry || feature.geometry.type !== 'LineString') continue;
-    if (!props.highway && !props.class) continue;
+    if (!feature.geometry || feature.geometry.type !== 'LineString') return;
+    if (!props.highway && !props.class) return;
     if (props.osm_id != null) {
       const id = String(props.osm_id);
-      if (seen.has(id)) continue;
+      if (seen.has(id)) return;
       seen.add(id);
     }
     let coords = feature.geometry.coordinates;
-    if (!coords || coords.length < 2) continue;
+    if (!coords || coords.length < 2) return;
     if (props.reversed) coords = [...coords].reverse();
     const speed = speedMps(props);
     const speedKph = Math.round(speed * 3.6);
@@ -233,9 +236,40 @@ export function buildGraph(features: RoadFeature[], options: { twoWay?: boolean 
       if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, ...windingPart, ...flags });
       else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, against: true, ...windingPart, ...flags });
     }
-  }
+  };
 
-  return { adjacency, coordinates, keys: [...coordinates.keys()] };
+  return { add: addFeature, finish: () => ({ adjacency, coordinates, keys: [...coordinates.keys()] }) };
+}
+
+export function buildGraph(features: RoadFeature[], options: { twoWay?: boolean } = {}): Graph {
+  const builder = graphBuilder(options);
+  for (const feature of features) builder.add(feature);
+  return builder.finish();
+}
+
+/** Lets the browser paint and take taps between chunks of work. */
+function yieldToMain(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * The same graph as `buildGraph`, built in chunks: after every `chunk` features the
+ * build pauses for a moment so the page can paint and take taps while the road graph
+ * of a long trip is built from the state road file. Same features in the same order,
+ * so the graph is identical.
+ */
+export async function buildGraphChunked(
+  features: RoadFeature[],
+  options: { twoWay?: boolean } = {},
+  chunk = 4000,
+): Promise<Graph> {
+  const builder = graphBuilder(options);
+  const size = Math.max(1, Math.floor(chunk));
+  for (let i = 0; i < features.length; i++) {
+    builder.add(features[i]);
+    if ((i + 1) % size === 0) await yieldToMain();
+  }
+  return builder.finish();
 }
 
 /** Closest graph node to a point. Linear over the nodes; a few milliseconds at state size. */

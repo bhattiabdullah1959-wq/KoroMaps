@@ -197,7 +197,7 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 
 | Data | Source | Licence |
 | --- | --- | --- |
-| State basemap: water, parks, built-up areas, rivers and roads, PMTiles vector tiles (`scripts/build-victoria-basemap.py`) | OpenStreetMap and the elevation grid (sea derived from it) | ODbL 1.0; terrain attribution on screen |
+| State basemap: water, parks (2 ha and more), built-up areas, rivers, streams and roads, PMTiles vector tiles (`scripts/build-victoria-basemap.py`) | OpenStreetMap and the elevation grid (sea derived from it) | ODbL 1.0; terrain attribution on screen |
 | Melbourne CBD streets | OpenStreetMap | ODbL 1.0 |
 | Victorian main roads, places, trails and addresses | OpenStreetMap, extracted with `scripts/fetch-victoria-*.py` | ODbL 1.0 |
 | Victorian shops, services, parks and peaks | OpenStreetMap, `scripts/fetch-victoria-pois.py` | ODbL 1.0 |
@@ -241,12 +241,17 @@ full Waze or Google Maps replacement. Limits that matter:
   (tertiary, unclassified, residential, living streets); the router uses a local street at
   50 km/h when no sign is tagged. The file is about 94 MB (about 13 MB compressed on the wire)
   and is fetched only when a long route needs the road graph, not on open; the first long
-  route in a tab takes a few seconds while the browser builds the road graph. Roads outside
-  Victoria are not in the file. Times use speed limits, not live traffic.
-- The basemap shows water, parks of 5 ha and more, built-up areas, rivers and canals
-  (streams are left out) and roads in four classes; small parks, creeks, buildings and
-  house numbers are not drawn. Marine parks are left out of the parks layer. Map data stops
-  at the state bounding box, so land and sea beyond it are plain ground.
+  route in a tab takes a few seconds while the browser builds the road graph. The car graph
+  is built in chunks (every 4,000 road ways it pauses for a moment), so the page keeps
+  painting and taking taps while it builds. Roads outside Victoria are not in the file.
+  Times use speed limits, not live traffic.
+- The basemap shows water, parks and reserves of 2 ha and more (read from OpenStreetMap
+  down to 1 ha), built-up areas, rivers and canals, creeks (waterway=stream, drawn from map
+  zoom 12) and roads in four classes. Buildings and house numbers are not drawn: they
+  would need street-zoom tiles for the whole state and a much larger file. Marine parks are
+  left out of the parks layer. Map data stops at the state bounding box, so land and sea
+  beyond it are plain ground. The basemap file is 18.4 MB (it was 14.3 MB before small
+  parks and creeks were added).
 - Addresses come from OpenStreetMap address points and from closed ways (building outlines and
   other addressed areas) at the polygon's centre, about 2.7 million rows. OSM coverage varies
   by area.

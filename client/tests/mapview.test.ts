@@ -13,12 +13,12 @@ test('the route-view road layer draws only the primary and motorway classes from
   assert.deepEqual(layers.map((l) => l.filter[2]), ['primary', 'primary', 'motorway', 'motorway']);
 });
 
-test('the PMTiles basemap layers cover water, parks, urban areas, rivers and four road classes', () => {
+test('the PMTiles basemap layers cover water, parks, urban areas, rivers, streams and four road classes', () => {
   const layers = basemapLayers('light') as unknown as {
     id: string; type: string; source: string; 'source-layer'?: string; filter?: unknown[]; minzoom?: number;
   }[];
   assert.deepEqual(layers.map((l) => l.id), [...BASEMAP_LAYER_IDS]);
-  assert.equal(layers.length, 12);
+  assert.equal(layers.length, 13);
   const byId = Object.fromEntries(layers.map((l) => [l.id, l]));
   assert.equal(byId['basemap-water'].source, 'basemap');
   assert.equal(byId['basemap-water']['source-layer'], 'water');
@@ -27,6 +27,11 @@ test('the PMTiles basemap layers cover water, parks, urban areas, rivers and fou
   assert.equal(byId['basemap-urban']['source-layer'], 'urban');
   assert.equal(byId['basemap-rivers']['source-layer'], 'rivers');
   assert.equal(byId['basemap-rivers'].type, 'line');
+  assert.deepEqual(byId['basemap-rivers'].filter, ['==', ['get', 'class'], 'river']);
+  assert.equal(byId['basemap-streams']['source-layer'], 'rivers');
+  assert.equal(byId['basemap-streams'].type, 'line');
+  assert.deepEqual(byId['basemap-streams'].filter, ['==', ['get', 'class'], 'stream']);
+  assert.equal(byId['basemap-streams'].minzoom, 12, 'creeks only when zoomed in');
   const roadLayers = layers.filter((l) => l.source === 'basemap-roads');
   assert.equal(roadLayers.length, 8, 'casing and fill for four road classes');
   assert.ok(roadLayers.every((l) => l['source-layer'] === 'roads'));
@@ -59,6 +64,7 @@ test('the basemap and highway layers repaint with the theme', () => {
     assert.equal(byId['basemap-parks'], MAP_PALETTES[theme].park);
     assert.equal(byId['basemap-urban'], MAP_PALETTES[theme].urban);
     assert.equal(byId['basemap-rivers'], MAP_PALETTES[theme].river);
+    assert.equal(byId['basemap-streams'], MAP_PALETTES[theme].river);
     assert.equal(byId['basemap-road-residential'], MAP_PALETTES[theme].road.local);
     assert.equal(byId['basemap-road-residential-casing'], MAP_PALETTES[theme].casing.local);
     assert.equal(byId['basemap-road-secondary'], MAP_PALETTES[theme].road.secondary);

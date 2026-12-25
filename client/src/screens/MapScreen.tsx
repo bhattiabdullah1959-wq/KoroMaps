@@ -12,7 +12,7 @@ import {
 import { matchStationHours } from '../data/hours';
 import { loadPoiIndex, type PoiIndex } from '../data/pois';
 import { appUrl } from '../data/base';
-import { buildGraph, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
+import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
 import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voiceAvailable } from '../data/voice';
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
@@ -435,7 +435,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const ensureFullGraph = useCallback(async (): Promise<Graph> => {
     if (fullGraphRef.current) return fullGraphRef.current;
     const [f, hw] = await Promise.all([loadFixture(), ensureHighways()]);
-    const graph = buildGraph([...f.features, ...hw], { twoWay: true });
+    // Built in chunks so the page keeps painting and taking taps on a long trip.
+    const graph = await buildGraphChunked([...f.features, ...hw], { twoWay: true });
     fullGraphRef.current = graph;
     setHighways(hw);
     return graph;

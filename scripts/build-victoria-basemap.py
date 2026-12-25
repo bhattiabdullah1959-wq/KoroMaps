@@ -11,10 +11,13 @@ Layers (MVT layer names, Web Mercator XYZ tiles, extent 4096, 64 unit buffer):
             Western Port and the coast read as curves, not 250 m steps. Lakes,
             reservoirs and riverbanks come from OpenStreetMap areas of 3 ha or
             more.
-    rivers  lines: waterway=river and canal, from zoom 5.
+    rivers  lines: waterway=river and canal, from zoom 5, tagged `class` = river;
+            waterway=stream at zoom 10 only, tagged `class` = stream (thin creeks
+            and small watercourses).
     parks   polygons: woods, scrub, wetland, grassland, heath, forest, meadow,
-            parks, nature reserves, gardens and protected areas. Read from 5 ha,
-            drawn from 10 ha, simplified hard (a soft green wash).
+            parks, nature reserves, gardens and protected areas. Read from 1 ha,
+            drawn from 2 ha (so local reserves and ovals show up close in), simplified
+            hard (a soft green wash).
     urban   polygons: landuse residential, commercial, retail and industrial
             (5 ha or more).
     roads   lines from client/public/fixtures/victoria-highways.geojson, tagged
@@ -102,11 +105,11 @@ SIMPLIFY_ROADS_DEG = 360.0 * 0.6 / (EXTENT * (1 << MAX_ZOOM))  # about 0.4 m
 POLY_TOL_PX = {"water": 1.0, "parks": 2.8, "urban": 1.5}
 RIVER_TOL_PX = 0.9
 MIN_PX_AREA = {"water": 6.0, "parks": 40.0, "urban": 30.0}
-MIN_KEEP_M2 = {"water": 30_000.0, "parks": 100_000.0, "urban": 50_000.0}
+MIN_KEEP_M2 = {"water": 30_000.0, "parks": 20_000.0, "urban": 50_000.0}
 SEA_SIMPLIFY_DEG = 0.0007  # about 65 m after smoothing the 250 m grid
 
 # Polygon filters.
-MIN_AREA_M2 = {"water": 30_000.0, "parks": 50_000.0, "urban": 50_000.0}
+MIN_AREA_M2 = {"water": 30_000.0, "parks": 10_000.0, "urban": 50_000.0}
 AREA_TAGS = [
     ("natural", "water"), ("landuse", "reservoir"), ("landuse", "basin"), ("waterway", "riverbank"),
     ("natural", "wood"), ("natural", "scrub"), ("natural", "wetland"), ("natural", "grassland"),
@@ -116,7 +119,9 @@ AREA_TAGS = [
     ("landuse", "residential"), ("landuse", "commercial"), ("landuse", "retail"), ("landuse", "industrial"),
     ("waterway", "river"), ("waterway", "canal"),
 ]
-RIVER_CLASSES = {"river": "river", "canal": "river"}
+RIVER_CLASSES = {"river": "river", "canal": "river", "stream": "stream"}
+# Waterway lines by zoom: rivers and canals from zoom 5, streams at zoom 10 only.
+RIVER_ZOOMS = {"river": range(5, BASE_MAX_ZOOM + 1), "stream": [BASE_MAX_ZOOM]}
 
 # Roads: class in victoria-highways.geojson -> (first zoom, last zoom on the map).
 ROAD_CLASSES = ["motorway", "primary", "secondary", "residential"]
@@ -779,7 +784,7 @@ def collect_osm(work):
     fp.with_areas(osmium.filter.TagFilter(*AREA_TAGS))
 
     polys = {"water": [], "parks": [], "urban": []}
-    rivers = {"river": []}
+    rivers = {"river": [], "stream": []}
     skipped_area = {"water": 0, "parks": 0, "urban": 0}
     area_count = 0
     river_count = 0
@@ -843,7 +848,7 @@ def collect_osm(work):
             log(f"  {layer}: {len(polys[layer])} polygons (dropped {skipped_area[layer]} under {MIN_AREA_M2[layer] / 10000:.0f} ha), bbox {tuple(round(v, 3) for v in bb)}")
         else:
             log(f"  {layer}: none")
-    log(f"  rivers: {len(rivers['river'])}, ways seen {river_count}")
+    log(f"  rivers: {len(rivers['river'])}, streams: {len(rivers['stream'])}, ways seen {river_count}")
     log(f"OSM pass done in {time.time() - t0:.1f} s")
     data = {"polys": polys, "rivers": rivers}
     with open(path, "wb") as f:
@@ -1255,9 +1260,11 @@ def build_tiles(roads, polys, rivers, sea, only_zooms=None):
                             if ok and parts:
                                 add(tx, ty, layer, None, 3, parts)
 
-        # --- rivers (river and canal lines, zooms 5..10)
-        if 5 <= z <= BASE_MAX_ZOOM:
-            for flat, bbox in rivers["river"]:
+        # --- rivers (river and canal lines, zooms 5..10) and streams (zoom 10)
+        for cls, zooms in RIVER_ZOOMS.items():
+            if z not in zooms or not rivers.get(cls):
+                continue
+            for flat, bbox in rivers[cls]:
                 k = 1.0 / math.cos(math.radians((bbox[1] + bbox[3]) * 0.5))
                 simp = simplify_line(flat, RIVER_TOL_PX * span / EXTENT, k)
                 if len(simp) < 4:
@@ -1276,7 +1283,7 @@ def build_tiles(roads, polys, rivers, sea, only_zooms=None):
                             if len(sp) >= 4:
                                 outp.append(sp)
                         if outp:
-                            add(tx, ty, "rivers", None, 2, outp)
+                            add(tx, ty, "rivers", {"class": cls}, 2, outp)
 
         # --- roads: every zoom 4..14
         if z >= 4:

@@ -6275,3 +6275,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     for $61.03", "Fuel bought on the way: $61.03. The car starts on a full tank." Numbers
     fit: 316 km range, stop at 276 km, 26.2 L of the 30 L tank. Viewed both sheets.
   - Not checked: arriving below the 15% reserve after the stop, a real phone.
+- Pass 176, shop names with apostrophes, long words and two-word searches, fresh profile at
+  360×740 with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - "hungry jacks" → 100 results (cap note), Hungry Jack's, Melbourne 410 m first. "aldi" →
+    100 results, Aldi Melbourne 1.2 km first. "subway" → 100, Melbourne 190 m first. "kfc"
+    → 100, Melbourne 190 m first.
+  - "thalia" → 5 results: Thalia's Tarot (Jewellery shop, Melbourne, 480 m), Thalia Track
+    (Track, Victoria, 223 km), Thalia Bushland Reserve (Nature reserve, Wycheproof, 257 km),
+    Nathalia (Town, 197 km), Seville-Thalia-Taradale-Colignan Reserve (Park, Coolaroo, shows
+    with "…"). Viewed the list: long names shorten with an ellipsis, nothing overflows.
+  - "occupational therapy" → 2 results, both with the words in the name: D.O.T.S.
+    Occupational Therapy for Children (Medical centre, Footscray, 7.1 km) and Active One
+    Exercise Physiology and Occupational Therapy (Physiotherapist, Brighton, 12.3 km).
+    Viewed the list.
+  - "o'brien" → 15 results, O'Brien Icehouse (Ice rink, Docklands, 3 km) first.
+    "macca's" → "NO MATCH" (no empty panel errors). No sideways scroll on any query
+    (360 = 360), no page errors.
+  - Note: shop names match at word starts only in the name and brand, so a nickname that is
+    not in OpenStreetMap ("maccas") finds nothing. Multi-word searches work when all words
+    are in the name, brand or locality.

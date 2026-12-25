@@ -7639,3 +7639,15 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Note: choosing the "Public transport" activity chip without PT mode shows the shorter
     itinerary list (no ticket); the full planner and ticket appear with PT mode on, as the
     README describes.
+- Pass 230, map layers and Data panel retest on live `6035232` (26 Dec 2026): no code change.
+  - Fresh context 360x740, Ballarat, light theme, hosted copy. Map layers opened with all three
+    switches on (4WD tracks, contour lines, terrain shading). Toggled each off one at a time:
+    `aria-checked` went true → false for all three, no layer error notes, the elevation line
+    read "Elevation at the map centre: 144 m." and the legend showed 10 rows. The sheet and the
+    map after closing were seen in screenshots; no page errors.
+  - Data panel on the map read: "Fuel prices are 2 days old. Prices are a snapshot, about a
+    day behind the pump. Timetable is valid to 21 Mar 2027. Checked just now. You have the
+    latest saved data." and "Saved copy 19 files, 156.4 MB". "Check for updates" finished with
+    "You have the latest saved data."; no page errors. Screenshot seen; screenshots deleted.
+  - Note: the fuel fixture was fetched on 24 Dec; no scheduled workflow run has happened yet,
+    so "2 days old" is honest. The next daily run is 03:23 UTC.

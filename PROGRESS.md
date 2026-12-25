@@ -7136,3 +7136,65 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     120 m", Battery "55%". Screenshot viewed (received-expired.png).
   - Deep link `app/#sos=K1…` in a fresh tab opened the Safety sheet with the received
     SOS (same facts, hash cleared from the address). No page errors in either tab.
+- Pass 216, device location as the map position, and routes that start from My location or a
+  chosen place (25 Dec 2026, live `1a196ce`): the web app used the fixed Melbourne CBD point
+  (`ORIGIN`) for the blue position dot, every search distance and every route start. Now:
+  - `MapScreen.tsx`: watches `navigator.geolocation` (throttled to 15 m moves) into `myLoc`;
+    `origin` is the chosen start place, else `myLoc`, else `ORIGIN`; `originLabel` is the place
+    name, "My location" or "Melbourne CBD". All route calls (car, bike, walk, public transport),
+    search ranking (`rankDestinations`), live PTV check, invite/group distances, Lucky Dip and
+    saved-place distances use the current start instead of `ORIGIN`. The first real GPS fix
+    replans an open drive that started from the default; later fixes do not move the start of
+    an open route. New `applyStart(place | null)` sets the start, updates the open
+    destination's distance and replans when a drive is open; `startFromHere()` makes the open
+    destination the start, clears the destination/stops and focuses the search box for "Where
+    to?"; `closePlan` resets the start to My location. Search box placeholder "Search for a
+    start point" and Escape/Cancel cancel the start picker.
+  - `useMap.ts`: `MapOverlay` gains `me` (free-mode "me" dot at the device position; hidden
+    when there is no fix, instead of sitting at the city centre) and `origin` (start pin);
+    returns `startPin`. `MapScreen` draws a blue "Start" pin (`.start-pin`) for a chosen start
+    or the Melbourne CBD fallback.
+  - Map chips: new "From: My location" / "From: <place>" chip (`.chip--from`, aria-label
+    "Choose where the route starts. Now: …") opens the start picker. `SearchResults` takes
+    `onUseMyLocation` and shows a "Use my location" button while picking a start when a fix
+    is known.
+  - `DriveSheet.tsx`: header caption reads "from you" only when the start is the device
+    position, else "from <start name>"; new "START FROM" row (`My location` or place name,
+    `My location`/`Melbourne CBD` reset button when a place was chosen, `Change`) and a "Start
+    from this place instead" link that calls `startFromHere`. CSS in `app.css` for
+    `.from-row`, `.start-pin`, `.results__start`, `.chip--from`.
+  - Live checks at 360x740 (`1a196ce`):
+    * Device at Ballarat (-37.5622, 143.8503): blue dot drawn at Ballarat (box x127, y407);
+      chip "From: My location"; searching "falls" gave Lal Lal Falls 19.1 km, Sailors Falls
+      30.5 km, Trentham Falls 47.0 km (nearest first from Ballarat, not the 84 km from CBD).
+      Chose Lal Lal Falls Attraction: plan "Lal Lal Falls", "Attraction, Lal Lal · 19.3 km from
+      you", START FROM My location, 23.7 km about 22 min, no start pin, dot shown. Screenshot
+      viewed (waterfall-plan.png).
+    * "Start from this place instead": plan closed, chip "From: Lal Lal Falls", placeholder
+      "Where to?", focus in the search box, start pin shown. Typed "daylesford"; results from
+      Lal Lal Falls; chose Daylesford: "Daylesford", "Town, Victoria · 36.2 km from Lal Lal
+      Falls", START FROM Lal Lal Falls with My location/Change, 45.4 km about 39 min, start pin
+      and dot shown. "My location" replanned to "35.9 km from you", 44.1 km about 32 min, start
+      pin gone. Screenshot viewed (from-waterfall.png).
+    * "Change" on that plan: placeholder "Search for a start point"; typing "ballarat" showed
+      notice "Pick where this route starts." and the "Use my location" button; choosing
+      Ballarat replanned "35.2 km from Ballarat", 42.9 km about 30 min, START FROM Ballarat.
+      In a second run (destination Lal Lal Falls Hotel, 19.1 km from you, 25.3 km 21 min):
+      Change -> Ballarat gave "18.4 km from Ballarat", 20.4 km 20 min, start pin; Change ->
+      type daylesford -> "Use my location" -> "19.1 km from you", 25.3 km 21 min, START FROM
+      My location, pin gone. Screenshot viewed (start-picker.png: blue "Start" pin on the
+      map, notice, "Use my location" button, results with distances).
+    * Closing the plan after Ballarat start: chip back to "From: My location", start pin gone,
+      dot still shown.
+    * Location not granted: no dot, chip "From: Melbourne CBD"; search "lal lal falls" showed
+      83.9 km (Lal Lal Falls Scenic Reserve); plan "Reserve, Lal Lal · 83.9 km from Melbourne
+      CBD", START FROM Melbourne CBD with only "Change" (no reset button), 105 km about
+      1 h 10 min, start pin at Melbourne CBD. "Change" -> type ballarat -> notice, no "Use my
+      location" box; Escape cancelled and left the plan as it was. Change -> Ballarat replanned
+      "18.3 km from Ballarat", 22.2 km about 20 min, START FROM Ballarat with "Melbourne CBD"
+      and "Change". Screenshot viewed (fallback-cbd.png).
+    * No page errors in any run. `tests/mapview.test.ts tests/map.test.ts tests/visits.test.ts
+      tests/service-worker.test.ts`: 14 pass; `npm run build` ok.
+  - Not changed: the iPhone app still starts every route from Melbourne CBD; no Web Worker
+    (the first long route still loads the 94 MB road file). The map still opens on the whole
+    state view, not centred on the device.

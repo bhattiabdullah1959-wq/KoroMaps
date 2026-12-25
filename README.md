@@ -106,6 +106,15 @@ of the same feed.
   view), zoom buttons, scale bar, locate, garage, light/dark theme, and saved Home and Work
   places. A saved Home or Work has a small × beside it that removes it from the device (and
   from the account copy when signed in); it comes back as "Add Home" or "Add Work".
+- Route start: the web app asks the browser for your location and puts the blue "you are here"
+  dot there, measures the distances in search from there, and starts every route from there
+  (the plan says "from you"). If location is refused or unknown, the start says "Melbourne CBD"
+  instead of pretending to be you. The "From: …" chip on the map and the "START FROM" row in
+  a drive plan let you choose another start: press "Change" to search for a place, press "My
+  location" to go back to the device position, or press "Start from this place instead" on a
+  place (for example a waterfall) to make it the start and then search where to go. A chosen
+  start lasts for that drive and resets to My location when the drive plan closes. Routes on
+  the iPhone app still start from Melbourne CBD.
 - Safety (the **Safety** chip on the map, the alert button in a drive plan footer, or the red
   SOS button on the guidance banner): emergency SOS with six presets (snake bite, crash or
   injury, stranded or bogged, lost or off-track, medical/heat/water, and general SOS behind a

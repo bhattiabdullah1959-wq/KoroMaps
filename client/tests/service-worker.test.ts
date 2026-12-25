@@ -269,7 +269,7 @@ test('fuel prices come fresh from the network and fall back to the saved copy; a
   }
 });
 
-test('a recache message refreshes the saved copy in place; a failed download keeps the old files and no second copy is made', async () => {
+test('a recache message clears the saved copy and saves a fresh one; a failed download leaves no half copy', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'michi-sw-recache-'));
   try {
     mkdirSync(join(dir, 'assets'));
@@ -355,15 +355,16 @@ test('a recache message refreshes the saved copy in place; a failed download kee
       return reply ? { ...(reply as Record<string, unknown>) } : null;
     };
 
-    // A failed download keeps the old copy and says so.
+    // A failed download removes the partial copy and says so; no second full copy exists.
     fail = true;
     const failed = await recache();
     assert.equal(failed?.ok, false);
     assert.equal(failed?.files, 0);
-    assert.equal(await saved('/index.html'), '<!doctype html>old', 'the old saved copy is still there');
+    assert.ok(!stores.has(cacheName), 'the cleared cache is not kept');
+    assert.equal(await saved('/index.html'), null, 'no half copy is left behind');
     assert.ok(!stores.has(`${cacheName}-new`), 'no holding cache is made');
 
-    // A good download replaces every file in place, with no second full copy.
+    // A good download saves every file again into the one cache.
     bodies['/index.html'] = '<!doctype html>new';
     bodies['/assets/a.js'] = 'console.log(2)';
     fail = false;
@@ -372,18 +373,16 @@ test('a recache message refreshes the saved copy in place; a failed download kee
     assert.equal(await saved('/index.html'), '<!doctype html>new');
     assert.equal(await saved('/assets/a.js'), 'console.log(2)');
 
-    // A download that fails partway refreshes what it got, keeps the old file whose
-    // download failed, and still makes no second copy. The precache order is sorted, so
-    // assets/a.js is refreshed before index.html is tried.
+    // A download that fails partway also leaves no half copy. The precache order is sorted,
+    // so assets/a.js is saved before index.html is tried.
     bodies['/index.html'] = '<!doctype html>third';
     bodies['/assets/a.js'] = 'console.log(3)';
     failPath = '/index.html';
     const partial = await recache();
     assert.equal(partial?.ok, false);
     assert.equal(partial?.files, 0);
-    assert.deepEqual([...stores.keys()], [cacheName]);
-    assert.equal(await saved('/index.html'), '<!doctype html>new', 'the failed file keeps its previous copy');
-    assert.equal(await saved('/assets/a.js'), 'console.log(3)', 'the file downloaded before the failure is refreshed');
+    assert.ok(!stores.has(cacheName), 'a partial copy is removed');
+    assert.equal(await saved('/assets/a.js'), null, 'the file saved before the failure is removed too');
     failPath = null;
 
     // Other messages are ignored.

@@ -156,12 +156,14 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// The Data panel asks for a fresh saved copy ("Clear and save a new copy"). Each file is
-// downloaded first; only a complete download replaces the old file, so a broken connection
-// keeps every old file in place. Files are refreshed one at a time instead of building a
-// second full copy beside the old one: a saved copy is about 80 MB and some browsers (and
-// phones with little free space) refuse two copies at once with a quota error. The reply
-// goes back on the port the page passed: { type: 'recached', ok, files }.
+// The Data panel asks for a fresh saved copy ("Clear and save a new copy"). The old copy is
+// cleared first, then every file is saved again. A saved copy is about 80 MB, and browsers
+// count a second copy or overwritten files against the cache space before the old space is
+// reclaimed: in the live tests a holding copy and an in-place overwrite both failed with
+// QuotaExceededError, while clearing first and saving again stayed at one copy (80.4 MB in
+// use). If the download breaks, the partial copy is removed so the app never calls a half
+// copy complete; the person can try again when the connection is better. The reply goes
+// back on the port the page passed: { type: 'recached', ok, files }.
 self.addEventListener('message', (event) => {
   const data = event.data || {};
   if (data.type !== 'recache' || typeof event.waitUntil !== 'function') return;
@@ -176,16 +178,15 @@ self.addEventListener('message', (event) => {
   event.waitUntil((async () => {
     let step = 'open';
     try {
+      await caches.delete(CACHE);
       const cache = await caches.open(CACHE);
       for (const path of PRECACHE) {
         step = path;
-        const fresh = await downloadFile(inScope(path));
-        // put replaces an existing entry only when the write succeeds, so a failed
-        // write keeps the old file and the saved copy never drops a file.
-        await cache.put(inScope(path), fresh);
+        await saveFile(cache, inScope(path));
       }
       reply({ type: 'recached', ok: true, files: PRECACHE.length });
     } catch (err) {
+      await caches.delete(CACHE).catch(() => {});
       reply({ type: 'recached', ok: false, files: 0, reason: `${step} ${err && err.name}: ${err && err.message}` });
     }
   })());

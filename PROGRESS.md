@@ -7803,9 +7803,18 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     in Cache Storage hit `QuotaExceededError` on the 22nd file (a 22 KB font) once the old
     80 MB copy plus the partial new copy reached about 150 MB, even though the first 80 MB
     copy fits.
-  - Fix in `client/scripts/sw-template.js`: the recache message now downloads each file (with
-    the same one retry), deletes its old entry, and puts the fresh copy in its place, one file
-    at a time. A failed download keeps that file's old copy and the saved copy stays
-    complete, with no second full copy on the device. Install shares the new `downloadFile`
-    helper. `offline.ts` comment and `service-worker.test.ts` updated, including a partial
-    failure case and a cache `delete` in the test cache. Focused tests 9/9 pass; build passes.
+  - More probes in the browser: Cache Storage here holds about 140 MB in total, and
+    replacing files one at a time also failed with `QuotaExceededError` (at
+    `/fixtures/victoria-addresses.bin.gz`, then `/fixtures/victoria-transit.json`): deleted
+    or overwritten cache entries are still counted against the cache space for a while, so
+    Cache Storage usage climbed to 155.5 MB while the saved copy itself was still 80 MB.
+    Clearing the whole cache and saving all 31 files again from the page worked: 1.4 s,
+    80.3 MB, Cache Storage usage 80.4 MB in the same context.
+  - Final fix: the recache message in `client/scripts/sw-template.js` deletes the saved
+    cache first and then saves every file with the shared `saveFile` helper (same as
+    install). If a download fails, the worker deletes the partial copy and replies
+    `ok: false` with the failed step as `reason`, so the app never calls a half copy
+    complete. `offline.ts` comment explains why; `DataStatus.tsx` re-reads the saved copy
+    after a failed save so the label shows "No saved copy on this device yet." when the
+    partial copy was removed. Focused tests 9/9 pass; build passes; server-worker test covers
+    a failed start and a failed download partway, both leaving no half copy.

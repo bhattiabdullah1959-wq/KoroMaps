@@ -62,6 +62,13 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
         setCopyMessage(`Saved a new copy: ${savedCopyLabel(outcome.info)}.`);
       } else {
         setCopyMessage(outcome.message);
+        // A failed save removes the partial copy, so show the saved-copy state as it is now.
+        try {
+          const info = await readSavedCopy();
+          if (alive.current) setCopy(info);
+        } catch {
+          if (alive.current) setCopy(null);
+        }
       }
     } finally {
       if (alive.current) setCopyBusy(false);

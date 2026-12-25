@@ -105,7 +105,7 @@ jobs:
         if: steps.scope.outputs.full == 'true'
         run: python3 scripts/fetch-victoria-addresses.py
 
-      - name: Rebuild the shops and services
+      - name: Rebuild the shops, services, parks and peaks
         if: steps.scope.outputs.full == 'true'
         run: python3 scripts/fetch-victoria-pois.py
 

@@ -38,7 +38,8 @@ of the same feed.
 
 - Search Melbourne CBD streets, 2.4 million Victorian street addresses (with a house number),
   1,188 cities, towns, suburbs and villages, 7,066 named trails, and shops and services from
-  OpenStreetMap (supermarkets, department stores, fuel stations, post offices, parks and more).
+  OpenStreetMap (supermarkets, department stores, fuel stations, post offices, national and
+  regional parks, peaks and more).
   The whole result list is nearest first, whatever the kind of place. Only an exact town name
   (like Bendigo) is kept at the top. A shop search shows the category and locality, lists
   every matching store nearest first, and finds shops by brand or name, so "kmart" shows
@@ -192,7 +193,7 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 | State basemap: water, parks, built-up areas, rivers and roads, PMTiles vector tiles (`scripts/build-victoria-basemap.py`) | OpenStreetMap and the elevation grid (sea derived from it) | ODbL 1.0; terrain attribution on screen |
 | Melbourne CBD streets | OpenStreetMap | ODbL 1.0 |
 | Victorian main roads, places, trails and addresses | OpenStreetMap, extracted with `scripts/fetch-victoria-*.py` | ODbL 1.0 |
-| Victorian shops and services | OpenStreetMap, `scripts/fetch-victoria-pois.py` | ODbL 1.0 |
+| Victorian shops, services, parks and peaks | OpenStreetMap, `scripts/fetch-victoria-pois.py` | ODbL 1.0 |
 | Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py` | CC BY 4.0 |
 | Fuel prices | Service Victoria Fair Fuel Open Data (snapshot), `scripts/fetch-fuel-prices.py` | CC BY 4.0 |
 | Car list | Australian Government Green Vehicle Guide (2004–2026) and Fuel Consumption Guide (1990–2003), `scripts/fetch-vehicles.py` | CC BY 4.0 |
@@ -203,12 +204,17 @@ Attribution is shown on screen. The address fixture is built from OSM address no
 (`scripts/fetch-victoria-addresses.py`, 2026-12-16): house number, street, locality, postcode
 when tagged, and a point rounded to about 11 m.
 
-The shop fixture (`scripts/fetch-victoria-pois.py`, 2026-12-25) holds named shops and services
-from OSM nodes and ways in Victoria: name, brand when it is not part of the name, category,
-locality and a point rounded to about 1 m. It loads on the first search, about 1 MB gzipped,
-and searches the name and the brand, so a brand search finds shops whose name differs (for
-example K Hub stores carry the brand Kmart). Every shop match is listed nearest first, by
-brand ("kmart") or by a word in the name such as a category ("pharmacy", "supermarket").
+The shop fixture (`scripts/fetch-victoria-pois.py`, 2026-12-25) holds named places to search
+from OSM nodes, ways and relations in Victoria: 75,989 rows of shops and services, plus 2,426
+peaks and the protected areas mapped as relations (54 national parks such as Grampians
+(Gariwerd) and Wilsons Promontory, 31 marine parks, 35 regional parks such as You Yangs, 24
+state parks, 22 wilderness areas and 3,300 other reserves). Each row has the name, brand when
+it is not part of the name, category, locality and a point rounded to about 1 m; a park mapped
+as a relation takes the average of its member ways' points as its place. The file loads on
+the first search, about 1.4 MB gzipped, and searches the name and the brand, so a brand search
+finds shops whose name differs (for example K Hub stores carry the brand Kmart). Every match
+is listed nearest first, by brand ("kmart") or by a word in the name such as a category
+("pharmacy", "supermarket") or a park name ("you yangs").
 
 ## Status and limits
 

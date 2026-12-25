@@ -6771,3 +6771,38 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     rising to West Bendigo 134 km and North Bendigo 135 km; "mcdonalds" 107 capped, rising
     from McDonald's 220 m to Jim McDonalds Road 289 km; "kmart" 82, rising from Melbourne
     470 m to Mildura 475 km. No page errors. Viewed the kmart list.
+- Pass 205, national and regional parks, other protected areas and peaks added to the
+  searchable shop file (25 Dec 2026): data rebuild, script change.
+  - Cause: `scripts/fetch-victoria-pois.py` read only nodes and ways and only shop,
+    amenity, tourism, leisure, healthcare and office tags. You Yangs Regional Park,
+    Grampians (Gariwerd) National Park and Wilsons Promontory National Park are mapped as
+    relations with `boundary=protected_area` (+ `leisure=nature_reserve`), and peaks are
+    `natural=peak` nodes; none were collected, so "you yangs" found only a medical clinic.
+  - Script: `natural=peak` nodes join as "Peak". `boundary=protected_area` and
+    `boundary=national_park` (nodes, ways and relations) join with labels Marine park,
+    Wilderness, Regional park, State park, National park or Reserve; zones that are not
+    places to drive to (remote and natural areas, reference areas, natural catchment
+    areas, heritage rivers, education areas, "Other") are left out. Park names are tested
+    before "National Parks Act" in the title, so You Yangs is a Regional park, not a
+    National park. Relations are read in two extra passes: member way/node points are
+    averaged to give the park's place; locality is the nearest town as for the other rows;
+    the same 150 m merge, caps and 1 m rounding apply.
+  - Rebuilt from `/tmp/victoria-4wd.osm.pbf`: 1,293 protected-area relation candidates;
+    75,989 rows (was 72,235), 4.73 MB raw, 1.37 MB gzipped (was 1.30 MB); 175 categories.
+    New: Peak 2,426, Reserve 3,300, National park 54, Regional park 35, Marine park 31,
+    State park 24, Wilderness 22. Kmart rows still 82 (66 Kmart, 15 K Hub, 1 Kmart Garden
+    Centre). "You Yangs" rows: You Yangs Regional Park (Regional park, Lara) at
+    -37.9508, 144.39273 and You Yangs Medical Clinic.
+  - Data check at the CBD point (streets, towns, trails and shops together): "you yangs"
+    2 rows — You Yangs Regional Park (Regional park, Lara) 52.3 km, then You Yangs
+    Medical Clinic 54.0 km; "wilsons prom" 6 rows, rising: Wilsons Prom Cafe & Pizza
+    155 km, Wilderness Zone 173.6 km, Marine Park 177.1 km, National Park 177.6 km,
+    Marine Reserve 181.1 km, Marine National Park 188.1 km; "dandenong ranges" 10 rows
+    with Dandenong Ranges National Park (National park, Olinda) 34.8 km and Botanic
+    Gardens (Reserve, Olinda) 36.1 km; "grampians" 28 rows with Grampians (Gariwerd)
+    National Park and "twelve apostles" gives Twelve Apostles Marine National Park
+    188.4 km, then The Twelve Apostles 188.5 km. "hanging rock" unchanged.
+  - README fixture note, data table row and the Pages workflow step name updated.
+    `node --test tests/pois.test.ts tests/cars.test.ts tests/addresses.test.ts
+    tests/map.test.ts tests/invite.test.ts`: 35 pass, 0 fail. `npm run build`: ok, sw.js
+    caches 31 files. Live app check follows after deploy.

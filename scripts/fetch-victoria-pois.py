@@ -10,14 +10,19 @@ Writes `client/public/fixtures/victoria-pois.json.gz`: gzip JSON (UTF-8):
       cats: [category label, ...],
       pois: [[name, brand, catIndex, locality, lat, lng], ...] }
 
-What goes in (named or branded features only, from nodes and ways):
+What goes in (named or branded features only, from nodes, ways and relations):
   - every `shop=*` except vacant or closed;
   - useful `amenity` values: food and drink, fuel, health, banks, post offices,
     emergency services, libraries, cinemas, schools, childcare, transport stops;
   - `tourism` places to stay, visit and camp;
   - `leisure` places to go: parks, reserves, pools, gyms, sports centres, courses;
   - `healthcare` clinics, dentists, chemists (when not already tagged as a shop);
-  - `office=government` (council, Centrelink and the like).
+  - `office=government` (council, Centrelink and the like);
+  - `natural=peak` summits;
+  - `boundary=protected_area` and `boundary=national_park` parks and reserves:
+    national parks, marine parks, regional parks, state parks, wilderness and other
+    reserves. Most of these are mapped as relations, so relations are read too and a
+    relation takes the average of its member ways' points as its place.
 
 Closed features (`disused:*`, `abandoned:*`, `was:*`) and private ones are left out.
 Two features with the same brand (or name) within 150 m are one place: the one with
@@ -255,10 +260,16 @@ LABELS: dict[tuple[str, str], str] = {
     ("healthcare", "blood_donation"): "Blood donor centre",
     # ---- government offices
     ("office", "government"): "Government office",
+    # ---- summits
+    ("natural", "peak"): "Peak",
 }
-TAG_ORDER = ("shop", "amenity", "tourism", "leisure", "healthcare", "office")
+# `boundary` and `natural` sit before `leisure`, so a national park tagged also as a
+# nature reserve is called a national park, not a nature reserve.
+TAG_ORDER = ("shop", "amenity", "tourism", "boundary", "natural", "leisure", "healthcare", "office")
 SKIP_SHOP = {"vacant", "no", "other"}
 PRIVATE = {"private", "no"}
+# Protected-area zones that are not places to drive to.
+SKIP_PROTECTION = ("remote and natural", "reference area", "natural catchment area", "heritage river", "education area")
 
 
 def warn(msg: str) -> None:
@@ -297,7 +308,29 @@ def fold(text: str) -> str:
     return text
 
 
-def category(tags) -> str | None:
+def protected_label(tags, name: str = "") -> str | None:
+    """Plain-English kind for a `boundary=protected_area` or `national_park` feature."""
+    title = (tags.get("protection_title") or "").strip()
+    low = title.lower()
+    if any(s in low for s in SKIP_PROTECTION) or low == "other":
+        return None
+    hay = f"{low} {name.lower()}"
+    # "National Parks Act" is part of many titles (regional parks, marine reserves), so
+    # test the more specific names first and match "national park" as a whole word.
+    if "marine" in hay:
+        return "Marine park"
+    if "wilderness" in hay:
+        return "Wilderness"
+    if "regional park" in hay:
+        return "Regional park"
+    if "state park" in hay:
+        return "State park"
+    if tags.get("boundary") == "national_park" or re.search(r"national park\b", hay):
+        return "National park"
+    return "Reserve"
+
+
+def category(tags, name: str = "") -> str | None:
     for key in ("disused", "abandoned", "was", "demolished", "razed", "removed", "planned", "proposed", "construction"):
         for k in tags.keys():
             if k.startswith(key + ":") or k == key:
@@ -309,6 +342,14 @@ def category(tags) -> str | None:
     for key in TAG_ORDER:
         value = tags.get(key)
         if not value:
+            continue
+        if key == "boundary":
+            if value in ("protected_area", "national_park"):
+                return protected_label(tags, name)
+            continue
+        if key == "natural":
+            if value == "peak":
+                return "Peak"
             continue
         label = LABELS.get((key, value))
         if label:
@@ -362,6 +403,82 @@ def metres(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return 6371000 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+def protected_relations(pbf: pathlib.Path) -> list[dict]:
+    """Named national and regional parks and other protected areas mapped as relations.
+
+    A relation has no centre of its own, so its place is the average of the points of
+    its member ways and nodes (two passes over the file, one for the relations, one for
+    the coordinates of the members that belong to a wanted relation).
+    """
+    wanted: dict[int, dict] = {}
+    way_refs: set[int] = set()
+    node_refs: set[int] = set()
+
+    class RelHandler(osmium.SimpleHandler):
+        def relation(self, r) -> None:
+            tags = {tag.k: tag.v for tag in r.tags}
+            if tags.get("boundary") not in ("protected_area", "national_park"):
+                return
+            name = clean_text(tags.get("name", ""), MAX_NAME)
+            brand = clean_text(tags.get("brand", ""), MAX_NAME)
+            if not name and not brand:
+                return
+            if not name:
+                name = brand
+            if len(name) < 2 and len(brand) < 2:
+                return
+            cat = category(tags, name)
+            if cat is None:
+                return
+            wrefs = [m.ref for m in r.members if m.type == "w"]
+            nrefs = [m.ref for m in r.members if m.type == "n"]
+            if not wrefs and not nrefs:
+                return
+            way_refs.update(wrefs)
+            node_refs.update(nrefs)
+            wanted[r.id] = {"tags": tags, "name": name, "brand": brand, "cat": cat, "ways": wrefs, "nodes": nrefs}
+
+    RelHandler().apply_file(str(pbf))
+    if not wanted:
+        return []
+
+    way_sum: dict[int, list[float]] = {}
+    node_sum: dict[int, list[float]] = {}
+
+    class GeoHandler(osmium.SimpleHandler):
+        def node(self, n) -> None:
+            if n.id in node_refs and n.location.valid():
+                node_sum[n.id] = [n.location.lat, n.location.lon, 1.0]
+
+        def way(self, w) -> None:
+            if w.id not in way_refs:
+                return
+            acc = [0.0, 0.0, 0.0]
+            for nd in w.nodes:
+                if nd.location.valid():
+                    acc[0] += nd.location.lat
+                    acc[1] += nd.location.lon
+                    acc[2] += 1
+            if acc[2]:
+                way_sum[w.id] = acc
+
+    GeoHandler().apply_file(str(pbf), locations=True)
+    out: list[dict] = []
+    for info in wanted.values():
+        acc = [0.0, 0.0, 0.0]
+        for ref in info["ways"] + info["nodes"]:
+            s = way_sum.get(ref) or node_sum.get(ref)
+            if s:
+                acc[0] += s[0]
+                acc[1] += s[1]
+                acc[2] += s[2]
+        if acc[2] == 0:
+            continue
+        out.append({"tags": info["tags"], "name": info["name"], "brand": info["brand"], "cat": info["cat"],
+                    "lat": acc[0] / acc[2], "lng": acc[1] / acc[2]})
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--from-pbf", type=pathlib.Path, help="use an already downloaded .osm.pbf")
@@ -388,33 +505,11 @@ def main() -> int:
     skipped_outside = 0
     seen_id = 0
 
-    for obj in osmium.FileProcessor(str(pbf), osmium.osm.NODE | osmium.osm.WAY).with_locations():
-        if not obj.tags:
-            continue
-        tags = {tag.k: tag.v for tag in obj.tags}
-        cat = category(tags)
-        if cat is None:
-            continue
-        name = clean_text(tags.get("name", ""), MAX_NAME)
-        brand = clean_text(tags.get("brand", ""), MAX_NAME)
-        if not name and not brand:
-            skipped_no_name += 1
-            continue
-        if not name:
-            name = brand
-        if len(name) < 2 and len(brand) < 2:
-            continue
-        if isinstance(obj, osmium.osm.Node):
-            lat, lng = obj.location.lat, obj.location.lon
-        else:
-            pts = [(n.location.lat, n.location.lon) for n in obj.nodes if n.location.valid()]
-            if len(pts) < 3:
-                continue
-            lat = sum(p[0] for p in pts) / len(pts)
-            lng = sum(p[1] for p in pts) / len(pts)
+    def ingest(name: str, brand: str, cat: str, tags: dict, lat: float, lng: float) -> None:
+        nonlocal skipped_outside, seen_id
         if not (-39.2 <= lat <= -33.9 and 140.9 <= lng <= 150.2):
             skipped_outside += 1
-            continue
+            return
         lat5, lng5 = round(lat, 5), round(lng, 5)
         loc = ""
         for key in ("addr:suburb", "addr:city", "addr:town", "addr:place", "addr:district"):
@@ -448,6 +543,37 @@ def main() -> int:
         if not merged:
             grid.setdefault((cx, cy), []).append(len(kept))
             kept.append(cand)
+
+    for obj in osmium.FileProcessor(str(pbf), osmium.osm.NODE | osmium.osm.WAY).with_locations():
+        if not obj.tags:
+            continue
+        tags = {tag.k: tag.v for tag in obj.tags}
+        name = clean_text(tags.get("name", ""), MAX_NAME)
+        brand = clean_text(tags.get("brand", ""), MAX_NAME)
+        cat = category(tags, name or brand)
+        if cat is None:
+            continue
+        if not name and not brand:
+            skipped_no_name += 1
+            continue
+        if not name:
+            name = brand
+        if len(name) < 2 and len(brand) < 2:
+            continue
+        if isinstance(obj, osmium.osm.Node):
+            lat, lng = obj.location.lat, obj.location.lon
+        else:
+            pts = [(n.location.lat, n.location.lon) for n in obj.nodes if n.location.valid()]
+            if len(pts) < 3:
+                continue
+            lat = sum(p[0] for p in pts) / len(pts)
+            lng = sum(p[1] for p in pts) / len(pts)
+        ingest(name, brand, cat, tags, lat, lng)
+
+    rels = protected_relations(pbf)
+    for rel in rels:
+        ingest(rel["name"], rel["brand"], rel["cat"], rel["tags"], rel["lat"], rel["lng"])
+    print(f"protected-area relations: {len(rels)} candidates")
 
     cats = sorted({p["cat"] for p in kept})
     cat_index = {c: i for i, c in enumerate(cats)}

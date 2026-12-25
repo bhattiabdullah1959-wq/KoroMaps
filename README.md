@@ -103,7 +103,9 @@ of the same feed.
 - Offline field guide: 18 cards in four topics (first aid, recovery and the track, bushfire and
   weather, signalling and survival), stored in the app and opened from the Safety sheet, with
   saved cards. The cards are Koro Maps' own short wording of widely taught Australian
-  practice; they are a guide, not a replacement for training or for calling 000.
+  practice, checked in December 2026 against the ANZCOR first aid guidelines and
+  Australian emergency advice; they are a guide, not a replacement for training or for
+  calling 000.
 - Open an invite link to share a drive or run a live group drive with ordered stops and stop
   requests and votes. If the relay cannot be reached, the invite sheet says so: the link
   still carries the drive plan, but live positions and stop votes wait for the relay.
@@ -202,7 +204,7 @@ full Waze or Google Maps replacement. Limits that matter:
   for SOS. Koro Maps does not send an alert by itself, so the person must share the message,
   code or link. The Call 000 button opens the phone dialler and needs some signal (an
   emergency call can use any carrier's towers). Satellite SOS is only what the phone offers
-  (for example iPhone 14 or newer with a clear view of the sky). Breadcrumbs stay on the
+  (for example iPhone 14 or newer, or Google Pixel 9 or newer, with a clear view of the sky). Breadcrumbs stay on the
   device and are kept only while the SOS screen is open in the tab. The field guide is general
   information, not medical advice.
 - Victoria only. `victoria-highways.geojson` holds the main roads and the local streets

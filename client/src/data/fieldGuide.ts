@@ -3,6 +3,11 @@
  * no signal. The words are Koro Maps' own, written to match widely taught Australian
  * first-aid and bush-safety practice; they are a guide, not a replacement for training
  * or for calling 000.
+ *
+ * Checked on 25 December 2026 against the ANZCOR first aid guidelines (9.1.1 bleeding,
+ * 9.1.4 head injury, 9.3.3 hypothermia, 9.3.4 heat illness, 9.4.1 snake bite, 9.4.2
+ * spider bite, 9.4.8 pressure immobilisation), the Australian Fire Danger Ratings, and
+ * Australian Government advice on 000, 112 and satellite SOS.
  */
 import { SOS_CATEGORIES, type SosCategoryId } from './sos.ts';
 
@@ -44,10 +49,11 @@ export const GUIDE_CARDS: GuideCard[] = [
     summary: 'Keep the person still and slow the venom with a pressure bandage. Call 000 first.',
     steps: [
       'Call 000. Keep the person lying down and as still as you can. Movement moves venom faster.',
-      'Apply a broad pressure bandage over the bite, then keep wrapping up the whole limb as you would for a sprained ankle. It should be firm, not so tight that fingers or toes turn cold or blue.',
-      'Splint the limb so it cannot move, using a stick, board or the other leg.',
-      'Keep the limb at the same level as the body, not raised.',
-      'Write down the time the bandage went on and stay with the person until help comes.',
+      'Apply a broad pressure bandage (10 to 15 cm wide) over the bite. Then wrap a second bandage from the fingers or toes up the whole limb, as far as it will go. It should be firm, not so tight that fingers or toes turn cold or blue.',
+      'Splint the limb so it cannot move, using a stick, board or the other leg. For an arm, add a sling.',
+      'Keep the limb level with the body. Do not raise it.',
+      'Write down the time the bandage went on and stay with the person until help comes. Leave the bandage and splint on until a doctor or paramedic takes them off.',
+      'If they collapse and are not breathing normally, start CPR at once. Venom does not pass to you through CPR.',
     ],
     donts: [
       'Do not wash, cut, suck or squeeze the bite.',
@@ -62,23 +68,26 @@ export const GUIDE_CARDS: GuideCard[] = [
     steps: [
       'Call 000. Put on gloves if you have them.',
       'Press firmly on the wound with a clean cloth, dressing or garment.',
-      'Keep the pressure on. If blood soaks through, add more layers on top. Do not take off the first layer.',
-      'For heavy bleeding on an arm or leg that will not stop, and only if you cannot keep safe pressure on it, a tourniquet can be used above the wound. Write the time it went on.',
+      'Keep the pressure on. If blood soaks through, add another pad on top and press harder. If it still bleeds, check the pad is right over the bleeding point.',
+      'For life-threatening bleeding on an arm or leg that direct pressure does not stop, use a tourniquet if you have one and know how to use it. Put it about 5 cm above the wound, tighten until the bleeding stops, do not cover it, and write down the time it went on.',
       'Lay the person down, keep them warm, and do not give them anything to eat or drink.',
     ],
-    donts: ['Do not pull out an object stuck in the wound; press around it.', 'Do not keep lifting the dressing to look.'],
+    donts: ['Do not pull out an object stuck in the wound; press around it.', 'Do not lift the dressing to look unless the bleeding will not stop.', 'Do not loosen or remove a tourniquet once it is on; wait for paramedics.'],
   },
   {
     id: 'concussion', category: 'first-aid', title: 'Head knock or concussion', call000: true, sos: 2,
     summary: 'Stop riding or driving. Call 000 if there is any red flag after a head injury.',
     steps: [
-      'Stop the person riding or driving. Sit them somewhere safe and keep them still.',
-      'Call 000 if they were knocked out, are confused, vomit more than once, have a seizure, slurred speech, weak arms or legs, a severe or worsening headache, or are hard to wake.',
-      'If there are no red flags, watch them for 24 hours. Wake them every 2 hours and check they answer normally.',
+      'Stop the person riding or driving. Sit them somewhere safe and keep them still. Move them only if they are in danger, and protect their neck and back.',
+      'Call 000 if they were knocked out, are confused or drowsy, vomit more than once, have a seizure, slurred speech, weak arms or legs, poor balance, blurred or double vision, a worsening headache, neck pain, or are hard to wake.',
+      'If there are no red flags, stay with them and check on them often for 24 hours. Let them sleep, but make sure they can be woken normally.',
       'Do not let them ride, drive, drink alcohol or train until a doctor says it is safe.',
-      'Anyone who has been knocked out or hit their head hard should see a doctor, even if they feel fine.',
+      'Every head knock, even a small one, needs a check by a doctor or hospital before they go back to sport, work or driving.',
     ],
-    donts: ['Do not give the person aspirin or painkillers until a doctor has checked them.'],
+    donts: [
+      'Do not give aspirin or ibuprofen in the first 48 hours; they can increase bleeding.',
+      'Do not give sleeping tablets or strong painkillers. Paracetamol is OK for a headache.',
+    ],
   },
   {
     id: 'fractures', category: 'first-aid', title: 'Suspected broken bone or dislocation', call000: true,
@@ -96,10 +105,11 @@ export const GUIDE_CARDS: GuideCard[] = [
     id: 'heatstroke', category: 'first-aid', title: 'Heatstroke or heat exhaustion', call000: true, sos: 5,
     summary: 'Cool the person fast. Call 000 if they are confused, faint or vomiting.',
     steps: [
-      'Move the person to shade, take off extra clothing and give them room to cool.',
-      'Call 000 if they are confused, faint, vomiting, have hot skin or a fast pulse. Heatstroke can kill.',
-      'Cool them at once: wet cloths on the skin, fan them, and ice packs or cold towels at the neck, armpits and groin.',
-      'If they are fully awake, give small sips of water. Do not give drinks to anyone who is drowsy or confused.',
+      'Move the person to shade or a cool place, take off extra clothing, and call 000 early.',
+      'Call 000 at once if they are confused, faint, vomiting, have hot skin, a fast pulse or a seizure. Heatstroke can kill.',
+      'Cool them fast. If they are awake and can hold their head up, put them in cold water up to the neck for 15 minutes and stay with them. (For a child 5 or under, use a lukewarm bath instead.)',
+      'If there is no bath, wet them with cool water and fan them. Put ice packs at the groin, armpits, cheeks, palms and soles of the feet.',
+      'Give cool water in small sips, or a sports drink, only if they are fully awake and can swallow. Do not give drinks to anyone who is drowsy or confused.',
       'Keep cooling until help arrives. If symptoms return, get medical help.',
     ],
     donts: ['Do not give alcohol or drinks with caffeine.', 'Do not leave them alone in a hot car or tent.'],
@@ -108,11 +118,12 @@ export const GUIDE_CARDS: GuideCard[] = [
     id: 'hypothermia', category: 'first-aid', title: 'Cold and hypothermia', call000: true,
     summary: 'Get out of the wind and wet, insulate, warm slowly. Call 000 if shivering stops or speech slurs.',
     steps: [
-      'Move out of wind and rain. Get them off the cold ground.',
+      'Move them out of wind and rain to a warm, dry place. Keep them lying flat and get them off the cold ground.',
       'Remove wet clothes and replace them with dry layers, including a beanie and gloves.',
-      'Insulate the whole body, including the head and neck, with blankets, sleeping bags or spare clothes.',
-      'Give warm sweet drinks only if they are fully awake and able to swallow. Never give alcohol.',
-      'Call 000 if they are confused, slurring, drowsy or have stopped shivering. Handle them gently and avoid rubbing the limbs.',
+      'Insulate the whole body, including the head and neck, with blankets, sleeping bags or spare clothes. Put a raincoat or plastic sheet over the top to keep the heat in.',
+      'Warm them with heat packs or a warm person against their chest and armpits, inside the blankets. Never put heat packs directly on the skin.',
+      'Give sugary food or a sweet drink only if they are fully awake and can swallow. Do not give alcohol, caffeine or tobacco.',
+      'Call 000 if they are confused, slurring, drowsy or have stopped shivering. Handle them gently and do not rub their limbs.',
     ],
     donts: ['Do not warm them fast with hot showers or hot packs directly on the skin.', 'Do not let them walk if they are unsteady.'],
   },
@@ -188,11 +199,11 @@ export const GUIDE_CARDS: GuideCard[] = [
     id: 'fire-danger', category: 'bushfire', title: 'Bushfire danger signs', call000: true,
     summary: 'Smoke, ash, embers or a glow with no fire trucks near: call 000 and leave early.',
     steps: [
-      'Before a trip, check the Fire Danger Rating and whether it is a Total Fire Ban day for the area.',
+      'Before a trip, check the Fire Danger Rating and whether it is a Total Fire Ban day for the area. In Victoria, check CFA or the VicEmergency app.',
       'Watch for: the smell of smoke, falling ash or embers, a glow on the horizon, animals moving fast, and a sudden wind change on a hot day.',
       'If you see smoke or fire with no fire crews or aircraft nearby, call 000.',
       'Leave early for the nearest town, along a road away from the fire. Roads can close quickly.',
-      'On a day of Extreme or Catastrophic fire danger, do not travel into bushfire-prone country at all.',
+      'On an Extreme fire danger day, rethink travel into bushfire-prone country, and leave early in the day if a fire starts. On a Catastrophic day, do not be in bushfire-prone country at all.',
     ],
     donts: ['Do not wait for a warning before you leave if you feel unsafe.', 'Do not drive past a closed road or into smoke.'],
   },
@@ -212,7 +223,7 @@ export const GUIDE_CARDS: GuideCard[] = [
     id: 'flash-flood', category: 'bushfire', title: 'Flash flood', call000: true,
     summary: 'Never walk or drive through moving water. Go to high ground.',
     steps: [
-      'Do not drive, ride or walk through water moving faster than a slow walk, or deeper than your knees. Thirty centimetres of moving water can float a small car.',
+      'Never drive, ride or walk through floodwater. It can be deeper and faster than it looks, and as little as 15 cm of water can move a car.',
       'Go to higher ground and stay there until the water falls.',
       'Keep away from creek crossings, causeways and riverbanks in heavy rain.',
       'If the phone has no signal, stay on high ground and share your position when you can.',
@@ -227,12 +238,12 @@ export const GUIDE_CARDS: GuideCard[] = [
     summary: 'Call 000, or 112 if the call will not connect. Move to higher open ground. An emergency call can use any carrier\'s towers.',
     steps: [
       'Call 000. Tell them your state, how many people are hurt, and your position. Ask for ambulance, police or fire as needed.',
-      'If 000 does not connect, try 112. It works on any GSM phone in Australia.',
-      'An emergency call can use any carrier\'s towers, but the phone still needs some signal. Move to high, open ground or a ridge and try again.',
-      'If a call fails, send your SOS message or code as a text. Texts can get through when a call will not.',
-      'On an iPhone 14 or newer there is Emergency SOS via Satellite in Australia when there is no tower and the sky is clear. Follow the screen prompts.',
+      'If 000 does not connect, try 112. It works on any mobile phone and connects to the same service as 000. It needs no SIM card or passcode, but it still needs mobile coverage.',
+      'An emergency call can use another carrier\'s towers if yours has no signal. The phone still needs coverage from at least one network. Move to high, open ground or a ridge and try again.',
+      'If a call fails, send your SOS message or code as a text to a friend or family member. You cannot text 000. Texts can get through when a call will not.',
+      'On an iPhone 14 or newer, or a Google Pixel 9 or newer (not the 9a), there is Emergency SOS via Satellite in Australia when there is no tower and the sky is clear. Follow the screen prompts.',
     ],
-    donts: ['Do not keep the phone against your ear on a failed call; it drains the battery fast. Use speaker or try again from higher ground.', 'Do not turn the phone off and on repeatedly; it uses a lot of battery searching for towers.'],
+    donts: ['Do not keep the phone against your ear on a failed call; it drains the battery fast. Use speaker or try again from higher ground.', 'Do not turn the phone off and on repeatedly; it uses a lot of battery searching for towers.', 'Do not count on a phone company satellite text service to call 000; it cannot call or text 000.'],
     more: 'Give the operator your coordinates from the SOS screen; they are more useful than a track name.',
   },
   {

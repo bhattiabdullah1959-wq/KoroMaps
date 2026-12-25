@@ -53,7 +53,7 @@ export const SOS_CATEGORIES: SosCategory[] = [
   {
     code: 5, id: 'medical', label: 'Medical, heat or water',
     short: 'Shade, cool down, call 000',
-    first: 'Move to shade and cool the person down. Give small sips of water only if they are fully awake. Call 000 for confusion, fainting or vomiting.',
+    first: 'Move to shade and cool the person down. Give cool water in small sips only if they are fully awake. Call 000 for confusion, fainting or vomiting.',
     guideId: 'heatstroke',
   },
   {

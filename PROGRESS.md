@@ -6412,3 +6412,20 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     no resume button, no SOS key left in storage. Viewed the countdown and the end panel.
   - "Close safety" closed the sheet; chips back. No page errors. Not checked: the Cancel
     button of the End SOS confirm (only the confirmed end), a real phone.
+- Pass 185, map controls, the Layers sheet and the Garage sheet, fresh profile at 360×740
+  with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Map controls: "Compass: north up and the whole Victoria view", "Zoom in" (twice), "Zoom
+    out", "Map layers", "Record a GPS track", "Garage", "Switch to dark mode" all present
+    and clickable with no page errors. "Recentre the map" is not in the tool list at rest
+    (shown only while a track or drive needs it).
+  - Layers sheet: "Tracks, contours and terrain from open data. Saved on this device for
+    offline use." with switches "4WD tracks and grades", "Contour lines", "Terrain shading",
+    all on (`aria-checked=true`), the grade legend (Grade 1 to Grade 5, Unrated, 4WD only,
+    Seasonal closure, Closed to public vehicles, Gate), "Elevation at the map centre: 144
+    m", attribution. Toggled the first switch off (`false`) and on (`true`). "Close map
+    layers" closed it; chips came back. Viewed the sheet.
+  - Garage button: sheet "Garage", "Find your car" box ("Make, model or year"), the Green
+    Vehicle Guide note, "22,732 cars", "Add your own car", car-data attribution. Closed;
+    no sheet left, chips back. Viewed the sheet.
+  - Not checked: whether the layers actually hide or show on the map canvas after a toggle
+    (not visible at this zoom on a blank first load), track recording, a real phone.

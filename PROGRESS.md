@@ -6556,3 +6556,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - "kmart" matches 82 rows (66 Kmart, 15 K Hub (Kmart), 1 Kmart Garden Centre), the same
     as pass 170. Not checked: how the remaining generic "Shop" (2,216 rows from shop=*
     values without a label) read on screen in every category.
+- Pass 195, the iPhone download page at the site root and its links, fresh profile at
+  360×740 (25 Dec 2026, live `e6625ce`): no bug.
+  - `https://…/KoroMaps/` returned 200, title "Koro Maps for iPhone — download the unsigned
+    IPA", "Take Victoria offline.", sections "Download the iPhone build", "Install in three
+    steps", "What's inside", "Good to know", "Unsigned IPA · iPhone · iOS 16.4 or newer ·
+    6.4 MB · built 25 Dec 2026", footer "BUILD main · e6625ce" (matches the live app sha).
+    Links: Web app `./app/`, Download IPA `./KoroMaps-unsigned.ipa`, build log on GitHub.
+    No failed requests, no images, no sideways scroll (360 = 360), no page errors. Viewed
+    the first screen.
+  - HEAD `KoroMaps-unsigned.ipa` → 200 (application/octet-stream); HEAD `app/` → 200
+    (text/html). "Open the web app" (`./app/`) loaded the app: title "Koro Maps", search
+    box "Where to?", chips present.
+  - Not checked: installing the IPA on an iPhone (needs a real phone and sideloading), the
+    download of the 6.4 MB file itself.

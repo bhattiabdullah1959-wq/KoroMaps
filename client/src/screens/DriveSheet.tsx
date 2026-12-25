@@ -562,7 +562,8 @@ export function DriveSheet({
                 <dd>{profile.avgKph} km/h</dd>
               </div>
               <div>
-                <dt>Off-road</dt>
+                {/* Road bikes leave out rough tracks, so this distance is on sealed paths, not dirt. */}
+                <dt>{profile.id === 'roadbike' ? 'Sealed paths' : 'Off-road'}</dt>
                 <dd>{formatDistance(route.offroadM)}</dd>
               </div>
             </dl>

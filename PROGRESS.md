@@ -6539,3 +6539,20 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     unchanged. No page errors.
   - Not checked: if speech is actually spoken (no audio check), the "Waiting for a GPS
     fix…" state turning into a fix on a real phone.
+- Pass 194, data check of the shipped shop fixture (node scan of
+  `victoria-pois.json.gz`, 25 Dec 2026, live `e6625ce`): no bug, no rebuild needed.
+  - 72,235 rows, 168 category labels, retrieved 2026-12-25; none outside the Victoria box;
+    no control characters; no one-letter names; no row with brand equal to name; 2,407
+    rows with a brand not in the name. 2 names contain a web address ("Motel24seven.com.au
+    & Apartments", "www.tyresdeal.com.au") — OSM data as tagged.
+  - 57 rows have no locality (the nearest-town lookup found none); they show the category
+    alone, e.g. "Restaurant". 10 rows share a name and a point within about 11 m with
+    another row (separate OSM features on one site); the in-app "kmart" and "k hub"
+    results have no duplicates.
+  - The parser keeps 72,232 of 72,235 rows: the 3 left out are names written only in
+    Chinese characters (杰瑞电脑, 新旺記, 東方回國). The search folding keeps Latin letters
+    and digits, so those names cannot be typed and matched; recorded as a limit, no change
+    made.
+  - "kmart" matches 82 rows (66 Kmart, 15 K Hub (Kmart), 1 Kmart Garden Centre), the same
+    as pass 170. Not checked: how the remaining generic "Shop" (2,216 rows from shop=*
+    values without a label) read on screen in every category.

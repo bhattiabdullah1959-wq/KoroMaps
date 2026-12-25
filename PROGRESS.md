@@ -6338,3 +6338,16 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not checked: the "Scenic / back roads" toggle and the "Data" footer link in this pass
     (the test could not find them by button text; "Scenic / back roads" was checked in
     pass 168 for a town, the Data sheet in earlier passes).
+- Pass 180, keyboard use of the shop results, fresh profile at 360×740 with a fake Melbourne
+  position (25 Dec 2026, live `e6625ce`): no bug.
+  - Typed "k hub" in the search box: the panel has `aria-label="Search results"`, each row
+    is a `type="button"` whose text is the full row ("K Hub (Kmart) | Department store,
+    Woodend | 64.2 km"). Tab order from the box: Account → Cancel → first row → second row
+    (each row is reachable and shows its place text).
+  - Enter on the second row ("K Hub (Kmart) · Department store, Seymour · 89.3 km") opened
+    the plan sheet with focus on "Close drive plan"; the route read "100 km". Escape closed
+    the plan and returned to the map with the chips.
+  - Enter inside the search box with results open does nothing (the list stays, 82 rows for
+    "kmart"); a row must be chosen. Existing behaviour, not changed.
+  - The results panel has no `aria-live` or `role="listbox"` (pre-existing); rows are plain
+    buttons with full text. Not checked: a real screen reader, a real phone.

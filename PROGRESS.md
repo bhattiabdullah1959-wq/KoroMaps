@@ -6947,7 +6947,10 @@ Earlier entries, and the notes in `replica/`, keep the old names.
       The CSS-only change (`8589b8a`) gave the row smaller side padding and a 14 px font:
       on the live `8589b8a` the three buttons measured 85 x 48, 90 x 48 and 85 x 48 px at
       360 px wide, so every label sits on one line.
-  - Not checked here: the iPhone app. Swift was not compiled or run on this machine; the
-    `iOS unsigned IPA` workflow's `compile` job on the push is the check, and its result
-    is recorded at the end of this pass once it finishes. No simulator or phone was
-    available, so the Lucky Dip chip, notice and `LuckyDipTests` were not seen or run.
+  - iPhone compile: Swift was not compiled on this machine (no toolchain or Mac). The
+    `iOS unsigned IPA` workflow ran for `8e8bc55`: asset-check succeeded, the `compile`
+    job (`xcodebuild build-for-testing`) was first not given a macOS runner ("The job was
+    not acquired by Runner of type hosted even after multiple attempts", GitHub macOS
+    capacity), and after a rerun it succeeded on 25 Dec 2026 at 12:30 UTC, so the app and
+    `LuckyDipTests` compile. The Swift tests were not run (no simulator job); the Lucky
+    Dip chip, the notice and the route preview on a phone were not seen.

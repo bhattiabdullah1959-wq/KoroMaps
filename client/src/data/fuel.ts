@@ -360,7 +360,7 @@ export function planFuel(
   const judged: StationOnRoute[] = stationsOnRoute(route, stations, fuelCodes, maxOffRouteM, car.brands).map((c) => {
     const arriveMs = hours ? arriveMsAt(c.alongM) : null;
     const oh = hours?.stationHours.get(c.station.id);
-    const open = hours && oh ? isOpenAt(oh, new Date(arriveMs as number)) : null;
+    const open = hours && oh ? isOpenAt(oh, new Date(arriveMs as number), c.station) : null;
     return { ...c, open, arriveMs };
   });
   const closed = judged.filter((c) => c.open === false).sort((a, b) => a.alongM - b.alongM);

@@ -778,6 +778,21 @@ export function DriveSheet({
                     </p>
                   )}
 
+                  {stopsAccepted && fuelPlan.stops.length > 0 && fuelPlan.stops.some((s) => s.open == null) && (
+                    <p className="t-caption fuel-unknown" role="status">
+                      Opening hours not tagged for:{' '}
+                      {fuelPlan.stops
+                        .filter((s) => s.open == null)
+                        .slice(0, 3)
+                        .map((s) => s.station.name)
+                        .join(', ')}
+                      {fuelPlan.stops.filter((s) => s.open == null).length > 3
+                        ? ` and ${fuelPlan.stops.filter((s) => s.open == null).length - 3} more`
+                        : ''}
+                      . These stops count as open.
+                    </p>
+                  )}
+
                   {stopsAccepted && fuelPlan.stops.length > 0 && fuelPlan.belowReserve && (
                     <p className="fuel-warn" role="status">
                       <AlertIcon className="fuel-warn__icon" />

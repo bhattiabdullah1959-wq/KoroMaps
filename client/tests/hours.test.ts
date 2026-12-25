@@ -32,15 +32,67 @@ test('opening hours: 24/7, day ranges, times, overnight spans and days off', () 
   // Times without a day apply every day.
   assert.equal(isOpenAt('06:00-22:00', at(4, 21, 59)), true);
   assert.equal(isOpenAt('06:00-22:00', at(4, 22)), false);
+  // Two rules joined by a comma instead of a semicolon (as two stations write it).
+  const commaRules = 'Mo-Fr 05:00-22:00, Sa-Su 06:00-21:00';
+  assert.equal(isOpenAt(commaRules, at(0, 21, 30)), true, 'Wednesday 21:30');
+  assert.equal(isOpenAt(commaRules, at(5, 20, 30)), true, 'Saturday 20:30');
+  assert.equal(isOpenAt(commaRules, at(5, 21, 30)), false, 'Saturday 21:30 closed');
+  assert.equal(isOpenAt(commaRules, at(6, 6, 30)), true, 'Sunday 06:30');
+});
+
+test('opening hours: public holiday and date rules, with sunset spans from the station position', () => {
+  // Mon 28 Dec 2026 is a listed Victorian public holiday (the extra Boxing Day day).
+  const phOff = 'Mo-Sa 07:00-19:00; PH off';
+  assert.equal(isOpenAt(phOff, at(0, 10)), false, 'closed on the listed public holiday');
+  assert.equal(isOpenAt(phOff, at(1, 10)), true, 'open on Tuesday');
+  const phHours = 'Mo-Su 07:00-19:00; PH 10:00-14:00';
+  assert.equal(isOpenAt(phHours, at(0, 9)), false, 'PH hours apply instead on the holiday');
+  assert.equal(isOpenAt(phHours, at(0, 12)), true);
+  assert.equal(isOpenAt(phHours, at(0, 15)), false);
+  // A rule with PH and a weekday ("PH,Su 08:00-20:00") covers that weekday on normal
+  // days and every public holiday, as three stations in the real data write it.
+  const mixed = 'Mo-Sa 07:00-20:00; PH,Su 08:00-20:00';
+  assert.equal(isOpenAt(mixed, at(0, 7, 30)), false, 'holiday Monday: the PH rule gives 08:00 open');
+  assert.equal(isOpenAt(mixed, at(0, 9)), true, 'holiday Monday 09:00');
+  assert.equal(isOpenAt(mixed, at(6, 7, 30)), false, 'normal Sunday opens at 08:00');
+  assert.equal(isOpenAt(mixed, at(6, 9)), true, 'normal Sunday 09:00');
+  assert.equal(isOpenAt('PH,Mo-Su 07:00-22:00', at(0, 21)), true, 'PH joined to every day');
+  // A public holiday after the built-in list ends must not be guessed: null when an
+  // "off" holiday rule decides the day, the weekday rule otherwise.
+  const late = 'Mo-Su 07:00-19:00; PH off';
+  assert.equal(isOpenAt(late, new Date(2028, 0, 3, 12, 0)), null);
+  assert.equal(isOpenAt('Mo-Su 07:00-19:00; PH off', new Date(2028, 0, 3, 21, 0)), false);
+  // Date rules: a single day, a range across New Year, and a date with its own hours.
+  const xmas = 'Mo-Su 06:00-22:00; Dec 25 off';
+  assert.equal(isOpenAt(xmas, new Date(2026, 11, 25, 12, 0)), false, 'Christmas Day off');
+  assert.equal(isOpenAt(xmas, new Date(2026, 11, 26, 12, 0)), true);
+  const newYear = 'Mo-Su 06:00-22:00; Dec 30-Jan 2 off';
+  assert.equal(isOpenAt(newYear, new Date(2027, 0, 1, 12, 0)), false, 'inside the range across the year end');
+  assert.equal(isOpenAt(newYear, new Date(2027, 0, 2, 12, 0)), false, 'last day of the range');
+  assert.equal(isOpenAt(newYear, new Date(2027, 0, 3, 12, 0)), true, 'after the range');
+  const dateHours = 'Mo-Su 06:00-22:00; Dec 24 08:00-12:00, 16:00-20:00';
+  assert.equal(isOpenAt(dateHours, new Date(2026, 11, 24, 10, 0)), true, 'date rule adds the morning');
+  assert.equal(isOpenAt(dateHours, new Date(2026, 11, 24, 14, 0)), true, 'usual hours still count (subset)');
+  // Sunrise and sunset at Melbourne (about 05:55 and 20:40 in December): give the
+  // instant in UTC so the test does not depend on the machine's time zone. Noon in
+  // Melbourne is 01:00 UTC; 1 am in Melbourne is 14:00 UTC.
+  const melb = { lat: -37.8136, lng: 144.9631 };
+  const sun = 'sunrise-sunset';
+  assert.equal(isOpenAt(sun, new Date(Date.UTC(2026, 11, 15, 1, 0)), melb), true, 'open at noon in Melbourne');
+  assert.equal(isOpenAt(sun, new Date(Date.UTC(2026, 11, 15, 14, 0)), melb), false, 'closed at 1 am in Melbourne');
+  assert.equal(isOpenAt(sun, new Date(Date.UTC(2026, 11, 15, 1, 0))), null, 'no place: sunrise and sunset not known');
+  // Daylight with an offset on each end: one hour before sunrise to one hour after sunset.
+  const wide = 'sunrise-01:00-sunset+01:00';
+  assert.equal(isOpenAt(wide, new Date(Date.UTC(2026, 11, 15, 1, 0)), melb), true, 'open at noon in Melbourne');
+  assert.equal(isOpenAt(wide, new Date(Date.UTC(2026, 11, 15, 14, 0)), melb), false, 'closed at 1 am in Melbourne');
 });
 
 test('opening hours: text outside the simple forms is not guessed', () => {
   assert.equal(isOpenAt('', at(0, 12)), null);
-  assert.equal(isOpenAt('sunrise-sunset', at(0, 12)), null);
   assert.equal(isOpenAt('by appointment', at(0, 12)), null);
   assert.equal(isOpenAt('Mo-Fr 09:00-17:00; Sa sunrise-sunset', at(2, 10)), true, 'the readable rule still counts');
   assert.equal(isOpenAt('Mo-Fr 09:00-17:00; Sa sunrise-sunset', at(5, 10)), false, 'Saturday falls on the readable weekday rule (closed)');
-  assert.equal(isOpenAt('24/7; Dec 25 off', at(0, 12)), true, 'a month rule is ignored');
+  assert.equal(isOpenAt('24/7; Dec 25 off', at(0, 12)), true, 'a date that does not match is ignored');
 });
 
 test('fuel stations are paired with the opening hours of the OSM place at the same site', () => {

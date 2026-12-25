@@ -7268,3 +7268,7 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     (`mapview`, `map`, `visits`, `service-worker`).
   - Still open from pass 217: the "No saved places yet" hint card can sit over the centre
     dot after locate at phone size.
+  - Docs correction (25 Dec 2026): README said iPhone routes start from Melbourne CBD. The
+    iOS code (`RoutePreviewSheet.plan()`) routes from `location.location?.coordinate` and
+    waits for a fix when there is none; what it lacks is the start chooser, the chosen
+    start, "Start from this place instead" and the start pin. README now says so.

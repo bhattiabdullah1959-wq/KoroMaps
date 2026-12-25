@@ -119,8 +119,9 @@ of the same feed.
   a drive plan let you choose another start: press "Change" to search for a place, press "My
   location" to go back to the device position, or press "Start from this place instead" on a
   place (for example a waterfall) to make it the start and then search where to go. A chosen
-  start lasts for that drive and resets to My location when the drive plan closes. Routes on
-  the iPhone app still start from Melbourne CBD.
+  start lasts for that drive and resets to My location when the drive plan closes. The
+  iPhone app routes from the current phone position (it waits for a fix instead of using a
+  fallback) and has no start chooser yet.
 - Safety (the **Safety** chip on the map, the alert button in a drive plan footer, or the red
   SOS button on the guidance banner): emergency SOS with six presets (snake bite, crash or
   injury, stranded or bogged, lost or off-track, medical/heat/water, and general SOS behind a

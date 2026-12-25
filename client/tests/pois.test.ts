@@ -69,11 +69,12 @@ test('every Kmart is listed, nearest first, including K Hub stores and beyond se
   const res = rankDestinations([], [], 'kmart', ORIGIN, 7, [], null, index);
   assert.deepEqual(
     res.map((d) => d.name),
-    ['Kmart', 'Kmart', 'Kmart', 'K Hub (Kmart)', 'Kmart', 'Kmart Tyre & Auto'],
-    'the four Kmart stores and the K Hub come first, nearest first; the tyre shop comes last',
+    ['Kmart', 'Kmart Tyre & Auto', 'Kmart', 'Kmart', 'K Hub (Kmart)', 'Kmart'],
+    'every Kmart name, the K Hub and the tyre shop, nearest first: Braybrook comes before Airport West',
   );
-  assert.deepEqual(res.map((d) => d.klass).slice(0, 5), [
+  assert.deepEqual(res.map((d) => d.klass), [
     'Department store, Footscray',
+    'Department store, Braybrook',
     'Department store, Airport West',
     'Department store, Geelong',
     'Department store, Leongatha',
@@ -81,7 +82,7 @@ test('every Kmart is listed, nearest first, including K Hub stores and beyond se
   ]);
   assert.ok(res.every((d) => d.kind === 'poi'));
   const metres = res.map((d) => d.distance ?? 0);
-  assert.ok(metres[0] < metres[1] && metres[1] < metres[2] && metres[2] < metres[3] && metres[3] < metres[4], 'distances rise');
+  assert.deepEqual(metres, [...metres].sort((a, b) => a - b), 'distances rise');
   // Not cut at the seven-place limit: twelve Kmarts come back.
   const many = parsePoiIndex({
     v: 1, cats: ['Department store'],
@@ -95,6 +96,33 @@ test('every Kmart is listed, nearest first, including K Hub stores and beyond se
   const capped = rankDestinations([], [], 'kmart', ORIGIN, 7, [], null, many, 3);
   assert.equal(capped.length, 3);
   assert.ok(MAX_POI_RESULTS >= 100, 'the default cap leaves room for every Kmart');
+});
+
+test('a word that is only a category lists shops nearest first, not by where the word sits in the name', () => {
+  const index = parsePoiIndex({
+    v: 1, cats: ['Pharmacy', 'Supermarket'],
+    pois: [
+      ['Pharmacy', '', 0, 'Langwarrin', -38.15, 145.18],
+      ['Pharmacy', '', 0, 'Coronet Bay', -38.45, 145.45],
+      ['Pharmacy Neo', '', 0, 'Melbourne', -37.8118, 144.9631],
+      ['Fresh Pharmacy', '', 0, 'Carlton', -37.804, 144.966],
+      ['Supermarket', '', 1, 'Dandenong', -37.98, 145.21],
+      ['KFL Supermarkets', '', 1, 'Kensington', -37.79, 144.93],
+    ],
+  });
+  // Two shops named just "Pharmacy" are 42 km and 80 km out; the nearer names win.
+  const ph = rankDestinations([], [], 'pharmacy', ORIGIN, 7, [], null, index);
+  assert.deepEqual(ph.map((d) => d.klass), [
+    'Pharmacy, Melbourne',
+    'Pharmacy, Carlton',
+    'Pharmacy, Langwarrin',
+    'Pharmacy, Coronet Bay',
+  ], 'nearest first whatever the name');
+  const d = ph.map((x) => x.distance ?? 0);
+  assert.deepEqual(d, [...d].sort((a, b) => a - b), 'distances rise even though the names differ in match quality');
+  // "KFL Supermarkets" (Kensington, about 2 km) comes before "Supermarket" (Dandenong, about 30 km).
+  const sup = rankDestinations([], [], 'supermarket', ORIGIN, 7, [], null, index);
+  assert.deepEqual(sup.map((x) => x.name), ['KFL Supermarkets', 'Supermarket']);
 });
 
 test('a town still comes first, a town name alone does not list every shop in it, and a name plus town finds the store', () => {

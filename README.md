@@ -204,7 +204,8 @@ The shop fixture (`scripts/fetch-victoria-pois.py`, 2026-12-25) holds named shop
 from OSM nodes and ways in Victoria: name, brand when it is not part of the name, category,
 locality and a point rounded to about 1 m. It loads on the first search, about 1 MB gzipped,
 and searches the name and the brand, so a brand search finds shops whose name differs (for
-example K Hub stores carry the brand Kmart). A brand search lists every match nearest first.
+example K Hub stores carry the brand Kmart). Every shop match is listed nearest first, by
+brand ("kmart") or by a word in the name such as a category ("pharmacy", "supermarket").
 
 ## Status and limits
 

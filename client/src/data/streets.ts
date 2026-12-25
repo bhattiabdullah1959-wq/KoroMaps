@@ -242,14 +242,17 @@ export const MAX_POI_RESULTS = 100;
  * suburbs and villages), named trails, addresses (when the query has a house number)
  * and shops and services (when the shop index is loaded).
  *
- * An exact name comes first (so "Ballarat" beats "Ballarat East", "Werribee" beats
- * "Werribee River Trail" and "Kmart" beats "Kmart Tyre"), after that the earliest
- * match in the folded name, then the nearest, then alphabetical. A query with fewer
- * than two letters or digits after folding returns nothing.
+ * Plain places rank by match quality: an exact name comes first (so "Ballarat" beats
+ * "Ballarat East", "Werribee" beats "Werribee River Trail" and "Kmart" beats "Kmart
+ * Tyre"), after that the earliest match in the folded name, then the nearest, then
+ * alphabetical. They stop at `limit` (seven) so a town is never buried.
  *
- * Plain places stop at `limit` (seven) so a town is never buried. Shops and services
- * are not cut at seven: every store that matches is listed, nearest first, up to
- * `poiLimit` (so "kmart" shows every Kmart in Victoria).
+ * Shops and services rank purely nearest first, whatever the word's place in the name,
+ * so a generic word like "pharmacy" or "supermarket" puts a shop 1 km away before one
+ * 40 km away. They are not cut at seven: every store that matches is listed, nearest
+ * first, up to `poiLimit` (so "kmart" shows every Kmart in Victoria). The two lists
+ * merge with the plain-place rule, so an exact town name still leads. A query with
+ * fewer than two letters or digits after folding returns nothing.
  */
 export function rankDestinations(
   streets: Street[],
@@ -265,7 +268,8 @@ export function rankDestinations(
   if (!isDestinationSearch(query)) return [];
   const needle = fold(query);
 
-  const ranked: { destination: Destination; offset: number; exact: boolean; order: number; poi: boolean }[] = [];
+  type Ranked = { destination: Destination; offset: number; exact: boolean; order: number; poi: boolean };
+  const ranked: Ranked[] = [];
   const consider = (name: string, make: () => Destination) => {
     const hit = foldedMatch(fold(name), needle);
     if (!hit) return;
@@ -351,25 +355,34 @@ export function rankDestinations(
     }
   }
 
-  ranked.sort(
-    (a, b) =>
-      Number(b.exact) - Number(a.exact) ||
-      a.offset - b.offset ||
-      (a.destination.distance ?? 0) - (b.destination.distance ?? 0) ||
-      a.destination.name.localeCompare(b.destination.name),
-  );
+  // Plain places sort by match quality first: exact name, then the earliest match in
+  // the name, then distance, then alphabetical. Shops and services sort purely nearest
+  // first, so a generic word like "pharmacy" or "supermarket" puts a shop 1 km away
+  // before one 40 km away. The two lists merge with the plain-place rule, so an exact
+  // town name still leads the list.
+  const byMatch = (a: Ranked, b: Ranked) =>
+    Number(b.exact) - Number(a.exact) ||
+    a.offset - b.offset ||
+    (a.destination.distance ?? 0) - (b.destination.distance ?? 0) ||
+    a.destination.name.localeCompare(b.destination.name);
+  const byDistance = (a: Ranked, b: Ranked) =>
+    (a.destination.distance ?? 0) - (b.destination.distance ?? 0) ||
+    a.destination.name.localeCompare(b.destination.name);
+  const plain = ranked.filter((r) => !r.poi).sort(byMatch).slice(0, limit);
+  const shops = ranked.filter((r) => r.poi).sort(byDistance).slice(0, poiLimit);
   const out: Destination[] = [];
-  let plain = 0;
-  let shops = 0;
-  for (const r of ranked) {
-    if (r.poi) {
-      if (shops >= poiLimit) continue;
-      shops += 1;
-    } else {
-      if (plain >= limit) continue;
-      plain += 1;
+  let p = 0;
+  let s = 0;
+  while (p < plain.length || s < shops.length) {
+    const nextPlain = p < plain.length ? plain[p] : null;
+    const nextShop = s < shops.length ? shops[s] : null;
+    if (nextPlain && (!nextShop || byMatch(nextPlain, nextShop) <= 0)) {
+      out.push(nextPlain.destination);
+      p += 1;
+    } else if (nextShop) {
+      out.push(nextShop.destination);
+      s += 1;
     }
-    out.push(r.destination);
   }
   return out;
 }

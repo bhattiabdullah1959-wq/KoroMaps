@@ -6668,3 +6668,25 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Guidance: banner 12,80 296×80 "→ 1.3 km Turn right"; bar 0,414 320×154 "7.2 km · about
     8 min | Following your position | Voice on | End | © OpenStreetMap contributors"; Voice
     on 16,476 92×48 and End 116,476 61×48 fully in view, no bar overflow. No page errors.
+- Pass 201, shop search results are now purely nearest first, also for generic words
+  (25 Dec 2026): code change in `rankDestinations`.
+  - Before, shops sorted by exact name, then where the word sat in the name, then
+    distance, so "pharmacy" put "Pharmacy, Langwarrin 41.8 km" and "Pharmacy, Coronet Bay
+    80.2 km" before "Pharmacy Neo, Melbourne 1.0 km" (pass 199).
+  - Now shops and services sort by distance alone (name breaks ties) and are capped after
+    the nearest `poiLimit` (100). Plain places (streets, towns, trails, addresses) keep
+    their exact → offset → distance → name order and their cap of seven. The two lists
+    merge with the plain-place rule, so an exact town name ("bendigo") still leads.
+  - Tests (`client/tests/pois.test.ts`): the Kmart test now expects the tyre shop by
+    distance — Kmart Footscray, Kmart Tyre & Auto Braybrook, Kmart Airport West, Kmart
+    Geelong, K Hub Leongatha, Kmart Mildura — with all six distances rising. New test: two
+    shops named just "Pharmacy" at 42 km and 80 km come after "Pharmacy Neo" (Melbourne)
+    and "Fresh Pharmacy" (Carlton); "KFL Supermarkets" (Kensington) comes before
+    "Supermarket" (Dandenong).
+  - `node --test tests/pois.test.ts tests/cars.test.ts tests/addresses.test.ts
+    tests/map.test.ts tests/invite.test.ts`: 34 pass, 0 fail. `npm run build`: ok, sw.js
+    caches 31 files. Real fixture check at the CBD point: "kmart" 82 (0 → 475 km),
+    "pharmacy" 100 (nearest Priceline Pharmacy Melbourne → Priceline Pharmacy 8 km),
+    "supermarket" 93 (→ 409 km), "post office" 100 (→ Elsternwick 9 km), "restaurant" 100
+    (→ 8 km), "hospital" 100 (→ Maroondah 26 km): distances rise in every list.
+  - README fixture note updated. Live app check follows after deploy.

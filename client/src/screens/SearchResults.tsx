@@ -46,7 +46,7 @@ export function SearchResults({ query, results, notice, onPick, onClose }: Props
           <p className="t-caption">
             {tooShort
               ? 'Search needs at least two letters.'
-              : 'The dev map holds Melbourne CBD street names, Victorian addresses, suburbs and towns and named trails. Try a street in the CBD, an address with a number like 265 Union Street Brunswick West, a suburb like Werribee, a town like Bendigo, or a trail like Main Yarra Trail.'}
+              : 'This map holds Melbourne CBD street names, Victorian addresses, suburbs and towns and named trails. Try a street in the CBD, an address with a number like 265 Union Street Brunswick West, a suburb like Werribee, a town like Bendigo, or a trail like Main Yarra Trail.'}
           </p>
         </div>
       ) : (

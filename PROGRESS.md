@@ -6586,3 +6586,18 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Page height 5,384 px, no sideways scroll (360 = 360), no broken images, no page errors.
     Footer: OpenStreetMap ODbL 1.0 data, Valhalla routing, MapLibre maps, MIT licence,
     "Built by GitHub Actions on 25 Dec 2026 from main (e6625ce)".
+- Pass 197, landscape phone window (740×360), kmart search to guidance, fresh profile
+  (25 Dec 2026, live `e6625ce`): no bug. Viewed the home, results, plan and guidance
+  screens.
+  - Home: search bar, chips Add Home, Add Work, Public transport, Safety; no sideways
+    scroll (740 = 740).
+  - "kmart": 82 results, head "82 RESULTS | © OpenStreetMap contributors | Cancel", the
+    list scrolls inside the sheet (171 px tall, 5,252 px of rows); no sideways scroll.
+  - Plan sheet for Kmart Footscray: 7.6 km, about 8 min; on short screens the Start button
+    sits in the sheet head (`button.sheet__start`, 87×40 at the top right) and the floating
+    `button.nav-start` is hidden by design (`max-height: 480px`). Start worked from the
+    sheet head.
+  - Guidance: banner 716×80 "→ 1.3 km Turn right", bar "7.2 km · about 8 min | Following
+    your position | Voice on | End | © OpenStreetMap contributors" with Voice on (92×48)
+    and End (61×48) fully in view, no bar overflow. "End" closed guidance and returned to
+    the plan sheet with Start still there. No page errors.

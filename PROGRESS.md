@@ -6193,3 +6193,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     bottom list screenshots, the Woolworths note and the plan sheet.
   - Not checked: all 100 rows of a capped list beyond the first screen, a shop invite link
     opened in a second browser, shop search with the relay sync, a real phone.
+- Pass 171, shop search edge cases, shop invite link and shop as Home, fresh profiles at 360×740
+  with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - "k hub" → "27 RESULTS": K Hub (Kmart) stores only, Woodend 64.2 km first. "hungry
+    jack's" → 100 results (cap note), Melbourne 410 m first. "mcdonalds" (no apostrophe)
+    → 107 results: McDonald's stores, Melbourne 220 m first. "7-eleven" → 100 results,
+    Melbourne 130 m first. Cancel cleared the box and closed the list.
+  - Picked "Kmart · Department store, Melbourne · 470 m": plan "Kmart", "Department
+    store, Melbourne · 470 m from you". Invite sheet: "Drive to Kmart · 590 m", link
+    encoded with kind "p" and klass "Department store, Melbourne"; relay note "Can't
+    reach the group relay" shown as expected on the hosted copy. Viewed the sheet.
+  - Opened that link in a second fresh browser: plan sheet "Kmart", "Department store,
+    Melbourne · 470 m from you", "You were invited to this drive.", car route "590 m
+    about 1 min", one participant.
+  - Add Home → searched "kmart" → picked the Melbourne store: plan opened, stored
+    `home` as kind "poi" with klass "Department store, Melbourne". No page errors.
+  - Not checked: the same link when the relay is up (live group positions), a real phone.

@@ -7898,3 +7898,28 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not checked: syncing the garage to an account (the GitHub Pages copy has no relay;
     photos stay on the device by design) and the active car in a drive plan (fuel planner
     retested in passes 233–234).
+- Pass 244, SOS countdown, share link and end retest on live `6bee2a7` (26 Dec 2026): no code change.
+  - Safety home: "Call 000 — Emergency: police, fire, ambulance" link (`tel:000`) and six SOS
+    buttons (Snake bite, Crash or injury, Stranded or bogged, Lost or off-track, Medical,
+    heat or water, General).
+  - General showed "General SOS starts in 3…" with Cancel; Cancel returned home with no
+    countdown and no active-SOS row.
+  - Snake bite started at once. With the test position (Ballarat): Position -37.56220,
+    143.85030 (±0 m), Elevation about 448 m, Battery 85%, Elapsed under 1 minute, Code
+    expires Mon 28 Dec 2026 at 09:23 (in 48 h 0 min), "SOS relay: not sent to the relay
+    yet.", "Emergency contacts: none set.", the first-aid guide button, a 27-character code
+    `K1.AQFrLuzF_cLYqAiS-zwBwFUw`, "Breadcrumbs kept on this device: 1", Share SOS message,
+    Copy message and End SOS.
+  - Copy message showed "Copied the SOS message."; the clipboard held the message with
+    category, position, Melbourne time, elevation (about 448 m), battery (85%), the SOS
+    code and the link `…/KoroMaps/app/#sos=K1.AQFrLuzF_cLYqAiS-zwBwFUw`.
+  - Opening that link in a second tab returned status 200 and showed "SOS received — Snake
+    bite · sent under 1 minute ago", the matching guide text, Call 000, Sent Sat 26 Dec 2026
+    at 09:23, Status "Active for 48 h 0 min more", Position -37.56220, 143.85030, Elevation
+    about 448 m, Battery 85%, the note that the code came from the sender's device, and
+    Copy coordinates, guide and Close this SOS. No element past the 360 px screen edge.
+  - End SOS asked "End this SOS? The code stops working and the breadcrumbs on this device
+    are deleted." with Keep SOS active / End SOS. End SOS returned home; no active-SOS row.
+    No page errors on either tab; screenshots reviewed.
+  - Not checked: SOS upload to a relay board and emergency contacts (GitHub Pages has no
+    relay), pasting a code without a link, and breadcrumb timing beyond the first point.

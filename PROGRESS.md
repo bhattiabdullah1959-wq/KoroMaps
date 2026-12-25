@@ -7056,3 +7056,29 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Safety sheet; Add Home put "Search for your home" in the search box. No page errors.
   - No visual or CSS change; `npm run build` ok; no data logic changed, so the test
     suite was not rerun.
+- Pass 213, Lucky Dip retest on the live app (25 Dec 2026, live `39b3d15`): two bugs
+  found and fixed, one flow confirmed clean.
+  - Clean: with three seeded past trips (Ballarat x3 10 days ago, Edinburgh Gardens x1
+    100 days ago, Kmart x2 5 days ago), the Lucky Dip dialog at 360x740 showed title
+    "Lucky Dip", body "A random pick from your past trips.", place "Ballarat", kind
+    "Town", meta "Planned 3 times, last on 16 Dec 2026.", aria-modal true, focus on
+    "Plan trip"; the three buttons fit one row (Close 40-125, Spin again 135-225, Plan
+    trip 235-320, all 48 px high). Seven spins in a row never repeated the place just
+    shown: Ballarat, Kmart, Ballarat, Edinburgh Gardens, Kmart, Ballarat, Kmart. "Plan
+    trip" closed the dialog, opened the drive plan and counted the visit up (Ballarat
+    x3 -> x4, moved to the front of `michi.visits.v1`). Reopening showed the updated
+    count.
+  - Bug 1, fixed: after "Plan trip" the drive sheet caption read "Park · 0 m from you"
+    for a Lucky Dip pick, because `visitToDestination` carries no distance. In
+    `MapScreen.planLucky`, the destination now gets
+    `distance: metresBetween(ORIGIN, [lng, lat])`; the same fallback is added in
+    `pickSavedPlace` for a saved Home or Work stored without a distance. Live after the
+    fix (`39b3d15`): Lucky Dip pick Edinburgh Gardens -> "Edinburgh Gardens", "Park ·
+    3.4 km from you"; saved Home Ballarat with no stored distance -> "Town, Victoria ·
+    103 km from you". Focus after planning moved to "Close drive plan".
+  - Bug 2, fixed: closing Lucky Dip with Escape or Close left focus on the page body
+    instead of the button that opened it. `closeLucky` now focuses the Lucky Dip chip
+    (`luckyChipRef`) on the next frame. Live after the fix: after Escape and after the
+    Close button, focus was on BUTTON "Lucky Dip" (`chip chip--lucky`), dialog closed.
+  - Live checks had no page errors. `tests/visits.test.ts` (2 tests) pass; `npm run
+    build` ok.

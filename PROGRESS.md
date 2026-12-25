@@ -7877,3 +7877,24 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     and no element past the edge. Screenshots reviewed.
   - Not checked: signed-in account views, a real reset email or Google/Facebook sign-in (the
     GitHub Pages copy has no relay).
+- Pass 243, garage custom car, edit and photos retest on live `6bee2a7` (26 Dec 2026): no code change.
+  - Garage (map button): "Find your car … Type at least two letters … 22,732 cars", "Add your
+    own car", "Your garage is saved in this browser only.".
+  - Add your own car: the "Your own car" form took Year 2020, Make Koro, Model Wagon,
+    Variant Test, default fuel Unleaded 91, 8.2 L/100 km, 50 L tank, name "Test Wagon".
+    Two PNG photos became two 120×80 thumbnails (stored as JPEG data URLs). Remove photo 1
+    left 1; adding 3 more at once gave 4, the label changed to "Photos full (4)" and the
+    file input was disabled, with no error. Saving made the card "Test Wagon (2020 Koro
+    Wagon Test) ACTIVE / YOUR CAR / Unleaded 91 · 8.2 L/100 km (your figure) · 50 L tank ·
+    about 610 km on a full tank" with Edit and Remove; its photo badge showed "+3" (three
+    more photos beyond the first).
+  - Second run with a 2019 Test Ute "Work Ute" (9.5 L/100 km, 60 L, 4 photos): card read
+    "about 632 km on a full tank"; IndexedDB `michi-photos` / `photos` held 1 key. Edit
+    opened "EDIT CAR — Work Ute (2019 Test Ute)" with 4 photos; changing tank to 65 L and
+    name to "Work Ute 2" updated the card to "about 684 km on a full tank". After an online
+    reload the card was the same and Edit still showed 4 photos at 120×80, tank 65.0 and
+    "Work Ute 2". Remove deleted the card and the photo store held 0 keys. No page errors;
+    screenshots reviewed.
+  - Not checked: syncing the garage to an account (the GitHub Pages copy has no relay;
+    photos stay on the device by design) and the active car in a drive plan (fuel planner
+    retested in passes 233–234).

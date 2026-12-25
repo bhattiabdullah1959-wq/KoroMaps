@@ -7482,3 +7482,38 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     not give the service worker control before the reload, and the offline reload failed
     with ERR_INTERNET_DISCONNECTED. That is a test set-up limit, not an app failure; offline
     was tested in earlier passes.
+- Pass 224, zoom buttons after Locate; the blue dot now stays in the clear map band while
+  zooming (25 Dec 2026, letter `z`, live `7d04ca5`): fresh contexts at 360x740 and 320x568,
+  device at Ballarat (-37.5622, 143.8503), light theme, no page errors.
+  - Before the fix (live `239379e`, 360x740): after Locate the dot sat at (180, 517), scale
+    200 m, between the chips (bottom 376) and the bottom bar (top 658). Zoom in once moved
+    it to (180, 664) — under the bottom bar (top 658) and the scale bar box (y658..680);
+    zoom in twice moved it to (180, 958), off screen. Zoom out twice moved it up to
+    (180, 407). Double-click on the map moved it to (265, 534) (zooms around the tap, so
+    the dot stayed visible). Cause: the zoom buttons jumped the zoom around the screen
+    centre, and the located dot is deliberately below that centre, so it moved away from
+    the centre by the zoom factor.
+  - Fix `7d04ca5` (useMap.ts): Locate now records the dot's latitude, longitude and the
+    vertical offset it used. `zoomIn`/`zoomOut` share one `zoomStep`: if the device dot is
+    on screen and still sits within 16 px of the located spot (half the screen height plus
+    that offset, centred sideways), the zoom is eased around the dot's own position so it
+    stays put; otherwise the zoom step still jumps around the screen centre as before.
+    Recentre (All Victoria) clears the recorded spot.
+  - Live checks on `7d04ca5`:
+    - 360x740: Locate put the dot at (180, 517), scale 200 m. Zoom in once, twice, three
+      times gave scales 100 m, 50 m, 20 m and the dot stayed at (180, 517) each time.
+      Zoom out twice gave 50 m then 100 m, dot still (180, 517); the chips (bottom 376) and
+      bottom bar (top 658) did not cover it, no sideways scroll. Screenshot seen at 20 m.
+    - After dragging the map (dot at 138, 457), one zoom in moved the dot to (95, 543),
+      which is the normal centre zoom (180 + 2*(138-180) = 96, 370 + 2*(457-370) = 544).
+      All Victoria put the dot at (127, 407); one zoom in moved it to (74, 444) as expected
+      (180 + 2*(127-180) = 74, 370 + 2*(407-370) = 444). Normal zoom is unchanged.
+    - 320x568: Locate put the dot at (160, 402), scale 200 m, chips bottom 350, bottom bar
+      top 454. Zoom in three times gave 100 m, 50 m, 20 m with the dot still (160, 402);
+      zoom out twice gave 50 m then 100 m with the dot still (160, 402); no sideways scroll;
+      screenshot seen.
+    - Also seen before the fix: eight Zoom out taps from the whole-state view took the
+      scale from 200 km to 1000 km (the map allows zooming out past the state view); not
+      changed in this pass.
+  - `npm run build` ok (cache `michi-shell-486c1ce7ecbc`); 14 tests pass (`mapview`, `map`,
+    `visits`, `service-worker`). No README change.

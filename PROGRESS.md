@@ -6852,3 +6852,30 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     tests/service-worker.test.ts`: 33 pass, 0 fail. `npm run build`: ok, sw.js caches 31
     files. README updated (feature, limits and fixture note). Live app check follows
     after deploy.
+  - Deploy note: the first deploy `e1764d8` did not boot. The new hours-loading effect in
+    `MapScreen` read `activeCar` before its `useMemo` line, so React threw "Cannot access
+    'Er' before initialization" and the page stayed blank. Fixed in `ec2265f` by moving
+    the effect below `activeCar`. The tests and build had passed because the build does
+    not type-check. All live checks below are on `ec2265f` or `1b0e7d7`.
+  - Live check (25 Dec 2026, 21:56–22:03 Melbourne time; fresh browser profile with a
+    test car: 30 L tank, 9.5 L/100 km, needs P98; the browser clock set to Melbourne):
+    - Kmart Mildura, 540 km: the plan shows "Closed when you arrive, so left out of the
+      stops: EG Ampol Niddrie (about 22:05), Ampol Red Cliffs (about 03:11)"; the stop is
+      BP Wycheproof (276 km along, 26.2 L, $61.03). BP Wycheproof has no OSM hours, so no
+      "Open when you arrive" line is shown for it.
+    - K Hub (Kmart) Portland, 300 km: the caption lists United Yarraville (about 22:03),
+      Ampol Warrnambool West (about 00:43) and Alexander C Stores Portland (about 01:43);
+      the stop is MATTHEWS CAMPERDOWN (189 km along, 18.0 L, $35.66).
+    - K Hub (Kmart) Hamilton, 259 km: "One full tank covers this drive" (0.9 L left, below
+      the reserve). With `1b0e7d7` the closed caption is now hidden when there is no stop
+      and no failure; before that change it listed stations "left out of the stops" on a
+      drive with no stops. With a 20 L tank the stop is AMPOL FOODARY BEAUFORT (160 km
+      along, 15.2 L, $34.64).
+    - "Open when you arrive" line: none of the real stops picked had OSM opening hours, so
+      this was checked with a test-only copy of the fixture where the BP Wycheproof site
+      carries 24/7 (served by request interception, not deployed): the stop showed "Open
+      when you arrive (about 00:47)" under its details, with the closed caption above.
+      The deployed fixture is unchanged.
+    - No page errors after `ec2265f`. The stop-skip logic (a closed cheaper station not
+      used, a closed-only plan giving the "closed when you arrive" failure) is checked by
+      the unit test only; no natural drive in these runs needed to skip a chosen stop.

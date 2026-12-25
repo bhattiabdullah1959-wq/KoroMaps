@@ -122,6 +122,8 @@ function wordHit(hay: string, needle: string): { at: number; exact: boolean } | 
  * multi-word query that names a place also matches when every word starts a word in
  * the name, brand or locality and at least one is in the name or brand, so "kmart
  * mildura" finds the Mildura Kmart without "mildura" alone listing every shop in town.
+ * In that fallback a word shorter than three letters must be a whole word, so "k hub"
+ * finds the K Hub stores and not "Kensington Compost Hub".
  */
 export function poiMatch(p: Pick<Poi, 'fn' | 'fb' | 'floc'>, needle: string): { at: number; exact: boolean } | null {
   const hitName = wordHit(p.fn, needle);
@@ -135,7 +137,7 @@ export function poiMatch(p: Pick<Poi, 'fn' | 'fb' | 'floc'>, needle: string): { 
     const words = needle.split(' ');
     const nameHay = `${p.fn} ${p.fb}`;
     const hay = `${nameHay} ${p.floc}`;
-    if (words.every((w) => wordHit(hay, w) !== null) && words.some((w) => wordHit(nameHay, w) !== null)) {
+    if (words.every((w) => wordHit(hay, w) !== null && (w.length >= 3 || hay.split(' ').includes(w))) && words.some((w) => wordHit(nameHay, w) !== null)) {
       return { at: 30, exact: false };
     }
   }

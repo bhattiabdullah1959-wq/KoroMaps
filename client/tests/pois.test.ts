@@ -125,6 +125,42 @@ test('a word that is only a category lists shops nearest first, not by where the
   assert.deepEqual(sup.map((x) => x.name), ['KFL Supermarkets', 'Supermarket']);
 });
 
+test('the whole list is nearest first with only an exact town name on top, and "k hub" finds the K Hub stores alone', () => {
+  const index = parsePoiIndex({
+    v: 1, cats: ['Post office', 'Bank', 'Department store', 'Community centre'],
+    pois: [
+      ['Post Office', '', 0, 'Melbourne', -37.8136, 144.9631],
+      ['Post Office', '', 0, 'Richmond', -37.818, 145.0],
+      ['Bendigo Bank', '', 1, 'Melbourne', -37.8136, 144.9631],
+      ['Bendigo Bank', '', 1, 'Carlton', -37.804, 144.966],
+      ['K Hub', 'Kmart', 2, 'Woodend', -37.35, 144.53],
+      ['K Hub', 'Kmart', 2, 'Seymour', -37.03, 145.14],
+      ['Kensington Compost Hub', '', 3, 'Kensington', -37.79, 144.93],
+    ],
+  });
+  // A track 76 km away comes after the post offices 0 m and 3 km away.
+  const post = rankDestinations([], [], 'post office', ORIGIN, 7, [
+    { name: 'Post Office Track', kind: 'Track · Victoria', lengthM: 5000, lng: 145.65, lat: -37.4 },
+  ], null, index);
+  assert.deepEqual(post.map((d) => d.name), ['Post Office', 'Post Office', 'Post Office Track']);
+  assert.deepEqual(post.map((d) => d.kind), ['poi', 'poi', 'trail']);
+  const pd = post.map((d) => d.distance ?? 0);
+  assert.deepEqual(pd, [...pd].sort((a, b) => a - b), 'nearest first from the top');
+  // Exact town name stays first; the banks below it are nearest first.
+  const towns: Town[] = [{ id: 1, name: 'Bendigo', place: 'city', lng: 144.28, lat: -36.76 }];
+  const bendigo = rankDestinations([], towns, 'bendigo', ORIGIN, 7, [], null, index);
+  assert.deepEqual(bendigo.map((d) => d.name), ['Bendigo', 'Bendigo Bank', 'Bendigo Bank']);
+  assert.equal(bendigo[0].kind, 'town');
+  assert.ok((bendigo[1].distance ?? 0) < (bendigo[2].distance ?? 0), 'banks nearest first');
+  // "k hub" finds the two K Hub stores and not "Kensington Compost Hub".
+  const hub = rankDestinations([], [], 'k hub', ORIGIN, 7, [], null, index);
+  assert.deepEqual(hub.map((d) => d.name), ['K Hub (Kmart)', 'K Hub (Kmart)']);
+  assert.deepEqual(hub.map((d) => d.klass), ['Department store, Woodend', 'Department store, Seymour']);
+  const compost = index.places.find((p) => p.name === 'Kensington Compost Hub');
+  assert.ok(compost);
+  assert.equal(poiMatch(compost, 'k hub'), null);
+});
+
 test('a town still comes first, a town name alone does not list every shop in it, and a name plus town finds the store', () => {
   const index = parsePoiIndex(fixture());
   const towns: Town[] = [{ id: 1, name: 'Melbourne', place: 'city', lng: 144.9631, lat: -37.8136 }];
@@ -140,6 +176,10 @@ test('a town still comes first, a town name alone does not list every shop in it
   const g = rankDestinations([], [], 'kmart geelong', ORIGIN, 7, [], null, index);
   assert.equal(g.length, 1);
   assert.equal(g[0].klass, 'Department store, Geelong');
+  // A partly typed second word still matches: "kmart mil" finds the Mildura store.
+  const part = rankDestinations([], [], 'kmart mil', ORIGIN, 7, [], null, index);
+  assert.equal(part.length, 1);
+  assert.equal(part[0].klass, 'Department store, Mildura');
   // A word that is not in the name, brand or locality finds nothing.
   assert.deepEqual(rankDestinations([], [], 'kmart ballarat', ORIGIN, 7, [], null, index), []);
   // A word inside another word is not a match: "kmart" does not find "Dae Bark Mart".

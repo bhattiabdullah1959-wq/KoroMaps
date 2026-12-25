@@ -6735,3 +6735,31 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     file is not in the cache at this point (it loads from the network on the first
     search; the full saved copy of 31 files was checked in pass 172). Viewed the panel. No
     page errors.
+- Pass 204, the whole result list is nearest first, only an exact town name stays on top,
+  and the multi-word shop match is tighter (25 Dec 2026): code change in
+  `rankDestinations` and `poiMatch`.
+  - Before, plain places (streets, towns, trails, addresses) ranked by match quality
+    before distance and merged with the shop list by that rule, so "post office" showed
+    "Post Office Track 84.3 km" and "Post Office Road 155 km" ahead of the post office
+    350 m away, and "mcdonalds" placed "Jim McDonalds Road" 288 km inside the list.
+  - Now every result — street, town, trail, address, shop or service — sorts by distance
+    (name breaks ties) and the caps (7 plain, 100 shops) keep the nearest. Only a town
+    whose name is exactly the query ("Bendigo", "Ballarat", "St Kilda") stays at the top.
+  - Multi-word shop match: in the fallback where each word starts a word in name, brand
+    or locality, a word shorter than three letters must now be a whole word. "k hub" finds
+    the 15 K Hub (Kmart) stores only (Woodend 63.6 km … Swan Hill 302 km) and no longer
+    "Kensington Compost Hub" or "Hub" the restaurant. "kmart mildura" and "kmart mil"
+    (Mill Park, Mildura) and "k hu" still work.
+  - Tests (`client/tests/pois.test.ts`): new test for "post office" (two post offices then
+    "Post Office Track" 76 km away, all rising), "bendigo" (town first, then banks nearest
+    first), "k hub" (two K Hub stores only; `poiMatch` of "Kensington Compost Hub" is
+    null); "kmart mil" added to the name-plus-town test. Kmart, category and other tests
+    unchanged and passing.
+  - `node --test tests/pois.test.ts tests/cars.test.ts tests/addresses.test.ts
+    tests/map.test.ts tests/invite.test.ts`: 35 pass, 0 fail. `npm run build`: ok, sw.js
+    caches 31 files. Real fixture check at the CBD point: "post office" 102 rising
+    (Flinders Lane 380 m … Post Office Road 155 km), "mcdonalds" 107 rising (McDonald's
+    149 m … Jim McDonalds Road 288 km), "k hub" 15 all K Hub (Kmart), "bendigo" 106
+    (town Bendigo 132 km first, then Bendigo Bank 314 m, 1.26 km …), "kmart" 82 rising,
+    "pharmacy" 100 rising. README search note updated. Live app check follows after
+    deploy.

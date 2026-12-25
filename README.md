@@ -39,8 +39,11 @@ of the same feed.
 - Search Melbourne CBD streets, 2.4 million Victorian street addresses (with a house number),
   1,188 cities, towns, suburbs and villages, 7,066 named trails, and shops and services from
   OpenStreetMap (supermarkets, department stores, fuel stations, post offices, parks and more).
-  A search for a shop or brand lists every matching store nearest first and shows its category
-  and locality, so "kmart" shows every Kmart in Victoria from the nearest to the farthest.
+  The whole result list is nearest first, whatever the kind of place. Only an exact town name
+  (like Bendigo) is kept at the top. A shop search shows the category and locality, lists
+  every matching store nearest first, and finds shops by brand or name, so "kmart" shows
+  every Kmart in Victoria from the nearest to the farthest. A second word narrows by town
+  ("kmart mildura").
 - Plan car routes with speed limits, "Scenic / back roads", and a garage of real Australian cars
   with a fuel-stop planner using published fuel prices. Lock a petrol car to 95 or 98 octane, a
   diesel to premium diesel, or tick the fuel brands you use. Add roof racks, a full load, a

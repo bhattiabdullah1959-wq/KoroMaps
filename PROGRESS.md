@@ -6397,3 +6397,18 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - "Close safety" closed the sheet in both profiles and the chips came back. No page
     errors. Not checked: the 3-second countdown on "General", "End SOS" (labelled End, not
     Close), a really expired 48-hour code, the share sheet, a real phone.
+- Pass 184, field guide, General SOS countdown, Cancel and End SOS, fresh profile at 360×740
+  with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Safety → "First aid, recovery, bushfire and survival": "18 cards in 4 topics" (First aid,
+    Recovery and the track, Bushfire and weather, Signalling and survival). Opened First
+    aid → list (Snake or funnel-web bite, Severe bleeding, Head knock or concussion,
+    Suspected broken bone or dislocation, …) → first card: "Call 000", steps, "DO NOT" list.
+    Back three times returned to the Safety home view. Viewed the list.
+  - "General": red countdown panel "General SOS starts in 3… | Cancel". Cancel stopped it
+    (no active SOS, no resume button, no stored SOS).
+  - "General" again, wait 5 s: "SOS active · General", facts, code. "End SOS" at the bottom
+    of the sheet ("End this SOS? The code stops working and the breadcrumbs on this device
+    are deleted."), confirm "End SOS": returned to the Safety home view, no "SOS active",
+    no resume button, no SOS key left in storage. Viewed the countdown and the end panel.
+  - "Close safety" closed the sheet; chips back. No page errors. Not checked: the Cancel
+    button of the End SOS confirm (only the confirmed end), a real phone.

@@ -5903,3 +5903,30 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     null, no page errors. Viewed screenshot of the Road bike block.
   - Limits: desktop browser at phone size with a fake position; not viewed on a real
     phone.
+- Pass 162, map layers sheet and map controls (25 Dec 2026, live `41e977f`; no app change):
+  - Map layers (used profile, 360×740): the layers button opened "Map layers / Tracks,
+    contours and terrain from open data. Saved on this device for offline use." with
+    three switches, all on: "4WD tracks and grades" (fire trails and unsealed roads by
+    grade 1–5, from zoom 10; dashes, amber dots, dashed grey, gate dots), "Contour
+    lines" (a line every 100 m, thicker index lines every 500 m) and "Terrain shading"
+    (from a 250 m grid, lit from the north-west). Legend showed Grade 1–5, Unrated
+    track, 4WD only (dashed overlay), Seasonal closure, Closed to public vehicles and
+    the gate colours. Body scrolls (789 px in 373 px), width 360, no element past the
+    edge. Viewed screenshot.
+  - Toggling "Contour lines" and "4WD tracks and grades" off updated aria-checked and
+    `michi-layers-v1` (contours:false, tracks4wd:false, hillshade:true); after closing
+    and reopening the sheet both stayed off. Toggling both back on restored
+    {"tracks4wd":true,"contours":true,"hillshade":true}. No page errors.
+  - Contour effect seen (fresh profile): zoomed to 5 km over forested hills near
+    Melbourne, the map drew contour lines with Contour lines on; turning it off removed
+    them; turning it back on restored them. Viewed both screenshots.
+  - Map controls: start scale 200 km; "Zoom in" ×2 → 50 km; "Zoom out" ×3 → 500 km;
+    compass ("north up and the whole Victoria view") → 200 km. The whole-Victoria view
+    paints the state as a band in the middle of the screen on the blank background
+    (Victoria-only basemap), expected. Dragging the map made "Recentre the map" appear;
+    clicking it hid the button again and returned the scale to 200 km (the button only
+    appears after a drag, not after zooming — by design, `panned` is set on dragstart).
+    No map tool was past the screen edge. Viewed screenshots.
+  - Closed: 0 sheets, layers all true, stored SOS null, chips normal, theme light.
+  - Limits: desktop browser at phone size with a fake position; mouse drag used instead
+    of touch; no real phone.

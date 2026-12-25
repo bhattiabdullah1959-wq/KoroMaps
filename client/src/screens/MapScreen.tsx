@@ -282,8 +282,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // drives need the internet.
   const offline = state === 'offline';
   // SOS relay board (RAM only on the relay) and friends' live pins.
-  const sosRelay = useSosRelay(offline);
-  const friends = useFriends({ user: account, offline, myLoc, sosActive: !!storedSos });
+  const sosActive = !!storedSos;
+  const sosRelay = useSosRelay(offline, sosActive);
+  const friends = useFriends({ user: account, offline, myLoc, sosActive });
 
   // The browser's position: the "you are here" dot, the default route start and the
   // distances in search. Without permission the start falls back to Melbourne CBD.

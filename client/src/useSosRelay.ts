@@ -56,7 +56,7 @@ export function readMuleCodes(): string[] {
  * on this device, and uploads them again as a data mule (for example after the
  * relay restarts and its RAM-only board is empty). Also checks relay latency.
  */
-export function useSosRelay(offline: boolean): SosRelayInfo {
+export function useSosRelay(offline: boolean, sosActive: boolean): SosRelayInfo {
   const [relayedAt, setRelayedAt] = useState<number | null>(null);
   const [queued, setQueued] = useState(false);
   const [inboxCount, setInboxCount] = useState(0);
@@ -152,7 +152,7 @@ export function useSosRelay(offline: boolean): SosRelayInfo {
       clearInterval(id);
       window.removeEventListener('online', onOnline);
     };
-  }, [offline]);
+  }, [offline, sosActive]);
 
   return { relayedAt, queued, carried, inboxCount, link };
 }

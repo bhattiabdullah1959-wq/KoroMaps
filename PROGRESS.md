@@ -5930,3 +5930,33 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Closed: 0 sheets, layers all true, stored SOS null, chips normal, theme light.
   - Limits: desktop browser at phone size with a fake position; mouse drag used instead
     of touch; no real phone.
+- Pass 163, invite link end to end and live guidance (25 Dec 2026, live `41e977f`; no
+  app change):
+  - Invite sheet (used profile, Geelong plan 73.4 km, about 50 min): "Invite friends to
+    this drive" opened "Invite friends". Body: "Drive to Geelong · 73.4 km", the live
+    group drive note, "Can't reach the group relay" with "Friends can open this link
+    and get this drive. Live positions and stop votes work only when the relay is
+    back. Retrying…", "Invite link" (146-character link ending `#drive=WzMsIkdlZWxvbmci…`)
+    and the caption that anyone who opens it gets the drive. Scroll 622 px in 538 px,
+    width 360, no element past the edge. "Copy link" changed to "Link copied" with no
+    error. Closing returned to the Drive plan sheet.
+  - Start: the floating "Start" button above the plan (the sheet-head Start is hidden
+    on tall screens) opened Live guidance: banner "← 1.6 km Turn left" (rect 12–348 ×
+    80–160), controls "73.0 km · about 49 min / Following your position / Voice on /
+    End" (rect 0–360 × 586–740), "Voice on" enabled, no overflow. After 3 s the same
+    readout (the fake position does not move). Viewed screenshot.
+  - The red safety button in the banner opened the Safety sheet while guidance stayed
+    active; closing Safety returned to guidance. "End" returned to the Geelong drive
+    plan (73.4 km, about 50 min) with Start again. Closed plan: 0 sheets, chips Home /
+    Add Work / Public transport / Safety, stored SOS null, theme light, bookmarks
+    ["snake-bite"], no page errors.
+  - Invite link in a fresh profile (no saved places, 360×740): opening the copied link
+    loaded the app and opened the "Geelong" plan with "You were invited to this drive.",
+    "City, Victoria · 65.0 km from you", activity chips (Car selected), STOPS IN ORDER +
+    Add stop, summary 73.4 km about 50 min, elevation Climb 139 m / Descent 132 m /
+    Steepest 8% / High point 39 m; scroll width 360, nothing past the edge. The hash
+    stayed `#drive=…` while the invited drive was open (a reload reopens the same
+    drive), and closing the plan cleared the hash (closePlan drops it so a later reload
+    starts fresh); 0 sheets, stored SOS null. Viewed screenshot.
+  - Limits: desktop browser at phone size with a fake position; the hosted copy has no
+    relay, so live group positions and stop votes were not tested; no real phone.

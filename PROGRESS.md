@@ -7361,3 +7361,33 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     and kept the pin. Screenshot viewed (plan-320-final.png).
   - No page errors in any run. `npm run build` ok; 14 tests pass (`mapview`, `map`, `visits`,
     `service-worker`). No README change for the height tweak.
+- Pass 221, custom start with ordered stops, public transport from a custom start, stop
+  duplicate/remove notices, and the drive plan in landscape; no bug found, no app change
+  (25 Dec 2026, live `9494df2`, letter `a`): fresh contexts at 360x740 unless noted, device
+  at Ballarat (-37.5622, 143.8503), light theme, no page errors.
+  - Start with no destination: the "From" chip opened "Search for a start point"; picking
+    Ballarat gave the chip "From: Ballarat", a blue Start pin on the map, no quick panel and
+    the chips Add Home, Add Work, From: Ballarat, Public transport, Safety, Lucky Dip.
+  - Custom start and ordered stops: planned Lal Lal Falls (23.7 km about 22 min, "from
+    you"), pressed "Start from this place instead" and picked Daylesford: "Town, Victoria ·
+    36.2 km from Lal Lal Falls", 45.4 km about 39 min, START FROM Lal Lal Falls. "Add stop"
+    changed the placeholder to "Add a stop"; adding Ballarat gave stop "1 Ballarat" and
+    65.8 km about 51 min. "Change" start -> Creswick replanned "24.2 km from Creswick",
+    60.8 km about 45 min, stop 1 Ballarat kept. "My location" replanned "35.9 km from you",
+    43.9 km about 32 min, stop kept. No bug.
+  - Stop notices and removal: plan to Lal Lal Falls, add stop Ballarat (23.9 km about 22 min
+    from the Ballarat device position, via the town centre). Adding Ballarat again kept one
+    stop, kept the results list open and showed "Ballarat is already stop 1."; choosing
+    Lal Lal Falls as a stop showed "Lal Lal Falls is already the destination." with one
+    stop still listed. The stop's remove button replanned back to 23.7 km about 22 min with
+    no stops. No bug.
+  - Public transport with a custom start: turned "Public transport on" with start Ballarat,
+    searched "melbourne" (Melbourne City 101 km first, exact town name kept on top; The
+    University of Melbourne, Creswick Campus 15.9 km below). Plan header: "City, Victoria ·
+    101 km from Ballarat"; body: "Melbourne City, Victoria · 101 km from Ballarat", Public
+    transport planner, START FROM Ballarat, "about 5 h 22 min", "arrive 07:45", saved
+    Saturday 2 Jan 2027 timetable note and the walking-leg note. No bug.
+  - Landscape 740x360 drive plan: sheet y72..360 (288 px), body y128..304 (176 px), START
+    FROM row y188..288 fully inside the body, "Start from this place instead" link y254..278
+    fully visible; header Start button shown; clicking the link closed the sheet, opened the
+    Lucky Dip quick panel, focused "Where to?" and showed the blue Start pin. No bug.

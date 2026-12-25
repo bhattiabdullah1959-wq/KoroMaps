@@ -1285,3 +1285,54 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
 }
 
 .layers-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- friends and live pins ---------- */
+.sheet--friends { max-height: 84%; }
+.friends-link { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.friends-text { margin: 0; }
+.friends-note { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.friends-sec { display: grid; gap: 8px; }
+.friends-sec__title { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; }
+.friends-code { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.friends-code__value {
+  font: 700 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.06em;
+  background: var(--surface-2); color: var(--text); padding: 10px 12px; border-radius: var(--r-sm);
+}
+.friends-add__row { display: flex; gap: 8px; }
+.friends-add__row .field__input { flex: 1; min-width: 0; }
+.friends-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.friends-row {
+  display: grid; gap: 8px; padding: 12px;
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
+}
+.friends-row--sos { border-color: var(--danger); }
+.friends-row__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.friends-row__name { font-weight: 600; font-size: 15px; line-height: 20px; }
+.friends-row__tag {
+  font-size: 11px; line-height: 16px; padding: 2px 8px; border-radius: var(--r-pill);
+  background: var(--primary-soft); color: var(--primary-ink); font-weight: 600;
+}
+.friends-row__status { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.friends-row__status--sos { color: var(--danger); font-weight: 600; }
+.friends-row__share-line { margin: 0; font-size: 13px; line-height: 18px; color: var(--text); }
+.friends-row__seg, .friends-row__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.friends-row__seg .chip, .friends-row__actions .chip { min-height: 36px; padding: 0 10px; font-size: 13px; }
+.friends-row__seg .chip[aria-pressed="true"], .friends-row__actions .chip[aria-pressed="true"] {
+  background: var(--primary-soft); border-color: var(--primary); color: var(--primary-ink);
+}
+.friends-row__coords { margin: 0; font-size: 12px; line-height: 16px; color: var(--text-muted); }
+.friends-req { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; }
+.friends-req__actions { display: flex; gap: 8px; }
+.friend-pin__label {
+  position: absolute; left: 0; top: 20px; transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 2px;
+}
+.friend-pin__label .friend-pin__name { position: static; transform: none; }
+.friend-pin__meta {
+  padding: 2px 7px; background: var(--surface); color: var(--text-muted);
+  border-radius: var(--r-pill); box-shadow: var(--shadow-float);
+  font: 500 11px/14px var(--font-sans); white-space: nowrap;
+}
+.friend-pin__meta--cached { font-style: italic; }
+.friend-pin__dot--sos { background: var(--danger); }
+.friend-pin--sos .friend-pin__name { background: var(--danger); color: var(--on-primary, #fff); }

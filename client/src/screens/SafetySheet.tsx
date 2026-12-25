@@ -10,11 +10,18 @@ import {
 } from '../data/sos.ts';
 import { addTrailPoint, clearSos, newTrail, readActiveSos, readSosTrail, writeActiveSos, writeSosTrail, type SosTrail } from '../data/sosStore.ts';
 import { AlertIcon, CarIcon, CheckIcon, CloseIcon, CompassIcon, CopyIcon, HazardIcon, PlusIcon } from '../components/icons';
+import type { SosRelayInfo } from '../useSosRelay';
 import '../styles/safety.css';
 
 type Props = {
   /** An SOS decoded from a `#sos=` link on the page URL. */
   initialReceived?: SosSignal | null;
+  /** How the SOS relay board is doing on this device. */
+  relay?: SosRelayInfo | null;
+  /** Friends marked as emergency contacts on this account. */
+  emergencyCount?: number;
+  /** Opens the Friends sheet to manage emergency contacts. */
+  onOpenFriends?: () => void;
   onClose: () => void;
 };
 
@@ -99,7 +106,7 @@ function CategoryIcon({ id }: { id: GuideCategoryId }): ReactNode {
  * Everything is made on the device. Sharing is done by the person through the share sheet
  * or a copied message; Koro Maps does not alert anyone by itself.
  */
-export function SafetySheet({ initialReceived = null, onClose }: Props) {
+export function SafetySheet({ initialReceived = null, relay = null, emergencyCount = 0, onOpenFriends = undefined, onClose }: Props) {
   const [boot] = useState(() => ({ stored: readActiveSos(), received: initialReceived }));
   const [view, setView] = useState<View>(() => (boot.received ? { kind: 'received' } : boot.stored ? { kind: 'active' } : { kind: 'home' }));
   const [active, setActive] = useState<ActiveSos | null>(() => {
@@ -590,6 +597,24 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
                 <p className="safety-sec__cap">Paste a code from a message or a link. Koro Maps shows the position and the matching guide.</p>
               </section>
 
+              {onOpenFriends && (
+                <section className="safety-sec" aria-labelledby="contacts-heading">
+                  <h3 className="safety-sec__title" id="contacts-heading">Emergency contacts</h3>
+                  <button className="guide-row" type="button" onClick={onOpenFriends}>
+                    <span className="guide-row__icon" aria-hidden="true"><PlusIcon size={18} /></span>
+                    <span className="guide-row__text">
+                      <b>Friends and emergency contacts</b>
+                      <small>
+                        {emergencyCount > 0
+                          ? `${emergencyCount} emergency contact${emergencyCount === 1 ? '' : 's'} can see your SOS through the Koro relay`
+                          : 'Sign in, add friends and mark who should see your SOS'}
+                      </small>
+                    </span>
+                    <span className="guide-row__go" aria-hidden="true">›</span>
+                  </button>
+                </section>
+              )}
+
               <section className="safety-sec" aria-labelledby="guide-heading">
                 <h3 className="safety-sec__title" id="guide-heading">Offline field guide</h3>
                 <button className="guide-row" type="button" onClick={() => setView({ kind: 'guide' })}>
@@ -619,8 +644,31 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
               </p>
             )}
             <p className="safety-warn">
-              Nothing has been sent yet. Share this SOS with someone who can get help. Koro Maps does not alert anyone by itself.
+              Koro Maps does not call 000. Call 000 if you can, and share this SOS with someone who can get help.
             </p>
+            {relay && (
+              relay.relayedAt ? (
+                <p className="info-line" role="status">
+                  SOS relay: sent to the Koro relay at {sosTimeText(relay.relayedAt)}. Other Koro Maps phones can pick it up and pass it on.
+                  {relay.carried > 0 ? ` This phone has passed on ${relay.carried} other SOS code${relay.carried === 1 ? '' : 's'}.` : ''}
+                </p>
+              ) : relay.queued ? (
+                <p className="info-line info-line--warn" role="status">
+                  SOS relay: waiting for the connection. The code is in the outgoing queue and will send when the relay is reachable.
+                </p>
+              ) : (
+                <p className="info-line" role="status">SOS relay: not sent to the relay yet.</p>
+              )
+            )}
+            {emergencyCount > 0 ? (
+              <p className="info-line" role="status">
+                Emergency contacts: {emergencyCount} friend{emergencyCount === 1 ? '' : 's'} marked as your emergency contact will see this SOS and your live position through the relay while it is active, even if you paused sharing.
+              </p>
+            ) : (
+              <p className="info-line">
+                Emergency contacts: none set. Sign in, open Friends and mark a friend as an emergency contact so the relay shares your SOS with them.
+              </p>
+            )}
             <dl className="sos-facts">
               <dt>Started</dt>
               <dd>{sosTimeText(active.createdAt)}</dd>
@@ -701,7 +749,7 @@ export function SafetySheet({ initialReceived = null, onClose }: Props) {
             {!activeExpired && (
               <p className="sos-hint">
                 Breadcrumbs kept on this device: {trailCount}. Position updates {sosIntervalLabel(intervalS)} while this screen
-                is open. Nothing is uploaded.
+                is open. The SOS code is relayed while you are online; the breadcrumbs stay on this device.
               </p>
             )}
 

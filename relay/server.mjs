@@ -17,6 +17,8 @@
  *   POST /api/push/subscribe        { endpoint, keys: { p256dh, auth } }
  *   POST /api/push/unsubscribe      { endpoint }
  *   POST /api/invites/notify        { to, url, destination }  signed-in host -> friend's devices
+ *   … /api/friends/* (see relay/friends.mjs): friend codes, requests, live positions (RAM only), share timers, pause, freeze, emergency contacts
+ *   … /api/sos/upload and /api/sos/inbox (see relay/sos.mjs): SOS relay board (RAM only)
  *   …and /api/auth/* (see relay/auth.mjs): optional accounts, email + password,
  *   plus Google/Facebook sign-in when their keys are set.
  *
@@ -31,6 +33,8 @@ import { evaluateRequest } from './decide.mjs';
 import { createAuth } from './auth.mjs';
 import { createPushService } from './push.mjs';
 import { createPtvClient, parseLiveQuery, ptvErrorText } from './ptv.mjs';
+import { createFriends } from './friends.mjs';
+import { createSosRelay } from './sos.mjs';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROOM_RE = /^[a-z0-9]{6,24}$/;
@@ -118,7 +122,7 @@ function inviteLinkFor(rawUrl, origin) {
   return `${origin}/#drive=${match[1]}`;
 }
 
-export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {}, group = {}, ptv = null } = {}) {
+export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {}, group = {}, ptv = null, friends = {}, sos = {} } = {}) {
   /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, hostId, lastActive } */
   const rooms = new Map();
   /** Where live group drives are saved so a relay restart keeps them. Null = memory only. */
@@ -127,6 +131,10 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
   const accounts = createAuth(auth ?? {});
   /** Web Push subscriptions and keys; no disk writes unless push.file / push.vapidFile is set. */
   const pushService = createPushService({ ...push, publicUrl: push.publicUrl ?? auth?.publicUrl ?? null });
+  /** Friends, share timers and live pins; positions stay in RAM, the social graph is saved to friends.file. */
+  const friendsService = createFriends({ accounts, file: friends?.file ?? null, now: friends.now });
+  /** SOS relay board: RAM only, hands SOS codes between phones. */
+  const sosRelay = createSosRelay({ now: sos?.now });
   /**
    * Live public transport check (relay/ptv.mjs). Reads PTV_DEV_ID and PTV_API_KEY from
    * the environment unless a caller passes its own env / fetch / clock (tests do).
@@ -437,6 +445,8 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
       }
     }
     if (parts.length >= 2 && parts[1] === 'auth') return accounts.handle(req, res, url);
+    if (parts.length >= 2 && parts[1] === 'friends') return friendsService.handle(req, res, url);
+    if (parts.length >= 2 && parts[1] === 'sos') return sosRelay.handle(req, res, url);
 
     if (parts.length === 3 && parts[1] === 'push' && parts[2] === 'key') {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'method not allowed' });
@@ -728,7 +738,10 @@ if (isMain) {
   const group = {
     file: process.env.GROUP_FILE ? path.resolve(process.env.GROUP_FILE) : path.join(here, '.data', 'groups.json'),
   };
-  const server = createRelayServer({ staticDir, auth, push, group });
+  const friends = {
+    file: process.env.FRIENDS_FILE ? path.resolve(process.env.FRIENDS_FILE) : path.join(here, '.data', 'friends.json'),
+  };
+  const server = createRelayServer({ staticDir, auth, push, group, friends });
   server.listen(port, host, () => {
     const id = Boolean(auth.google.clientId && auth.google.clientSecret);
     const fb = Boolean(auth.facebook.clientId && auth.facebook.clientSecret);

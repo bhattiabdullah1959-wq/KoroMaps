@@ -66,6 +66,9 @@ import { DataStatus } from '../components/DataStatus';
 import { GroupSheet } from './GroupSheet';
 import { GroupAlert } from './GroupAlert';
 import { AccountSheet } from './AccountSheet';
+import { FriendsSheet } from './FriendsSheet';
+import { useFriends } from '../useFriends';
+import { useSosRelay } from '../useSosRelay';
 import { assessRouteTracks, loadTracks4wd, trackWarnings, type Tracks4wd } from '../data/tracks4wd';
 import {
   HILLSHADE, centreElevation, elevationAt, loadContours, loadElevationGrid, routeElevation, type Contours, type ElevationGrid,
@@ -81,7 +84,7 @@ export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne CBD
 /** How much the "Scenic / back roads" switch multiplies motorway time in the router (scenic adds more). */
 const FREEWAY_PENALTY = 4;
-type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account' | 'layers' | 'tracks' | 'safety';
+type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account' | 'layers' | 'tracks' | 'safety' | 'friends';
 
 /** Short m:ss clock for the recording pill. */
 function recClock(seconds: number): string {
@@ -278,6 +281,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // Offline means: the saved copy only. Drives, garage and fuel stops work; group
   // drives need the internet.
   const offline = state === 'offline';
+  // SOS relay board (RAM only on the relay) and friends' live pins.
+  const sosRelay = useSosRelay(offline);
+  const friends = useFriends({ user: account, offline, myLoc, sosActive: !!storedSos });
 
   // The browser's position: the "you are here" dot, the default route start and the
   // distances in search. Without permission the start falls back to Melbourne CBD.
@@ -778,8 +784,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const endNavigation = useCallback(() => {
     stopNavigation();
+    // "Until I arrive" shares end with live guidance.
+    void friends.stopArriveShares();
     setPanel(destinationRef.current ? 'drive' : 'none');
-  }, [stopNavigation]);
+  }, [stopNavigation, friends.stopArriveShares, friends]);
 
   const toggleNavMute = useCallback(() => {
     setNavMuted((prev) => {
@@ -1548,12 +1556,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
       .sort((a, b) => a.alongM - b.alongM);
   }, [group.requests, group.members, routeResult]);
 
-  /** Friends with a live position; you are not drawn twice. */
+  /** Group drive members and friends with a live or last known position. */
   const friendPins = useMemo(
-    () => group.members
-      .filter((m) => m.id !== clientId && m.lng != null && m.lat != null)
-      .map((m) => ({ id: m.id, name: m.name, lng: m.lng as number, lat: m.lat as number })),
-    [group.members, clientId],
+    () => [
+      ...group.members
+        .filter((m) => m.id !== clientId && m.lng != null && m.lat != null)
+        .map((m) => ({ id: `g-${m.id}`, name: m.name, lng: m.lng as number, lat: m.lat as number })),
+      ...friends.pins.map((p) => ({ id: p.id, name: p.name, lng: p.lng, lat: p.lat, detail: p.detail, sos: p.sos, cached: p.cached })),
+    ],
+    [group.members, clientId, friends.pins],
   );
 
   /** Where the new stop would land on the route while picking. */
@@ -1601,7 +1612,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [routeResult, elevationGrid, activity]);
 
   const overlay = useMemo<MapOverlay>(() => {
-    if (!routeResult && !destination && !trackLine && !myLoc && !startPlace) return NO_OVERLAY;
+    if (!routeResult && !destination && !trackLine && !myLoc && !startPlace && friendPins.length === 0) return NO_OVERLAY;
     return {
       route: routeResult ? routeResult.coordinates : null,
       waypoints: waypointPins,
@@ -1961,9 +1972,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
       <div className="friend-labels" aria-hidden="true">
         {friendLabels.map((f) => (
-          <div key={f.id} className="friend-pin" style={{ left: f.x, top: f.y }}>
-            <span className={`friend-pin__dot avatar--${avatarIndex(f.id)}`}>{initials(f.name)}</span>
-            <span className="friend-pin__name">{f.name}</span>
+          <div key={f.id} className={`friend-pin${f.sos ? ' friend-pin--sos' : ''}`} style={{ left: f.x, top: f.y }}>
+            <span className={`friend-pin__dot avatar--${avatarIndex(f.id)}${f.sos ? ' friend-pin__dot--sos' : ''}`}>{initials(f.name)}</span>
+            <span className="friend-pin__label">
+              <span className="friend-pin__name">{f.name}</span>
+              {f.detail && <span className={`friend-pin__meta${f.cached ? ' friend-pin__meta--cached' : ''}`}>{f.detail}</span>}
+            </span>
           </div>
         ))}
       </div>
@@ -2503,9 +2517,19 @@ export function MapScreen({ state }: { state: ScreenState }) {
         />
       )}
 
+      {panel === 'friends' && (
+        <FriendsSheet
+          user={account}
+          api={friends}
+          onOpenAccount={() => { setAccountNotice(null); setPanel('account'); }}
+          onClose={() => setPanel(destination ? 'drive' : 'none')}
+        />
+      )}
+
       {panel === 'account' && (
         <AccountSheet
           user={account}
+          onOpenFriends={() => { setAccountNotice(null); setPanel('friends'); }}
           config={authConfig}
           notice={accountNotice ?? sessionNotice}
           offline={offline}
@@ -2544,6 +2568,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
       {panel === 'safety' && (
         <SafetySheet
           initialReceived={receivedSos}
+          relay={sosRelay}
+          emergencyCount={friends.emergencyCount}
+          onOpenFriends={() => { setReceivedSos(null); setPanel('friends'); }}
           onClose={() => {
             setReceivedSos(null);
             setPanel(safetyReturn === 'auto' ? (destination ? 'drive' : 'none') : safetyReturn);

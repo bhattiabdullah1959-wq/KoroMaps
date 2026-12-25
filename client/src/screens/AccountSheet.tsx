@@ -24,6 +24,8 @@ type Props = {
   ptMode: boolean;
   onPtMode: (on: boolean) => void;
   onUser: (user: AccountUser | null) => void;
+  /** Opens the Friends sheet from the signed-in view. */
+  onOpenFriends?: () => void;
   onClose: () => void;
 };
 
@@ -34,7 +36,7 @@ const THEME_OPTIONS: { pref: ThemePref; label: string }[] = [
 ];
 
 export function AccountSheet({
-  user, config, notice, offline, themePref, effectiveTheme, onTheme, ptMode, onPtMode, onUser, onClose,
+  user, config, notice, offline, themePref, effectiveTheme, onTheme, ptMode, onPtMode, onUser, onOpenFriends = undefined, onClose,
 }: Props) {
   const [mode, setMode] = useState<'create' | 'signin'>('create');
   const [name, setName] = useState('');
@@ -499,6 +501,16 @@ export function AccountSheet({
           {offline && <p className="info-line info-line--warn" role="status">Turning notifications on or off needs the internet.</p>}
           {notifError && <p className="field__error" role="alert">{notifError}</p>}
           {notifMsg && <p className="info-line" role="status">{notifMsg}</p>}
+          {onOpenFriends && (
+            <>
+              <hr className="rule" />
+              <span className="t-micro faint">Friends and live pins</span>
+              <p className="t-caption">Add friends by code, share your position for 1 hour or until you arrive, pause sharing, and pick emergency contacts who see your SOS.</p>
+              <div className="account-actions">
+                <button className="btn btn--secondary" type="button" onClick={onOpenFriends}>Open Friends</button>
+              </div>
+            </>
+          )}
           {appearance}
         </div>
       ) : (

@@ -148,6 +148,7 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     emailVerified: a.emailVerified === true,
   });
   const findByEmail = (email) => (email ? store.accounts.find((a) => a.email && a.email.toLowerCase() === email.toLowerCase()) : undefined);
+  const findById = (id) => (id ? store.accounts.find((a) => a.id === id) : undefined);
   const findByProvider = (provider, providerId) => store.accounts.find((a) => a.links && a.links[provider] === providerId);
 
   function createAccount({ name, email, provider, providerId = null, password = null, links = {}, emailVerified = false }) {
@@ -647,5 +648,5 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     return sendJson(res, 404, { error: 'not found' });
   }
 
-  return { handle, providers, currentAccount, findByEmail };
+  return { handle, providers, currentAccount, findByEmail, findById };
 }

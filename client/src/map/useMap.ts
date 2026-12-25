@@ -20,12 +20,12 @@ if (import.meta.env.PROD) {
 
 export type StreetLabel = { id: number; name: string; x: number; y: number; angle: number };
 export type StopLabel = { id: string; x: number; y: number; index: number };
-export type FriendLabel = { id: string; name: string; x: number; y: number };
+export type FriendLabel = { id: string; name: string; x: number; y: number; detail?: string; sos?: boolean; cached?: boolean };
 export type GroupStopLabel = { id: string; type: StopType; x: number; y: number };
 export type { RoadFeature };
 
-/** A friend's live position to draw on the map. */
-export type FriendPin = { id: string; name: string; lng: number; lat: number };
+/** A friend's live or last known position to draw on the map. */
+export type FriendPin = { id: string; name: string; lng: number; lat: number; detail?: string; sos?: boolean; cached?: boolean };
 /** A stop the group accepted, already snapped onto the route. */
 export type GroupStopPin = { id: string; type: StopType; lng: number; lat: number };
 
@@ -119,7 +119,7 @@ function collectStops(map: MLMap, stops: MapOverlay['stops']): StopLabel[] {
 function collectFriends(map: MLMap, friends: FriendPin[] = []): FriendLabel[] {
   return friends.map((friend) => {
     const p = map.project([friend.lng, friend.lat]);
-    return { id: friend.id, name: friend.name, x: p.x, y: p.y };
+    return { id: friend.id, name: friend.name, x: p.x, y: p.y, detail: friend.detail, sos: friend.sos, cached: friend.cached };
   });
 }
 

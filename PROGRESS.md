@@ -6209,3 +6209,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Add Home → searched "kmart" → picked the Melbourne store: plan opened, stored
     `home` as kind "poi" with klass "Department store, Melbourne". No page errors.
   - Not checked: the same link when the relay is up (live group positions), a real phone.
+- Pass 172, shop search offline, a shop as a stop, a shop as Home, fresh profiles at 360×740
+  with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Offline (fresh profile, network cut after the saved copy finished: 31 files, including
+    `victoria-pois.json.gz`): reload opened the app from the saved page; "kmart" gave
+    "82 RESULTS", Melbourne 470 m first, Kmart Garden Centre last; picked the first
+    Kmart: plan "Department store, Melbourne · 470 m from you", car route "590 m about
+    1 min". While the 31-file saved copy was still downloading (13 files, about 190 MB
+    to save), a shop search offline found nothing; once saved, it works. Viewed the
+    offline list.
+  - Multi-stop: picked "Kmart · Department store, Melbourne", Add stop → "k hub" → picked
+    "K Hub (Kmart) · Department store, Woodend": "STOPS IN ORDER (1)" with "1 K Hub
+    (Kmart)", route "140 km about 1 h 30 min". Viewed the sheet.
+  - Add Home → "k hub" → Woodend: stored `home` as `K Hub (Kmart)`, kind "poi", klass
+    "Department store, Woodend".
+  - List of 100 results (Woolworths) at 360 wide: no sideways scroll (`scrollWidth` =
+    `clientWidth` = 360), note wraps to two lines at the bottom, header "100 RESULTS /
+    © OpenStreetMap contributors / Cancel".
+  - Not checked: the saved-copy download time on a slow phone, the Home chip sheet after
+    closing the plan (the close step in the test did not reach the chips), dark mode look.

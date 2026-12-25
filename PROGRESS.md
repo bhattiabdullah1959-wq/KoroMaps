@@ -7242,3 +7242,29 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     hint card and chips overlap the centre of the map, so after locate the blue dot at
     (180, 370) sits just under the bottom edge of the hint card. The dot is still drawn;
     plan to offset the locate target below the chips or hide/compact the hint.
+- Pass 218, street labels, pins, dot and scale stay in step with the map while it moves
+  (25 Dec 2026, live `5ba8681`): the DOM overlays (street labels, route stop labels, friend
+  and group pins, draft pin, destination/start pins, the "me" dot and the scale bar) were
+  only refreshed on `moveend` in free mode, so while dragging or zooming they stayed at
+  their old screen positions and jumped when the movement stopped. `useMap.ts` now
+  refreshes them on every `move` event through a requestAnimationFrame throttle (one
+  refresh per frame; the frame is cancelled on cleanup). `moveend` still does a final
+  refresh. Live checks at 360x740 (`5ba8681`):
+  - Device at Melbourne CBD (-37.8136, 144.9631), locate zoomed to "200 m", 4 street
+    labels drawn (Russell Street, Queen Street, Lonsdale Street, Flinders Street).
+  - With the mouse button still held after a 60 px right and 36 px down drag: the dot moved
+    from (180, 370) to (240, 406) (+60, +36), Queen Street from (111, 431) to (171, 467)
+    (+60, +36) and Lonsdale Street from (124, 327) to (184, 363) (+60, +36). Russell
+    Street left the screen edge (filtered out), and the Flinders Street label that moved
+    past the right margin was replaced by its next segment, as designed.
+  - After releasing the mouse: the dot and the remaining labels were unchanged from the
+    held-drag sample (0, 0 jump).
+  - Device at Ballarat: locate from the state view measured mid-ease (dot at (-119, 580)
+    while the camera moved, then (180, 370) at rest); a 60 x 36 drag moved the dot by
+    (+60, +36) while held, with no change after release. No street labels at Ballarat
+    because the DOM labels only use the Melbourne CBD street fixture; Ballarat street names
+    come from the basemap tiles.
+  - No page errors. Screenshot of the held drag viewed. `npm run build` ok; 14 tests pass
+    (`mapview`, `map`, `visits`, `service-worker`).
+  - Still open from pass 217: the "No saved places yet" hint card can sit over the centre
+    dot after locate at phone size.

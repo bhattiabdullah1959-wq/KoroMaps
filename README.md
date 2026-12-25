@@ -110,7 +110,8 @@ of the same feed.
   known, and returns to the whole-state view north-up when it is not), garage, light/dark
   theme, and saved Home and Work places. A saved Home or Work has a small × beside it that
   removes it from the device (and from the account copy when signed in); it comes back as
-  "Add Home" or "Add Work".
+  "Add Home" or "Add Work". Street labels, pins, the blue dot and the scale bar follow
+  the map while it is dragged, pinched or zoomed, not only when the movement stops.
 - Route start: the web app asks the browser for your location and puts the blue "you are here"
   dot there, measures the distances in search from there, and starts every route from there
   (the plan says "from you"). If location is refused or unknown, the start says "Melbourne CBD"

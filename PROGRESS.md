@@ -5752,3 +5752,58 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Limits: desktop browser at phone size; the sender and receiver were two contexts in
     the same browser (no real phone-to-phone sharing); the code made on a device was
     decoded locally, no relay used; real iPhone and real GPS not tested.
+- Pass 158, offline field guide brought up to date (25 Dec 2026, app change):
+  - Checked all 18 cards in `client/src/data/fieldGuide.ts` against sources read on
+    25 Dec 2026: ANZCOR/ARC first aid guidelines (9.1.1 bleeding incl. July 2025 note,
+    9.1.4 head injury approved Oct 2025, 9.3.3 hypothermia, 9.3.4 heat illness approved
+    2020 with cold-water immersion, 9.4.1 snake bite, 9.4.2 spider bite, 9.4.8 pressure
+    immobilisation), healthdirect snake bites page, CFA/AFDRS fire danger ratings
+    (Moderate, High, Extreme, Catastrophic), Australian Government triplezero.gov.au and
+    infrastructure.gov.au advice on 000/112, Apple Emergency SOS via Satellite
+    availability, and Telstra/Google pages for Pixel Satellite SOS (Pixel 9 and newer,
+    not 9a). Changed cards:
+  - Snake or funnel-web bite: bandage width 10–15 cm, second bandage from fingers/toes
+    up the limb, sling for an arm, keep limb level, leave bandage and splint on until a
+    doctor or paramedic removes them, start CPR if they collapse and are not breathing
+    normally (venom does not pass to the rescuer).
+  - Severe bleeding: add a second pad and press harder; check the pad is over the
+    bleeding point; tourniquet only for life-threatening limb bleeding that pressure
+    does not stop, if trained and one is available, about 5 cm above the wound, not
+    covered, note the time, do not loosen or remove it.
+  - Head knock or concussion: removed "wake them every 2 hours" (old advice); now stay
+    with them and check often for 24 hours, let them sleep but make sure they can be
+    woken normally. Added drowsiness, poor balance, blurred or double vision and neck
+    pain to the 000 red flags. Replaced "no painkillers until a doctor checks" with: no
+    aspirin or ibuprofen for 48 hours, no sleeping tablets or strong painkillers,
+    paracetamol is OK for a headache. Any head knock needs a doctor or hospital check
+    before return to sport, work or driving.
+  - Heatstroke: call 000 early; cold water up to the neck for 15 minutes first (lukewarm
+    bath for a child 5 or under); ice packs at groin, armpits, cheeks, palms and soles
+    (was neck, armpits, groin); cool water or a sports drink in sips only if fully
+    awake. SOS category 5 "first" text now says cool water.
+  - Hypothermia: lie flat, add a raincoat or plastic sheet over the blankets, active
+    warming with heat packs or body contact on chest and armpits, sugary food or drink
+    only if fully awake, no alcohol, caffeine or tobacco.
+  - Bushfire danger signs: check CFA or the VicEmergency app; Extreme = rethink travel
+    and leave early in the day if a fire starts, Catastrophic = do not be in
+    bushfire-prone country at all (was "do not travel" on either day).
+  - Flash flood: never drive, ride or walk through floodwater; as little as 15 cm of
+    water can move a car (was a moving-water speed/knee-depth rule and 30 cm).
+  - Calling 000 with weak signal: 112 works on any mobile phone, is the same service as
+    000, needs no SIM or passcode but needs coverage; another carrier's towers can take
+    the call only if at least one network covers the area; send the SOS text to a friend
+    or family member because you cannot text 000; added Google Pixel 9 or newer (not
+    9a) satellite SOS beside iPhone 14 or newer; do not count on a phone company
+    satellite text service to reach 000.
+  - Cards reviewed and left unchanged: suspected broken bone, bogged 4WD, winching, bike
+    chain, tubeless plug, compass and contours, caught by fire, phone battery, whistle
+    and mirror, stay put or walk out. README notes the December 2026 check and the Pixel
+    satellite SOS.
+  - Checks: `node --test tests/fieldGuide.test.ts tests/sos.test.ts` 18 pass; `npm run
+    build` ok. Pushed `6beac21`; "Hosted web app" and "Web client checks" success; live
+    build.json sha 6beac21.
+  - Live check (fresh 360×740 profile on the deployed app): opened the 8 changed cards;
+    new text shown, step/don't counts right, no element past the right edge, card body
+    scrolls. Viewed screenshots of Snake or funnel-web bite, Head knock or concussion and
+    Calling 000 with weak signal. Not tested: real phone, real 000/112 call, real
+    satellite SOS.

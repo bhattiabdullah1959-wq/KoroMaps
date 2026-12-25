@@ -6761,5 +6761,13 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     (Flinders Lane 380 m … Post Office Road 155 km), "mcdonalds" 107 rising (McDonald's
     149 m … Jim McDonalds Road 288 km), "k hub" 15 all K Hub (Kmart), "bendigo" 106
     (town Bendigo 132 km first, then Bendigo Bank 314 m, 1.26 km …), "kmart" 82 rising,
-    "pharmacy" 100 rising. README search note updated. Live app check follows after
-    deploy.
+    "pharmacy" 100 rising. README search note updated.
+  - Deployed: "Hosted web app" success on `c21c289`; live `build.json` sha `c21c289`.
+    Live app, fresh profile at 360×740, position in the CBD: "post office" 102 capped,
+    distances rise from Flinders Lane 350 m, Bourke Street 430 m, GPO 820 m … to Post
+    Office Track 84.3 km and Post Office Road 155 km; "k hub" 15, all "K Hub (Kmart)",
+    Woodend 64.2 km, Seymour 89.3 km, Castlemaine 107 km … Swan Hill 303 km; "bendigo" 106
+    capped, town Bendigo first (City · Victoria, 132 km), then Bendigo Bank 550 m, 1.6 km,
+    rising to West Bendigo 134 km and North Bendigo 135 km; "mcdonalds" 107 capped, rising
+    from McDonald's 220 m to Jim McDonalds Road 289 km; "kmart" 82, rising from Melbourne
+    470 m to Mildura 475 km. No page errors. Viewed the kmart list.

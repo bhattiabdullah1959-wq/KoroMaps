@@ -6475,3 +6475,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Footscray) and the walk legs. Viewed the sheet. No page errors.
   - Not checked: "Turn off", the ticket card "Concession" switch, the "Now" button, a real
     phone.
+- Pass 189, public transport ticket choice and "Turn off" the planner, fresh profile at
+  360×740 with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Kmart Footscray in Public transport mode: ticket card "TICKET / Adult | Concession /
+    myki card / Up to $4.00 today", "myki daily cap: $4.00 (public holiday). Half price
+    until 31 Dec 2026; from 1 Jan 2027 it is $11.40 on a weekday and $8.00 on a weekend.",
+    "A Victorian public holiday: the weekend cap applies all day." Tapped "Concession":
+    "Concession myki card / Up to $2.00 today", cap "$2.00", "$5.70 on a weekday and $4.00
+    on a weekend". Back to "Adult": $4.00 again. Viewed the sheet.
+  - "Turn off": the sheet switched to the Car tab, "7.6 km about 8 min", "No freeways on
+    this route", chips hidden behind the sheet, map line redrawn with the Start button.
+    Viewed the sheet. No page errors.
+  - "Now" is not on the plan sheet itself (it sits inside the open time picker; picker
+    covered in pass 164). Not checked: turning PT mode off from the chip after this, the
+    picker "Now" button live, a real phone.

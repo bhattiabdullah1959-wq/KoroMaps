@@ -6378,3 +6378,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Close control is labelled "Close safety". Viewed the sheet.
   - Not checked: tapping "Close safety" or starting an SOS (the test used another close
     label), sending an SOS code, a real phone.
+- Pass 183, Safety SOS made, closed, received and the close button, fresh profiles at 360×740
+  with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Safety chip → "Snake bite": active view "SOS active · Snake bite", "Nothing has been
+    sent yet…", Started "Fri 25 Dec 2026 at 17:12", Elapsed "under 1 minute", Code expires
+    "Sun 27 Dec 2026 at 17:12 (in 48 h 0 min)", Position "-37.81360, 144.96310 (±0 m)",
+    Elevation "about 33 m", Battery "85%", "What to do first" (keep still, pressure
+    bandage, no tourniquet, call 000), "Open the Snake or funnel-web bite guide", "Your SOS
+    code K1.AQFrLgk6_b8CoAij9hwAIVUw" (27 characters), "Share SOS message", "Copy message",
+    "End SOS". Viewed the sheet.
+  - Second fresh profile: Safety → pasted that code in "Got an SOS code?" → "Open": "SOS
+    received / Snake bite", "Snake bite · sent under 1 minute ago", first-aid text, Sent
+    time, "Status Active for 48 h 0 min more", Position "-37.81360, 144.96310", Elevation
+    "about 33 m", Battery "85%", Position card with "Copy coordinates", the note "This code
+    was made on the sender's device…", "Open the Snake or funnel-web bite guide", "Close
+    this SOS". Viewed the sheet. The Position value shows twice (facts row and copy card);
+    pre-existing layout, not changed.
+  - "Close safety" closed the sheet in both profiles and the chips came back. No page
+    errors. Not checked: the 3-second countdown on "General", "End SOS" (labelled End, not
+    Close), a really expired 48-hour code, the share sheet, a real phone.

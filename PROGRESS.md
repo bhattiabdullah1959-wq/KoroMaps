@@ -6914,7 +6914,7 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     `visitToDestination`, `VISIT_KIND_LABEL`.
   - Web UI: a "Lucky Dip" chip with a die icon in the map chips opens `LuckyDipDialog`:
     the place name, kind, how many times it was planned and when, with "Close",
-    "Spin again" and "Plan this trip". "Plan this trip" uses the normal
+    "Spin again" and "Plan trip". "Plan trip" uses the normal
     `chooseDestination` path, so the route, fuel and PT logic are unchanged. With no
     past trips the dialog says to plan a trip first. A destination is recorded when a
     trip plan is opened for it (not when a stop is added).

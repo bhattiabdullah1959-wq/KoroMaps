@@ -48,7 +48,7 @@ of the same feed.
 - Lucky Dip: on the map, the Lucky Dip button picks a random place from the trips you have
   planned on this device. Each place gets one share per planned trip, plus one share when
   the last trip was within 30 days. The dialog names the place, how many times you planned
-  it and when, with "Spin again" and "Plan this trip". The list keeps the 60 newest places,
+  it and when, with "Spin again" and "Plan trip". The list keeps the 60 newest places,
   stays on the device and is not synced to an account. The iPhone app has the same button.
 - Plan car routes with speed limits, "Scenic / back roads", and a garage of real Australian cars
   with a fuel-stop planner using published fuel prices. Lock a petrol car to 95 or 98 octane, a

@@ -7000,3 +7000,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     so Koro Maps can only give the person a message to share; the 94 MB road file and the
     per-drive graph stay in memory (chunking removes the freeze, not the size); iOS
     background GPS uses battery while a track records with the screen locked.
+- Pass 210, the stale one-tank warning after a stop plan is shown (25 Dec 2026, live
+  `57d9837`): fixed the observation left open in pass 155. In `DriveSheet.tsx`, when
+  `stopsAccepted` is true and the plan has stops, the amber `.fuel-warn` block ("One tank
+  is not enough" with the tank size) is replaced by a `.fuel-ok` line: "One tank is not
+  enough, so the plan adds 1 fuel stop on the way." (or "N fuel stops"). The amber block
+  and its "Show the fuel stop plan" button still show when no stop plan is shown yet.
+  Live check at 360×740, 2019 Toyota 86 (P98, 9.5 L/100 km, 30 L) from Melbourne to Kmart
+  Mildura: before accepting, the alert offered "Plan the stops" and the sheet had the
+  amber block; after clicking "Plan the stops", `.fuel-block .fuel-warn` was empty,
+  `.fuel-ok` read "One tank is not enough, so the plan adds 1 fuel stop on the way.",
+  the stop list showed BP Wycheproof, the buy line read "Fuel bought on the way: $61.03.
+  The car starts on a full tank.", and the footer returned to "Invite friends to this
+  drive". No page errors. `npm run build` ok. The other open observation (road bike
+  "Off-road" label) was already changed to "Sealed paths" in an earlier pass.

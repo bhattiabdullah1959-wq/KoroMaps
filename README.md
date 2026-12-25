@@ -57,7 +57,9 @@ of the same feed.
   when you arrive below it, and shows a "Point of no return" when the next matching station is
   further than a full tank minus the reserve. Stations with opening hours in OpenStreetMap are
   checked at the planned arrival time: a station that is closed then is left out of the stops
-  and named under the plan, and the fuel stops say "Open when you arrive". Add your own car when the list has no
+  and named under the plan, and the fuel stops say "Open when you arrive". When one tank is not enough, the
+  alert offers "Plan the stops"; after the stop plan is shown, the amber one-tank warning is
+  replaced by a line that names how many fuel stops the plan adds. Add your own car when the list has no
   match, edit any garage car (fuel use, tank, name and more), and attach up to 4 photos that
   stay on this device.
 - Live turn-by-turn guidance on the web map for a car route: a Start button follows your GPS

@@ -6162,3 +6162,34 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     service worker).
   - Not checked: the "already on the drive" notice, VoiceOver/screen reader reading
     of the results, a real phone.
+- Pass 170, shops and services in search ("kmart" lists every store nearest first), 25 Dec
+  2026 (live in `e6625ce`):
+  - User request: searching a brand such as "kmart" should show all the Kmarts from nearest
+    to farthest. Search knew streets, addresses, places and trails only, so a shop search
+    found nothing.
+  - New `scripts/fetch-victoria-pois.py` (pyosmium) builds `victoria-pois.json.gz` from the
+    OSM Victoria extract: 72,232 named shops and services (name, brand when it differs,
+    category, locality, point to about 1 m), 1.30 MB gzipped, ODbL. The Pages workflow
+    rebuilds it on the monthly / full-data run. README and the data table updated.
+  - New `client/src/data/pois.ts` (strict parser, gzip load on the first real query, name
+    and brand match at word starts, plus "kmart mildura" style name + locality). A brand
+    that is not in the name is shown in brackets ("K Hub (Kmart)") and is searched too.
+  - `rankDestinations` now takes the shop index: exact name or brand matches first, then
+    word-start matches, then name + locality; nearest first inside each group. Plain
+    places still stop at seven; shops are listed up to 100 with a "Showing the 100 closest
+    matches" note (Woolworths: 100, capped; Kmart: 82, all shown).
+  - Shop kind carried through invites (`p` code), saved places and relay sync; the plan
+    sheet shows "Department store, Woodend · 64.2 km from you".
+  - Tests: `client/tests/pois.test.ts` (4), plus map, invite, sync (31 pass in all). Build
+    ok, 31 files in the service-worker shell cache.
+  - Live in a fresh profile at 360×740 with a fake Melbourne position: "kmart" →
+    "82 RESULTS": 66 Kmart, 15 K Hub (Kmart) and Kmart Garden Centre last; first "Kmart ·
+    Department store, Melbourne · 470 m", then Richmond 3.7 km, Princes Hill 4.6 km,
+    Footscray 6.5 km … Mildura 475 km last of the exact matches. Picked "K Hub (Kmart) ·
+    Department store, Woodend · 64.2 km": plan sheet heading "K Hub (Kmart)",
+    "Department store, Woodend · 64.2 km from you", car route "70.3 km about 46 min".
+    "kmart mildura" → one result, Mildura 475 km. "bendigo" → town Bendigo first, then
+    Bendigo Bank branches. "woolworths" → 100 results, note shown. Viewed the top and
+    bottom list screenshots, the Woolworths note and the plan sheet.
+  - Not checked: all 100 rows of a capped list beyond the first screen, a shop invite link
+    opened in a second browser, shop search with the relay sync, a real phone.

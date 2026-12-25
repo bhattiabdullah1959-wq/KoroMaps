@@ -7794,27 +7794,44 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     worked: 115 km, about 1 h 10 min, 102 km of freeway, climb 599 m. Screenshots reviewed.
     No page errors.
 - Pass 240, "Clear and save a new copy" bug and fix (26 Dec 2026): code change.
-  - Retest on live `464c647`: fresh context loaded, worker installed, Data panel showed
-    "Saved copy 31 files, 80.3 MB". Tapping "Clear and save a new copy" changed the button to
-    "Saving a new copy…", then after about 1.2 s showed "Could not save a new copy. Check your
-    connection and try again." while the old copy stayed at 31 files.
-  - Cause: the worker downloaded a full second copy into a holding cache and only then copied
-    it over the old cache, so both copies (about 160 MB) existed at once. A direct copy probe
-    in Cache Storage hit `QuotaExceededError` on the 22nd file (a 22 KB font) once the old
-    80 MB copy plus the partial new copy reached about 150 MB, even though the first 80 MB
-    copy fits.
-  - More probes in the browser: Cache Storage here holds about 140 MB in total, and
-    replacing files one at a time also failed with `QuotaExceededError` (at
-    `/fixtures/victoria-addresses.bin.gz`, then `/fixtures/victoria-transit.json`): deleted
-    or overwritten cache entries are still counted against the cache space for a while, so
-    Cache Storage usage climbed to 155.5 MB while the saved copy itself was still 80 MB.
-    Clearing the whole cache and saving all 31 files again from the page worked: 1.4 s,
-    80.3 MB, Cache Storage usage 80.4 MB in the same context.
-  - Final fix: the recache message in `client/scripts/sw-template.js` deletes the saved
-    cache first and then saves every file with the shared `saveFile` helper (same as
-    install). If a download fails, the worker deletes the partial copy and replies
-    `ok: false` with the failed step as `reason`, so the app never calls a half copy
-    complete. `offline.ts` comment explains why; `DataStatus.tsx` re-reads the saved copy
-    after a failed save so the label shows "No saved copy on this device yet." when the
-    partial copy was removed. Focused tests 9/9 pass; build passes; server-worker test covers
-    a failed start and a failed download partway, both leaving no half copy.
+  - Retest on live `464c647`: the Data panel showed "Saved copy 31 files, 80.3 MB".
+    Tapping "Clear and save a new copy" changed the button to "Saving a new copy…", then
+    after about 1.2 s showed "Could not save a new copy. Check your connection and try
+    again." while the old copy stayed at 31 files.
+  - Cause: Cache Storage in this browser holds about 140 MB per origin, even though
+    `navigator.storage.estimate()` reports 10.3 GB, and deleted entries stayed charged to
+    the cache space. The first fix (a holding copy beside the old one, about 160 MB) failed
+    with `QuotaExceededError`. Deleting first and saving again from the worker also failed
+    partway (usage 130–145 MB with no cache left). Probes then showed the trigger: opening
+    the saved cache and calling `cache.keys()` (even only to list keys or read a 1.8 KB
+    file) kept the old 80 MB charged, so new writes failed after about 40–60 MB. Global
+    `caches.keys()` and `caches.delete(name)` alone did not cause it.
+  - Final fix (landed in `6bee2a7`):
+    - `client/scripts/build-sw.mjs` writes the file sizes into the worker
+      (`PRECACHE_BYTES`). Without opening any cache, the worker answers `saved-copy-info`
+      (current cache name and build-time file sizes) and `recache-list` (cache name, small
+      size-list path and scoped file paths).
+    - `offline.ts readSavedCopy` asks the worker for sizes and checks only the global
+      `caches.keys()` list; it never opens or lists the saved cache while a worker controls
+      the page. Without a worker it falls back to reading the files directly.
+    - `refreshSavedCopy` now runs in the page: it asks the worker for the list, clears the
+      old shell caches, downloads each file (`fetch` with `cache: 'reload'`), saves it into
+      one cache with `cache.put`, and writes the small `.saved-copy.json` size list. On a
+      failed download or timeout the partial copy is deleted. `DataStatus.tsx` re-reads the
+      saved copy after a failed save, so the panel shows "No saved copy on this device yet."
+      instead of a stale size.
+    - The worker install (`saveAll`) writes the same `.saved-copy.json` size list and keeps
+      the file downloads with one retry.
+  - Focused tests 12/12 pass (offline and service-worker); build passes. A page probe with
+    no prior old-cache listing cleared and saved all 31 files in 1.3–1.4 s, with
+    `navigator.storage.estimate()` usage staying at 80.4 MB.
+  - Live verify on `6bee2a7`: fresh context loaded, worker installed, Data panel showed
+    "Saved copy 31 files, 80.3 MB". Tapping "Clear and save a new copy" showed "Saving a
+    new copy…", then "Saved a new copy: 31 files, 80.3 MB." after 1.9 s; the saved-copy
+    label stayed "31 files, 80.3 MB", one cache `michi-shell-506af1e667a8` existed, and
+    Cache Storage usage was 80.4 MB. After an online reload (app loaded from the saved
+    copy), a second refresh also succeeded: "Saved a new copy: 31 files, 80.3 MB." in
+    5.6 s, usage 80.4 MB. Offline reload returned status 200, showed the Offline banner,
+    and planned Melbourne: 115 km, about 1 h 10 min. Screenshot reviewed; no page errors.
+    Note for retests: the test script must not open the old cache or list its keys before
+    tapping the button, or the same cache-limit failure appears.

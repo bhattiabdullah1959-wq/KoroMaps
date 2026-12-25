@@ -8034,3 +8034,21 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - No page errors; screenshots reviewed.
   - Not checked: starting an SOS from a card button (visible, not pressed), the guide after
     cutting the network, and keyboard or screen-reader focus handling.
+- Pass 249, public transport "leave now" refresh and a picked time staying fixed on live `6bee2a7` (26 Dec 2026): no code change.
+  - At Melbourne clock 10:53 the Ballarat to Melbourne plan showed "Leaves now at 10:53",
+    picker time 10:53 and "Walk 1.1 km to Ballarat Station 10:53–11:07 · about 14 min".
+    The clock reached 10:54:02 while the plan was still showing 10:53; a `visibilitychange`
+    event on the visible page then replanned it to "Leaves now at 10:54", picker 10:54 and
+    "Walk 1.1 km to Ballarat Station 10:54–11:08 · about 14 min".
+  - Pressing "15 minutes later" set 11:09: "Leaves at 11:09 on Sat 26 Dec 2026" and
+    "Walk 1.1 km to Ballarat Station 11:09–11:23 · about 14 min". A visibility event kept
+    the same caption, picker time and first step.
+  - In a second run at 10:54:35, choosing Arrive by with no picked time seed the picker to
+    12:25 (90 minutes ahead, rounded up to five minutes). Switching back to Leave at gave
+    "Leaves at 12:25 on Sat 26 Dec 2026" and "Walk 1.1 km to Ballarat Station 12:25–12:39
+    · about 14 min". After the real clock passed to 10:55:02, a visibility event left the
+    caption, picker time 12:25 and first step 12:25–12:39 unchanged.
+  - No page errors.
+  - Not checked: the Arrive-by result text in the second run was captured while the plan
+    was still being worked out (pass 245 checked an Arrive-by plan), real phone background
+    behaviour, and a chosen time passing midnight.

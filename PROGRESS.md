@@ -7041,3 +7041,18 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not tested: removal syncing to a second device through a relay account (the live
     copy has no relay); the code sends the empty slot the same way a save is sent.
   - `npm run build` ok. No data logic changed, so the test suite was not rerun.
+- Pass 212, map chips read as buttons (25 Dec 2026, live `42cec18`): fixed an
+  accessibility problem found while checking pass 211. The map chips were
+  `<button role="listitem">` inside `role="list"`, so a screen reader heard "list item",
+  not "button", and `getByRole('button', { name: 'Add Home' })` did not find them.
+  - `client/src/screens/MapScreen.tsx`: removed `role="list"` from `.chips` and
+    `role="listitem"` from every chip and from the `.saved-pair` wrappers; the chips are
+    plain buttons again (no other screen used these roles).
+  - Live check at 360x740 (`42cec18`, Work saved): buttons found by role and exact name
+    — "Add Home" 1, "Work" 1, "Remove Work (Kmart)" 1, "Public transport" 1, "Safety" 1,
+    "Lucky Dip" 1; list items 0, lists 0. Clicked by role: Public transport became
+    "Public transport on" with aria-pressed true and back to false; Lucky Dip opened its
+    dialog ("Lucky Dip picks a random place from your past trips…"); Safety opened the
+    Safety sheet; Add Home put "Search for your home" in the search box. No page errors.
+  - No visual or CSS change; `npm run build` ok; no data logic changed, so the test
+    suite was not rerun.

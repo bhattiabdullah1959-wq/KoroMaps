@@ -8004,3 +8004,33 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     onto more rows. No page errors; screenshots reviewed.
   - Not checked: account sync of saved places (GitHub Pages has no relay), adding places
     while signed in, and cross-tab updates.
+- Pass 248, offline field guide and saved cards retest on live `6bee2a7` (26 Dec 2026): no code change.
+  - Safety home had the guide row "First aid, recovery, bushfire and survival · 18 short cards
+    that open with no signal". The guide head read "Field guide — Stored in the app, opens
+    with no signal" and the note said "18 cards in 4 topics"; the four topic rows were First
+    aid, Recovery and the track, Bushfire and weather, Signalling and survival. There was no
+    Saved cards section at first. The footer note was "A guide only. It does not replace
+    first-aid training. In an emergency, call 000.".
+  - First aid showed "6 cards" (Snake or funnel-web bite, Severe bleeding, Head knock or
+    concussion, Suspected broken bone or dislocation, Heatstroke or heat exhaustion, Cold
+    and hypothermia). Snake or funnel-web bite opened with its summary, 6 steps, 4 do-not
+    items, the "Start Snake bite SOS" and "Save card" buttons, and the footer note.
+  - Save card changed the button to "Saved" (`aria-pressed="true"`) and stored
+    `["snake-bite"]`. Back twice showed "Saved cards (1)" with "Snake or funnel-web bite ·
+    First aid ›". Opening that row showed "Saved" pressed; tapping it changed to "Save card"
+    (`aria-pressed="false"`), stored `[]`, and the guide had no Saved cards section.
+  - Recovery and the track showed "5 cards"; saving Bogged or stuck 4WD stored `["bogged"]`.
+    Bushfire and weather showed "3 cards"; saving Flash flood stored `["bogged",
+    "flash-flood"]`. The guide showed "Saved cards (2)": "Bogged or stuck 4WD · Recovery and
+    the track ›" and "Flash flood · Bushfire and weather ›"; both stayed after a reload.
+  - Un-saving Bogged or stuck 4WD from its saved row left "Saved cards (1)" and stored
+    `["flash-flood"]`; after another reload it was still 1. In a second run, saving Flash
+    flood, reloading, opening the saved row and un-saving it left no Saved cards section
+    and stored `[]`, also after a reload.
+  - Signalling and survival showed "4 cards" (6 + 5 + 3 + 4 = 18). At 320×568 the card "Stay
+    put or walk out — Signalling and survival" showed 5 steps and the "Start Lost or
+    off-track SOS" and "Save card" buttons; the document width was 320 and no element sat
+    outside the screen. Back returned to "Signalling and survival · 4 cards".
+  - No page errors; screenshots reviewed.
+  - Not checked: starting an SOS from a card button (visible, not pressed), the guide after
+    cutting the network, and keyboard or screen-reader focus handling.

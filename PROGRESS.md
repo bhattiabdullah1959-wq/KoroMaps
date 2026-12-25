@@ -7517,3 +7517,65 @@ Earlier entries, and the notes in `replica/`, keep the old names.
       changed in this pass.
   - `npm run build` ok (cache `michi-shell-486c1ce7ecbc`); 14 tests pass (`mapview`, `map`,
     `visits`, `service-worker`). No README change.
+- Pass 225, friends and live pins, SOS relay board and outgoing queue (25–26 Dec 2026, live
+  `40b662c`): web client and zero-dep relay. Commits `9f0fa94`, `ba2f778`, `812a425`, `9b1a1c6`,
+  `40b662c`. No new npm or pip dependencies.
+  - Relay: new `relay/friends.mjs` and `relay/sos.mjs`, wired in `relay/server.mjs`; `relay/auth.mjs`
+    gained `findById`. `FRIENDS_FILE` saves friend codes, friend lists, share modes, pause and
+    freeze settings, requests and emergency-contact marks; live positions and the SOS board stay
+    in RAM only (positions expire after 10 minutes, SOS flag after 10 minutes, SOS board keeps
+    48 hours and the newest 500 codes, no account needed). Friends endpoints: `GET /api/friends`
+    and `POST /api/friends/{request,accept,decline,remove,share,pause,freeze,emergency,location,sos}`.
+    SOS endpoints: `POST /api/sos/upload {code,via}` and `GET /api/sos/inbox?since=`. Sharing is
+    off by default; modes `off`, `hour`, `arrive` (relay cap 24 hours). Pause deletes the stored
+    position at once and ignores new ones unless an SOS ping arrives. An emergency contact sees a
+    friend's SOS position even when that friend is paused, sharing is off or the pin is frozen.
+  - Web client: new `client/src/data/friends.ts`, `client/src/data/connectivity.ts`,
+    `client/src/useFriends.ts`, `client/src/useSosRelay.ts`, `client/src/screens/FriendsSheet.tsx`;
+    wired into `MapScreen.tsx`, `AccountSheet.tsx` (Open Friends), `SafetySheet.tsx` (relay and
+    emergency-contact lines, emergency contacts row, SOS start/end signalled while the sheet is
+    open), `useMap.ts` (friend pin detail, SOS style, cached style) and `styles/app.css`.
+    Friend pins are `fr-` (group pins stay `g-`), with battery, last-updated text and an SOS style.
+    Each device keeps a cached last known spot per account (`michi.friends.cache.v1:<uid>`).
+    Share "Until I arrive" turns off when live guidance ends (`endNavigation`). Active SOS code is
+    uploaded once per SOS and the first fix is retried every 0.7 s while the SOS sheet waits for
+    it. Other phones keep received SOS codes (`michi.sos.mule.v1`) and upload them again as a
+    mule. Failed friend actions, SOS uploads and pings go to `michi.outbox.v1` and flush in order
+    on refresh/reconnect. Friends sheet shows relay time, "weak signal" above 800 ms and queued
+    messages. The browser cannot switch networks itself; it only detects, shows and queues.
+  - Unit tests: new `client/tests/friends.test.ts` (5 tests: friend flow, timers, pause, freeze,
+    SOS override, persistence; decline/arrive cap/bad input; SOS board upload/inbox/dedupe/mule/
+    expiry; helpers; weak-link rule and queue/retry). `friends`, `sos`, `account`, `group`:
+    60 tests pass. `friends` + `sos`: 18 pass. Build ok (`michi-shell-671232024ed4` then later
+    caches).
+  - Browser checks of the live hosted build `9f0fa94`/`ba2f778`/`812a425`/`9b1a1c6`/`40b662c`
+    at 360x740, Ballarat (-37.5622, 143.8503), light theme, with `/KoroMaps/app/api/*` passed
+    through to a local relay on port 8792 (loopback is blocked in the preview browser directly):
+    - Two accounts (Alice, Bob): Friend code shown; Bob sent a request; Alice saw "Requests for
+      you (1)" and accepted; Alice marked Bob emergency contact and chose 1 hour; Bob's row read
+      "Live · battery 85% · updated just now" and his map pin "AL Alice battery 85% · updated
+      just now". No page errors.
+    - Freeze: "Pin frozen · you have hidden this friend", map pin removed; unfreeze restored live
+      text and pin. Pause: Carol's sheet read "Paused. Friends do not see your position…";
+      Dave saw "Last known spot · battery 85% · just now" and map pin "CA Carol2 battery 85% ·
+      last known just now"; coordinates marked "(cached on this device)".
+    - Queue: with relay calls failing, Dave's "1 hour" tap queued one `/api/friends/share`
+      message in `michi.outbox.v1`, showed "Cannot reach the relay. Saved and will send when the
+      connection returns.", and after the relay answered and Friends reopened, the queue was `[]`,
+      the row read "Sharing for 1 h" and the link line "no messages waiting".
+    - Weak link at 320x620: a 1000 ms delay on `/api/health` showed "Relay: weak signal
+      (1022 ms) · no messages waiting"; no element overflowed 320 px and page width was 320.
+    - SOS relay and override: Sam3 marked Tara3 as emergency contact, paused, kept sharing off;
+      Tara3 froze Sam3's pin. Sam3 started Snake bite SOS; sheet showed "SOS relay: sent to the
+      Koro relay…" and "Emergency contacts: 1 friend marked…". Tara3 saw "SOS active · sharing
+      position with you as an emergency contact" and map pin "SA Sam3 SOS · battery 85% ·
+      updated just now" (`friend-pin--sos`), despite pause, sharing off and freeze. After Tara3
+      reloaded, `michi.sos.mule.v1` held a code with Sam3's SOS prefix. Screenshots seen for the
+      SOS sheet, SOS map pin, weak-link Friends sheet and queued Friends sheet.
+    - First pass found and fixed: marker relay `sos` flag used the wrong edge; SOS upload waited
+      for the 15 s round and MapScreen's stored SOS was stale while the sheet stayed open; timer
+      text repeated and rounded 60 min to "1 h 1 min". All fixed in the commits above.
+  - Not checked here: iOS app compile/tests (Linux, no Mac/Xcode) — field guide/SOS on iPhone,
+    mesh chat and walkie-talkie are not built; true Wi-Fi/cellular automatic switching is not
+    possible in a browser; push notifications on a real phone; two real devices; hosted GitHub
+    Pages copy has no relay so friend and SOS-relay features need a self-hosted relay.

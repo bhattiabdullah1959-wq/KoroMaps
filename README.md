@@ -20,8 +20,8 @@ iPhone bundle id `app.michi.ios`, and the iPhone pack folder `Application Suppor
 
 - `https://bhattiabdullah1959-wq.github.io/KoroMaps/app/`: the web app. Map, routes, fuel prices,
   public transport, trails and the garage work in the browser, and offline after the first
-  visit. Accounts, group drives and push notifications need the self-hosted relay below, so
-  they are off on the hosted copy.
+  visit. Accounts, group drives, push notifications, friends and the SOS relay board need the
+  self-hosted relay below, so they are off on the hosted copy.
 - `https://bhattiabdullah1959-wq.github.io/KoroMaps/`: the iPhone download page with
   `KoroMaps-unsigned.ipa`.
 
@@ -135,8 +135,10 @@ of the same feed.
   the screen keeps breadcrumbs on the device (every 30 s in the first hour, 5 min to hour 12,
   15 min after that or under 20% battery, and every 25 m of movement) and shows the live
   position, elevation and battery. After a reload the map shows "Your <kind> SOS is still
-  active. Open it." so the same code can be reopened. Nothing is uploaded and Koro Maps does
-  not alert anyone by itself.
+  active. Open it." so the same code can be reopened. Koro Maps does not call or alert anyone by
+  itself. When a Koro relay is reachable, an active SOS code is also uploaded to the relay's SOS
+  board (see below), with or without an account, so emergency contacts and other phones can
+  pick it up. The hosted copy has no relay, so there the code stays on the device.
 - Offline field guide: 18 cards in four topics (first aid, recovery and the track, bushfire and
   weather, signalling and survival), stored in the app and opened from the Safety sheet, with
   saved cards. The cards are Koro Maps' own short wording of widely taught Australian
@@ -152,6 +154,30 @@ of the same feed.
   saved Home and Work to other devices, including after clearing browser data. When the relay
   cannot be reached, the Account sheet says so and a sign-in or sign-up attempt says to check
   the connection.
+- Friends and live pins (Account → Open Friends, or Safety → Emergency contacts): both people
+  need a signed-in account on the same relay. Add a friend with their code or invite link; the
+  other person accepts or declines. Each friend row shows their live position with battery and
+  last-updated time (or "Last known spot" from the copy kept on this device, or "SOS active"),
+  the coordinates, and a pin on the map. Sharing starts off for every friend; choose Off, 1 hour,
+  or Until I arrive (turned off when live guidance ends and capped at 24 hours by the relay).
+  "Pause my location" (ghost mode) stops sharing and forgets the stored position at once.
+  "Freeze pin" hides one friend from your map and list. Positions and pings stay in the relay's
+  memory only and are never written to its disk; the friend list, codes, share modes, pause and
+  freeze settings are saved. An emergency contact marked by a friend sees that friend's live
+  position and SOS pin while their SOS is active, even if they paused, stopped sharing or the
+  pin is frozen. Each friend row knows if it is an emergency contact; Safety shows how many
+  are set and whether the SOS code reached the relay.
+- SOS relay board: an active SOS code is sent to the relay (`POST /api/sos/upload`, in memory
+  only, 48-hour expiry, last 500 kept, no account needed). Other Koro Maps phones read the board
+  (`GET /api/sos/inbox`), keep the codes on the device and upload them again as a data mule, so
+  a code can come back after the relay restarts. A code is uploaded once per SOS; the board does
+  not send push alerts, so emergency contacts see an SOS when their app next polls or opens.
+- Relay link and outgoing queue (web): the Friends sheet and SOS screen show relay latency, mark
+  the link "weak signal" when answers take longer than 800 ms, and show "offline" when the relay
+  cannot be reached. Friend actions, SOS uploads and position pings that fail with a network or
+  server error go into a small outgoing queue (up to 100 messages) and are sent again, in order,
+  when the relay answers or the app refreshes. A browser cannot change the phone's Wi-Fi or
+  mobile data by itself; that switch is the phone's job.
 
 ## Run it
 
@@ -177,6 +203,9 @@ Optional relay environment variables: `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET
 `FACEBOOK_CLIENT_ID` + `FACEBOOK_CLIENT_SECRET` (sign-in providers), `PUBLIC_URL` (OAuth redirect
 base and public site origin for drive invite notifications; set it when a proxy rewrites Host),
 `ACCOUNTS_FILE` (where accounts are stored, default `relay/.data/accounts.json`),
+`FRIENDS_FILE` (friend codes, friend lists, share settings, pause and freeze settings,
+requests and emergency-contact marks, default `relay/.data/friends.json`, reloaded after a
+restart; live positions and the SOS board are kept in memory only and start empty),
 `GROUP_FILE` (saved group drives, default `relay/.data/groups.json`, reloaded after a restart),
 `PUSH_FILE` (drive notification subscriptions, default `relay/.data/push.json`), `VAPID_FILE`
 (the Web Push signing key, generated on first start, default `relay/.data/vapid.json`),
@@ -253,8 +282,11 @@ The web app is feature-complete for a Victoria-only release built on fixtures, b
 full Waze or Google Maps replacement. Limits that matter:
 
 - Safety: SOS codes and the field guide are made on the device; the hosted copy has no relay
-  for SOS. Koro Maps does not send an alert by itself, so the person must share the message,
-  code or link. The Call 000 button opens the phone dialler and needs some signal (an
+  for SOS, friends or the SOS board. Koro Maps does not call or alert anyone by itself. With a
+  relay, an active SOS code goes to the relay's memory board while the phone has some network;
+  the board is not saved to disk, so a relay restart clears it unless another phone carrying a
+  mule copy uploads it again. The relay does not send push alerts for an SOS: emergency
+  contacts see it when their app polls, opens or reloads. The Call 000 button opens the phone dialler and needs some signal (an
   emergency call can use any carrier's towers). Satellite SOS is only what the phone offers
   (for example iPhone 14 or newer, or Google Pixel 9 or newer, with a clear view of the sky). Breadcrumbs stay on the
   device and are kept only while the SOS screen is open in the tab. The field guide is general
@@ -370,6 +402,22 @@ full Waze or Google Maps replacement. Limits that matter:
 - Group drives need your own relay running. Rooms, positions and stop requests are saved to
   `GROUP_FILE` and reloaded after a restart; members silent for 30 minutes and rooms idle for
   24 hours are dropped.
+- Friends and live pins need the self-hosted relay and a signed-in account for both people;
+  accounts on another relay or the hosted copy cannot be friends. Live positions and SOS codes
+  are kept in relay memory only; the friend list, codes and settings are saved in
+  `FRIENDS_FILE`. Positions are dropped after 10 minutes without a fresh ping (a live SOS ping
+  keeps the SOS flag on for 10 minutes), so a closed app stops showing as live and friends fall
+  back to the last known spot cached on their own device. Battery is shown only when the browser
+  reports it (the Battery Status API is not available in every browser, for example iOS Safari).
+  The relay board does not send push, SMS or email; it only answers when a phone asks. A browser
+  cannot switch between Wi-Fi and mobile data itself, so the web app detects a weak or offline
+  relay, shows it and queues failed messages; the queue sends only while the app is open and the
+  relay answers.
+- Not built yet: true automatic Wi-Fi/cellular switching and a mesh chat or walkie-talkie are
+  not in the web app or the relay. Mesh chat and walkie-talkie are iOS-only plans (Multipeer
+  Connectivity, audio clips) and need a Mac and real phones. The iPhone app does not have the
+  field guide, SOS relay or friends; its Safety part is still only the local incident report
+  queue, and it has not been compiled or tested here.
 - Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another
   already-open device does not update live. Edits wait until the account copy loads. A rejected
   session stops syncing and signs the browser out. A dirty garage merges with the account copy

@@ -7737,3 +7737,8 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Fix in `client/src/styles/safety.css`: header notices now leave 124 px clear on the right
     (64 px at 340 px wide and below, 112 px on short landscape screens where the state button
     moves to the bottom row). Client build passes.
+  - Live verify on `36e42b1`: at 360x740 the notice is x16..220 (204 px wide) and "All
+    Victoria" is x230..344, overlap 0; tapping All Victoria works. At 320x568 the notice is
+    x16..240 and the 44 px state icon is x260..304, overlap 0. At 360x420 the state button
+    moves to the bottom row and no tool overlaps; the taller notice runs to y483, below the
+    420 px view, as short screens cannot fit both the chips and the full notice.

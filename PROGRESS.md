@@ -7448,3 +7448,37 @@ Earlier entries, and the notes in `replica/`, keep the old names.
       clear button in the bar; Cancel returned the chips.
   - `npm run build` ok (cache `michi-shell-e26c5ae01a27`); 14 tests pass (`mapview`, `map`,
     `visits`, `service-worker`). No README change.
+- Pass 223, live route guidance, the no-location fallback and the guidance layout, with no
+  bug found and no app change (25 Dec 2026, letter `r`, live `239379e`): fresh contexts,
+  light theme, no page errors.
+  - No location permission (360x740, no geolocation permission, device point set but not
+    granted): home chips showed "From: Melbourne CBD" and no blue dot. "lal lal falls" gave
+    Lal Lal Falls Scenic Reserve 83.9 km first and Lal Lal Falls Attraction 84.0 km second.
+    Picking the Attraction captioned it "Attraction, Lal Lal · 84.0 km from Melbourne CBD"
+    and planned 106 km about 1 h 11 min. The Start button (x122..238, y200..252) hit itself.
+    Pressing Start opened live guidance with "60 m Turn right", "106 km · about 1 h 11 min",
+    "Waiting for a GPS fix…", Voice on and End. This headless browser did not refuse the
+    watch, so the refusal banner did not appear; the "Waiting for a GPS fix…" state was
+    shown at 360, 320 and landscape without overlap or sideways scroll. (A real refused
+    permission was not tested here.)
+  - Live guidance with the device at Ballarat (-37.5622, 143.8503): planned Lal Lal Falls
+    ("19.3 km from you", 23.7 km about 22 min) and pressed Start. After about 3.5 s the
+    banner showed "360 m Turn left" (with the red SOS button, hit itself) and the bottom bar
+    showed "23.7 km · about 22 min", "Following your position", Voice on (x16..108) and End
+    (x116..177); both buttons hit themselves. The blue dot sat on the route line in the clear
+    map band between the banner and the bar.
+    - 360x740: search bar y12..68, banner x12..348 y80..160 (80 px), bar y586..740 (154 px),
+      attribution y706..728; no overlap.
+    - 320x568: search bar x16..304, banner x12..308 y80..160 (296 px), bar y414..568
+      (154 px), Voice on x16..108, End x116..177, attribution y534..556; no overlap, no
+      sideways scroll; screenshot seen.
+    - 740x360: search bar x16..724, banner x12..728 y80..160, bar y256..360 (104 px),
+      Voice on x563..655, End x663..724, attribution y326..348; no overlap, no sideways
+      scroll; screenshot seen.
+    - Pressing End closed the guidance and returned to the drive plan for Lal Lal Falls
+      (sheet open, Start in the header, START FROM My location, Car/Mountain bike/Road
+      bike/Walk/Public transport chips); screenshot seen. No bug.
+  - Could not test the offline saved copy this pass: a fresh automated browser context did
+    not give the service worker control before the reload, and the offline reload failed
+    with ERR_INTERNET_DISCONNECTED. That is a test set-up limit, not an app failure; offline
+    was tested in earlier passes.

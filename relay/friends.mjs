@@ -37,8 +37,8 @@ const HOUR_MS = 60 * 60_000;
 const ARRIVE_MAX_MS = 24 * 60 * 60_000;
 /** An SOS flag stays on for ten minutes after the last active ping. */
 const SOS_ACTIVE_MS = 10 * 60_000;
-/** A remembered live position older than this is not shown to friends. */
-const LOCATION_MAX_AGE_MS = 48 * 60 * 60_000;
+/** No fresh ping for ten minutes: the position is no longer live for friends. */
+const LOCATION_MAX_AGE_MS = 10 * 60_000;
 const MAX_FRIENDS = 100;
 const MAX_PENDING = 20;
 const MAX_REQUESTS = 200;
@@ -337,8 +337,8 @@ export function createFriends({ accounts, file = null, now = () => Date.now() } 
       if (!Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng) > 180 || Math.abs(lat) > 90) {
         return sendJson(res, 400, { error: 'bad position' });
       }
-      const battery = Number.isFinite(Number(body.battery)) ? Math.min(100, Math.max(0, Math.round(Number(body.battery)))) : null;
-      const acc = Number.isFinite(Number(body.acc)) ? Math.max(0, Math.round(Number(body.acc))) : null;
+      const battery = body.battery != null && Number.isFinite(Number(body.battery)) ? Math.min(100, Math.max(0, Math.round(Number(body.battery)))) : null;
+      const acc = body.acc != null && Number.isFinite(Number(body.acc)) ? Math.max(0, Math.round(Number(body.acc))) : null;
       const sos = body.sos === true;
       if (sos) sosUntil.set(account.id, now() + SOS_ACTIVE_MS);
       if (me.paused && !sos) return sendJson(res, 200, { ok: true, ignored: 'paused' });

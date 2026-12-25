@@ -162,16 +162,13 @@ export function useFriends({ user, offline, myLoc, sosActive }: Args): FriendsAp
   }, [userId, offline, myLoc, sosActive, shareSig]);
 
   // Tell the relay whether an SOS is active so emergency contacts see the position
-  // even when sharing is off, paused or frozen for them.
+  // even when sharing is off, paused or frozen for them. The active SOS position
+  // itself is sent by the ping effect above (it runs when an SOS starts and on every
+  // new position while the SOS is active).
   useEffect(() => {
     if (!userId || offline) return;
     void postOrQueue('friend-sos', '/api/friends/sos', { active: sosActive });
-    if (sosActive) {
-      void postOrQueue('friend-ping', '/api/friends/location', {
-        ...(myLoc ? { lng: myLoc[0], lat: myLoc[1] } : {}), sos: true,
-      });
-    }
-  }, [userId, offline, sosActive, myLoc]);
+  }, [userId, offline, sosActive]);
 
   const call = useCallback(async (kind: string, path: string, body: Record<string, unknown>): Promise<boolean> => {
     setBusy(true);

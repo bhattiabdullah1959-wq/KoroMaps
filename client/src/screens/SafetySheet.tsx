@@ -564,7 +564,7 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
                 <h3 className="safety-sec__title" id="sos-heading">Emergency SOS</h3>
                 <p className="safety-sec__cap">
                   Pick what happened. Koro Maps builds a code with your position, elevation, battery and a 48-hour expiry.
-                  No code leaves this phone until you start an SOS. When you start one and are signed in, the code is also sent to the Koro relay in memory so emergency contacts and other phones can pick it up.
+                  No code leaves this phone until you start an SOS. When you start one and a Koro relay is reachable, the code is also sent to the relay in memory so emergency contacts and other phones can pick it up.
                 </p>
                 <div className="sos-grid">
                   {SOS_CATEGORIES.map((c) => (

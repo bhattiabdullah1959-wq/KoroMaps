@@ -128,8 +128,22 @@ test('friends: codes, requests, live pins, pause, freeze, share timers, SOS over
     b3 = (await (await get(base, '/api/friends', bob.cookie)).json()) as View;
     assert.equal(b3.friends[0].last?.battery, 55);
 
+    // A phone with no battery reading sends null: it must not show as 0%.
+    await post(base, '/api/friends/location', { lng: 143.8, lat: -37.5, battery: null, acc: null }, alice.cookie);
+    b3 = (await (await get(base, '/api/friends', bob.cookie)).json()) as View;
+    assert.equal(b3.friends[0].last?.battery, null);
+    assert.equal(b3.friends[0].last?.acc, null);
+    await post(base, '/api/friends/location', { lng: 143.9, lat: -37.5, battery: 55 }, alice.cookie);
+
+    // No fresh ping for over ten minutes: the position is no longer shown as live.
+    clock += 10 * 60_000 + 1;
+    b3 = (await (await get(base, '/api/friends', bob.cookie)).json()) as View;
+    const aStale = (await (await get(base, '/api/friends', alice.cookie)).json()) as View;
+    assert.equal(aStale.friends[0].share.mode, 'hour');
+    assert.equal(b3.friends[0].last, null, 'stale position is not live');
+
     // The hour ends: sharing stops.
-    clock += 60 * 60_000 + 1;
+    clock += 50 * 60_000 + 1;
     b3 = (await (await get(base, '/api/friends', bob.cookie)).json()) as View;
     assert.equal(b3.friends[0].last, null);
     const a3 = (await (await get(base, '/api/friends', alice.cookie)).json()) as View;

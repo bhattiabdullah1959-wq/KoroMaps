@@ -793,7 +793,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     // "Until I arrive" shares end with live guidance.
     void friends.stopArriveShares();
     setPanel(destinationRef.current ? 'drive' : 'none');
-  }, [stopNavigation, friends.stopArriveShares, friends]);
+  }, [stopNavigation, friends.stopArriveShares]);
 
   const toggleNavMute = useCallback(() => {
     setNavMuted((prev) => {

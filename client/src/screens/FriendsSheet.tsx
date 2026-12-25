@@ -122,9 +122,10 @@ export function FriendsSheet({ user, api, onOpenAccount, onClose }: Props) {
   }, []);
   // Opening the sheet asks the relay for fresh friends and positions.
   const refresh = api.refresh;
+  const signedIn = !!user;
   useEffect(() => {
-    if (user) refresh();
-  }, [user?.id, refresh, user]);
+    if (signedIn) refresh();
+  }, [signedIn, refresh]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);

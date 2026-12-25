@@ -5,7 +5,7 @@
  * after a reconnect ("data mule"). No SOS code is ever written to disk.
  *
  *   POST /api/sos/upload  { code, via? }   put a K1 SOS code on the board
- *   GET  /api/sos/inbox?since=             codes newer than `since` (epoch ms)
+ *   GET  /api/sos/inbox?since=             codes newer than `since` (epoch ms), newest first, up to 500
  *
  * Only the compact code (K1.<base64url>, about 27 characters) is accepted. The
  * relay cannot call anyone; it only passes codes between phones.
@@ -70,7 +70,7 @@ export function createSosRelay({ now = () => Date.now() } = {}) {
       const rows = [...codes.values()]
         .filter((row) => row.at > since)
         .sort((a, b) => b.at - a.at)
-        .slice(0, 50)
+        .slice(0, MAX_CODES)
         .map((row) => ({ code: row.code, at: row.at, via: row.via }));
       return sendJson(res, 200, { ok: true, codes: rows, total: codes.size, serverTime: now() });
     }
@@ -86,8 +86,9 @@ export function createSosRelay({ now = () => Date.now() } = {}) {
         if (via === 'mule') existing.carries += 1;
         return sendJson(res, 200, { ok: true, known: true, total: codes.size, at: existing.at });
       }
-      codes.set(code, { code, at: now(), via, carries: 0 });
-      return sendJson(res, 200, { ok: true, known: false, total: codes.size, at: now() });
+      const at = now();
+      codes.set(code, { code, at, via, carries: 0 });
+      return sendJson(res, 200, { ok: true, known: false, total: codes.size, at });
     }
 
     return sendJson(res, 404, { error: 'not found' });

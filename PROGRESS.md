@@ -7793,3 +7793,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Maps", 6 chips and the Offline banner. Searching "Melbourne" and planning it offline
     worked: 115 km, about 1 h 10 min, 102 km of freeway, climb 599 m. Screenshots reviewed.
     No page errors.
+- Pass 240, "Clear and save a new copy" bug and fix (26 Dec 2026): code change.
+  - Retest on live `464c647`: fresh context loaded, worker installed, Data panel showed
+    "Saved copy 31 files, 80.3 MB". Tapping "Clear and save a new copy" changed the button to
+    "Saving a new copy…", then after about 1.2 s showed "Could not save a new copy. Check your
+    connection and try again." while the old copy stayed at 31 files.
+  - Cause: the worker downloaded a full second copy into a holding cache and only then copied
+    it over the old cache, so both copies (about 160 MB) existed at once. A direct copy probe
+    in Cache Storage hit `QuotaExceededError` on the 22nd file (a 22 KB font) once the old
+    80 MB copy plus the partial new copy reached about 150 MB, even though the first 80 MB
+    copy fits.
+  - Fix in `client/scripts/sw-template.js`: the recache message now downloads each file (with
+    the same one retry), deletes its old entry, and puts the fresh copy in its place, one file
+    at a time. A failed download keeps that file's old copy and the saved copy stays
+    complete, with no second full copy on the device. Install shares the new `downloadFile`
+    helper. `offline.ts` comment and `service-worker.test.ts` updated, including a partial
+    failure case and a cache `delete` in the test cache. Focused tests 9/9 pass; build passes.

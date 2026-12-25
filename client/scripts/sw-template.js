@@ -10,17 +10,30 @@ const inScope = (path) => SCOPE + String(path).replace(/^\/+/, '');
 /** The saved app page; null when the cache has none. ignoreVary: proxies add "Vary: Origin", which must not hide the saved copy. */
 const savedShell = () => caches.open(CACHE).then((cache) => cache.match(SHELL, { ignoreVary: true }));
 
-// Saves one file into a cache. Read the whole file before storing it: a long streaming
-// response through a proxy can break while being written to the cache, while the
-// buffered copy stores cleanly.
+// Downloads one file and buffers it. Read the whole file before storing it: a long
+// streaming response through a proxy can break while being written to the cache, while
+// the buffered copy stores cleanly. A failed file is tried once more before giving up.
+const downloadFile = async (url) => {
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(new Request(url, { cache: 'reload' }));
+      if (!response.ok) throw new Error(`precache ${url}: ${response.status}`);
+      const body = await response.arrayBuffer();
+      const headers = new Headers();
+      const type = response.headers.get('content-type');
+      if (type) headers.set('Content-Type', type);
+      return new Response(body, { status: 200, headers });
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+};
+
+// Saves one file into a cache.
 const saveFile = async (cache, url) => {
-  const response = await fetch(new Request(url, { cache: 'reload' }));
-  if (!response.ok) throw new Error(`precache ${url}: ${response.status}`);
-  const body = await response.arrayBuffer();
-  const headers = new Headers();
-  const type = response.headers.get('content-type');
-  if (type) headers.set('Content-Type', type);
-  await cache.put(url, new Response(body, { status: 200, headers }));
+  await cache.put(url, await downloadFile(url));
 };
 
 // Save every file the built app needs. Files are saved one at a time (large fixtures
@@ -28,18 +41,7 @@ const saveFile = async (cache, url) => {
 // and a failed file is tried once more before giving up.
 const saveAll = async (cache) => {
   for (const path of PRECACHE) {
-    const url = inScope(path);
-    let lastError = null;
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        await saveFile(cache, url);
-        lastError = null;
-        break;
-      } catch (err) {
-        lastError = err;
-      }
-    }
-    if (lastError) throw lastError;
+    await saveFile(cache, inScope(path));
   }
 };
 
@@ -154,10 +156,12 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// The Data panel asks for a fresh saved copy ("Clear and save a new copy"). Every file is
-// downloaded into a holding cache first, so a broken connection never leaves the app
-// without its saved copy: only when all files are in does the old copy get replaced. The
-// reply goes back on the port the page passed: { type: 'recached', ok, files }.
+// The Data panel asks for a fresh saved copy ("Clear and save a new copy"). Each file is
+// downloaded first; only a complete download replaces the old file, so a broken connection
+// keeps every old file in place. Files are refreshed one at a time instead of building a
+// second full copy beside the old one: a saved copy is about 80 MB and some browsers (and
+// phones with little free space) refuse two copies at once with a quota error. The reply
+// goes back on the port the page passed: { type: 'recached', ok, files }.
 self.addEventListener('message', (event) => {
   const data = event.data || {};
   if (data.type !== 'recache' || typeof event.waitUntil !== 'function') return;
@@ -170,22 +174,16 @@ self.addEventListener('message', (event) => {
     }
   };
   event.waitUntil((async () => {
-    const holding = CACHE + '-new';
     try {
-      await caches.delete(holding);
-      await saveAll(await caches.open(holding));
-      const saved = await caches.open(holding);
-      const keys = await saved.keys();
-      await caches.delete(CACHE);
       const cache = await caches.open(CACHE);
-      for (const key of keys) {
-        const res = await saved.match(key, { ignoreVary: true });
-        if (res) await cache.put(key, res);
+      for (const path of PRECACHE) {
+        const url = inScope(path);
+        const fresh = await downloadFile(url);
+        await cache.delete(url);
+        await cache.put(url, fresh);
       }
-      await caches.delete(holding);
       reply({ type: 'recached', ok: true, files: PRECACHE.length });
     } catch {
-      await caches.delete(holding);
       reply({ type: 'recached', ok: false, files: 0 });
     }
   })());

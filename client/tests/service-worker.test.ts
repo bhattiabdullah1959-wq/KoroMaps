@@ -269,7 +269,7 @@ test('fuel prices come fresh from the network and fall back to the saved copy; a
   }
 });
 
-test('a recache message saves a fresh copy into a holding cache, then replaces the old one; a failed download keeps the old copy', async () => {
+test('a recache message refreshes the saved copy in place; a failed download keeps the old files and no second copy is made', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'michi-sw-recache-'));
   try {
     mkdirSync(join(dir, 'assets'));
@@ -289,6 +289,7 @@ test('a recache message saves a fresh copy into a holding cache, then replaces t
           const hit = store.get(keyOf(req));
           return hit ? hit.clone() : undefined;
         },
+        delete: async (req: Request | string) => store.delete(keyOf(req)),
         put: async (req: Request | string, res: Response) => {
           store.set(keyOf(req), res.clone());
         },
@@ -301,9 +302,11 @@ test('a recache message saves a fresh copy into a holding cache, then replaces t
     };
     const bodies: Record<string, string> = { '/index.html': '<!doctype html>old', '/assets/a.js': 'console.log(1)' };
     let fail = false;
+    let failPath: string | null = null;
     const fetch = async (input: Request | string) => {
       if (fail) throw new Error('offline');
       const path = new URL(typeof input === 'string' ? input : input.url).pathname;
+      if (failPath && path.endsWith(failPath)) throw new Error('offline');
       const body = bodies[path];
       if (body === undefined) return new Response('missing', { status: 404 });
       const res = new Response(body, { status: 200, headers: { 'content-type': 'text/html' } });
@@ -358,14 +361,26 @@ test('a recache message saves a fresh copy into a holding cache, then replaces t
     assert.equal(await saved('/index.html'), '<!doctype html>old', 'the old saved copy is still there');
     assert.ok(!stores.has(`${cacheName}-new`), 'the holding cache is removed');
 
-    // A good download replaces every file and leaves no holding cache.
+    // A good download replaces every file in place, with no second full copy.
     bodies['/index.html'] = '<!doctype html>new';
     bodies['/assets/a.js'] = 'console.log(2)';
     fail = false;
     assert.deepEqual(await recache(), { type: 'recached', ok: true, files: 2 });
-    assert.deepEqual([...stores.keys()], [cacheName], 'only the fresh saved copy remains');
+    assert.deepEqual([...stores.keys()], [cacheName], 'only the saved copy exists');
     assert.equal(await saved('/index.html'), '<!doctype html>new');
     assert.equal(await saved('/assets/a.js'), 'console.log(2)');
+
+    // A download that fails partway refreshes what it got, keeps the old file whose
+    // download failed, and still makes no second copy. The precache order is sorted, so
+    // assets/a.js is refreshed before index.html is tried.
+    bodies['/index.html'] = '<!doctype html>third';
+    bodies['/assets/a.js'] = 'console.log(3)';
+    failPath = '/index.html';
+    assert.deepEqual(await recache(), { type: 'recached', ok: false, files: 0 });
+    assert.deepEqual([...stores.keys()], [cacheName]);
+    assert.equal(await saved('/index.html'), '<!doctype html>new', 'the failed file keeps its previous copy');
+    assert.equal(await saved('/assets/a.js'), 'console.log(3)', 'the file downloaded before the failure is refreshed');
+    failPath = null;
 
     // Other messages are ignored.
     let replied = false;

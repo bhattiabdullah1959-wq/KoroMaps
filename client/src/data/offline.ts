@@ -48,10 +48,10 @@ export type ResaveOutcome = { ok: true; info: SavedCopyInfo } | { ok: false; mes
 
 /**
  * Asks the service worker to download a fresh saved copy ("Clear and save a new copy").
- * The worker saves into a holding cache first and only then replaces the old copy, so a
- * broken connection leaves the old saved copy in place. Offline or without a worker it
- * says why and does nothing. The saved copy is large (about 80 MB, mostly the road map and
- * the state basemap), so the wait is up to five minutes.
+ * The worker downloads each file before replacing its old copy, one file at a time, so a
+ * broken connection keeps every old file and no second full copy is held on the device.
+ * Offline or without a worker it says why and does nothing. The saved copy is large (about
+ * 80 MB, mostly the road map and the state basemap), so the wait is up to five minutes.
  */
 export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {

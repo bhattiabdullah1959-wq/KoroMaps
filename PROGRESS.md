@@ -5718,3 +5718,37 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     fuel stops". Totals stayed 542 km, about 5 h 24 min. Screenshot viewed.
   - Closed both plans: 0 sheets, 4 chips, no page errors.
   - Limits: desktop browser at phone size; real iPhone and real GPS not tested.
+- Pass 157, SOS "Got an SOS code?" paste flow and the Mountain bike / Road bike plans
+  (25 Dec 2026, live `66f0bd3`; no app change):
+  - Sender: a fresh browser context at Ballarat (-37.5623, 143.86056, fake position)
+    started General SOS and showed the code `K1.AQZrLbMk_cLYRAiTI1ABp1Uw`. Context closed.
+  - Receiver (used profile, 360×740): Safety home → "Got an SOS code?". "K1.abc" + "Open"
+    showed "That is not a Koro Maps SOS code. Check the code and try again." and stayed on
+    the home view. The real code + "Open" opened "SOS received / General": red Call 000
+    bar, "General · sent under 1 minute ago", the amber "Share your position…" note, Sent
+    Fri 25 Dec 2026 at 11:04, Status "Active for 48 h 0 min more", Position
+    -37.56230, 143.86056, Elevation about 423 m, Battery 85%, a Position box with a copy
+    icon and the note that the code was made on the sender's device and Koro Maps cannot
+    confirm the sender is still there; "Copy coordinates" and "Close this SOS" buttons.
+    Page width 360, no element past the edge, body scrolls (555 px in 436 px). Screenshot
+    viewed.
+  - "Open the Calling 000 with weak signal guide" opened the card "Calling 000 with weak
+    signal / Signalling and survival" with the Call 000 bar, intro and numbered steps;
+    back twice returned to Safety home. Screenshot viewed.
+  - Bike plans on Geelong (Car first: 73.4 km, about 50 min, warnings "Not suitable for a
+    standard SUV", "Includes 94 m of unrated track", "Gated track on this route 50 m"):
+    "Mountain bike" → 82.8 km, 5 h 10 min, "Time assumes a 16 km/h average. Uses
+    cycleways, shared paths, named tracks and trails, and leaves out motorways and
+    footways where bikes are not allowed. Trails are preferred to main roads.", Average
+    pace 16 km/h, Off-road 48.2 km. "Road bike" → 81.7 km, 3 h 43 min, "Time assumes a
+    22 km/h average. Uses roads and sealed shared paths; rough tracks, steps and rough
+    trails are left out, and so are motorways. Sealed paths are preferred to main
+    roads.", Average pace 22 km/h, Off-road 34.6 km. Back to "Car": 73.4 km, about
+    50 min and the same warnings. The selected chip is outlined in blue. Screenshots
+    viewed.
+  - Closed: 0 sheets, 4 chips, stored SOS null, bookmarks ["snake-bite"], no page errors.
+  - Observation (not fixed): the Road bike block labels 34.6 km of sealed shared paths as
+    "Off-road", which can read like dirt.
+  - Limits: desktop browser at phone size; the sender and receiver were two contexts in
+    the same browser (no real phone-to-phone sharing); the code made on a device was
+    decoded locally, no relay used; real iPhone and real GPS not tested.

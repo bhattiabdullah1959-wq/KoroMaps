@@ -6313,3 +6313,16 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     Melbourne · 470 m from you"; a reload of tab B kept Home as kind "poi".
   - Not checked: two devices through the account sync (no relay on the hosted copy), a real
     phone.
+- Pass 178, shop list blocked (load failure) and fixture request count, fresh profiles at
+  360×740 with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Blocked `victoria-pois.json.gz` (request aborted): "kmart" → "NO MATCH" with the usual
+    empty caption; "bendigo" → 6 results (town, two trails, …) without the bank shops;
+    "265 Union Street Brunswick West" → "265 Union Street · Address · Brunswick West 3055
+    · 5.6 km". No page errors. After unblocking the request, the next "kmart" search gave
+    the full 82 results (the failed load is not cached).
+  - Keystrokes "k", "km", "kma", "kmart", "woolworths", clear, "k hub": 82 then 27 results;
+    the browser made one network request for `victoria-pois.json.gz` in total (the
+    service-worker precache fetch), so the file is not downloaded per keystroke or per
+    search.
+  - Not checked: a failed shop load while the network is fully offline after the saved copy
+    was complete (then the saved copy answers), a real phone.

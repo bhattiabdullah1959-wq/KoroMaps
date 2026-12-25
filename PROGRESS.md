@@ -6601,3 +6601,21 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     your position | Voice on | End | © OpenStreetMap contributors" with Voice on (92×48)
     and End (61×48) fully in view, no bar overflow. "End" closed guidance and returned to
     the plan sheet with Start still there. No page errors.
+- Pass 198, web app manifest, icons and service worker on the live app, fresh profile at
+  360×740 (25 Dec 2026, live `e6625ce`): no bug.
+  - Head: title "Koro Maps", manifest `./manifest.webmanifest`, icon `./favicon.svg`
+    (image/svg+xml), apple-touch-icon `./icons/apple-touch-icon.png` 180×180,
+    theme-color #F2EFE7, viewport `width=device-width, initial-scale=1,
+    viewport-fit=cover`, mobile-web-app-capable and apple-mobile-web-app-capable yes,
+    apple-mobile-web-app-title "Koro Maps".
+  - Manifest (200, application/manifest+json, 811 bytes): name "Koro Maps — open map and
+    route planner", short_name "Koro Maps", display standalone, start_url and scope `./`,
+    theme and background #F2EFE7. Icons: icon-192.png (200, 4,706 bytes, decoded
+    192×192), icon-512.png (200, 17,353 bytes, 512×512), icon-maskable-512.png (200,
+    12,664 bytes, 512×512, purpose maskable).
+  - apple-touch-icon.png 200 image/png 4,215 bytes; favicon.svg 200 image/svg+xml
+    354 bytes. Service worker active, scope `…/KoroMaps/app/`, script `sw.js`.
+  - Two 404s on load: `app/api/auth/config` and `app/api/auth/me` — the hosted copy has no
+    account relay (expected, recorded in pass 174). No page errors.
+  - Not checked: installing to the home screen on a phone, the maskable icon's safe zone
+    by eye (bytes and decode only).

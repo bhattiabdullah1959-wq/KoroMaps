@@ -6246,3 +6246,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     470 m from you"; the stored place is kind "poi" (same as pass 172).
   - Not checked: the public transport journeys list for a shop in Melbourne, removing a
     saved Home that is a shop (no remove control on the plan), a real phone.
+- Pass 174, public transport to a shop and an upper-case shop search, fresh profile at 360×740
+  with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - "KMART" (capitals) → 82 results, same order, Melbourne 470 m first.
+  - Picked "Kmart · Department store, Footscray · 6.5 km", Public transport: "about 28 min",
+    "arrive 16:11", plan "Walk 250 m to Town Hall Station" (15:43–15:46), "Train Sunbury
+    towards West Footscray Station" (board 15:53, off 16:05 at Footscray Station, 4 stops,
+    12 min, 6.9 km), "Walk 500 m to Kmart" (16:05–16:11), totals "Walking 750 m / On board
+    6.9 km", weekday-timetable and 25 December public holiday notes, "Invite friends to this
+    trip". Viewed the sheet.
+  - Known limit, not new: search distances, the "from you" wording and every route start
+    from the app's fixed Melbourne CBD start point (`ORIGIN` in MapScreen), not the phone's
+    position. Shops use the same start point as streets, towns, trails, fuel plans and
+    routes. A device position is only used for a group drive's own marker and the GPS track.
+  - There is no control in the app to remove a saved Home or Work (picking Home when it is
+    set plans a drive there); so a shop saved as Home cannot be removed except by clearing
+    site data. Pre-existing for streets and towns too.

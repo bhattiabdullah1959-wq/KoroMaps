@@ -6459,3 +6459,19 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     "Morning walk".', saved list gone, storage `michi-tracks-v1` is `[]`. No page errors.
   - Not checked: if the GPX/lines of several tracks draw together, the map drawing itself
     (only the button state was read), a real phone.
+- Pass 188, Public transport mode chip and a public transport trip to a shop, fresh profile
+  at 360×740 with a fake Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Chip "Public transport" → "Public transport on". "kmart" → 82 rows → picked Kmart
+    Footscray: sheet "Kmart", "Department store, Footscray · 6.5 km from you", "Public
+    transport planner", "Turn off", "about 26 min, arrive 18:28", "Leaves now at 18:02",
+    "Leave at / Arrive by", "LEAVE", "Saved timetable", "Live times are not connected on
+    this relay, so this plan uses the saved timetable only.", holiday note, "Walk 250 m to
+    Town Hall Station" (18:02–18:05), "Train Sunbury towards Watergardens Station" (board
+    18:10 Town Hall, off 18:22 Footscray, 4 stops, 12 min, 6.9 km), "Walk 500 m to Kmart"
+    (18:22–18:28), Ticket Adult/Concession, "Up to $4.00 today", myki daily cap $4.00
+    (public holiday), half price until 31 Dec 2026, sources. Viewed the sheet.
+  - "Arrive by" tab: "ARRIVE BY", "about 25 min, arrive 19:30", "Arrives by 19:35 on Fri 25
+    Dec 2026. Leaves at 19:05.", journeys via Flinders Street Station (19:10 → 19:23
+    Footscray) and the walk legs. Viewed the sheet. No page errors.
+  - Not checked: "Turn off", the ticket card "Concession" switch, the "Now" button, a real
+    phone.

@@ -76,6 +76,13 @@ test('the key safety facts are on the cards', () => {
   assert.ok(emergency && emergency.steps.join(' ').includes('112') && emergency.steps.join(' ').includes('Satellite'));
   const bogged = guideCard('bogged');
   assert.ok(bogged && bogged.donts && bogged.donts.join(' ').toLowerCase().includes('tow ball'));
+  const compass = guideCard('compass-contours');
+  assert.ok(compass);
+  const compassText = compass.steps.join(' ').toLowerCase();
+  assert.ok(compassText.includes('pointing uphill is a gully'), 'a V pointing uphill is a gully');
+  assert.ok(compassText.includes('pointing downhill is a spur'), 'a V pointing downhill is a spur');
+  const shelter = guideCard('shelter-fire');
+  assert.ok(shelter && shelter.steps.join(' ').includes('two ways out'), 'sheltering room has two ways out');
 });
 
 test('saved cards accept only real card ids, with no duplicates', () => {

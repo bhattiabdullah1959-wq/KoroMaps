@@ -6,8 +6,12 @@
  *
  * Checked on 25 December 2026 against the ANZCOR first aid guidelines (9.1.1 bleeding,
  * 9.1.4 head injury, 9.3.3 hypothermia, 9.3.4 heat illness, 9.4.1 snake bite, 9.4.2
- * spider bite, 9.4.8 pressure immobilisation), the Australian Fire Danger Ratings, and
- * Australian Government advice on 000, 112 and satellite SOS.
+ * spider bite, 9.4.8 pressure immobilisation), St John Ambulance Australia and
+ * healthdirect first aid fact sheets, the Australian Fire Danger Ratings, CFA last
+ * resort advice (sheltering in a house and in a car, caught in the open), the ACCC
+ * motor vehicle recovery straps guide, the NT PFES 4WD recovery guide, Australian
+ * map-reading guides for contours, Bushwalking Manual and Victoria Police lost-walker
+ * advice, and Australian Government advice on 000, 112 and satellite SOS.
  */
 import { SOS_CATEGORIES, type SosCategoryId } from './sos.ts';
 
@@ -95,11 +99,12 @@ export const GUIDE_CARDS: GuideCard[] = [
     steps: [
       'Do not try to straighten the limb or push a joint back in.',
       'Support it as it lies, with padding, a sling or a splint that passes the joints above and below.',
-      'Check fingers or toes for warmth and colour. Loosen the bandage if they turn pale, cold or numb.',
+      'Check fingers or toes for warmth and colour every 15 minutes. Loosen the bandage if they turn pale, cold or numb.',
       'For swelling, put a cold pack wrapped in cloth on for 15 to 20 minutes.',
       'Call 000 for a broken thigh or hip, a bent limb, a wound over a bone, a limb that is cold or blue, or a suspected neck or back injury.',
     ],
     donts: ['Do not give food or drink in case the person needs surgery.', 'Do not move someone with a suspected neck or back injury unless they are in danger.'],
+    more: 'If you are not sure if it is a break, a sprain or a dislocation, treat it as a break and get it checked.',
   },
   {
     id: 'heatstroke', category: 'first-aid', title: 'Heatstroke or heat exhaustion', call000: true, sos: 5,
@@ -134,27 +139,27 @@ export const GUIDE_CARDS: GuideCard[] = [
     summary: 'Lower the tyres, clear the wheels, and use gentle throttle. Keep everyone clear of a winch rope.',
     steps: [
       'Stop and select park. Check that no one is hurt and that the car is on stable ground.',
-      'Let the tyres down in steps, for example to 20 psi then 15 psi, while watching the tyre and rim. A soft tyre spreads out and grips better.',
-      'Clear mud, sand or snow from around the wheels and under the body. Do not burn the clutch or spin the wheels.',
-      'Place recovery boards, branches or rocks in front of the tyres in the direction you want to go.',
-      'Drive out slowly with steady light throttle. Keep the wheels straight.',
+      'Let the tyres down in steps, for example to 20 psi then 15 psi, but not below your tyre maker\'s limit. A soft tyre spreads out and grips better.',
+      'Clear mud, sand or snow from around the wheels and under the body. If the body is resting on the ground, dig it out first. Do not burn the clutch or spin the wheels.',
+      'Push recovery boards, branches or rocks hard against the front of the tyres in the direction you want to go.',
+      'Select low range and drive out slowly with steady light throttle. Keep the wheels straight.',
       'If you winch, follow the winching card in this guide before you pull.',
     ],
-    donts: ['Do not use a tow ball or tie-down point for a recovery pull.', 'Do not let anyone stand in front of or behind the car while it is being pulled.'],
+    donts: ['Do not use a tow ball, tie-down point, tow hook or bull bar for a recovery pull; use rated recovery points only.', 'Do not let anyone stand in front of or behind a car that is being pulled, or near a snatch strap. Keep everyone at least 1.5 times the strap length away.'],
     more: 'After letting tyres down, pump them back up before you drive on the highway.',
   },
   {
     id: 'winching', category: 'recovery', title: 'Winching safely', call000: false,
     summary: 'Rated points only, dampen the rope, and keep everyone out of the line of fire.',
     steps: [
-      'Use only rated recovery points bolted to the chassis. Never attach a strap or winch rope to a tow ball.',
+      'Use only rated recovery points bolted to the chassis. Never attach a winch rope or strap to a tow ball, tie-down point, tow hook or bull bar.',
       'Use rated shackles and a tree trunk protector around the anchor.',
       'Put a dampener (a towel, pack or winch blanket) over the middle of the rope.',
-      'Keep everyone at least 1.5 times the rope length away from the winch and anchor. Never stand in line with the rope.',
+      'Put one person in charge of the winch and agree on hand signals. Keep everyone at least 1.5 times the rope length away from the winch and anchor. Never stand in line with the rope.',
       'Make sure no one is near the rope or fairlead. Wear gloves, and keep hands clear of the fairlead when guiding the rope.',
       'After each pull, check the rope, shackles and anchor for damage.',
     ],
-    donts: ['Do not winch across the side of a car or use a snatch block that is not rated for the load.', 'Do not step over a tight rope.'],
+    donts: ['Do not use a snatch block or shackle that is not rated for the load, and do not pull a car sideways unless its recovery points are rated for it.', 'Do not step over a tight rope.'],
   },
   {
     id: 'bike-chain', category: 'recovery', title: 'Broken or dropped bike chain', call000: false,
@@ -164,7 +169,7 @@ export const GUIDE_CARDS: GuideCard[] = [
       'Find the damaged link. Use a chain tool to push the pin out and remove it.',
       'Fit a quick link of the right speed for your chain and push it shut, or shorten the chain and join it with the quick link.',
       'Spin the cranks by hand to check the chain runs through the derailleur.',
-      'If the derailleur hanger is bent, straighten it with a hanger tool or bend it gently back, then test the shifting. If it will not shift, ride in one gear or walk out.',
+      'If the derailleur hanger is bent, straighten it once with a hanger tool or bend it gently back, then test the shifting. If it feels weak or will not shift, ride in one gear or walk out.',
     ],
     donts: ['Do not ride a chain with a stiff link or a pin that is not pushed fully in.'],
     more: 'Carry a chain tool, a quick link, a spare hanger and a strong tyre lever on every long ride.',
@@ -173,9 +178,9 @@ export const GUIDE_CARDS: GuideCard[] = [
     id: 'tubeless-plug', category: 'recovery', title: 'Tubeless tyre plug (MTB)', call000: false,
     summary: 'Ream the hole, push in a sticky plug, and pump the tyre up.',
     steps: [
-      'Find the hole and take out the thorn or stone. Clear some air with the valve at the top.',
+      'Find the hole and take out the thorn or stone. Turn the wheel so the valve is at the top and let some air out through it, so sealant does not spray out.',
       'Push the reamer into the hole to roughen it, following the angle of the hole.',
-      'Thread a sticky plug into the fork tool so that half of it shows. Push it into the hole and pull the tool straight out.',
+      'Thread a sticky plug through the eye of the fork tool so that half of it shows on each side. Push it into the hole and pull the tool straight out.',
       'Inflate with a pump or CO2. The plug seals as the tyre seats, and the sealant spreads as you spin the wheel.',
       'If it still leaks, fit a tube. If you have no tube, walk out on the flat.',
     ],
@@ -187,8 +192,8 @@ export const GUIDE_CARDS: GuideCard[] = [
     steps: [
       'Open the map. Hold the phone flat, away from cars, metal and magnets, and check that the compass points the same way as the north line on the map.',
       'Contour lines join points at the same height. Close lines mean steep ground; far apart lines mean flatter ground.',
-      'A contour that makes a V pointing uphill is a spur (a ridge). A V pointing downhill is a gully, where water runs.',
-      'Count the gaps between contours and check the map legend for the contour interval to judge how far you have climbed.',
+      'A contour that makes a V or U pointing uphill is a gully or valley, where water runs. A V pointing downhill is a spur (a ridge).',
+      'Check the height numbers on the lines: when they read the right way up, uphill is the way you are facing. Count the gaps between contours and check the legend for the contour interval to judge how far you have climbed.',
       'Pick a catching feature ahead of you, such as a road, creek, fence or ridge, and walk to it. Check your direction every few minutes.',
     ],
     donts: ['Do not rely on a phone compass after it has been near a magnet or a car speaker.', 'Do not walk downhill in a straight line hoping to find a town; follow a feature.'],
@@ -209,15 +214,21 @@ export const GUIDE_CARDS: GuideCard[] = [
   },
   {
     id: 'shelter-fire', category: 'bushfire', title: 'Caught by fire: shelter in place', call000: true,
-    summary: 'Leave early if you can. If you cannot, shelter in a building and cover your skin.',
+    summary: 'Leave early if you can. If you cannot, shelter in a building with two ways out and cover your skin.',
     steps: [
       'If there is time and a safe road, leave early. If the fire is already close, do not run from it in the open.',
-      'Get inside a building if there is one. A car is a last resort only if no building is near.',
-      'Close all windows, doors and vents. Move away from windows and take water with you.',
-      'Cover your skin with wool or cotton clothing and a blanket. Stay in one room with two ways out.',
-      'After the fire front passes, go out to burnt or open ground and stay there. Call 000 if you have not already.',
+      'Get inside a building if there is one close by. A car is a last resort, but it is better than being in the open.',
+      'Inside, choose a room on the ground floor with a view outside and two ways out: two doors, or a door and a window. Close curtains or blinds to block radiant heat, and peek through them to watch the fire.',
+      'Wear loose clothes of pure wool, heavy cotton or denim, and sturdy leather boots. Do not wear synthetics. Cover your skin with a dry woollen blanket.',
+      'Turn off air conditioners and evaporative coolers, drink water often, check the roof space for embers if it is safe, and put out small fires.',
+      'If the building catches fire, keep low, close doors behind you as you move away, and leave for burnt ground or a safer place as soon as you can. Call 000 if you have not already.',
     ],
-    donts: ['Do not try to outrun a fire front on foot or on a loose track.', 'Do not shelter in a water tank or creek if you have a building or a car.'],
+    donts: [
+      'Do not shelter in a bathroom, basement or bedroom with only one exit.',
+      'Do not try to outrun a fire front on foot or on a loose track.',
+      'Do not shelter in a water tank; it is not safe.',
+    ],
+    more: 'In a car: park away from trees and other cars, close windows and vents, turn on the hazard lights, and get below the window line under a dry pure wool blanket. Do not wet the blanket.',
   },
   {
     id: 'flash-flood', category: 'bushfire', title: 'Flash flood', call000: true,
@@ -262,13 +273,14 @@ export const GUIDE_CARDS: GuideCard[] = [
     id: 'signal', category: 'survival', title: 'Signal with a whistle and a mirror', call000: false,
     summary: 'Three of anything means SOS. A whistle, mirror or torch carries further than your voice.',
     steps: [
-      'Three of any signal (three whistle blasts, three shouts, three flashes) mean SOS. Answer a rescuer with two.',
-      'A whistle carries much further than your voice and does not wear you out. Blow when you hear people or engines.',
+      'Three of any signal (three whistle blasts, three shouts, three flashes) with a short pause between them mean SOS. Answer a rescuer with two.',
+      'A whistle carries much further than your voice and does not wear you out. Blow when you hear people or engines, then stop and listen for a reply.',
       'In sunlight, flash a mirror or the phone screen towards a plane, car or distant person.',
       'At night or in smoke, use a torch or phone light. Wave it in threes.',
       'Stay in open, visible ground. A person standing still is easier to find than someone walking.',
     ],
     donts: ['Do not light a fire to signal on a Total Fire Ban day.'],
+    more: 'If it is safe and not a Total Fire Ban day, a small fire with green leaves makes smoke that is easy to see in daylight.',
   },
   {
     id: 'stay-put', category: 'survival', title: 'Stay put or walk out', call000: false, sos: 4,

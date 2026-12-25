@@ -6067,3 +6067,39 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not checked: real GPS drift and accuracy changes, elevation changes (the simulated
     altitude was constant, so climb stayed 0 m), the wake lock, GPX export (pass 160),
     a real phone.
+- Pass 167, account sheet in a fresh profile, 360×740 (25 Dec 2026, live `08bf7ee`;
+  no app change):
+  - Guest Account sheet: "Create account" / "Sign in" tabs (Create account first),
+    "Your name / Email / Password" fields, "An account keeps your garage, Home and
+    Work, and your name in group drives on every device where you sign in. Koro Maps
+    works without one.", warning box "Can't reach the account relay — Accounts need a
+    Koro Maps relay. This copy cannot reach one, so creating an account or signing in
+    will not work here. Everything else works without an account.", Google and
+    Facebook buttons disabled, "Public transport mode" switch off, Appearance Auto
+    pressed with caption "Auto follows this device, which is set to light right now."
+    Scroll 1145 px in 538 px, nothing past the edge.
+  - Appearance: Dark → `data-theme` dark, stored `michi.theme` dark, caption "Dark mode:
+    night map and dark cards.", pressed Dark; the sheet and map turned dark and the
+    Google/Facebook notes read "… sign-in is not set up on this relay. Its owner adds
+    GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET there to turn it on." Light → light,
+    stored light, "Light mode: the daylight map and light cards." Auto → stored auto,
+    auto caption again. Viewed dark screenshot.
+  - Public transport mode switch: on → `aria-checked` true, stored `michi.ptmode` 1;
+    closed the sheet: chip "Public transport on" pressed. Off → false, stored 0, chip
+    "Public transport" again.
+  - Sign in with an empty form: "Enter a valid email address." Bad email: same. Valid
+    email and no password: "Enter your password." Forgot password: form becomes
+    "Enter the email address of your account. Koro Maps sends it a 6-digit code so you
+    can choose a new password." with "Send reset code"; the email carried over, so the
+    send tried the relay and showed "Cannot reach the Koro Maps relay. Check the
+    connection and try again." (no relay on the hosted copy). Back returned to the
+    tabs.
+  - Create account: empty → "Enter your name."; name Alex and password empty → "The
+    password needs at least 8 characters."; password abc → same; password abcd1234 →
+    "Cannot reach the Koro Maps relay. Check the connection and try again." Viewed
+    screenshot of the form with the error.
+  - Closed the sheet: 0 sheets, chips Add Home / Add Work / Public transport / Safety,
+    theme light with stored pref auto, PT mode 0, stored SOS null, no page errors.
+  - Not checked: a successful sign-up, sign-in, email verification or password reset
+    (needs a relay and a mailbox); the signed-in account view; Google and Facebook
+    sign-in. Limits: desktop browser at phone size; no real phone.

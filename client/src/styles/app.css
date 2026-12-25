@@ -113,6 +113,11 @@ body { overflow: hidden; }
   box-shadow: var(--shadow-float);
   font-size: 13px; line-height: 18px; color: var(--text-muted);
 }
+/* On narrow or short screens the wrapped chips already fill the top band. The hint would
+   then sit over the map tools and over the located dot, so keep the chips only. */
+@media (max-width: 340px), (max-height: 540px) {
+  .chips-hint { display: none; }
+}
 .chip {
   display: inline-flex; align-items: center; gap: 8px;
   height: 48px; padding: 0 18px 0 14px;

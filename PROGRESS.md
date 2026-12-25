@@ -5855,3 +5855,35 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     element past the right edge, card body scrolls. Viewed screenshots of Compass and
     contours without signal and Caught by fire: shelter in place. Not tested: real
     phone, real fire, real winch or 4WD recovery, real bike repair.
+- Pass 160, hot-weather SOS live and GPX export (25 Dec 2026, live `e267633`; no app
+  change):
+  - Hot-weather SOS (used profile, 360×740): Safety → "5 Medical, heat or water" ran
+    the countdown and opened "SOS active / Medical, heat or water" with the red Call
+    000 bar, position -37.81360, 144.96310 (±10 m), elevation about 33 m, battery 85%
+    and code expiry in 48 h. "What to do first" showed the pass-158 wording "Give cool
+    water in small sips only if they are fully awake." Body scrolls (874 px in 436 px),
+    width 360, no element past the edge. Viewed screenshot.
+  - "Open the Heatstroke or heat exhaustion guide" opened the updated card (call 000
+    early, cold water up to the neck for 15 minutes, lukewarm bath for a child 5 or
+    under, ice packs at groin/armpits/cheeks/palms/soles); back returned to the active
+    view. Viewed screenshot.
+  - "End SOS" showed "Keep SOS active" and "End SOS"; the confirm click returned to the
+    Safety home view and `michi.sos.active.v1` was null.
+  - Tracks and GPX: the GPS track button opened "Tracks & GPS" with "SAVED TRACKS (1)",
+    "Track 24 Dec 2026, 23:22", "24 Dec 2026, 23:22 · 370 m · about 1 min · 0 m climb"
+    and Show on map / Export GPX / Rename / Delete. Scroll (489 px in 418 px), width
+    360, no element past the edge.
+  - "Export GPX" fired a download named "Track 24 Dec 2026, 23-22.gpx" and showed
+    "Saved Track 24 Dec 2026, 23-22.gpx to your downloads. Open it in any app that
+    reads GPX." Viewed screenshot. The cloud browser would not give the downloaded
+    bytes (missing path, then an empty stream), so the GPX was read from the blob the
+    app makes: 588 bytes, `application/gpx+xml`, GPX 1.1, creator "Koro Maps", right
+    xmlns, metadata name and time 2026-12-24T12:22:48Z, 3 trkpt (first -37.816500,
+    144.969000) with UTC times, no `<ele>` (the fake position has no altitude, and the
+    caption says elevation only when the phone reports it), closed tags. The existing
+    `client/tests/tracker.test.ts` also covers GPX text and file names.
+  - Closed: 0 sheets, 4 chips, stored SOS null, track storage unchanged (294 chars), no
+    page errors.
+  - Limits: desktop browser at phone size with a fake position; a real download was
+    started but its bytes were read from the blob, not the saved file; nothing tested on
+    a real phone.

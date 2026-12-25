@@ -7975,3 +7975,32 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not checked: elevation and climb (the test geolocation delivered no altitude, so
     Elevation stayed —), the GPX file text, whether the line drew on the map after Show on
     map, wake lock, and background recording.
+- Pass 247, Home and Work saved places retest on live `6bee2a7` (26 Dec 2026): no code change.
+  - First load: chips showed Add Home, Add Work, From: My location, Public transport, Safety
+    and Lucky Dip, with "No saved places yet. Add Home and Work once and they appear here,
+    on every route." and no `michi.places.v1` value.
+  - Add Home put "Search for your home" in the search box. "Bakery Hill" gave 17 results
+    with first "Bakery Hill Suburb · Victoria 1.4 km". Picking it saved Home and opened the
+    drive sheet "Bakery Hill Suburb, Victoria · 1.4 km from you" (Car, Mountain bike, Road
+    bike, Walk, Public transport). After closing, chips showed Home with a × labelled
+    "Remove Home (Bakery Hill)" and Add Work; the hint was gone. Stored home: id
+    `town-2580334197`, name Bakery Hill, kind town, lng 143.86575, lat -37.56353, klass
+    suburb.
+  - Add Work put "Search for your work" in the search box. "Melbourne" gave 107 results
+    with first "Melbourne City · Victoria 102 km"; the plan was "Melbourne City, Victoria
+    · 102 km from you". Chips then showed Home, Work (× "Remove Work (Melbourne)"),
+    From: My location, Public transport, Safety, Lucky Dip. Work stored as
+    `town-21579127`, Melbourne, city, lng 144.96317, lat -37.81425.
+  - After an online reload both chips and the stored home and work values were still there.
+  - Tapping Home planned "Bakery Hill Suburb, Victoria · 1.4 km from you". Tapping Work
+    planned "Melbourne City, Victoria · 102 km from you", with the travel modes, start
+    My location, stops in order and the Invite friends button.
+  - The Work × removed only Work: the chip became Add Work and stored work became null
+    while home stayed. Add Work, typing "Ararat" (40 results shown) and pressing Escape
+    cleared the box, set the placeholder back to "Where to?", closed the results and left
+    work null. The Home × left Add Home and Add Work, both stored as null, and the hint
+    came back.
+  - With Home saved at 320×568 the document width was 320 (no side scroll); chips wrapped
+    onto more rows. No page errors; screenshots reviewed.
+  - Not checked: account sync of saved places (GitHub Pages has no relay), adding places
+    while signed in, and cross-tab updates.

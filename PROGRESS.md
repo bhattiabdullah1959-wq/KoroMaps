@@ -6619,3 +6619,33 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     account relay (expected, recorded in pass 174). No page errors.
   - Not checked: installing to the home screen on a phone, the maskable icon's safe zone
     by eye (bytes and decode only).
+- Pass 199, generic category words typed into search ("supermarket", "hospital", "pharmacy",
+  "post office", "restaurant"), fresh profile at 360×740 with position in Melbourne CBD
+  (25 Dec 2026, live `e6625ce`): works, no code change; one ranking note.
+  - "supermarket": 93 results, no cap note. First "LH Supermarket, Supermarket, Dandenong
+    26.9 km", "A1 Supermarket, Convenience store, Dandenong 28.5 km", "KFL Supermarkets,
+    Supermarket, Kensington 4.6 km"; last "Mediterranean Wholesalers Supermarket,
+    Brunswick 5.6 km".
+  - "hospital": 102 results with the cap note. First "Hospital Lawn, Garden, Abbotsford
+    3.4 km", "Hospital Track, Track · Victoria 189 km", "Hospital Hill Bushland Reserve,
+    Nature reserve, Ararat 195 km"; last "South Gippsland Hospital, Hospital, Foster
+    143 km".
+  - "pharmacy": 100 results with the cap note. First "Pharmacy, Pharmacy, Langwarrin
+    41.8 km", "Pharmacy, Pharmacy, Coronet Bay 80.2 km", "Pharmacy Neo, Pharmacy,
+    Melbourne 1.0 km"; last "Yinnar Pharmacy, Pharmacy, Yinnar 132 km".
+  - "post office": 102 results with the cap note. First "Post Office Pizza Bar, Fast food,
+    Cremorne 2.3 km", "Post Office Club Hotel, Pub, St Kilda 5.5 km", "Post Office Hotel,
+    Pub, Coburg 7.5 km"; last "Tatura Post Office (Australia Post), Post office, Tatura
+    155 km".
+  - "restaurant": 100 results with the cap note. First "Restaurant 1903, Restaurant, South
+    Wharf 1.3 km", "Restaurant 323, Springvale 22.0 km", "Restaurant St. Lawrence,
+    Hurstbridge 28.1 km"; last "Crossways Restaurant, Melbourne 370 m", "Red Silks
+    Restaurant, Melbourne 450 m".
+  - No sideways scroll (360 = 360), no page errors.
+  - Ranking note (design, not changed): shops sort by exact name first, then the place of
+    the match in the name (offset), then distance. So a shop named just "Pharmacy" 41.8 km
+    and 80.2 km away comes before "Pharmacy Neo" 1.0 km away, and place names
+    place names share the list. Nearest-first holds inside each match class; brand searches
+    like "kmart" are nearest-first because nearly every name starts with the word. If all
+    shop results should be purely nearest-first, that is a one-line sort change plus test
+    update, to be asked for.

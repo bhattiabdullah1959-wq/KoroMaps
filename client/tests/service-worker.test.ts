@@ -357,9 +357,11 @@ test('a recache message refreshes the saved copy in place; a failed download kee
 
     // A failed download keeps the old copy and says so.
     fail = true;
-    assert.deepEqual(await recache(), { type: 'recached', ok: false, files: 0 });
+    const failed = await recache();
+    assert.equal(failed?.ok, false);
+    assert.equal(failed?.files, 0);
     assert.equal(await saved('/index.html'), '<!doctype html>old', 'the old saved copy is still there');
-    assert.ok(!stores.has(`${cacheName}-new`), 'the holding cache is removed');
+    assert.ok(!stores.has(`${cacheName}-new`), 'no holding cache is made');
 
     // A good download replaces every file in place, with no second full copy.
     bodies['/index.html'] = '<!doctype html>new';
@@ -376,7 +378,9 @@ test('a recache message refreshes the saved copy in place; a failed download kee
     bodies['/index.html'] = '<!doctype html>third';
     bodies['/assets/a.js'] = 'console.log(3)';
     failPath = '/index.html';
-    assert.deepEqual(await recache(), { type: 'recached', ok: false, files: 0 });
+    const partial = await recache();
+    assert.equal(partial?.ok, false);
+    assert.equal(partial?.files, 0);
     assert.deepEqual([...stores.keys()], [cacheName]);
     assert.equal(await saved('/index.html'), '<!doctype html>new', 'the failed file keeps its previous copy');
     assert.equal(await saved('/assets/a.js'), 'console.log(3)', 'the file downloaded before the failure is refreshed');

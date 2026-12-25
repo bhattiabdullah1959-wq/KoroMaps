@@ -174,17 +174,19 @@ self.addEventListener('message', (event) => {
     }
   };
   event.waitUntil((async () => {
+    let step = 'open';
     try {
       const cache = await caches.open(CACHE);
       for (const path of PRECACHE) {
-        const url = inScope(path);
-        const fresh = await downloadFile(url);
-        await cache.delete(url);
-        await cache.put(url, fresh);
+        step = path;
+        const fresh = await downloadFile(inScope(path));
+        // put replaces an existing entry only when the write succeeds, so a failed
+        // write keeps the old file and the saved copy never drops a file.
+        await cache.put(inScope(path), fresh);
       }
       reply({ type: 'recached', ok: true, files: PRECACHE.length });
-    } catch {
-      reply({ type: 'recached', ok: false, files: 0 });
+    } catch (err) {
+      reply({ type: 'recached', ok: false, files: 0, reason: `${step} ${err && err.name}: ${err && err.message}` });
     }
   })());
 });

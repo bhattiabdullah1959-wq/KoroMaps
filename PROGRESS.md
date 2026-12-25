@@ -7923,3 +7923,27 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     No page errors on either tab; screenshots reviewed.
   - Not checked: SOS upload to a relay board and emergency contacts (GitHub Pages has no
     relay), pasting a code without a link, and breadcrumb timing beyond the first point.
+- Pass 245, public transport date and time picker retest on live `6bee2a7` (26 Dec 2026): no code change.
+  - Public transport chip became "Public transport on" (`aria-pressed="true"`). Planning
+    Melbourne showed the PT planner: "about 2 h 8 min arrive 11:45 Leaves now at 09:37. Times
+    are from the saved Saturday, 2 Jan 2027 timetable, not a live feed." First steps: "Walk
+    1.1 km to Ballarat Station 09:37–09:51 · about 14 min", "Ballarat Train Ballarat towards
+    Southern Cross…"; the sheet said live times are not connected on this relay.
+  - Picker showed Leave at / Arrive by, date 26/12/2026 and time 09:37. Two presses of
+    "15 minutes later" made it 10:07 and the caption read "Leaves at 10:07 on Sat 26 Dec
+    2026.".
+  - Calendar popup: "December 2026", 31 day buttons, selected "Sat 26 Dec 2026". Picking
+    "Mon 28 Dec 2026" set 28/12/2026 and the caption "Leaves at 10:07 on Mon 28 Dec 2026.".
+  - Arrive by changed the picker to "Arrival date and time" and showed "Arrives by 10:07 on
+    Mon 28 Dec 2026."; plan "about 1 h 55 min arrive 09:20 … Leaves at 07:25. Times are from
+    the saved Weekday, 29 Dec 2026 timetable…", with the note "28 Dec 2026 is a Victorian
+    public holiday: trains, trams and buses usually run a Saturday or Sunday timetable, so
+    the weekday times here may not run." (29 Dec is the saved weekday sample; the warning
+    shows for the Monday holiday).
+  - Typing 99/99/9999 as the date and leaving the field put 28/12/2026 back. Typing 00:01 on
+    today's date in Leave at mode put 10:07 back. "Now" returned to today 26/12/2026 at the
+    live clock time (09:39) with "Leaves now" in the plan.
+  - At 320×568 the calendar sat at x 4–316 (312 px wide) with document width 320. No page
+    errors; screenshots reviewed.
+  - Not checked: live PTV departures (GitHub Pages has no relay or PTV key), dates outside
+    the timetable window, and the picker with ordered stops or a custom start.

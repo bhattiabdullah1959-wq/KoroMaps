@@ -7742,3 +7742,14 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     x16..240 and the 44 px state icon is x260..304, overlap 0. At 360x420 the state button
     moves to the bottom row and no tool overlaps; the taller notice runs to y483, below the
     420 px view, as short screens cannot fit both the chips and the full notice.
+- Pass 237, travel modes retest on live `36e42b1` (26 Dec 2026): no code change.
+  - Fresh context 360x740, Ballarat, light theme, hosted copy. Melbourne City (102 km):
+    Car 115 km, about 1 h 10 min, 102 km of freeway. Mountain bike 119 km, about 7 h 27 min,
+    average pace 16 km/h, off-road 29.8 km. Road bike 117 km, about 5 h 19 min, 22 km/h,
+    sealed paths 21.4 km, with rough tracks, steps, rough trails and motorways left out.
+    Walk 117 km, about 23 h 19 min, 5 km/h, off-road 23.6 km; the footer changed to
+    "Invite friends to this walk". Each mode showed its own pace and caption and kept the
+    stops row and start controls; no page errors.
+  - Ballarat Station (840 m away): Car 1.1 km, about 1 min, speed limits 40, 50 and 60 km/h;
+    Walk 1.2 km, about 14 min, off-road 650 m, average pace 5 km/h. Screenshots reviewed and
+    deleted.

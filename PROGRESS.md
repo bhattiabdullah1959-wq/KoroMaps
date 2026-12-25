@@ -6972,15 +6972,27 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     map zoom 12 (width 0.4 at 12, 1.2 at 14, 2.2 at 17; 60% opacity; same theme colour as
     rivers, repainted with the theme). Basemap layers 12 → 13.
   - Road graph freeze (`client/src/data/network.ts`): `buildGraph` is now a thin loop
-    over a `graphBuilder`; new `buildGraphChunked(features, options, chunk = 4000)`
-    yields to the browser (`setTimeout 0`) after each chunk. `MapScreen.ensureFullGraph`
-    (the car graph for long trips) uses it, so the page keeps painting and taking taps
-    while the state road graph is built. New test in `tests/network.test.ts`: the chunked
-    build gives the same node count, adjacency size, distance, duration and route shape
-    as the single-step build on the Melbourne fixture.
+    over a `graphBuilder`; new `buildGraphChunked(features, options, chunk = 500)`
+    yields to the browser after every 500 road ways (`scheduler.yield` when the browser
+    has it, else a `MessageChannel` message; `setTimeout 0` in Node).
+    `MapScreen.ensureFullGraph` (the car graph for long trips) uses it, so the page keeps
+    painting and taking taps while the state road graph is built. New test in
+    `tests/network.test.ts`: the chunked build gives the same node count, adjacency size,
+    distance, duration and route shape as the single-step build on the Melbourne fixture.
+    Live measurement (`fd7b101`, Melbourne to Kmart Mildura with a 30 L P98 car, phone
+    viewport): 26 main-thread tasks over 50 ms while the plan worked, longest 1.41 s,
+    total 8.48 s; the theme toggle answered in 34-110 ms in the 3 samples taken while the
+    plan was still working, and the route and fuel plan came out complete with no page
+    errors. Stalls remain from reading the 94 MB road file (`response.json()`) and the
+    route search; removing them needs a Web Worker, which is not done.
   - Tests: `node --test tests/network.test.ts tests/mapview.test.ts tests/hours.test.ts
-    tests/visits.test.ts`: 23 pass, 0 fail. `npm run build`: ok. Live check follows after
-    deploy.
+    tests/visits.test.ts tests/service-worker.test.ts`: 27 pass, 0 fail before the last
+    chunk-size change; after it the chunked-build test and the heavy "real fixtures" test
+    (226 s in this VM) pass and `npm run build` is ok. Live check: Edinburgh Gardens
+    route on the phone viewport with no page errors; zoomed basemap shows small parks and
+    creeks. Old vs new z10 tiles: Melbourne CBD parks 247 -> 965 features, rivers 68 ->
+    489 (river and stream); Port Phillip Bay parks 154 -> 427, rivers 14 -> 243; Otways
+    parks 111 -> 163, rivers 23 -> 276.
   - Not fixed from the same list (and why): live traffic ETAs need a paid traffic feed;
     4WD track grades, gates and seasonal closures depend on OpenStreetMap tags and land
     manager notices; iPhone push delivery needs a physical phone with HTTPS and a relay

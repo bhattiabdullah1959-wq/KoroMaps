@@ -6,7 +6,7 @@
  */
 export const MAX_SYNC_CARS = 50;
 
-const KINDS = new Set(['street', 'town', 'trail', 'address']);
+const KINDS = new Set(['street', 'town', 'trail', 'address', 'poi']);
 const MAX_STR = {
   carId: 200,
   make: 80,

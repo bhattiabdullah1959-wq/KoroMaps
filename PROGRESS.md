@@ -6689,4 +6689,17 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     "pharmacy" 100 (nearest Priceline Pharmacy Melbourne → Priceline Pharmacy 8 km),
     "supermarket" 93 (→ 409 km), "post office" 100 (→ Elsternwick 9 km), "restaurant" 100
     (→ 8 km), "hospital" 100 (→ Maroondah 26 km): distances rise in every list.
-  - README fixture note updated. Live app check follows after deploy.
+  - README fixture note updated.
+  - Deployed: "Hosted web app" and "Web client checks" both success on `5df817c`; live
+    `build.json` sha `5df817c`. Live app, fresh profile at 360×740, position in the CBD:
+    "pharmacy" 100 capped, distances rise: Flinders Street Station Pharmacy 270 m,
+    Elizabeth Pharmacy 400 m, Priceline Pharmacy 410 m … Edgewater Boulevard Pharmacy,
+    Footscray 7.6 km; "supermarket" 93, rise: Tan Hung Asian Supermarket 330 m, Mr. Rhino
+    880 m, Crown Asian 1.0 km … Tiën Dat Supermarket, Robinvale 410 km; "kmart" 82, rise:
+    Melbourne 470 m, Richmond 3.7 km, Princes Hill 4.6 km … Mildura 475 km; "post office"
+    102 capped: plain tracks first (Post Office Track 84.3 km, Post Office Road 155 km),
+    then the post offices by distance (Flinders Lane 350 m … Preston South 8.5 km);
+    "bendigo" 106 capped: town Bendigo first (City · Victoria, 132 km), then Bendigo Bank
+    branches 550 m, 1.6 km … Wonthaggi 103 km. No page errors. Viewed the pharmacy list.
+    Plain places (tracks, roads, towns) keep their match-quality order; shops alone are
+    nearest first.

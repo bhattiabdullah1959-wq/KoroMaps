@@ -398,17 +398,6 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => { alive = false; };
   }, [query, pois]);
 
-  // A drive with a car needs the shop list too: it carries the opening hours of
-  // petrol stations, so fuel stops can skip a station that is closed on arrival.
-  useEffect(() => {
-    if (pois || !routeResult || !activeCar || !fuelFile || activity !== 'car') return;
-    let alive = true;
-    loadPoiIndex()
-      .then((idx) => { if (alive) setPois(idx); })
-      .catch(() => { /* no shop list: fuel stops still work, hours stay unknown */ });
-    return () => { alive = false; };
-  }, [pois, routeResult, activeCar, fuelFile, activity]);
-
   // ---- graph + routing -------------------------------------------------
 
   const ensureCbdGraph = useCallback(async (): Promise<Graph> => {
@@ -1313,6 +1302,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
       stationHours: stationHours ?? new Map<string, string>(),
     });
   }, [routeResult, activeCar, fuelFile, activity, pois]);
+
+  // A drive with a car needs the shop list too: it carries the opening hours of
+  // petrol stations, so fuel stops can skip a station that is closed on arrival.
+  useEffect(() => {
+    if (pois || !routeResult || !activeCar || !fuelFile || activity !== 'car') return;
+    let alive = true;
+    loadPoiIndex()
+      .then((idx) => { if (alive) setPois(idx); })
+      .catch(() => { /* no shop list: fuel stops still work, hours stay unknown */ });
+    return () => { alive = false; };
+  }, [pois, routeResult, activeCar, fuelFile, activity]);
 
   // The popup appears whenever one tank cannot cover the drive: with stops to offer,
   // or with the reason no stop could be planned.

@@ -7753,3 +7753,16 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Ballarat Station (840 m away): Car 1.1 km, about 1 min, speed limits 40, 50 and 60 km/h;
     Walk 1.2 km, about 14 min, off-road 650 m, average pace 5 km/h. Screenshots reviewed and
     deleted.
+- Pass 238, GPS track recording retest on live `36e42b1` (26 Dec 2026): no code change.
+  - Fresh context 360x740, Ballarat, light theme, hosted copy, simulated geolocation moves.
+    Tracks & GPS opened with "No saved tracks yet." Start recording gave Time 0:00, Distance
+    0 m, Points 1 and "GPS fix". Five simulated moves gave 0:19, 780 m and 6 points (Elevation
+    was "—" because the simulated fixes carry no altitude). Pause froze the stats while a
+    further geolocation move arrived (0:21, 780 m, 6 points, "Paused"); Resume and another
+    move gave 1.4 km and 8 points.
+  - Finish saved "Track 26 Dec 2026, 07:22": Saved tracks (1), item "26 Dec 2026, 07:22 ·
+    1.4 km · about 1 min · 0 m climb". "Show on map" changed to "Hide on map". "Export GPX"
+    started a download named "Track 26 Dec 2026, 07-22.gpx" and the notice read "Saved Track
+    26 Dec 2026, 07-22.gpx to your downloads. Open it in any app that reads GPX." (The
+    sandbox does not expose the downloaded file, so its content was not read.) No page errors.
+    Screenshots reviewed and deleted.

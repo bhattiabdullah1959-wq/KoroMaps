@@ -5,7 +5,7 @@ It is an offline-first web app (PWA): after one online visit a service worker ke
 map data, addresses, fuel prices and timetable on the device, so search and route planning
 keep working without a network. Group drives and accounts use a small self-hosted relay.
 The **Data** pill on the map opens the saved data panel: fuel price and timetable dates,
-**Check for updates**, the size of the saved copy (about 161 MB, mostly the road map and the state basemap) with
+**Check for updates**, the size of the saved copy (about 80 MB, mostly the road map and the state basemap) with
 **Clear and save a new copy**, and an **Install Koro Maps** button when the browser offers one.
 
 The app was called Michi, then OffGrid, and is now Koro Maps (24 December 2026). Some internal
@@ -293,9 +293,11 @@ full Waze or Google Maps replacement. Limits that matter:
   information, not medical advice.
 - Victoria only. `victoria-highways.geojson` holds the main roads and the local streets
   (tertiary, unclassified, residential, living streets); the router uses a local street at
-  50 km/h when no sign is tagged. The file is about 94 MB (about 13 MB compressed on the wire)
-  and is fetched only when a long route needs the road graph, not on open; the first long
-  route in a tab takes a few seconds while the browser builds the road graph. The car graph
+  50 km/h when no sign is tagged. The raw file is about 94 MB and its gzip copy
+  `victoria-highways.geojson.gz` is about 12 MB. The app loads the gzip copy (the raw file is
+  too big for one browser cache entry, so the saved copy keeps the gzip only) when a long
+  route needs the road graph, not on open; the first long route in a tab takes a few seconds
+  while the browser builds the road graph. The car graph
   is built in chunks (every 500 road ways it pauses for a moment), so the page keeps
   painting and taking taps while it builds. Roads outside Victoria are not in the file.
   Times use speed limits, not live traffic.

@@ -2,7 +2,7 @@
 // dist/ after `vite build`, hashed into a cache name, and written into the
 // service worker template. Run by `npm run build`.
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -10,6 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const SKIP_DIRS = new Set(['design']);
 const SKIP_FILES = new Set(['sw.js']);
 const SKIP_ENDINGS = ['.map'];
+/** The 94 MB road file is too big for one browser cache entry; the app loads its gzip copy. */
+const ROAD_FILE = 'victoria-highways.geojson';
 
 /** Every file under distDir as a URL path ("/fixtures/x.json"), skipping what the app never loads. */
 export function listPrecache(distDir) {
@@ -23,6 +25,9 @@ export function listPrecache(distDir) {
         continue;
       }
       if (SKIP_FILES.has(name) || SKIP_ENDINGS.some((end) => name.endsWith(end))) continue;
+      // Save the gzip road file in the offline copy, not the raw one. Keep the raw file when
+      // no gzip copy exists (for example an older build directory used by a tool).
+      if (name === ROAD_FILE && existsSync(join(dir, `${name}.gz`))) continue;
       out.push('/' + relative(distDir, full).split(sep).join('/'));
     }
   };

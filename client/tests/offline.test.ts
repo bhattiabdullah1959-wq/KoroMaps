@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { formatBytes, readSavedCopy, savedCopyLabel } from '../src/data/offline.ts';
 
 test('saved copy size is written in KB and MB', () => {
@@ -18,6 +20,13 @@ test('saved copy label says how many files and how big, or that there is none', 
   assert.equal(savedCopyLabel({ files: 0, bytes: 0 }), 'No saved copy on this device yet.');
   assert.equal(savedCopyLabel({ files: 1, bytes: 2048 }), '1 file, 2 KB');
   assert.equal(savedCopyLabel({ files: 24, bytes: Math.round(5.6 * 1024 * 1024) }), '24 files, 5.6 MB');
+});
+
+test('the road fixture has a small gzip copy that matches the raw file', () => {
+  const raw = readFileSync(new URL('../public/fixtures/victoria-highways.geojson', import.meta.url));
+  const gz = readFileSync(new URL('../public/fixtures/victoria-highways.geojson.gz', import.meta.url));
+  assert.ok(gz.length < raw.length / 4, `the gzip road file is ${(gz.length / 1048576).toFixed(1)} MB, not ${(raw.length / 1048576).toFixed(1)} MB`);
+  assert.ok(gunzipSync(gz).equals(raw), 'the gzip road file holds the same bytes as the raw file');
 });
 
 test('the saved copy is measured from the shell caches only, not a holding cache or other data', async () => {

@@ -475,11 +475,29 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const ensureHighways = useCallback(async (): Promise<RoadFeature[]> => {
     if (highwayFeaturesRef.current) return highwayFeaturesRef.current;
     if (!highwayPromiseRef.current) {
-      highwayPromiseRef.current = fetch(appUrl('/fixtures/victoria-highways.geojson'))
+      const loadRaw = () => fetch(appUrl('/fixtures/victoria-highways.geojson'))
         .then(async (r) => {
           if (!r.ok) throw new Error(`highways ${r.status}`);
-          const json = await r.json();
-          const roads = json.features as RoadFeature[];
+          return await r.json();
+        });
+      // The 94 MB GeoJSON is too big for one browser cache entry (Cache Storage refuses
+      // entries near 96 MB), so the saved copy keeps its 12 MB gzip copy and the browser
+      // unpacks it here. Browsers without DecompressionStream, or a missing gzip copy,
+      // fall back to the raw file when it is reachable.
+      const loadGzip = (): Promise<unknown> => {
+        if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('no gzip support'));
+        return fetch(appUrl('/fixtures/victoria-highways.geojson.gz'))
+          .then(async (r) => {
+            if (!r.ok) throw new Error(`highways ${r.status}`);
+            if (!r.body) throw new Error('highways fixture has no body');
+            const stream = r.body.pipeThrough(new DecompressionStream('gzip'));
+            return await new Response(stream).json();
+          });
+      };
+      highwayPromiseRef.current = loadGzip()
+        .catch(() => loadRaw())
+        .then((json) => {
+          const roads = (json as { features: RoadFeature[] }).features;
           highwayFeaturesRef.current = roads;
           return roads;
         })

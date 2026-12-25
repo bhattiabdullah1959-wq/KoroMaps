@@ -7766,3 +7766,23 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     26 Dec 2026, 07-22.gpx to your downloads. Open it in any app that reads GPX." (The
     sandbox does not expose the downloaded file, so its content was not read.) No page errors.
     Screenshots reviewed and deleted.
+- Pass 239, offline cold start bug and fix (26 Dec 2026): code change.
+  - Retest on live `36e42b1` with a fresh context: the service worker started installing,
+    cached 13 files, then the registration vanished after about 5 seconds. The only 404s in
+    the console were the expected `/api/auth/me`, `/api/auth/config`, `/api/sos/inbox` and
+    `/api/health` calls. Reloading offline then showed the browser's
+    ERR_INTERNET_DISCONNECTED page, because no worker was active and the saved copy never
+    finished installing.
+  - Cause: precache file 14 is `fixtures/victoria-highways.geojson`, 92.7 MB (97,189,334
+    bytes). Writing its buffer to Cache Storage failed with `QuotaExceededError` (a direct
+    probe saved 8–80 MB entries but 96 MB and 128 MB failed) even though
+    `navigator.storage.estimate()` showed 10.4 GB of quota. The partial cache was left behind
+    but the install aborted.
+  - Fix: `scripts/fetch-victoria-roads.py` now also writes a deterministic gzip copy,
+    `victoria-highways.geojson.gz` (11.5 MB, mtime 0, level 9). `MapScreen` loads the gzip
+    file and unpacks it with `DecompressionStream`, falling back to the raw file when the
+    gzip copy or stream support is missing. `client/scripts/build-sw.mjs` saves the gzip copy
+    in the offline copy instead of the raw one when it exists. README and offline.ts text now
+    give the saved copy as about 80 MB. Tests added in `offline.test.ts` and
+    `service-worker.test.ts`; focused tests 9/9 pass and the client build passes. The built
+    precache now has 31 files, 80.3 MB, largest 19.2 MB.

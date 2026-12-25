@@ -7,6 +7,7 @@ a road network that reaches regional towns. This script cuts two fixtures out of
 an OpenStreetMap extract of Victoria:
 
     client/public/fixtures/victoria-highways.geojson
+    client/public/fixtures/victoria-highways.geojson.gz
     client/public/fixtures/victoria-towns.geojson
 
 What goes into the roads:
@@ -42,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import gzip
 import json
 import pathlib
 import sys
@@ -83,6 +85,9 @@ SIMPLIFY_TOLERANCE_M = 25.0
 LOCAL_TOLERANCE_M = 50.0
 
 HIGHWAYS_OUT = pathlib.Path("client/public/fixtures/victoria-highways.geojson")
+# The raw road file is about 94 MB, too large for one browser cache entry (Cache Storage
+# refuses entries near 96 MB). The app and the saved copy use this deterministic gzip copy.
+HIGHWAYS_GZ_OUT = pathlib.Path("client/public/fixtures/victoria-highways.geojson.gz")
 TOWNS_OUT = pathlib.Path("client/public/fixtures/victoria-towns.geojson")
 
 
@@ -344,9 +349,13 @@ def main() -> int:
         "_stats": {"features": len(features)},
     }
     HIGHWAYS_OUT.parent.mkdir(parents=True, exist_ok=True)
-    HIGHWAYS_OUT.write_text(json.dumps(highways, separators=(",", ":")))
+    raw = json.dumps(highways, separators=(",", ":")).encode("utf-8")
+    HIGHWAYS_OUT.write_bytes(raw)
+    HIGHWAYS_GZ_OUT.write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
     kb = HIGHWAYS_OUT.stat().st_size / 1024
+    gz_kb = HIGHWAYS_GZ_OUT.stat().st_size / 1024
     print(f"wrote {HIGHWAYS_OUT} — {len(features)} ways, {kb:.0f} KB")
+    print(f"wrote {HIGHWAYS_GZ_OUT} — {gz_kb:.0f} KB")
 
     places = fetch_places(pbf)
     town_file = {

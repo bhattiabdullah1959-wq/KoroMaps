@@ -49,6 +49,25 @@ test('the service worker saves the shell, assets, fonts and data, and skips maps
   }
 });
 
+test('the offline copy keeps the gzip road file instead of the 94 MB raw one, and keeps raw if no gzip exists', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'michi-sw-road-'));
+  try {
+    mkdirSync(join(dir, 'fixtures'));
+    writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+    writeFileSync(join(dir, 'fixtures', 'victoria-highways.geojson'), '{"type":"FeatureCollection","features":[]}');
+    assert.ok(listPrecache(dir).includes('/fixtures/victoria-highways.geojson'), 'raw is kept when there is no gzip copy');
+    writeFileSync(join(dir, 'fixtures', 'victoria-highways.geojson.gz'), 'gz');
+    const files = listPrecache(dir);
+    assert.ok(files.includes('/fixtures/victoria-highways.geojson.gz'), 'the gzip copy is saved');
+    assert.ok(!files.includes('/fixtures/victoria-highways.geojson'), 'the raw road file is left out of the offline copy');
+    const built = buildServiceWorker(dir);
+    assert.ok(built.files.includes('/fixtures/victoria-highways.geojson.gz'));
+    assert.ok(!built.files.includes('/fixtures/victoria-highways.geojson'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a push shows the invite and tapping it focuses or opens the invite link', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'michi-sw-push-'));
   try {

@@ -6103,3 +6103,35 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not checked: a successful sign-up, sign-in, email verification or password reset
     (needs a relay and a mailbox); the signed-in account view; Google and Facebook
     sign-in. Limits: desktop browser at phone size; no real phone.
+- Pass 168, fuel stop planning on a long drive with the shared profile's car
+  (25 Dec 2026, live `08bf7ee`; no app change). The page reloaded once by itself
+  right after load (service worker update) and settled; no page errors after that.
+  - Geelong → Mildura, 542 km, about 5 h 24 min. "Your car": 2019 Toyota 86 GTS,
+    Premium 98 · 9.5 L/100 km · 30 L tank, "Fuel stops must sell Premium 98.",
+    "Range on a full tank 316 km", "Fuel this drive uses 51.5 L", "One tank is not
+    enough — This drive uses 51.5 L of Premium Unleaded 98; the tank holds 30 L." and
+    the button "Show the fuel stop plan". "Cheapest Premium Unleaded 98 on this route:
+    209.9 c/L at Shell Ascot Vale. The fuel this drive uses would cost about $108.14
+    at that price." Fuel prices dated 2026-12-22.
+  - The fuel alert opened by itself: "One tank is not enough — Your 2019 Toyota 86 GTS
+    holds 30 L and uses about 9.5 L/100 km, so a full tank goes about 316 km. The
+    drive to Mildura is 542 km and uses 51.5 L of Premium Unleaded 98. Koro Maps found
+    a station selling Premium Unleaded 98 on the way that is within reach on the fuel
+    left, and plans one fill-up there." Buttons "Not now" and "Plan the stops", focus
+    on "Plan the stops". The footer button behind it read "Plan the fuel stops". No
+    overflow. Viewed screenshot.
+  - "Plan the stops": alert closed and the block showed the stop: "1 BP Wycheproof,
+    432 Broadway, Wycheproof, 3527 — Premium 98 232.9 c/L · 276 km along · 38 m off
+    route — Put in 26.2 L for $61.03" and "Fuel bought on the way: $61.03. The car
+    starts on a full tank." The map drew the stop pin 1. The numbers agree: 276 km at
+    9.5 L/100 km uses 26.2 L, the tank refilled to 30 L, and the last 266 km uses
+    25.3 L, arriving with about 4.7 L, above the 4.5 L reserve. Viewed screenshot.
+  - Closed and opened the same destination again: the alert came back. "Not now"
+    closed it; the block still offered "Show the fuel stop plan", and that button
+    showed the same stop and caption. Closed the plan: 0 sheets, chips Home / Add
+    Work / Public transport / Safety, stored SOS null, theme light, one car in the
+    garage, bookmarks ["snake-bite"], no page errors.
+  - Not checked: the "Point of no return" warning (no long station gap on this route),
+    a drive that needs two or more stops, the below-reserve note after stops, the
+    "Not now" / "Plan the stops" keyboard focus trap, starting navigation with a stop
+    plan. Limits: desktop browser at phone size with a fake position; no real phone.

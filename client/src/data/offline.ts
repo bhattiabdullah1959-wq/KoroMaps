@@ -25,6 +25,12 @@ export function savedCopyLabel(info: SavedCopyInfo | null | undefined): string {
 /**
  * Counts the files and bytes in the saved copy (every `michi-shell-` cache, except a
  * holding cache that is still being filled). Null when this browser has no saved copy.
+ *
+ * Each current saved copy holds a small `.saved-copy.json` list of file sizes, written by
+ * the worker at install and by the refresh below. Only that small list is read: reading
+ * the large saved files here kept the old copy charged to the browser cache space, so a
+ * fresh copy then ran out of room (QuotaExceededError in the live tests). Older copies
+ * without the list fall back to reading each file size.
  */
 export async function readSavedCopy(): Promise<SavedCopyInfo | null> {
   if (typeof caches === 'undefined') return null;
@@ -35,7 +41,24 @@ export async function readSavedCopy(): Promise<SavedCopyInfo | null> {
     if (!name.startsWith(SHELL_CACHE_PREFIX) || name.endsWith('-new')) continue;
     found = true;
     const cache = await caches.open(name);
-    for (const key of await cache.keys()) {
+    const keys = await cache.keys();
+    const manifestKey = keys.find((key) => new URL(key.url).pathname.endsWith('/.saved-copy.json'));
+    if (manifestKey) {
+      try {
+        const res = await cache.match(manifestKey, { ignoreVary: true });
+        const data = res ? (await res.json()) as { files?: { bytes?: unknown }[] } : null;
+        const listed = Array.isArray(data?.files) ? data.files : null;
+        if (listed && listed.every((item) => typeof item?.bytes === 'number' && Number.isFinite(item.bytes) && item.bytes >= 0)) {
+          files += listed.length;
+          for (const item of listed) bytes += item.bytes as number;
+          continue;
+        }
+      } catch {
+        // A broken list falls back to reading the files.
+      }
+    }
+    for (const key of keys) {
+      if (key.url === manifestKey?.url) continue;
       const res = await cache.match(key, { ignoreVary: true });
       files += 1;
       if (res) bytes += (await res.blob()).size;
@@ -73,24 +96,24 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
     const worker = navigator.serviceWorker.controller ?? registration?.active ?? null;
     if (!worker) return notReady;
 
-    // The worker knows the current cache name and every file the build needs.
-    const list = await new Promise<{ cache: string; files: string[] } | ResaveOutcome>((resolve) => {
+    // The worker knows the current cache name, the size list and every file the build needs.
+    const list = await new Promise<{ cache: string; manifest: string; files: string[] } | ResaveOutcome>((resolve) => {
       const channel = new MessageChannel();
       const timer = setTimeout(() => {
         channel.port1.close();
         resolve(notReady);
       }, 15000);
       channel.port1.onmessage = (event) => {
-        const data = event.data as { type?: string; cache?: string; files?: unknown } | null;
+        const data = event.data as { type?: string; cache?: string; manifest?: string; files?: unknown } | null;
         if (!data || data.type !== 'recached-list') return;
         clearTimeout(timer);
         channel.port1.close();
         const files = Array.isArray(data.files) ? data.files.filter((x): x is string => typeof x === 'string') : [];
-        if (!data.cache || files.length === 0) {
+        if (!data.cache || !data.manifest || files.length === 0) {
           resolve(notReady);
           return;
         }
-        resolve({ cache: data.cache, files });
+        resolve({ cache: data.cache, manifest: data.manifest, files });
       };
       worker.postMessage({ type: 'recache-list' }, [channel.port2]);
     });
@@ -112,8 +135,7 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
     try {
       await clearShell();
       const cache = await caches.open(list.cache);
-      let files = 0;
-      let bytes = 0;
+      const entries: { path: string; bytes: number }[] = [];
       for (const path of list.files) {
         const response = await fetch(path, { cache: 'reload', signal: abort.signal });
         if (!response.ok) throw new Error(`precache ${path}: ${response.status}`);
@@ -122,9 +144,14 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
         const type = response.headers.get('content-type');
         if (type) headers.set('Content-Type', type);
         await cache.put(path, new Response(body, { status: 200, headers }));
-        files += 1;
-        bytes += body.byteLength;
+        entries.push({ path, bytes: body.byteLength });
       }
+      // The small size list lets the Data panel show the saved-copy size without reading
+      // the large files back out of the cache.
+      await cache.put(list.manifest, new Response(JSON.stringify({ files: entries }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }));
       clearTimeout(timer);
       let info: SavedCopyInfo | null = null;
       try {
@@ -132,7 +159,8 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
       } catch {
         info = null;
       }
-      return { ok: true as const, info: info ?? { files, bytes } };
+      const bytes = entries.reduce((sum, item) => sum + item.bytes, 0);
+      return { ok: true as const, info: info ?? { files: entries.length, bytes } };
     } catch {
       clearTimeout(timer);
       // Remove a partial copy so the panel does not call it complete.

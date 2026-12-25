@@ -75,6 +75,34 @@ test('the saved copy is measured from the shell caches only, not a holding cache
   }
 });
 
+test('the saved copy size comes from the small size list without reading the large saved files', async () => {
+  const g = globalThis as { caches?: unknown };
+  const before = g.caches;
+  const url = (path: string) => `https://michi.test${path}`;
+  const manifest = new Response(JSON.stringify({
+    files: [{ path: '/index.html', bytes: 1000 }, { path: '/fixtures/big.bin', bytes: 2048 }],
+  }), { status: 200 });
+  g.caches = {
+    keys: async () => ['michi-shell-abc123'],
+    open: async () => ({
+      keys: async () => [new Request(url('/index.html')), new Request(url('/fixtures/big.bin')), new Request(url('/.saved-copy.json'))],
+      match: async (req: Request | string) => {
+        const key = typeof req === 'string' ? req : req.url;
+        if (key.endsWith('/.saved-copy.json')) return manifest.clone();
+        throw new Error(`the saved file body must not be read: ${key}`);
+      },
+    }),
+  };
+  try {
+    const info = await readSavedCopy();
+    assert.deepEqual(info, { files: 2, bytes: 3048 });
+    assert.equal(savedCopyLabel(info), '2 files, 3 KB');
+  } finally {
+    if (before === undefined) delete g.caches;
+    else g.caches = before;
+  }
+});
+
 // A fake Cache Storage, page navigator and fetch for the "Clear and save a new copy" flow.
 function resaveHarness(options: { failPath?: string; oldCopy?: boolean } = {}) {
   const g = globalThis as Record<string, unknown>;
@@ -112,7 +140,7 @@ function resaveHarness(options: { failPath?: string; oldCopy?: boolean } = {}) {
     postMessage: (message: { type: string }, ports?: MessagePort[]) => {
       asked.push(message.type);
       const port = ports?.[0];
-      setTimeout(() => port?.postMessage({ type: 'recached-list', cache: 'michi-shell-new', files: Object.keys(bodies) }), 0);
+      setTimeout(() => port?.postMessage({ type: 'recached-list', cache: 'michi-shell-new', manifest: '/app/.saved-copy.json', files: Object.keys(bodies) }), 0);
     },
   };
   const navigator = {
@@ -155,6 +183,10 @@ test('refreshSavedCopy asks the worker for the list, clears the old copy and sav
     const saved = h.stores.get('michi-shell-new')!;
     assert.equal(await saved.get(`${h.origin}/app/index.html`)?.text(), '<!doctype html>new');
     assert.equal(await saved.get(`${h.origin}/app/assets/a.js`)?.text(), 'console.log(2)');
+    const manifest = await saved.get(`${h.origin}/app/.saved-copy.json`)?.json() as { files: { path: string; bytes: number }[] };
+    assert.deepEqual(manifest.files.map((f) => f.path), ['/app/index.html', '/app/assets/a.js'], 'the size list lists only the saved files');
+    assert.equal(manifest.files[0].bytes, '<!doctype html>new'.length);
+    assert.ok(!manifest.files.some((f) => f.path.endsWith('.saved-copy.json')), 'the size list leaves itself out');
     assert.ok(h.stores.has('other-app-cache'), 'unrelated caches are left alone');
   } finally {
     h.restore();

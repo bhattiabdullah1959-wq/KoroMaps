@@ -5,6 +5,11 @@ const PRECACHE = __PRECACHE__;
 // Every path below lives inside that folder. Test stubs have no scope and get "/".
 const SCOPE = (self.registration && self.registration.scope) ? new URL(self.registration.scope).pathname : '/';
 const SHELL = SCOPE + 'index.html';
+// A small list of the saved files and their byte sizes. The Data panel reads only this
+// list, so opening it never reads the large saved files (reading them keeps the old copy
+// charged to the browser cache space and makes "Clear and save a new copy" run out of
+// room).
+const MANIFEST = SCOPE + '.saved-copy.json';
 const inScope = (path) => SCOPE + String(path).replace(/^\/+/, '');
 
 /** The saved app page; null when the cache has none. ignoreVary: proxies add "Vary: Origin", which must not hide the saved copy. */
@@ -23,7 +28,7 @@ const downloadFile = async (url) => {
       const headers = new Headers();
       const type = response.headers.get('content-type');
       if (type) headers.set('Content-Type', type);
-      return new Response(body, { status: 200, headers });
+      return { response: new Response(body, { status: 200, headers }), bytes: body.byteLength };
     } catch (err) {
       lastError = err;
     }
@@ -31,18 +36,25 @@ const downloadFile = async (url) => {
   throw lastError;
 };
 
-// Saves one file into a cache.
+// Saves one file into a cache and returns its size in bytes.
 const saveFile = async (cache, url) => {
-  await cache.put(url, await downloadFile(url));
+  const fresh = await downloadFile(url);
+  await cache.put(url, fresh.response);
+  return fresh.bytes;
 };
 
-// Save every file the built app needs. Files are saved one at a time (large fixtures
-// included) so a slow or flaky connection is not hit by two dozen parallel downloads,
-// and a failed file is tried once more before giving up.
+// Save every file the built app needs, then the small size list. Files are saved one at a
+// time (large fixtures included) so a slow or flaky connection is not hit by two dozen
+// parallel downloads, and a failed file is tried once more before giving up.
 const saveAll = async (cache) => {
+  const files = [];
   for (const path of PRECACHE) {
-    await saveFile(cache, inScope(path));
+    files.push({ path, bytes: await saveFile(cache, inScope(path)) });
   }
+  await cache.put(MANIFEST, new Response(JSON.stringify({ files }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  }));
 };
 
 self.addEventListener('install', (event) => {
@@ -169,7 +181,14 @@ self.addEventListener('message', (event) => {
   if (data.type !== 'recache-list') return;
   const port = event.ports && event.ports[0];
   try {
-    if (port) port.postMessage({ type: 'recached-list', cache: CACHE, files: PRECACHE.map((path) => inScope(path)) });
+    if (port) {
+      port.postMessage({
+        type: 'recached-list',
+        cache: CACHE,
+        manifest: MANIFEST,
+        files: PRECACHE.map((path) => inScope(path)),
+      });
+    }
   } catch {
     // The page was closed before it got the list.
   }

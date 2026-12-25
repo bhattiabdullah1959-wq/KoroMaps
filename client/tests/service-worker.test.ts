@@ -297,6 +297,7 @@ test('the recache list message returns the current cache name and every scoped f
     assert.ok(reply);
     assert.equal(reply.type, 'recached-list');
     assert.equal(reply.cache, cacheName);
+    assert.equal(reply.manifest, '/app/.saved-copy.json');
     assert.deepEqual([...(reply.files as string[])], files.map((f: string) => `/app${f}`));
     assert.ok((reply.files as string[]).includes('/app/index.html'));
     assert.ok((reply.files as string[]).includes('/app/assets/a.js'));

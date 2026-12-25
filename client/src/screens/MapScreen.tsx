@@ -154,6 +154,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [receivedSos, setReceivedSos] = useState<SosSignal | null>(null);
   /** The SOS saved on this device, shown on the map so it can be reopened after a reload. */
   const [storedSos, setStoredSos] = useState<SosSignal | null>(() => readActiveSos());
+  const onSosActiveChange = useCallback((active: boolean) => {
+    setStoredSos(active ? readActiveSos() : null);
+  }, []);
   /** Where closing the safety sheet goes back to: the drive plan, the map, or the usual place. */
   const [safetyReturn, setSafetyReturn] = useState<'auto' | 'drive' | 'none'>('auto');
 
@@ -2572,6 +2575,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           relay={sosRelay}
           emergencyCount={friends.emergencyCount}
           onOpenFriends={() => { setReceivedSos(null); setPanel('friends'); }}
+          onActiveChange={onSosActiveChange}
           onClose={() => {
             setReceivedSos(null);
             setPanel(safetyReturn === 'auto' ? (destination ? 'drive' : 'none') : safetyReturn);

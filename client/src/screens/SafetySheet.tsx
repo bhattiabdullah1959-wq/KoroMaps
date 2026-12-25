@@ -22,6 +22,8 @@ type Props = {
   emergencyCount?: number;
   /** Opens the Friends sheet to manage emergency contacts. */
   onOpenFriends?: () => void;
+  /** Tells the map as soon as an SOS starts or ends, while this sheet is still open. */
+  onActiveChange?: (active: boolean) => void;
   onClose: () => void;
 };
 
@@ -106,7 +108,7 @@ function CategoryIcon({ id }: { id: GuideCategoryId }): ReactNode {
  * Everything is made on the device. Sharing is done by the person through the share sheet
  * or a copied message; Koro Maps does not alert anyone by itself.
  */
-export function SafetySheet({ initialReceived = null, relay = null, emergencyCount = 0, onOpenFriends = undefined, onClose }: Props) {
+export function SafetySheet({ initialReceived = null, relay = null, emergencyCount = 0, onOpenFriends = undefined, onActiveChange = undefined, onClose }: Props) {
   const [boot] = useState(() => ({ stored: readActiveSos(), received: initialReceived }));
   const [view, setView] = useState<View>(() => (boot.received ? { kind: 'received' } : boot.stored ? { kind: 'active' } : { kind: 'home' }));
   const [active, setActive] = useState<ActiveSos | null>(() => {
@@ -147,6 +149,10 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
   const eleRequested = useRef(false);
   const activeRef = useRef<ActiveSos | null>(active);
   activeRef.current = active;
+  const activeKey = active ? `${active.createdAt}:${active.category}` : '';
+  useEffect(() => {
+    onActiveChange?.(!!activeKey);
+  }, [activeKey, onActiveChange]);
 
   const appUrl = typeof location === 'undefined' ? '' : `${location.origin}${location.pathname}`;
 

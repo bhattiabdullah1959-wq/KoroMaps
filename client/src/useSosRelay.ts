@@ -80,17 +80,20 @@ export function useSosRelay(offline: boolean, sosActive: boolean): SosRelayInfo 
     const work = async () => {
       await flushOutbox();
       const active = readActiveSos();
+      const activeKey = active && !isSosExpired(active) ? `${active.createdAt}:${active.category}` : null;
       let ownCode: string | null = null;
-      if (active && !isSosExpired(active)) {
+      if (active && activeKey) {
         try { ownCode = encodeSos(active); } catch { ownCode = null; }
       }
-      if (!ownCode) {
+      if (!ownCode || !activeKey) {
         uploadedRef.current = null;
         if (aliveRef.current) { setRelayedAt(null); setQueued(false); }
-      } else if (uploadedRef.current !== ownCode) {
+      } else if (uploadedRef.current !== activeKey) {
+        // Upload once per SOS. The code changes as the fix and battery update, so a
+        // new code string alone does not mean a new SOS.
         const res = await postOrQueue('sos-upload', '/api/sos/upload', { code: ownCode, via: 'self' });
         if (res.ok) {
-          uploadedRef.current = ownCode;
+          uploadedRef.current = activeKey;
           if (aliveRef.current) { setRelayedAt(Date.now()); setQueued(false); }
         } else if (res.queued) {
           if (aliveRef.current) setQueued(true);

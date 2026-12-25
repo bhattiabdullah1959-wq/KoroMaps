@@ -5807,3 +5807,51 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     scrolls. Viewed screenshots of Snake or funnel-web bite, Head knock or concussion and
     Calling 000 with weak signal. Not tested: real phone, real 000/112 call, real
     satellite SOS.
+- Pass 159, the other 10 offline field guide cards checked and updated (25 Dec 2026,
+  app change):
+  - Sources read on 25 Dec 2026: ANZCOR 9.1.1/9.1.4 (as before), St John Ambulance
+    Australia fracture/dislocation fact sheet, healthdirect and Better Health Channel
+    limb injury and fracture pages, CFA "Sheltering in a house", "Sheltering in a car"
+    and last resort/open-ground pages, ACCC Product Safety motor vehicle recovery straps
+    guide (June 2024), NT PFES "Operate and recover 4WD vehicles" guide, Australian
+    map-reading guides (Mapworld, John Evans navigation notes, Orienteering ACT,
+    trailhiking.com.au), Bushwalking Manual "Lost?", Bushwalking Victoria and Victoria
+    Police trip intentions form.
+  - Compass and contours without signal (was wrong): the card said a V pointing uphill
+    is a spur and a V pointing downhill is a gully. It now says a V or U pointing
+    uphill is a gully or valley, where water runs, and a V pointing downhill is a spur
+    (a ridge); added that contour height numbers read uphill.
+  - Caught by fire: shelter in place (now follows CFA): a room on the ground floor with
+    a view outside and two ways out (two doors, or a door and a window), close curtains
+    or blinds, pure wool/heavy cotton/denim clothing and leather boots (no synthetics),
+    dry woollen blanket, turn off air conditioners and evaporative coolers, drink
+    water, check roof space for embers, put out small fires; if the building catches
+    fire keep low and leave for burnt ground; do not shelter in a bathroom, basement or
+    single-exit bedroom; a water tank is not safe; car advice (park clear of trees and
+    cars, hazard lights, below window line, dry wool blanket, not wet) moved to `more`.
+  - Bogged or stuck 4WD: tyre pressure not below the tyre maker's limit, dig out first
+    if the body rests on the ground, push boards hard against the tyres, use low
+    range; no tow ball, tie-down point, tow hook or bull bar (rated points only); keep
+    everyone 1.5 times the strap length from a snatch pull.
+  - Winching safely: one person in charge with agreed hand signals; same banned
+    attachment points; side-pull and snatch block wording clarified. 1.5 times the rope
+    length confirmed by the NT PFES guide and the ACCC 1.5 times strap rule.
+  - Suspected broken bone or dislocation: check circulation every 15 minutes (St John);
+    added "if you are not sure if it is a break, a sprain or a dislocation, treat it as
+    a break and get it checked".
+  - Signal with a whistle and a mirror: short pause between the three signals, stop and
+    listen for a reply; added a small smoky fire with green leaves when safe and not a
+    Total Fire Ban day (Bushwalking Manual).
+  - Broken or dropped bike chain: straighten a bent hanger once; ride in one gear or
+    walk out if it feels weak. Tubeless tyre plug: valve at the top so sealant does not
+    spray; plug threaded through the eye of the tool. Shop-level wording only.
+  - Reviewed and left unchanged: Make the phone battery last, Stay put or walk out
+    (consistent with Victoria Police and Bushwalking Victoria advice).
+  - Tests: added checks for the contour rule and the two-ways-out shelter step;
+    `node --test tests/fieldGuide.test.ts tests/sos.test.ts` 18 pass; `npm run build`
+    ok. Pushed `e267633`; "Hosted web app" and "Web client checks" success; live
+    build.json sha e267633.
+  - Live check (fresh 360×740 profile): opened the 8 changed cards; new text shown, no
+    element past the right edge, card body scrolls. Viewed screenshots of Compass and
+    contours without signal and Caught by fire: shelter in place. Not tested: real
+    phone, real fire, real winch or 4WD recovery, real bike repair.

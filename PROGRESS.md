@@ -6943,9 +6943,10 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     - Seeded two visits (Kmart count 3 older than 30 days, K Hub (Kmart) count 1 an hour
       ago): six picks alternated Kmart / K Hub (Kmart) on every "Spin again", so the place
       just shown is left out when another exists.
-    - After the label change to "Plan trip" (`842b1ad`) the three buttons sit on one row
-      at 360 px (48 px tall). CSS widened the row padding for the three-button dialog in
-      `d716e60`; the layout after that CSS-only change was not viewed again.
+    - After the label change to "Plan trip" (`842b1ad`) the three buttons fit on one row.
+      The CSS-only change (`8589b8a`) gave the row smaller side padding and a 14 px font:
+      on the live `8589b8a` the three buttons measured 85 x 48, 90 x 48 and 85 x 48 px at
+      360 px wide, so every label sits on one line.
   - Not checked here: the iPhone app. Swift was not compiled or run on this machine; the
     `iOS unsigned IPA` workflow's `compile` job on the push is the check, and its result
     is recorded at the end of this pass once it finishes. No simulator or phone was

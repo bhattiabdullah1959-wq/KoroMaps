@@ -6031,3 +6031,39 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not checked: the "Fuel stops" list (a full tank covered this 73.4 km drive), car
     photos, the "Add your own car" form, account sync (no relay on the hosted copy).
     Limits: desktop browser at phone size, fresh profile only; no real phone.
+- Pass 166, GPS track recording in a fresh profile with a simulated walk (25 Dec 2026,
+  360×740):
+  - On live `41e977f`: the FAB "Record a GPS track" opened "Tracks & GPS" ("● Start
+    recording", caption, "Saved tracks (0)", empty note, source note). Start: "Time 0:00
+    / Distance 0 m / Climb 0 m / Elevation 45 m / Points 1 / GPS fix / 45 m high",
+    Pause, Finish disabled, Discard recording. After 6 s of moving: 0:06, 180 m, 10
+    points. Pause: "Paused. Tap Resume to keep recording.", "Resume", label "Paused";
+    after 2.3 s still 0:06, 10 points. Resume: 15 points, 290 m, **Time 0:13** — the
+    2.3 s pause was counted as track time. This was a bug (the track clock ran from the
+    first to the last point and ignored the pause).
+  - Finish: "Saved "Track 25 Dec 2026, 14:03"." and the list row "25 Dec 2026, 14:03 ·
+    290 m · about 1 min · 0 m climb" with Show on map / Export GPX / Rename / Delete.
+    Show on map → Hide on map (sheet stays open). Rename: field max 80, "Yarra walk"
+    saved. Reload while recording: FAB "Recording a track: open tracks", sheet restored
+    paused with "The last recording was not finished. Tap Resume to keep going, or
+    Finish to save it." Finish saved a second track (80 m). Delete with confirm
+    accepted: "Deleted "Track 25 Dec 2026, 14:03".". Discard: confirm cancelled →
+    still recording; accepted → "Recording discarded.", stored active null. No page
+    errors, no overflow.
+  - Fix (`08bf7ee`, live): `SavedTrack` keeps `pausedMs`, `pausedAt` and `resumedAt`.
+    `pauseTrack` stops the clock, `resumeTrack` adds the pause and continues from the
+    resume, `finishTrack` closes a pause still on hold; `trackStats` takes `pausedMs`
+    off the span and never goes below zero. A recording restored after a reload stays
+    paused at its last point, so a closed tab adds no time. README note updated; new
+    test "paused time is left out of the track time" (tracker tests 8 pass; build ok).
+  - On live `08bf7ee`: walked 5 s → 0:04, 7 points. Pause → 0:05, frozen through 4.5 s
+    paused. Resume → 0:05 at once (no drop, no jump), then 0:04+... → 0:09 after 4 s
+    more walking with `pausedMs` 5316. Finish: stored track `pausedMs` 5316 and
+    endedAt − first point − pausedMs = 9 s. Viewed the paused screenshot.
+  - Reload while recording on `08bf7ee`: FAB "Recording a track: open tracks", restored
+    paused at 0:03 (the ~7 s tab-closed gap not counted), Resume → 0:03 at once, stored
+    `pausedMs` grew to 7116 when resumed. Discarded the test recording; stored tracks 1
+    (the finished one from this profile), active null, 0 sheets, stored SOS null.
+  - Not checked: real GPS drift and accuracy changes, elevation changes (the simulated
+    altitude was constant, so climb stayed 0 m), the wake lock, GPX export (pass 160),
+    a real phone.

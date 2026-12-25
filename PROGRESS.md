@@ -7711,3 +7711,15 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     heading "101 km from Ballarat Station", route 114 km / about 1 h 9 min, and a
     "My location" button. Tapping "My location" restored "102 km from you" and 115 km /
     1 h 10 min. Screenshots reviewed and deleted.
+- Pass 235, scenic / back roads and dark theme retest on live `e03cc20` (26 Dec 2026): no code change.
+  - Fresh context 360x740, Ballarat, light theme, hosted copy. Melbourne City plan: 115 km,
+    about 1 h 10 min, 102 km of freeway. Turning on "Scenic / back roads" (`aria-checked`
+    false → true) gave 143 km, about 1 h 57 min, "No freeways on this route.", climb 1372 m,
+    descent 1784 m, high point 759 m. The sheet showed warnings for the chosen route
+    ("Includes 3.1 km of unrated track", "Gated track on this route: 690 m … may be locked").
+    Turning the switch off restored 115 km, 1 h 10 min and 102 km of freeway. No page errors.
+  - Dark mode: tapping the theme button set `data-theme="dark"`, page background
+    rgb(14, 20, 27), and the button label changed to "Switch to light mode". Dark map and
+    dark drive sheet were seen in screenshots. At 320x568 the sheet was x0..320, page width
+    320, 0 elements past the viewport; the Invite button wraps to two lines but fits.
+    Screenshots reviewed and deleted.

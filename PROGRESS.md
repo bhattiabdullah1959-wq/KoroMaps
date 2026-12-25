@@ -5960,3 +5960,38 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     starts fresh); 0 sheets, stored SOS null. Viewed screenshot.
   - Limits: desktop browser at phone size with a fake position; the hosted copy has no
     relay, so live group positions and stop votes were not tested; no real phone.
+- Pass 164, public transport time picker on the Geelong plan (25 Dec 2026, live
+  `41e977f`; no app change):
+  - Plan with the "Public transport" activity (global PT mode stays off): "about 1 h
+    28 min arrive 15:16", picker group "Departure date and time", 25/12/2026, 13:48,
+    "Leave at" pressed, no "Now" button while leaving now. Itinerary: walk 250 m to
+    Town Hall Station, Sunbury train to Footscray, Geelong train to Geelong Station,
+    walk 850 m; Walking 1.1 km, On board 76.3 km. Note shown: "25 Dec 2026 is a
+    Victorian public holiday: trains, trams and buses usually run a Saturday or Sunday
+    timetable, so the weekday times here may not run." No overflow.
+  - "15 minutes later": 13:46 → 14:01, "Now" button appeared, replanned to arrive
+    15:36. Typing 14:16 in "Departure time" replanned to arrive 15:44.
+  - "Arrive by" with no chosen time: seeded 15:20 (= now 13:50 + 90 min rounded up to
+    5), group became "Arrival date and time", label "ARRIVE BY", no "Now" button.
+    Result: "about 1 h 26 min arrive 15:16", caption "Arrives by 15:20 on Fri 25 Dec
+    2026. Leaves at 13:50. …", same four legs. Replan took about 1.3 s in a second run;
+    while it runs the sheet shows the loading fallback with the picker and "Working out
+    the route…". Viewed screenshot.
+  - Typing 25:99 in "Arrival time": aria-invalid true and hint "Use day/month/year and
+    24-hour time, like 19/12/2026 and 14:30."; on blur the value returned to 14:16.
+  - Arrive by 14:04 (15 min after now, shorter than the trip): "No public transport
+    route — arrives by 14:04 on Fri 25 Dec 2026 on the saved timetable, leaving after
+    13:49. Try a later arrival time." shown in the plan sheet with the picker kept.
+  - Switched back to "Leave at": the future time 14:04 became the departure, plan
+    returned "about 1 h 32 min arrive 15:36". "Now" cleared the chosen time: picker
+    13:50, "about 1 h 26 min arrive 15:16", "Now" hidden again.
+  - Calendar ("Pick a date"): dialog December 2026, today and selected "Fri 25 Dec
+    2026", 24 past days disabled, next days enabled; "Next month" → January 2027 (no
+    selected day); "Previous month" back; picked "Sat 26 Dec 2026" → dialog closed,
+    focus back on "Pick a date", picker 26/12/2026 14:16, plan "about 1 h 28 min arrive
+    15:44" with note "Leaves at 14:16 on Sat 26 Dec 2026. Times are from the saved
+    Saturday, 2 Jan 2027 timetable, not a live feed. …". Viewed screenshot.
+  - Closed the plan with "Close drive plan": 0 sheets, chips Home / Add Work / Public
+    transport / Safety, stored SOS null, theme light, no page errors.
+  - Limits: desktop browser at phone size with a fake position; saved timetable only
+    (hosted copy has no live PTV feed); no real phone.

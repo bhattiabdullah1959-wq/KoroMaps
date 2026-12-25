@@ -49,7 +49,9 @@ of the same feed.
   planned on this device. Each place gets one share per planned trip, plus one share when
   the last trip was within 30 days. The dialog names the place, how many times you planned
   it and when, with "Spin again" and "Plan trip". The list keeps the 60 newest places,
-  stays on the device and is not synced to an account. The iPhone app has the same button.
+  stays on the device and is not synced to an account. Clicking an empty "Where to?" search
+  box also shows a Lucky Dip suggestion that opens the same dialog. The iPhone app has the
+  same button.
 - Plan car routes with speed limits, "Scenic / back roads", and a garage of real Australian cars
   with a fuel-stop planner using published fuel prices. Lock a petrol car to 95 or 98 octane, a
   diesel to premium diesel, or tick the fuel brands you use. Add roof racks, a full load, a
@@ -102,10 +104,13 @@ of the same feed.
   12, overzoomed above). A note at the bottom left says "Loading the map…" until it arrives.
   The 94 MB road GeoJSON is no longer fetched on open; it loads only when a long route needs
   the road graph.
-- Map controls: compass (tap to put north back at the top and return to the whole-state home
-  view), zoom buttons, scale bar, locate, garage, light/dark theme, and saved Home and Work
-  places. A saved Home or Work has a small × beside it that removes it from the device (and
-  from the account copy when signed in); it comes back as "Add Home" or "Add Work".
+- Map controls: compass (tap to point the map north again and make the tilt flat), zoom
+  buttons, layers, GPS track recording, "All Victoria" (returns to the whole-state home
+  view, north-up), scale bar, locate (centres and zooms on the device position when it is
+  known, and returns to the whole-state view north-up when it is not), garage, light/dark
+  theme, and saved Home and Work places. A saved Home or Work has a small × beside it that
+  removes it from the device (and from the account copy when signed in); it comes back as
+  "Add Home" or "Add Work".
 - Route start: the web app asks the browser for your location and puts the blue "you are here"
   dot there, measures the distances in search from there, and starts every route from there
   (the plan says "from you"). If location is refused or unknown, the start says "Melbourne CBD"

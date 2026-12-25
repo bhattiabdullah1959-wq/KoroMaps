@@ -7198,3 +7198,47 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not changed: the iPhone app still starts every route from Melbourne CBD; no Web Worker
     (the first long route still loads the 94 MB road file). The map still opens on the whole
     state view, not centred on the device.
+- Pass 217, locate zooms to the device, the compass resets north only, a separate state-view
+  button, and Lucky Dip in the empty "Where to?" panel (25 Dec 2026, live `57d00e4`):
+  - `useMap.ts`: new `locateMe()` (exposed from `useMap`): when a device position (or live
+    guidance position) is known it eases to that position at zoom `max(current, 14.4)`,
+    bearing 0 and pitch 0; without a position it falls back to the whole-state view
+    north-up. `recentre()` stays as the whole-state view (home bounds, north-up).
+    `resetNorth()` now does `jumpTo({ bearing: 0, pitch: 0 })` only.
+  - `MapScreen.tsx`: the compass button calls `resetNorth` (aria-label "Compass: point the
+    map north") and no longer jumps to the state view. New "All Victoria" pill button
+    (`.map-state`, `StateIcon` from `icons.tsx`) under the map tools calls `recentre` with
+    aria-label "Show all of Victoria". The locate FAB (`.fab--locate`) is shown whenever
+    the device position is known (or the map was panned), calls `locateMe`, and is labelled
+    "Centre the map on my location" (or "Show all of Victoria" without a position).
+    Clicking the empty "Where to?" box now opens a small bottom panel (`.results--quick`,
+    heading "Where to?") with a "Lucky Dip — A random place from your past trips" row that
+    opens the Lucky Dip dialog; Cancel/Escape closes it. While that panel is open the chips,
+    map tools and bottom controls are hidden; `clearSearch` keeps all the reset logic in
+    one place. CSS for `.results--quick`, `.fab--state`; `.map-tools` aligns items to the
+    right edge.
+  - Live checks at 360x740 (`57d00e4`):
+    * Device at Ballarat (-37.5622, 143.8503): initial state view scale "200 km", dot at
+      (127, 407), locate button already shown with label "Centre the map on my location".
+      Tapping locate eased to scale "200 m" and the dot at (180, 370) (map centre).
+      "All Victoria" returned to scale "200 km" and dot (127, 407); locate zoomed in again.
+    * Compass: a right-button drag (or Ctrl+drag) starting on open canvas rotated the map
+      (needle `rotate(320.24deg)`, `.map-compass--turned` set); tapping the compass
+      returned the needle to `rotate(0deg)`, turned class cleared, scale stayed "200 m" and
+      the dot stayed at (180, 370). Keyboard rotate (Shift+ArrowLeft x4, 59.9991deg) also
+      reset to 0 with the compass. "All Victoria" then returned to "200 km" and dot
+      (127, 407). (An earlier drag attempt began on the chips hint card, not the canvas.)
+    * "Where to?": clicking the empty search box showed "WHERE TO? Cancel Lucky Dip A
+      random place from your past trips", with chips, map tools and bottom controls hidden.
+      Cancel restored chips and controls, with the box empty. Clicking the box and then
+      "Lucky Dip" opened the Lucky Dip dialog ("Plan a trip to a place first, then come
+      back and spin." on a fresh device); closing it restored the map. Typing "lal" after
+      that showed the normal results list ("The Peter Lalor Hotel Pub, Ballarat 540 m",
+      "Lal Lal Hall Community centre, Lal Lal 19.0 km").
+    * No page errors in any run. Viewed screenshots of home, located, quick panel, Lucky
+      Dip dialog and rotated map. `npm run build` ok; 14 tests pass (`mapview`, `map`,
+      `visits`, `service-worker`).
+  - Found while checking screenshots, not fixed yet: at 360x740 the "No saved places yet"
+    hint card and chips overlap the centre of the map, so after locate the blue dot at
+    (180, 370) sits just under the bottom edge of the hint card. The dot is still drawn;
+    plan to offset the locate target below the chips or hide/compact the hint.

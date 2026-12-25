@@ -6326,3 +6326,15 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     search.
   - Not checked: a failed shop load while the network is fully offline after the saved copy
     was complete (then the saved copy answers), a real phone.
+- Pass 179, a shop stop added, cancelled and removed, fresh profile at 360×740 with a fake
+  Melbourne position (25 Dec 2026, live `e6625ce`): no bug.
+  - Picked "Kmart · Department store, Footscray · 6.5 km": car "7.6 km about 8 min", "No
+    freeways on this route".
+  - Add stop → "k hub" (27 results) → Cancel: back to the same plan, "STOPS IN ORDER", 7.6
+    km about 8 min, nothing added.
+  - Add stop → "k hub" → Woodend: "STOPS IN ORDER (1)", "1 K Hub (Kmart)", "135 km about
+    1 h 29 min", "Uses 98.1 km of freeway". Tapped "Remove stop K Hub (Kmart)": back to
+    "STOPS IN ORDER", 7.6 km about 8 min. No page errors.
+  - Not checked: the "Scenic / back roads" toggle and the "Data" footer link in this pass
+    (the test could not find them by button text; "Scenic / back roads" was checked in
+    pass 168 for a town, the Data sheet in earlier passes).

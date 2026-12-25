@@ -19,6 +19,8 @@ enum AppPaths {
 
     static var packs: URL { root.appendingPathComponent("packs", isDirectory: true) }
     static var settings: URL { root.appendingPathComponent("settings.json") }
+    /// Places the driver has planned trips to, for Lucky Dip. Local only; never synced.
+    static var visits: URL { root.appendingPathComponent("visits.json") }
     static var diagnostics: URL { root.appendingPathComponent("diagnostics.log") }
     /// Reports taken on this phone and not yet sent. Same reasoning as settings: it has to
     /// survive a re-sign, and there is no server to hold it instead.

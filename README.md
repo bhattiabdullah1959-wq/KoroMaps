@@ -45,6 +45,11 @@ of the same feed.
   every matching store nearest first, and finds shops by brand or name, so "kmart" shows
   every Kmart in Victoria from the nearest to the farthest. A second word narrows by town
   ("kmart mildura").
+- Lucky Dip: on the map, the Lucky Dip button picks a random place from the trips you have
+  planned on this device. Each place gets one share per planned trip, plus one share when
+  the last trip was within 30 days. The dialog names the place, how many times you planned
+  it and when, with "Spin again" and "Plan this trip". The list keeps the 60 newest places,
+  stays on the device and is not synced to an account. The iPhone app has the same button.
 - Plan car routes with speed limits, "Scenic / back roads", and a garage of real Australian cars
   with a fuel-stop planner using published fuel prices. Lock a petrol car to 95 or 98 octane, a
   diesel to premium diesel, or tick the fuel brands you use. Add roof racks, a full load, a
@@ -272,10 +277,18 @@ full Waze or Google Maps replacement. Limits that matter:
   Victoria for the full table.
 - Fuel prices are a snapshot, about 24 hours behind the pump. Opening hours come from
   OpenStreetMap (about 330 of the 1,570 named fuel stations in the state are tagged) and
-  cover the simple forms: 24/7, day ranges, times, overnight spans and days off. A station
-  with no tagged hours, or hours the app cannot read (public holidays, sunrise-sunset),
-  counts as open. The arrival time is worked out when the plan is made, from the distance
-  along the drive (leave now, no stops, no traffic). The daily data refresh
+  cover: 24/7, day ranges, times, overnight spans, days off, listed Victorian
+  public holidays ("PH off", "PH 10:00-13:00", and "PH,Su 08:00-20:00" which covers those
+  weekdays on normal days and every public holiday), month-day dates ("Dec 25 off",
+  "Dec 30-Jan 2 off", "Dec 24 08:00-12:00"), sunrise and sunset spans worked out from the
+  station's latitude and longitude ("sunrise-sunset", "06:00-sunset+01:00") and two rules
+  joined by a comma instead of a semicolon. The holiday list ends on 29 Mar 2027; after
+  that, an "off" holiday rule gives "not known" instead of a guess. A station with no
+  tagged hours, or hours the app cannot read (for example "by appointment"), counts as
+  open; a planned stop with no tagged hours is named under the plan: "Opening hours not
+  tagged for: … These stops count as open." The arrival time is worked out when the plan
+  is made, from the distance along the drive (leave now, no stops, no traffic). The daily
+  data refresh
   (03:23 UTC) rebuilds only the fuel prices and commits them when they changed; the monthly
   refresh also rebuilds roads, places, addresses and the public transport timetable. The Data status panel checks the site's
   fixture files when online, so a host must publish newer files for an update to be found; a
@@ -335,7 +348,8 @@ full Waze or Google Maps replacement. Limits that matter:
   session stops syncing and signs the browser out. A dirty garage merges with the account copy
   against the last synced copy: local removals apply and cars added on another device stay.
   This also works for edits made after an offline reload; the account signs in again when the
-  connection returns. Without that base (older data), every car from both sides is kept. A dirty Home or Work
+  connection returns. Without that base (older data), every car from both sides is kept. Lucky Dip's
+  past-trip list is not part of account sync: it stays on each device. A dirty Home or Work
   merges slot by slot: local changes stay, and an unchanged slot takes the account's saved
   place. Without a base, the account's place wins when both have one. The relay keeps a
   revision for each account copy; a send based on an older revision is refused (409), and the

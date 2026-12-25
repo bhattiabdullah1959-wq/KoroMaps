@@ -6879,3 +6879,55 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     - No page errors after `ec2265f`. The stop-skip logic (a closed cheaper station not
       used, a closed-only plan giving the "closed when you arrive" failure) is checked by
       the unit test only; no natural drive in these runs needed to skip a chosen stop.
+- Pass 207, opening hours read public holidays, dates, sunrise/sunset and comma rules
+  (25 Dec 2026): the first design limit I listed as fixable in code.
+  - `client/src/data/hours.ts`: `isOpenAt(openingHours, when, place?)` now also reads
+    listed Victorian public holidays (from `fares.ts`; `PH off`, `PH 10:00-14:00`, and
+    mixed selectors such as `PH,Su 08:00-20:00` / `PH,Mo-Su 07:00-22:00` as three
+    stations in the real data write them), month-day dates (`Dec 25 off`,
+    `Dec 30-Jan 2 off`, `Dec 24 08:00-12:00`), sunrise/sunset spans with an optional
+    offset worked out from the station's latitude and longitude, and rules joined by a
+    comma when the part does not read as one rule
+    (`Mo-Fr 05:00-22:00, Sa-Su 06:00-21:00`). On a listed public holiday the PH rules
+    replace the weekday rules. After the built-in holiday list ends (29 Mar 2027) an
+    "off" PH rule gives null (not known) instead of guessing.
+  - `fuel.ts` passes each station's coordinates to `isOpenAt` so sunrise/sunset can be
+    worked out. 24:00 spans stay the end of the day (a mod-1440 bug that made `24/7`
+    closed was fixed by the tests).
+  - Real data: of 287 matched stations, the two still unreadable at Mon 28 Dec noon are
+    comma-separated rules, now read; 3 stations carry PH rules, all parsed. The 2 that
+    were unreadable before (BP Trafalgar, EG Ampol Cobram) now read.
+  - UI: under the stops, a note names any planned stop with no tagged hours: "Opening
+    hours not tagged for: … These stops count as open." (DriveSheet).
+  - Tests: `hours.test.ts` gained the holiday, date and sunrise/sunset cases and the
+    comma-rule and mixed-PH-selector cases. `node --test tests/hours.test.ts
+    tests/fuel.test.ts tests/pois.test.ts tests/imports.test.ts`: 30 pass.
+- Pass 208, Lucky Dip: a random place from past trips, on the web app and the iPhone
+  app (25 Dec 2026). Local only: no group drives, no account sync, no shared drives,
+  no stop voting and no cloud copy of Home/Work.
+  - Web data `client/src/data/visits.ts`: a visit is a destination a trip was planned
+    to. Kept in localStorage (`michi.visits.v1`), newest first, capped at 60 places;
+    planning the same place again counts up and moves it to the front.
+    `luckyDip(visits, random, nowMs, excludeId?)` gives each place one share per
+    planned trip plus one share when the last trip was within 30 days, and leaves out
+    the place just shown when another exists. `recordVisit`, `parseVisits` (strict),
+    `visitToDestination`, `VISIT_KIND_LABEL`.
+  - Web UI: a "Lucky Dip" chip with a die icon in the map chips opens `LuckyDipDialog`:
+    the place name, kind, how many times it was planned and when, with "Close",
+    "Spin again" and "Plan this trip". "Plan this trip" uses the normal
+    `chooseDestination` path, so the route, fuel and PT logic are unchanged. With no
+    past trips the dialog says to plan a trip first. A destination is recorded when a
+    trip plan is opened for it (not when a stop is added).
+  - iPhone: new `ios/KoroMaps/Core/LuckyDip.swift` with `PastVisit`, the pure
+    `LuckyDip.record/weights/pick` rules and `VisitStore` writing
+    `Application Support/Michi/visits.json` (`AppPaths.visits`). `MapScreen` records a
+    visit when search, a saved Home/Work chip or a long-press on a saved place opens
+    its route preview, adds a "Lucky Dip" chip beside Home and Work, and opens the same
+    route preview for the pick; with no past trips it shows a Lucky Dip notice.
+    `KoroMapsTests/LuckyDipTests.swift` adds 5 tests (record/count/cap, file round
+    trip, damaged file, weights, spin again).
+  - Checks: `node --test tests/hours.test.ts tests/visits.test.ts tests/fuel.test.ts
+    tests/pois.test.ts tests/imports.test.ts tests/service-worker.test.ts`: 37 pass,
+    0 fail. `npm run build`: ok. iOS compile is checked by the `iOS unsigned IPA`
+    workflow `compile` job after the push; Swift tests were not run here (no Swift
+    toolchain or Mac in this machine).

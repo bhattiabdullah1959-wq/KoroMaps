@@ -49,9 +49,11 @@ import {
 } from '../data/account';
 import { useGroup } from '../useGroup';
 import {
-  AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, HazardIcon, HomeIcon, LayersIcon, LocateIcon,
+  AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, DiceIcon, HazardIcon, HomeIcon, LayersIcon, LocateIcon,
   MinusIcon, MoonIcon, PersonIcon, PlusIcon, RecordIcon, StopGlyph, SunIcon, TransitIcon, WorkIcon,
 } from '../components/icons';
+import { loadVisits, luckyDip, recordVisit, saveVisits, visitToDestination, type Visit } from '../data/visits';
+import { LuckyDipDialog } from './LuckyDipDialog';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 import { applyLive, fetchLive } from '../data/ptlive';
 import { loadPtMode, savePtMode } from '../data/ptMode';
@@ -116,6 +118,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
   const destinationRef = useRef<Destination | null>(null);
   destinationRef.current = destination;
+  /** Past trips for Lucky Dip: kept on this device only (no account copy). */
+  const [visits, setVisits] = useState<Visit[]>(() => loadVisits());
+  const visitsRef = useRef<Visit[]>(visits);
+  visitsRef.current = visits;
+  const [luckyOpen, setLuckyOpen] = useState(false);
+  const [lucky, setLucky] = useState<Visit | null>(null);
   const [avoidBack, setAvoidBack] = useState(false);
   const avoidBackRef = useRef(avoidBack);
   avoidBackRef.current = avoidBack;
@@ -785,6 +793,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setQuery('');
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setDestination(dest);
+    // Lucky Dip remembers the place on this device; there is no account copy.
+    const nextVisits = recordVisit(visitsRef.current, dest, Date.now());
+    visitsRef.current = nextVisits;
+    setVisits(nextVisits);
+    saveVisits(nextVisits);
     setInvited(byInvite);
     setStopsAccepted(false);
     setAlertOpen(false);
@@ -797,6 +810,27 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setPanel('drive');
     void plan(dest, avoid, act, []);
   }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, stopNavigation, pushSyncSection, syncLockedNow]);
+
+  const openLucky = useCallback(() => {
+    setQuery('');
+    setFocused(false);
+    setAddingStop(false);
+    setStopNotice(null);
+    setLucky(luckyDip(visitsRef.current, Math.random, Date.now()));
+    setLuckyOpen(true);
+  }, []);
+
+  const spinLucky = useCallback(() => {
+    setLucky((prev) => luckyDip(visitsRef.current, Math.random, Date.now(), prev?.id ?? null));
+  }, []);
+
+  const closeLucky = useCallback(() => setLuckyOpen(false), []);
+
+  const planLucky = useCallback(() => {
+    if (!lucky) return;
+    setLuckyOpen(false);
+    chooseDestination(visitToDestination(lucky));
+  }, [lucky, chooseDestination]);
 
   const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
     if (syncLockedNow()) return;
@@ -1877,6 +1911,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
                       >
                         <AlertIcon /> Safety
                       </button>
+                      <button
+                        className="chip chip--lucky"
+                        role="listitem"
+                        type="button"
+                        onClick={openLucky}
+                      >
+                        <DiceIcon /> Lucky Dip
+                      </button>
                     </div>
                     {!savedPlaces.home && !savedPlaces.work && (
                       <p className="chips-hint">
@@ -2248,6 +2290,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onAccept={() => { setAlertOpen(false); setStopsAccepted(true); setPanel('drive'); }}
           onDismiss={() => setAlertOpen(false)}
         />
+      )}
+
+      {luckyOpen && (
+        <LuckyDipDialog pick={lucky} onPlan={planLucky} onSpin={spinLucky} onClose={closeLucky} />
       )}
 
       {picking && (

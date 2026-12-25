@@ -110,6 +110,18 @@ export const FuelIcon = ({ size = 20, className }: Props) => (
   </svg>
 );
 
+/** A five-pip die for Lucky Dip. */
+export const DiceIcon = ({ size = 18, className }: Props) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
+    <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+    <circle cx="8.5" cy="8.5" r="0.6" fill="currentColor" />
+    <circle cx="15.5" cy="8.5" r="0.6" fill="currentColor" />
+    <circle cx="12" cy="12" r="0.6" fill="currentColor" />
+    <circle cx="8.5" cy="15.5" r="0.6" fill="currentColor" />
+    <circle cx="15.5" cy="15.5" r="0.6" fill="currentColor" />
+  </svg>
+);
+
 export const UsersIcon = ({ size = 20, className }: Props) => (
   <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" {...base}>
     <circle cx="9" cy="8" r="3.2" />

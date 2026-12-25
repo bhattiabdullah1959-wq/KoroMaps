@@ -30,6 +30,11 @@ Working, in this tree:
   offline. It searches streets only — not suburbs, businesses or addresses — and the field
   and empty state say so rather than promising a geocoder; a pack without an index says
   that too.
+- Lucky Dip: a button beside Home and Work picks a random place from the trips planned on
+  this phone and opens its route preview. Each place gets one share per planned trip, plus
+  one share when the last trip was within 30 days; the list keeps the 60 newest places in
+  `Application Support/Michi/visits.json`. It is local only: no account, no server and no
+  group drive. With no past trips the button says so instead of guessing.
 - Incident reports: six types — traffic, crash, hazard, closed road, camera, police — in a
   two-tap sheet reachable from the map and from the driving screen, with a subtype and an
   undo window. Each one is written to a queue in Application Support with the location
@@ -127,8 +132,9 @@ has no step and arrives near the destination, and the spoken line comes from Val
 The workflow compiles them: its `compile` job runs `xcodebuild build-for-testing` on
 `ios/` changes in pull requests and branch pushes, so a test that stops type-checking fails
 the pull request that broke it. Nothing runs them in CI yet — that needs a booted
-simulator, and no job has done it. The non-UI Swift files and all eleven test files also
-compile and pass on Linux with Swift 6.2 against stand-in modules (70 tests: 10 report
+simulator, and no job has done it. The non-UI Swift files and all twelve test files also
+compile and pass on Linux with Swift 6.2 against stand-in modules (the Lucky Dip tests
+were added on 25 Dec 2026 and have not been run there yet; the 70 tests before them: 10 report
 outbox, 9 route geometry (polyline decoding, nearest point, distance along), 8 format
 (distance, duration, clock time), 11 navigation session (instruction ahead, arrival,
 rerouting), 7 place search, 4 place-index cache, 3 pack style (basemap token, cache,

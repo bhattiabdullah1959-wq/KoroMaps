@@ -16,6 +16,10 @@ struct MapScreen: View {
     @EnvironmentObject private var navigation: NavigationSession
     /// Shared with the tracks sheet, so the chip under the map shows the live recording.
     @ObservedObject private var recorder = TrackRecorder.shared
+    /// Past trips for Lucky Dip, kept on this phone only.
+    @StateObject private var visitStore = VisitStore()
+    /// The Lucky Dip notice shown over the map when there are no past trips yet.
+    @State private var luckyNotice: String?
 
     @State private var destination: Destination?
     @State private var showSettings = false
@@ -45,6 +49,13 @@ struct MapScreen: View {
                 isNavigating: false,
                 centre: centre,
                 onLongPress: { coordinate in
+                    // A pin on Home or Work takes that name, so Lucky Dip can remember it.
+                    if let named = savedName(for: coordinate) {
+                        let lat = Int((coordinate.latitude * 10000).rounded())
+                        let lng = Int((coordinate.longitude * 10000).rounded())
+                        visitStore.record(id: "pin:\(lat):\(lng)", name: named, coordinate: coordinate)
+                    }
+                    luckyNotice = nil
                     destination = Destination(coordinate: coordinate)
                 }
             )
@@ -79,6 +90,8 @@ struct MapScreen: View {
         }
         .sheet(isPresented: $showSearch) {
             SearchScreen { place in
+                visitStore.record(id: place.id, name: place.name, coordinate: place.coordinate)
+                luckyNotice = nil
                 destination = Destination(coordinate: place.coordinate, name: place.name)
             }
             .presentationDetents([.large])
@@ -191,6 +204,10 @@ struct MapScreen: View {
                 // Home or Work, and centring the map.
                 Notice(level: .warning, title: "No location yet", message: routeError)
             }
+
+            if let luckyNotice {
+                Notice(level: .info, title: "Lucky Dip", message: luckyNotice)
+            }
         }
         .padding(.bottom, Theme.s3)
     }
@@ -243,6 +260,7 @@ struct MapScreen: View {
             HStack(spacing: Theme.s2) {
                 savedChip(title: "Home", place: settings.settings.home, symbol: "house")
                 savedChip(title: "Work", place: settings.settings.work, symbol: "briefcase")
+                Chip(title: "Lucky Dip", systemImage: "die.face.5") { luckyDip() }
                 Spacer(minLength: 0)
                 Button {
                     centreOnMe()
@@ -273,6 +291,8 @@ struct MapScreen: View {
     private func savedChip(title: String, place: SavedPlace?, symbol: String) -> some View {
         if let place {
             Chip(title: place.name, systemImage: symbol) {
+                visitStore.record(id: place.id, name: place.name, coordinate: place.coordinate)
+                luckyNotice = nil
                 destination = Destination(coordinate: place.coordinate)
             }
         } else {
@@ -291,6 +311,19 @@ struct MapScreen: View {
                 }
             }
         }
+    }
+
+    /// Lucky Dip: a random place from the trips planned on this phone, weighted by how
+    /// often and how recently it was planned. The pick opens the same route preview as
+    /// search, so nothing is planned until the driver starts it. With no past trips it
+    /// says so instead of guessing.
+    private func luckyDip() {
+        guard let pick = visitStore.pick() else {
+            luckyNotice = "Lucky Dip picks a random place from your past trips. Search for a place and open its route first, then try again."
+            return
+        }
+        luckyNotice = nil
+        destination = Destination(coordinate: pick.coordinate, name: pick.name)
     }
 
     /// The button beside the map. It moves the camera, and says so when there is no fix

@@ -6931,3 +6931,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     0 fail. `npm run build`: ok. iOS compile is checked by the `iOS unsigned IPA`
     workflow `compile` job after the push; Swift tests were not run here (no Swift
     toolchain or Mac in this machine).
+  - Live check (25 Dec 2026, 22:07–22:20 Melbourne time, live sha `8e8bc55` then `842b1ad`, fresh
+    browser profiles, no page errors):
+    - With no past trips: the Lucky Dip chip opens the dialog "Lucky Dip picks a random
+      place from your past trips. Plan a trip to a place first, then come back and
+      spin." with Close focused; Close and Escape both close it.
+    - Planning Kmart Mildura wrote one visit to `michi.visits.v1` (`Kmart`, count 1).
+      Lucky Dip then showed "Kmart · Shop or service · Department store, Mildura ·
+      Planned once, last on 25 Dec 2026." with "Close", "Spin again" and "Plan trip"
+      (Plan focused). "Plan trip" opened the Kmart drive sheet and the count became 2.
+    - Seeded two visits (Kmart count 3 older than 30 days, K Hub (Kmart) count 1 an hour
+      ago): six picks alternated Kmart / K Hub (Kmart) on every "Spin again", so the place
+      just shown is left out when another exists.
+    - After the label change to "Plan trip" (`842b1ad`) the three buttons sit on one row
+      at 360 px (48 px tall). CSS widened the row padding for the three-button dialog in
+      `d716e60`; the layout after that CSS-only change was not viewed again.
+  - Not checked here: the iPhone app. Swift was not compiled or run on this machine; the
+    `iOS unsigned IPA` workflow's `compile` job on the push is the check, and its result
+    is recorded at the end of this pass once it finishes. No simulator or phone was
+    available, so the Lucky Dip chip, notice and `LuckyDipTests` were not seen or run.

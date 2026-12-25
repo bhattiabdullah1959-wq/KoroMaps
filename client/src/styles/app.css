@@ -496,6 +496,8 @@ body { overflow: hidden; }
 .lucky-kind { font-size: 14px; line-height: 20px; color: var(--text-muted); }
 .lucky-meta { font-size: 13px; line-height: 18px; color: var(--text-muted); }
 .chip--lucky { color: var(--primary); border-color: var(--primary); }
+/* Three buttons in one row on a 360 px phone: keep each label on one line. */
+.lucky-actions .btn { padding-left: 10px; padding-right: 10px; font-size: 14px; white-space: nowrap; }
 
 /* garage */
 .garage-list { display: grid; gap: 10px; margin-top: 2px; }

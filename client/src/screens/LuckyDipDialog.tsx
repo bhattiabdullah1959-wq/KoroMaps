@@ -53,7 +53,7 @@ export function LuckyDipDialog({ pick, onPlan, onSpin, onClose }: Props) {
                 {pick.count === 1 ? 'Planned once' : `Planned ${pick.count} times`}, last on {shortDate(pick.lastMs)}.
               </span>
             </div>
-            <div className="dialog__actions">
+            <div className="dialog__actions lucky-actions">
               <button ref={closeRef} className="btn btn--secondary" type="button" onClick={onClose}>Close</button>
               <button className="btn btn--secondary" type="button" onClick={onSpin}>Spin again</button>
               <button ref={actionRef} className="btn btn--primary" type="button" onClick={onPlan}>Plan trip</button>

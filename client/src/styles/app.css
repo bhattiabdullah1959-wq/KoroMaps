@@ -66,13 +66,13 @@ body { overflow: hidden; }
 .top {
   position: absolute; left: 0; right: 0; top: 0; z-index: 7;
   padding: max(12px, env(safe-area-inset-top)) 16px 0;
-  display: grid; gap: 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
   pointer-events: none;
 }
 .top > * { pointer-events: auto; }
 
 .searchbar {
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 10px; min-width: 0;
   height: 56px; padding: 0 6px 0 10px;
   background: var(--surface);
   border-radius: var(--r-pill);

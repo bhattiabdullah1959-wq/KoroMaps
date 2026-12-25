@@ -6510,3 +6510,20 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     tab, 7.6 km). No page errors.
   - Not checked: arriving at the Kmart, a route off the planned line (rerouting), voice
     prompts, a real phone.
+- Pass 192, guidance arrival and off-route behaviour, fresh profiles at 360×740 with a fake
+  position (25 Dec 2026, live `e6625ce`): arrival ok; one pre-existing start-point limit
+  noted, not changed.
+  - Drove the Kmart Footscray guidance from the Melbourne CBD start to the store
+    (-37.8010, 144.89735): banner "● Arrived / You have arrived at your destination.",
+    bar "Arrived / Trip complete / Voice on / Done / © OpenStreetMap contributors". Viewed
+    the screen. No page errors.
+  - Guidance started in the CBD then moved 3 km off the line to Carlton: the banner and bar
+    snapped to the nearest point of the same route ("60 m Turn right", "7.6 km · about
+    8 min") and did not replan from the new position within 9 s.
+  - Limit (pre-existing, not from the shop feature): every route, and every replan, starts
+    from the fixed Melbourne CBD start point (`ORIGIN`), while guidance follows the
+    device's position. With the device at Footscray and a drive to Kmart Melbourne (a
+    590 m CBD route), Start showed "0 m to go / Arrive at your destination" and "0 m · 0
+    min" while the phone was about 6.3 km from the shop, because the nearest point of the
+    CBD route is its end at the shop. Making routes start from the device position would
+    be a separate design change, not done in this pass.

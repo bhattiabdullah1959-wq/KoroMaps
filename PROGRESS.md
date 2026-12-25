@@ -7855,3 +7855,25 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     tab. Screenshots reviewed.
   - Not checked: live positions, stop requests or notifications with a reachable relay (the
     GitHub Pages copy has no relay); signed-in "Send notification" form.
+- Pass 242, account and friends screens retest on live `6bee2a7` (26 Dec 2026): no code change.
+  - Account (header button): the sheet opened with the account note, the warning "Can't
+    reach the account relay … Everything else works without an account.", Create account /
+    Sign in tabs, name, email and password fields (password placeholder "At least 8
+    characters") and the Google / Facebook buttons greyed out, with notes saying the relay
+    owner must add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET (and the Facebook pair) to turn
+    them on.
+  - Appearance: Dark set `data-theme="dark"` and body background rgb(14, 20, 27); Auto
+    returned to light, background rgb(242, 239, 231).
+  - Empty Create account press showed "Enter your name.". With test values, the hosted copy
+    showed "Cannot reach the Koro Maps relay. Check the connection and try again." (expected:
+    GitHub Pages has no relay). Sign in → Forgot password? opened the email step ("Send
+    reset code", "Back to sign in"); sending to test@example.com showed "Cannot reach the
+    Koro Maps relay.". No page errors.
+  - Safety → "Friends and emergency contacts — Sign in, add friends and mark who should see
+    your SOS ›" opened the Friends sheet signed out: "Sign in to add friends and share your
+    live position.", Open Account button, and the note about accounts and relay memory.
+    Open Account showed the Account sheet again. Friends sheet had no element past the
+    screen edge; at 320×568 the Account sheet had no sideways scroll (document width 320)
+    and no element past the edge. Screenshots reviewed.
+  - Not checked: signed-in account views, a real reset email or Google/Facebook sign-in (the
+    GitHub Pages copy has no relay).

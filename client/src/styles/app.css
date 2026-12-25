@@ -216,8 +216,13 @@ body { overflow: hidden; }
   z-index: 5;
   display: grid; gap: 10px; justify-items: end;
 }
-.fab--state { width: auto; height: 40px; padding: 0 12px; gap: 6px; font-size: 13px; }
+.fab.fab--state { width: auto; height: 40px; padding: 0 12px; gap: 6px; font-size: 13px; }
 .fab--state svg { color: var(--text); }
+/* On the narrowest phones the labelled state button would sit over the map centre, so
+   show only its map icon (the name stays on the button for screen readers). */
+@media (max-width: 340px) {
+  .fab.fab--state { width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+}
 /* An open sheet covers the bottom of the map, so the map tool column would sit half behind
    it. Hide the tools while a sheet is open (pinch or wheel zoom still works); they return
    when the sheet closes. */

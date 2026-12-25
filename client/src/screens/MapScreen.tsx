@@ -1756,9 +1756,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const h = mapEl.current?.clientHeight ?? window.innerHeight;
     const topEl = document.querySelector('.top');
     const bottomEl = document.querySelector('.bottom');
-    const clearTop = topEl ? topEl.getBoundingClientRect().bottom + 14 : 0;
-    const clearBottom = bottomEl ? bottomEl.getBoundingClientRect().top - 14 : h;
-    if (clearBottom - clearTop < 96) return 0;
+    const clearTop = topEl ? topEl.getBoundingClientRect().bottom + 8 : 0;
+    const clearBottom = bottomEl ? bottomEl.getBoundingClientRect().top - 8 : h;
+    if (clearBottom - clearTop < 40) return 0;
     return Math.round((clearTop + clearBottom) / 2 - h / 2);
   }, [mapEl]);
 

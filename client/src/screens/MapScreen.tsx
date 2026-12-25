@@ -186,6 +186,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   /** Short message when the picked place is already the destination or a stop. */
   const [stopNotice, setStopNotice] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const luckyChipRef = useRef<HTMLButtonElement>(null);
   const pickCancelRef = useRef<HTMLButtonElement>(null);
   const planSeqRef = useRef(0);
   const [trailLines, setTrailLines] = useState<TrailLine[] | null>(null);
@@ -825,12 +826,18 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setLucky((prev) => luckyDip(visitsRef.current, Math.random, Date.now(), prev?.id ?? null));
   }, []);
 
-  const closeLucky = useCallback(() => setLuckyOpen(false), []);
+  const closeLucky = useCallback(() => {
+    setLuckyOpen(false);
+    // Closing the dialog puts keyboard focus back on the chip that opened it.
+    requestAnimationFrame(() => luckyChipRef.current?.focus());
+  }, []);
 
   const planLucky = useCallback(() => {
     if (!lucky) return;
     setLuckyOpen(false);
-    chooseDestination(visitToDestination(lucky));
+    // A past visit has no stored distance; work it out from the start point so the
+    // plan header does not read "0 m from you".
+    chooseDestination({ ...visitToDestination(lucky), distance: metresBetween(ORIGIN, [lucky.lng, lucky.lat]) });
   }, [lucky, chooseDestination]);
 
   const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
@@ -838,7 +845,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const saved = savedPlaces[slot];
     if (saved) {
       setSavingChip(null);
-      chooseDestination(saved);
+      // Older saved places may have no distance; fill it in from the start point.
+      chooseDestination({ ...saved, distance: saved.distance ?? metresBetween(ORIGIN, [saved.lng, saved.lat]) });
       return;
     }
     setSavingChip(slot);
@@ -1947,6 +1955,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                         <AlertIcon /> Safety
                       </button>
                       <button
+                        ref={luckyChipRef}
                         className="chip chip--lucky"
                         type="button"
                         onClick={openLucky}

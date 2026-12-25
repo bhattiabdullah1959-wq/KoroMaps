@@ -6262,3 +6262,16 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - There is no control in the app to remove a saved Home or Work (picking Home when it is
     set plans a drive there); so a shop saved as Home cannot be removed except by clearing
     site data. Pre-existing for streets and towns too.
+- Pass 175, a far shop as a fuel-stop drive (shared profile with the 2019 Toyota 86 GTS,
+  2019, Premium 98, 9.5 L/100 km, 30 L tank), 25 Dec 2026, live `e6625ce`: no bug.
+  - "kmart mildura" → "Kmart · Department store, Mildura · 475 km", picked: plan "Kmart",
+    "Department store, Mildura · 475 km from you", car "540 km about 5 h 22 min".
+  - Fuel block: "Range on a full tank 316 km", "Fuel this drive uses 51.3 L", "One tank is
+    not enough", cheapest "209.9 c/L at Shell Ascot Vale", about "$107.72". Alert sheet
+    "One tank is not enough": "…the drive to Kmart is 540 km and uses 51.3 L of Premium
+    Unleaded 98", "Plan the stops" and "Not now".
+  - "Plan the stops": map pin 1 at Wycheproof, stop "BP Wycheproof, 432 Broadway,
+    Wycheproof, 3527, Premium 98 232.9 c/L · 276 km along · 38 m off route, Put in 26.2 L
+    for $61.03", "Fuel bought on the way: $61.03. The car starts on a full tank." Numbers
+    fit: 316 km range, stop at 276 km, 26.2 L of the 30 L tank. Viewed both sheets.
+  - Not checked: arriving below the 15% reserve after the stop, a real phone.

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { AccountUser } from '../data/account';
 import {
-  batteryText, formatAgo, formatMinutesLeft, friendInviteText, shareText, type FriendView,
+  batteryText, formatAgo, friendInviteText, shareText, type FriendView,
 } from '../data/friends';
 import { appUrl } from '../data/base';
 import { CloseIcon } from '../components/icons';
@@ -73,7 +73,6 @@ function FriendRow({ friend, api, now }: { friend: FriendView; api: FriendsApi; 
       <p className={statusClass} role={friend.sos ? 'alert' : undefined}>{status}</p>
       <p className="friends-row__share-line">
         You share with {friend.name}: <b>{shareText(share, now)}</b>
-        {sharing && share.until && share.mode === 'hour' ? ` (${formatMinutesLeft(share.until, now)} left)` : ''}
       </p>
       <div className="friends-row__seg" role="group" aria-label={`Share my position with ${friend.name}`}>
         <button className="chip" type="button" aria-pressed={share.mode === 'off'} onClick={() => void api.setShare(friend.id, 'off')} disabled={api.busy}>Off</button>

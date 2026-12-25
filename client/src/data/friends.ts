@@ -106,7 +106,7 @@ export function formatAgo(ms: number, now = Date.now()): string {
 export function formatMinutesLeft(until: number, now = Date.now()): string {
   const left = Math.max(0, until - now);
   if (left <= 0) return '0 min';
-  const m = Math.ceil(left / 60_000);
+  const m = Math.round(left / 60_000);
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
   const rem = m % 60;

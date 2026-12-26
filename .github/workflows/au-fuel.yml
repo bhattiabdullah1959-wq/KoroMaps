@@ -1,0 +1,65 @@
+name: Australia fuel fixture
+
+# One-off builder for client/public/fixtures/australia-fuel.json.gz (petrol pumps).
+# Runs once when this file is pushed; skipped when the fixture already exists.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/au-fuel.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  fuel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Check whether the fuel fixture exists
+        id: check
+        run: |
+          if [ -f client/public/fixtures/australia-fuel.json.gz ]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.check.outputs.needed == 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install pyosmium
+        if: steps.check.outputs.needed == 'true'
+        run: python -m pip install --quiet osmium
+
+      - name: Download the OSM extract
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          curl -fL -4 --retry 3 --retry-delay 5 -o /tmp/australia.osm.pbf https://download.openstreetmap.fr/extracts/oceania/australia.osm.pbf
+
+      - name: Build the labels
+        if: steps.check.outputs.needed == 'true'
+        run: python scripts/build-australia-labels.py --from-pbf /tmp/australia.osm.pbf
+
+      - name: Commit the fuel fixture
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          set -euo pipefail
+          ls -l client/public/fixtures/australia-fuel.json.gz
+          git add client/public/fixtures/australia-fuel.json.gz
+          git checkout -- client/public/fixtures/australia-places.json.gz client/public/fixtures/australia-parks.json.gz client/public/fixtures/australia-landmarks.json.gz
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Add australia-fuel.json.gz: petrol pumps across Australia
+
+          Built from the OpenStreetMap Australia extract by .github/workflows/au-fuel.yml."
+          git push origin HEAD:main
+          echo "Committed."

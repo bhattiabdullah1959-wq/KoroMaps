@@ -8076,3 +8076,30 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - No page errors; screenshot reviewed.
   - Not checked: spoken audio, map rotation to heading, turn-by-turn prompts while moving
     smoothly along the route, seeing the rerouting notice, and offline guidance.
+- Pass 251, Lucky Dip with several past trips; one wording fix (26 Dec 2026, live `6bee2a7`, code `7df15b9`).
+  - With no trips, the Lucky Dip chip dialog said "Lucky Dip picks a random place from your
+    past trips. Plan a trip to a place first, then come back and spin." with one Close
+    button, focused.
+  - Planned four trips: Bakery Hill Suburb (1.6 km about 2 min), Lal Lal Falls Attraction
+    (23.7 km about 22 min), Bakery Hill again, and Melbourne (115 km about 1 h 10 min).
+    `michi.visits.v1` held 3 places: Melbourne count 1, Bakery Hill count 2, Lal Lal Falls
+    (poi, klass "Attraction, Lal Lal") count 1.
+  - First pick: "Bakery Hill / Town / Planned 2 times, last on 26 Dec 2026." with focus on
+    Plan trip and buttons Close, Spin again, Plan trip. Twelve presses of Spin again changed
+    the place every time (no repeat in a row) and every pick came from the three places:
+    Bakery Hill, Melbourne and Lal Lal Falls. Melbourne showed "Town / Planned once",
+    Lal Lal Falls showed "Shop or service · Attraction, Lal Lal / Planned once".
+  - Bug: calling a waterfall attraction a "Shop or service" was wrong. `VISIT_KIND_LABEL.poi`
+    in `client/src/data/visits.ts` now reads "Place" (commit `7df15b9`). `visits.test.ts`
+    3/3 pass, `npm run build` ok; "Hosted web app" deployed `7df15b9` and `build.json` sha is
+    `7df15b9`. Retest on live: the dialog read "Lal Lal Falls / Place · Attraction, Lal Lal
+    / Planned once, last on 26 Dec 2026." and no longer said "Shop or service".
+  - Plan trip on the picked Bakery Hill closed the dialog and opened its plan ("Bakery Hill
+    Suburb, Victoria · 1.4 km from you", 1.6 km about 2 min); visits changed Bakery Hill
+    count 2 → 3 with a newer lastMs.
+  - After a reload the 3 visits and counts 3, 1, 1 were still stored. Clicking the empty
+    search box showed "WHERE TO? Cancel Lucky Dip A random place from your past trips";
+    choosing it opened the same dialog; Close returned the 6 map chips.
+  - No page errors.
+  - Not checked: the 60-place cap in the browser (pure logic covered by tests), the random
+    weighting over many spins, and trips older than 30 days (would need a changed clock).

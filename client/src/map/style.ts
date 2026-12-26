@@ -248,6 +248,7 @@ type PaintProp = 'background-color' | 'line-color' | 'fill-color' | 'circle-colo
 /** Paint entries for the PMTiles basemap layers, repainted with the theme like the rest. */
 function basemapPaints(): { id: string; prop: PaintProp; colour: (p: MapPalette) => unknown }[] {
   return [
+    { id: 'australia-sea', prop: 'fill-color', colour: (p) => p.water },
     { id: 'australia-land', prop: 'fill-color', colour: (p) => p.ground },
     { id: 'australia-ground', prop: 'fill-color', colour: (p) => p.ground },
     { id: 'australia-borders', prop: 'line-color', colour: (p) => p.border },
@@ -393,6 +394,7 @@ export const BASEMAP_TILES_URL = `${BASEMAP_PROTOCOL}://basemap/{z}/{x}/{y}`;
 export const BASEMAP_BASE_MAX_ZOOM = 10;
 export const BASEMAP_ROADS_MAX_ZOOM = 12;
 export const BASEMAP_LAYER_IDS = [
+  'australia-sea',
   'australia-land',
   'australia-ground',
   'australia-borders',
@@ -442,10 +444,18 @@ export function basemapLayers(theme: MapTheme = 'light'): NonNullable<StyleSpeci
     },
   });
   return [
-    // The rest of Australia, under the Victorian basemap: Natural Earth land polygons
-    // (Australia and its neighbours) in the land colour, the Victoria basemap rectangle
-    // in the same colour so the coarser outline never shows through the detailed
-    // Victorian coast, and the state and territory borders outside that rectangle.
+    // The rest of Australia, under the Victorian basemap: the sea in the water colour,
+    // Natural Earth land polygons (Australia and its neighbours) in the land colour, the
+    // Victoria basemap rectangle in the land colour so the coarser outline never shows
+    // through the detailed Victorian coast, and the state and territory borders outside
+    // that rectangle.
+    {
+      id: 'australia-sea',
+      type: 'fill',
+      source: 'australia',
+      filter: ['==', ['get', 'kind'], 'sea'] as never,
+      paint: { 'fill-color': colours.water, 'fill-antialias': false },
+    },
     {
       id: 'australia-land',
       type: 'fill',

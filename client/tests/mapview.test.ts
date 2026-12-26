@@ -18,9 +18,13 @@ test('the PMTiles basemap layers cover water, parks, urban areas, rivers, stream
     id: string; type: string; source: string; 'source-layer'?: string; filter?: unknown[]; minzoom?: number;
   }[];
   assert.deepEqual(layers.map((l) => l.id), [...BASEMAP_LAYER_IDS]);
-  assert.equal(layers.length, 16);
+  assert.equal(layers.length, 17);
   const byId = Object.fromEntries(layers.map((l) => [l.id, l]));
-  // Australia outline: land colour and state borders in the rest of Australia, under the basemap.
+  // Australia outline: sea, land and state borders in the rest of Australia, under the basemap.
+  assert.equal(byId['australia-sea'].source, 'australia');
+  assert.equal(byId['australia-sea'].type, 'fill');
+  assert.deepEqual(byId['australia-sea'].filter, ['==', ['get', 'kind'], 'sea']);
+  assert.ok(layers.indexOf(byId['australia-sea']) < layers.indexOf(byId['australia-land']), 'sea under land');
   assert.equal(byId['australia-land'].source, 'australia');
   assert.equal(byId['australia-land'].type, 'fill');
   assert.deepEqual(byId['australia-land'].filter, ['==', ['get', 'kind'], 'land']);
@@ -71,6 +75,8 @@ test('the basemap and highway layers repaint with the theme', () => {
     applyMapTheme(fake, theme);
     const byId = Object.fromEntries(calls.map((c) => [c.id, c.value]));
     const propById = Object.fromEntries(calls.map((c) => [c.id, c.prop]));
+    assert.equal(propById['australia-sea'], 'fill-color');
+    assert.equal(byId['australia-sea'], MAP_PALETTES[theme].water);
     assert.equal(propById['australia-land'], 'fill-color');
     assert.equal(byId['australia-land'], MAP_PALETTES[theme].ground);
     assert.equal(byId['australia-ground'], MAP_PALETTES[theme].ground);

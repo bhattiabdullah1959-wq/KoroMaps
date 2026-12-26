@@ -107,6 +107,20 @@ export function labelHitsBox(
   );
 }
 
+/** True when the screen boxes of two names touch (with a little air). */
+export function labelsOverlap(
+  a: Pick<StreetLabel, 'x' | 'y' | 'name' | 'kind' | 'angle'>,
+  b: Pick<StreetLabel, 'x' | 'y' | 'name' | 'kind' | 'angle'>,
+  margin = 2,
+): boolean {
+  const ea = labelHalfExtent(a);
+  const eb = labelHalfExtent(b);
+  return a.x + ea.hw + margin > b.x - eb.hw
+    && a.x - ea.hw - margin < b.x + eb.hw
+    && a.y + ea.hh + margin > b.y - eb.hh
+    && a.y - ea.hh - margin < b.y + eb.hh;
+}
+
 /** Moves a list of shown labels to the camera's current view without reselecting them. */
 export function repositionLabels(map: Projector, labels: StreetLabel[]): StreetLabel[] {
   if (labels.length === 0) return labels;

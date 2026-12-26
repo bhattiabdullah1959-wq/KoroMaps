@@ -4,17 +4,16 @@ export type LngLat = [number, number];
 const EARTH_RADIUS_M = 6_371_000;
 
 /**
- * a browser fix is only shown as "you are here" when its accuracy radius is this small.
- * Network, Wi-Fi and cell-tower fixes can be hundreds of metres or kilometres out, which
- * would put the blue dot and the route start on the wrong street or in a river.
+ * Browser position fixes are used at any accuracy. On a laptop or desktop the position
+ * often comes from Wi-Fi and can be 100 m or more wide; a vague fix is still better than
+ * none. A fix is rejected only when its numbers are missing or out of range.
  */
-export const MAX_ME_ACCURACY_M = 50;
-
-/** True when a reported position accuracy is precise enough to show as the device spot. */
-export function isPreciseLocationFix(accuracyM: number | null | undefined, maxM = MAX_ME_ACCURACY_M): boolean {
-  if (accuracyM == null) return true;
-  if (!Number.isFinite(accuracyM)) return false;
-  return accuracyM <= maxM;
+export function isUsableLocationFix(lat: number, lng: number, accuracyM?: number | null): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return false;
+  if (lat === 0 && lng === 0) return false;
+  if (accuracyM != null && !Number.isFinite(accuracyM)) return false;
+  return true;
 }
 
 /** Great-circle distance in metres. Same formula as the iOS PlaceIndex and the original fixture. */

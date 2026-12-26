@@ -31,7 +31,7 @@ import { decodeSos, sosCategory, type SosSignal } from '../data/sos';
 import { readActiveSos } from '../data/sosStore';
 import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
-import { compassAngle, formatDistance, formatDuration, isPreciseLocationFix, metresBetween, type LngLat } from '../data/geo';
+import { compassAngle, formatDistance, formatDuration, isUsableLocationFix, metresBetween, type LngLat } from '../data/geo';
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
@@ -131,19 +131,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [myLoc, setMyLoc] = useState<LngLat | null>(null);
   const myLocRef = useRef<LngLat | null>(myLoc);
   myLocRef.current = myLoc;
+  /** Why the browser has not given a position yet: permission blocked, or none available. */
+  const [locError, setLocError] = useState<'denied' | 'unavailable' | null>(null);
   /** A chosen start point for routes; null means start from my location (Melbourne CBD when unknown). */
   const [startPlace, setStartPlace] = useState<Destination | null>(null);
   /** True while the search box is asking where the route starts. */
   const [pickingStart, setPickingStart] = useState(false);
+  /** The browser position is the default start only when it is inside the mapped roads. */
+  const myLocInCoverage = myLoc != null && insideRoadCoverage({ lng: myLoc[0], lat: myLoc[1] });
   const origin = useMemo<LngLat>(
-    () => (startPlace ? [startPlace.lng, startPlace.lat] : myLoc ?? ORIGIN),
-    [startPlace, myLoc],
+    () => (startPlace ? [startPlace.lng, startPlace.lat] : myLocInCoverage && myLoc ? myLoc : ORIGIN),
+    [startPlace, myLoc, myLocInCoverage],
   );
   const originRef = useRef<LngLat>(origin);
   originRef.current = origin;
-  /** "My location", "Melbourne CBD" (no location permission yet) or the chosen place name. */
-  const originLabel = startPlace ? startPlace.name : myLoc ? 'My location' : 'Melbourne CBD';
-  const startIsMyLocation = !startPlace && myLoc != null;
+  /** "My location", "Melbourne CBD" (no usable location yet) or the chosen place name. */
+  const originLabel = startPlace ? startPlace.name : myLocInCoverage ? 'My location' : 'Melbourne CBD';
+  const startIsMyLocation = !startPlace && myLocInCoverage;
   /** Past trips for Lucky Dip: kept on this device only (no account copy). */
   const [visits, setVisits] = useState<Visit[]>(() => loadVisits());
   const visitsRef = useRef<Visit[]>(visits);
@@ -312,25 +316,30 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [sosActive]);
 
   // The browser's position: the "you are here" dot, the default route start and the
-  // distances in search. Without a precise fix the start falls back to Melbourne CBD.
+  // distances in search. A laptop or desktop browser often gives a Wi-Fi fix 100 m or
+  // more wide; it is used all the same. Without any fix the start falls back to Melbourne CBD.
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
     let alive = true;
     const watch = navigator.geolocation.watchPosition(
       (p) => {
         if (!alive) return;
-        // Ask for GPS precision and ignore vague network or cell fixes. A fix that could be
-        // hundreds of metres out must not put the blue dot in the wrong street or river, or
-        // become a route start that has no road on its side of the water.
-        if (!isPreciseLocationFix(p.coords.accuracy)) return;
-        const next: LngLat = [p.coords.longitude, p.coords.latitude];
+        const { latitude, longitude, accuracy } = p.coords;
+        const next: LngLat = [longitude, latitude];
+        if (!isUsableLocationFix(latitude, longitude, accuracy)) return;
+        setLocError(null);
         const prev = myLocRef.current;
-        // Small GPS shifts should not redraw the map or move the default start.
-        if (prev && metresBetween(prev, next) < 15) return;
+        // Small shifts should not redraw the map or move the default start; with a vague
+        // fix, ignore moves smaller than half its accuracy radius.
+        const minMove = Math.max(15, (Number.isFinite(accuracy) ? accuracy : 0) / 2);
+        if (prev && metresBetween(prev, next) < minMove) return;
         myLocRef.current = next;
         setMyLoc(next);
       },
-      () => {},
+      (e) => {
+        if (!alive) return;
+        setLocError(e.code === 1 ? 'denied' : 'unavailable');
+      },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     );
     return () => {
@@ -937,7 +946,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   /** Sets where the next route starts: a chosen place, or null for the device position. */
   const applyStart = useCallback((place: Destination | null) => {
-    const next: LngLat = place ? [place.lng, place.lat] : (myLocRef.current ?? ORIGIN);
+    const loc = myLocRef.current;
+    const locUsable = loc != null && insideRoadCoverage({ lng: loc[0], lat: loc[1] });
+    const next: LngLat = place ? [place.lng, place.lat] : locUsable && loc ? loc : ORIGIN;
     setStartPlace(place);
     originRef.current = next;
     setPickingStart(false);
@@ -2358,6 +2369,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
                     {!savedPlaces.home && !savedPlaces.work && (
                       <p className="chips-hint">
                         No saved places yet. Add Home and Work once and they appear here, on every route.
+                      </p>
+                    )}
+                    {locError && !myLoc && (
+                      <p className="chips-hint" role="status">
+                        {locError === 'denied'
+                          ? 'Location is blocked for this site. Allow location in your browser, then reload to start from where you are.'
+                          : 'Your location is not known yet. Check that location is on in this device, then reload.'}
                       </p>
                     )}
                   </>

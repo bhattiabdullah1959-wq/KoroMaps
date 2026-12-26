@@ -1,0 +1,37 @@
+name: One-off close plan fix
+
+# Applies tools/close_fix.py when tools/close-go.txt is pushed, then removes the script,
+# the marker and this workflow. One-off helper; delete after use.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/close-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the edit
+        run: python3 tools/close_fix.py
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git diff --stat
+          git add -A client
+          git rm -q -- tools/close_fix.py tools/close-go.txt .github/workflows/close-fix.yml
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Keep map names and the route area after a drive plan closes"
+          git push origin HEAD:main
+          echo "Applied."

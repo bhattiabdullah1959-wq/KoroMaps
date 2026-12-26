@@ -276,3 +276,15 @@ test('prompt text rounds the distance the way a driver hears it', () => {
   const arrive = { kind: 'arrive' as const, alongM: 0, instruction: 'Arrive at your destination', spoken: 'arrive at your destination' };
   assert.equal(promptText(arrive, 130, 150), 'Your destination is in 150 metres.');
 });
+
+test('the guidance snapshot shows the device speed in km/h when known and never guesses', () => {
+  const session = new NavigationSession(leftRoute());
+  assert.equal(session.snapshot().speedKph, null, 'no fix yet: no speed');
+  assert.equal(session.update(fixAt(10, 0, { speedMps: 11.1 })).snapshot.speedKph, 40);
+  assert.equal(session.update(fixAt(20, 0, { speedMps: 0 })).snapshot.speedKph, 0, 'a stopped car shows 0 km/h');
+  assert.equal(session.update(fixAt(30, 0, { speedMps: null })).snapshot.speedKph, null, 'a device that does not report speed shows nothing');
+  assert.equal(session.update(fixAt(40, 0, { speedMps: Number.NaN })).snapshot.speedKph, null);
+  assert.equal(session.update(fixAt(50, 0, { speedMps: -3 })).snapshot.speedKph, null);
+  assert.equal(session.update(fixAt(60, 0, { speedMps: 200 })).snapshot.speedKph, null, 'an impossible speed is not shown');
+  assert.equal(session.update(fixAt(70, 0, { speedMps: 10 })).snapshot.speedKph, 36);
+});

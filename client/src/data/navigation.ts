@@ -55,6 +55,8 @@ export type NavSnapshot = {
   next: NavStep | null;
   distanceToNextM: number | null;
   arrived: boolean;
+  /** Current speed from the device in km/h, or null when the device does not report speed. Never guessed. */
+  speedKph: number | null;
 };
 
 export type NavUpdate = {
@@ -304,6 +306,7 @@ export class NavigationSession {
   private arrived = false;
   private alongM = 0;
   private offRouteM = 0;
+  private lastSpeedKph: number | null = null;
 
   constructor(route: RouteResult, options: NavOptions = {}) {
     this.route = route;
@@ -358,6 +361,7 @@ export class NavigationSession {
       next,
       distanceToNextM: next ? Math.max(0, next.alongM - alongM) : null,
       arrived: this.arrived,
+      speedKph: this.lastSpeedKph,
     };
   }
 
@@ -374,6 +378,13 @@ export class NavigationSession {
       // Too vague to steer by: the last good position stays on screen.
       return { announce, reroute: false, arrived: this.arrived, snapshot: this.snapshot(), heading: this.lastHeading };
     }
+
+    // Device speed in m/s when the browser reports it, shown as km/h in the guidance bar.
+    // A missing, negative or impossible value shows nothing rather than a guessed number.
+    const rawSpeedMps = fix.speedMps;
+    this.lastSpeedKph = rawSpeedMps != null && Number.isFinite(rawSpeedMps) && rawSpeedMps >= 0 && rawSpeedMps <= 85
+      ? Math.round(rawSpeedMps * 3.6)
+      : null;
 
     const point: LngLat = [fix.lng, fix.lat];
 

@@ -2479,6 +2479,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 : `${formatDistance(navSnap.remainingM)} · ${formatDuration(navSnap.remainingS)}`}
             </span>
             <span className="nav-bar__sub">
+              {navSnap.speedKph != null && !navSnap.arrived ? `${navSnap.speedKph} km/h · ` : ''}
               {navSnap.arrived
                 ? 'Trip complete'
                 : driver

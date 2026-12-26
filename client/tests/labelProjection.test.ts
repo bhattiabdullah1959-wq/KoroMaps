@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { projectLabel, repositionLabels, roadDirectionEnd, roadLabelEnd, type StreetLabel } from '../src/map/labels.ts';
+
+/** A small fake map projector: world metres, zoom scale, pan offset and clockwise screen rotation. */
+function fakeMap(scale = 1, offsetX = 0, offsetY = 0, rotationDeg = 0) {
+  const r = (rotationDeg * Math.PI) / 180;
+  const cos = Math.cos(r);
+  const sin = Math.sin(r);
+  // One degree of longitude is shorter than one degree of latitude at -37 degrees.
+  const cosLat = Math.cos((-37 * Math.PI) / 180);
+  return {
+    project([lng, lat]: [number, number]) {
+      // Around the test point (144, -37); north is up on screen (smaller y).
+      const wx = (lng - 144) * 1000 * cosLat;
+      const wy = -(lat + 37) * 1000;
+      return {
+        x: (wx * cos - wy * sin) * scale + offsetX,
+        y: (wx * sin + wy * cos) * scale + offsetY,
+      };
+    },
+  };
+}
+
+function roadLabel(angle: number): StreetLabel {
+  const end = roadDirectionEnd(144, -37, angle);
+  return { id: 1, kind: 'road', name: 'Test Road', x: 0, y: 0, angle: 0, lng: 144, lat: -37, lng2: end[0], lat2: end[1] };
+}
+
+test('road names turn to match the projected road direction and stay upright', () => {
+  const map = fakeMap();
+  assert.ok(Math.abs(projectLabel(map, roadLabel(0)).angle) < 0.01, 'east road is horizontal');
+  assert.ok(Math.abs(projectLabel(map, roadLabel(90)).angle + 90) < 0.01, 'north road reads bottom to top');
+  assert.ok(Math.abs(projectLabel(map, roadLabel(45)).angle + 45) < 0.01, 'north-east road slopes up to the right');
+  assert.ok(Math.abs(projectLabel(map, roadLabel(135)).angle - 45) < 0.01, 'north-west road slopes up to the left');
+  assert.ok(Math.abs(projectLabel(map, roadLabel(170)).angle - 10) < 0.01, 'west road stays upright');
+  // A road label row from the fixture gives the same direction through roadLabelEnd.
+  const end = roadLabelEnd({ lng: 144, lat: -37, angle: 60 });
+  assert.ok(end[0] > 144 && end[1] > -37, '60 degree road heads north-east');
+});
+
+test('a road name turns with the map heading so it stays on the road', () => {
+  const flat = projectLabel(fakeMap(), roadLabel(0));
+  const turned = projectLabel(fakeMap(1, 0, 0, 90), roadLabel(0));
+  assert.ok(Math.abs(flat.angle) < 0.01);
+  assert.ok(Math.abs(turned.angle - 90) < 0.01, 'a clockwise turn carries the east road text down the screen');
+});
+
+test('zooming and panning moves each shown name with its anchor instead of leaving it behind', () => {
+  const label = { id: 7, kind: 'city' as const, name: 'Ballarat', x: 0, y: 0, angle: 0, lng: 143.85, lat: -37.56 };
+  const before = projectLabel(fakeMap(1), label);
+  const zoomed = fakeMap(2, 40, 25);
+  const expected = zoomed.project([label.lng, label.lat]);
+  const after = projectLabel(zoomed, before);
+  assert.ok(Math.abs(after.x - expected.x) < 0.001 && Math.abs(after.y - expected.y) < 0.001);
+  assert.notEqual(after.x, before.x);
+  assert.notEqual(after.y, before.y);
+  assert.equal(after.lng, label.lng, 'the geographic anchor is kept');
+  assert.equal(after.name, label.name);
+});
+
+test('repositionLabels keeps the same names and order and avoids new work when nothing moved', () => {
+  const labels = [
+    { id: 1, kind: 'city' as const, name: 'Ballarat', x: 0, y: 0, angle: 0, lng: 143.85, lat: -37.56 },
+    { ...roadLabel(30), id: 2 },
+  ];
+  const firstMap = fakeMap(1);
+  const placed = repositionLabels(firstMap, labels);
+  assert.deepEqual(placed.map((l) => l.id), [1, 2]);
+  assert.equal(repositionLabels(firstMap, placed), placed, 'no change returns the same list');
+  const zoomed = repositionLabels(fakeMap(2, 10, 20), placed);
+  assert.deepEqual(zoomed.map((l) => l.name), ['Ballarat', 'Test Road']);
+  assert.notEqual(zoomed[0].x, placed[0].x);
+  assert.ok(Math.abs(zoomed[1].angle - placed[1].angle) < 0.01, 'zoom does not change the road angle');
+});

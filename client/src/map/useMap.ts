@@ -9,9 +9,10 @@ import {
 } from './style';
 import { loadPmtiles, type PmtilesArchive } from './pmtiles';
 import { metresBetween, scaleBar, type LngLat } from '../data/geo';
-import { labelCandidates, type MapLabelIndex, type MapLabelKind } from '../data/mapLabels';
+import { labelCandidates, type MapLabelIndex } from '../data/mapLabels';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
+import { projectLabel, repositionLabels, roadLabelEnd, type StreetLabel } from './labels';
 
 if (import.meta.env.PROD) {
   // MapLibre resolves its parser worker next to its own module. In a built app
@@ -19,7 +20,7 @@ if (import.meta.env.PROD) {
   setWorkerUrl(maplibreWorkerUrl);
 }
 
-export type StreetLabel = { id: number; kind: MapLabelKind; name: string; x: number; y: number; angle: number };
+export type { StreetLabel };
 export type StopLabel = { id: string; x: number; y: number; index: number };
 export type FriendLabel = { id: string; name: string; x: number; y: number; detail?: string; sos?: boolean; cached?: boolean };
 export type GroupStopLabel = { id: string; type: StopType; x: number; y: number };
@@ -91,23 +92,27 @@ function collectLabels(map: MLMap, features: RoadFeature[]): StreetLabel[] {
     const coords = f.geometry.coordinates;
     if (coords.length < 2) continue;
     const i = Math.floor(coords.length / 2);
-    const a = map.project(coords[i] as [number, number]);
-    const b = map.project(coords[Math.min(i + 1, coords.length - 1)] as [number, number]);
-    const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-    // keep names off the search bar and off the screen edges, so none is clipped
-    const w = map.getCanvas().clientWidth;
-    const h = map.getCanvas().clientHeight;
-    if (a.x < 64 || a.x > w - 64 || a.y < 132 || a.y > h - 96) continue;
-    if (placed.some((p) => Math.hypot(p.x - a.x, p.y - a.y) < MIN_LABEL_GAP_PX)) continue;
-    placed.push({ x: a.x, y: a.y });
-    picked.set(name, {
+    const anchor = coords[i] as [number, number];
+    const next = coords[i + 1 < coords.length ? i + 1 : i - 1] as [number, number];
+    const label = projectLabel(map, {
       id: Number(props.osm_id ?? picked.size),
       kind: 'road',
       name,
-      x: a.x,
-      y: a.y,
-      angle: angle > 90 || angle < -90 ? angle + 180 : angle,
+      x: 0,
+      y: 0,
+      angle: 0,
+      lng: anchor[0],
+      lat: anchor[1],
+      lng2: next[0],
+      lat2: next[1],
     });
+    // keep names off the search bar and off the screen edges, so none is clipped
+    const w = map.getCanvas().clientWidth;
+    const h = map.getCanvas().clientHeight;
+    if (label.x < 64 || label.x > w - 64 || label.y < 132 || label.y > h - 96) continue;
+    if (placed.some((p) => Math.hypot(p.x - label.x, p.y - label.y) < MIN_LABEL_GAP_PX)) continue;
+    placed.push({ x: label.x, y: label.y });
+    picked.set(name, label);
     if (picked.size >= MAX_LABELS) break;
   }
   return [...picked.values()];
@@ -157,7 +162,19 @@ function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay)
     const gap = Math.max(c.def.gap, 80);
     if (placed.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < (p.gap + gap) / 2)) continue;
     placed.push({ x: c.x, y: c.y, gap });
-    out.push({ id: c.row.id, kind: c.def.kind, name: c.row.name, x: c.x, y: c.y, angle: c.row.angle });
+    const roadEnd = c.def.kind === 'road' ? roadLabelEnd(c.row) : null;
+    const label = projectLabel(map, {
+      id: c.row.id,
+      kind: c.def.kind,
+      name: c.row.name,
+      x: c.x,
+      y: c.y,
+      angle: roadEnd ? 0 : c.row.angle,
+      lng: c.row.lng,
+      lat: c.row.lat,
+      ...(roadEnd ? { lng2: roadEnd[0], lat2: roadEnd[1] } : {}),
+    });
+    out.push(label);
   }
   return out;
 }
@@ -230,15 +247,17 @@ export function useMap(
     if (!map) return;
     const current = overlayRef.current;
     const labelIndex = mapLabelsRef.current;
-    // Place names stay at their last screen spot while the camera moves, then move to
-    // their new spots when it stops. This keeps them still instead of sliding or
-    // reshuffling on every frame of a drag. Pins, the blue dot and the scale still follow.
+    // Place names keep their geographic anchors and move with the camera on every frame,
+    // so each name stays on its road while zooming, panning or turning. The same names are
+    // kept through a gesture; the set is chosen again only when the camera stops.
     if (updateLabels && !movingRef.current) {
       // Until the state-wide labels file is ready (or if it fails to load), fall back to the
       // Melbourne CBD road fixture so the map still has street names in the city centre.
       setLabels(labelIndex
         ? collectMapLabels(map, labelIndex, current)
         : map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current));
+    } else {
+      setLabels((prev) => repositionLabels(map, prev));
     }
     setStops(collectStops(map, current.stops));
     setWaypoints(collectStops(map, current.waypoints ?? []));
@@ -295,12 +314,12 @@ export function useMap(
 
     map.on('error', (e) => console.error('[maplibre]', e.error?.message ?? e));
     map.on('load', () => { setLoaded(true); refresh(); });
-    // Pins, the blue dot and the scale are DOM elements projected from the map camera.
-    // Keep them in step with every camera frame (drag, pinch, wheel, ease), so they stay
-    // on the map while it moves. Place names do not move with those frames: they stay at
-    // their last screen spot during the movement and are placed again when it stops.
-    // A finger or mouse being down holds them, and after it lifts they wait for the map
-    // to be quiet, so a glide or inertia after release does not place them early.
+    // Pins, the blue dot, the scale and place names are DOM elements projected from the
+    // map camera. Keep them in step with every camera frame (drag, pinch, wheel, ease or
+    // heading turn), so they stay on the map while it moves. The label set is chosen again
+    // after a short quiet spell; labels already shown are repositioned on every frame.
+    // A finger or mouse being down holds the label set, and after it lifts the app waits
+    // for the map to be quiet, so a glide or inertia after release does not reselect early.
     const canvas = map.getCanvas();
     const pointers = new Set<number>();
     let stillTimer: ReturnType<typeof setTimeout> | null = null;

@@ -1,14 +1,12 @@
 name: Australia fuel fixture
 
-# One-off builder for client/public/fixtures/australia-fuel.json.gz (petrol pumps).
-# Runs once when this file is pushed; skipped when the fixture already exists.
+# Builds client/public/fixtures/australia-fuel.json.gz (petrol pumps) from the
+# OpenStreetMap Australia extract when the file is missing. Skipped otherwise.
 
 on:
   push:
     branches:
       - main
-    paths:
-      - ".github/workflows/au-fuel.yml"
 
 permissions:
   contents: write

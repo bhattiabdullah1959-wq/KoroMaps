@@ -222,7 +222,7 @@ export function useMap(
   const [scale, setScale] = useState<{ width: number; label: string } | null>(null);
   // The device dot spot chosen by the last locate, so the zoom buttons can keep it still.
   const locatedRef = useRef<{ lng: number; lat: number; offsetY: number } | null>(null);
-  // True from movestart to moveend: the map is being dragged, pinched, wheeled or eased.
+  // True while the map is being dragged, pinched, wheeled or eased: place names stay put.
   const movingRef = useRef(false);
 
   const refresh = useCallback((updateLabels = true) => {
@@ -299,9 +299,35 @@ export function useMap(
     // Keep them in step with every camera frame (drag, pinch, wheel, ease), so they stay
     // on the map while it moves. Place names do not move with those frames: they stay at
     // their last screen spot during the movement and are placed again when it stops.
-    map.on('movestart', () => { movingRef.current = true; });
+    // A drag can fire moveend between frames, so freeze names from dragstart to dragend;
+    // other camera moves (wheel, pinch, ease) wait for a short quiet spell after moveend.
+    let dragging = false;
+    let stillTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearStill = () => {
+      if (stillTimer) {
+        clearTimeout(stillTimer);
+        stillTimer = null;
+      }
+    };
+    map.on('movestart', () => {
+      movingRef.current = true;
+      clearStill();
+    });
+    map.on('dragstart', () => {
+      dragging = true;
+      movingRef.current = true;
+      clearStill();
+      setPanned(true);
+    });
+    map.on('dragend', () => {
+      dragging = false;
+      movingRef.current = false;
+      clearStill();
+      refresh();
+    });
     let frame = 0;
     const onMove = () => {
+      movingRef.current = true;
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -310,16 +336,22 @@ export function useMap(
     };
     map.on('move', onMove);
     map.on('moveend', () => {
-      movingRef.current = false;
-      refresh();
+      if (dragging) return;
+      clearStill();
+      stillTimer = setTimeout(() => {
+        stillTimer = null;
+        if (dragging) return;
+        movingRef.current = false;
+        refresh();
+      }, 140);
     });
     map.on('rotate', () => setBearing(map.getBearing()));
-    map.on('dragstart', () => setPanned(true));
     map.on('resize', () => refresh());
     map.on('click', (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
 
     return () => {
       if (frame) cancelAnimationFrame(frame);
+      clearStill();
       map.remove();
       mapRef.current = null;
     };

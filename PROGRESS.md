@@ -8166,3 +8166,22 @@ Earlier entries, and the notes in `replica/`, keep the old names.
     and worked in the next run.
   - Not checked: closed-on-arrival stations on this route, removing the load again, other
     brands, and a real departure time.
+- Pass 254, blue dot wrong and route crossing a river with no bridge (26 Dec 2026, code `d6051b9`).
+  - Report: in dark mode on a live/nearby route, the blue dot sat in the river and the route
+    crossed the river on a straight diagonal with no bridge; red destination pin on a street
+    north of the water.
+  - Cause: the map asked the browser for a low-accuracy position (`enableHighAccuracy: false`,
+    cached up to 30 s) and accepted any accuracy. A network or cell fix can be hundreds of
+    metres out, so the dot and route start landed in the river; from an off-road point the
+    router adds a straight approach line to the nearest road, which was across the water.
+  - Fix: `MapScreen.tsx` now asks for a high-accuracy fix (`enableHighAccuracy: true`,
+    `maximumAge: 0`, timeout 20 s). `isPreciseLocationFix()` in `geo.ts` rejects fixes whose
+    accuracy radius is over 50 m (no dot, no route start from it; start stays "Melbourne CBD"
+    until a precise fix arrives). The dot label is now "Your position". README updated.
+  - Tests: `map.test.ts` 5/5 pass (new precision test); `npm run build` ok, service worker
+    cache `michi-shell-b6a42fc49713`. Live `d6051b9` verified: with a simulated 800 m fix at
+    Ballarat the .me dot was absent and the chip said "From: Melbourne CBD"; switching the
+    same page to a 10 m fix showed the blue dot and "From: My location".
+  - Not checked: a real phone GPS outdoors, a phone with Precise Location turned off, and a
+    destination placed off-road on the far side of a river (the straight approach line from
+    a chosen place or pin to the nearest road is unchanged).

@@ -31,6 +31,8 @@ jobs:
             echo "Applying $p"
             git apply --whitespace=nowarn "$p"
           done
+          # A workflow token cannot push changes to workflow files: keep pages.yml as is.
+          git checkout -- .github/workflows/pages.yml
 
       - name: Commit and push
         run: |

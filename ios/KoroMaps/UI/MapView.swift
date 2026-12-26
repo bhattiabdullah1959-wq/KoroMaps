@@ -1,5 +1,6 @@
 import CoreLocation
 import MapLibre
+import Metal
 import SwiftUI
 import UIKit
 
@@ -13,7 +14,13 @@ import UIKit
 /// finishes parsing it, and the style is replaced whenever the active pack changes, so
 /// the coordinator keeps the last route and camera intent and reapplies both when a
 /// style arrives.
-struct MapView: UIViewRepresentable {
+///
+/// MapLibre Native on iOS renders with Metal only. A simulator whose host has no Metal
+/// GPU (for example a macOS VM on Linux) cannot create an `MLNMapView`: it aborts with
+/// `std::bad_alloc`. In that case the map is replaced by the same asphalt ground the
+/// no-pack fallback draws, so the rest of the app still opens and the unit tests can
+/// run. Phones all have Metal and get the real map.
+struct MapView: View {
 
     /// A one-shot request to move the camera to a point. The id is what makes a second
     /// tap on the same place count as a new request.
@@ -26,6 +33,42 @@ struct MapView: UIViewRepresentable {
     let route: Route?
     let isNavigating: Bool
     let centre: CentreRequest?
+    let onLongPress: (CLLocationCoordinate2D) -> Void
+
+    var body: some View {
+        if MTLCreateSystemDefaultDevice() != nil {
+            MapCanvas(
+                styleURL: styleURL,
+                route: route,
+                isNavigating: isNavigating,
+                centre: centre,
+                onLongPress: onLongPress
+            )
+        } else {
+            ZStack {
+                Theme.mapGround
+                VStack(spacing: Theme.s2) {
+                    Image(systemName: "map")
+                        .font(.system(size: 24, weight: .medium))
+                        .accessibilityHidden(true)
+                    Text("The map needs a Metal GPU. Run Koro Maps on an iPhone to see the map.")
+                        .font(Typography.caption)
+                        .multilineTextAlignment(.center)
+                }
+                .foregroundStyle(Theme.textMuted)
+                .padding(Theme.s6)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+private struct MapCanvas: UIViewRepresentable {
+
+    let styleURL: URL?
+    let route: Route?
+    let isNavigating: Bool
+    let centre: MapView.CentreRequest?
     let onLongPress: (CLLocationCoordinate2D) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -100,7 +143,7 @@ struct MapView: UIViewRepresentable {
         func update(
             route: Route?,
             isNavigating: Bool,
-            centre: CentreRequest?,
+            centre: MapView.CentreRequest?,
             onLongPress: @escaping (CLLocationCoordinate2D) -> Void,
             on map: MLNMapView
         ) {
@@ -115,7 +158,7 @@ struct MapView: UIViewRepresentable {
 
         /// One re-centre per request. Not a tracking mode: after this the map stays
         /// where it was put, so a pan is not fought by the next update.
-        private func centreIfRequested(_ centre: CentreRequest?, on map: MLNMapView) {
+        private func centreIfRequested(_ centre: MapView.CentreRequest?, on map: MLNMapView) {
             guard let centre, centre.id != lastCentreID else { return }
             lastCentreID = centre.id
             map.setCenter(centre.coordinate, zoomLevel: 16, animated: true)

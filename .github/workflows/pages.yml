@@ -115,6 +115,15 @@ jobs:
         if: steps.scope.outputs.full == 'true'
         run: python3 scripts/build-pt-fixture.py
 
+      # Rest of Australia: capitals, cities, towns, famous landmarks and national, state
+      # and regional parks (about 985 MB OpenStreetMap extract), plus the Natural Earth
+      # coast and state borders.
+      - name: Rebuild the Australia-wide labels and outline
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          python3 scripts/build-australia-labels.py
+          python3 scripts/build-australia-outline.py
+
       - name: Rebuild the fuel prices
         env:
           MICHI_FAIR_FUEL_CONSUMER_ID: ${{ secrets.MICHI_FAIR_FUEL_CONSUMER_ID }}
@@ -164,13 +173,71 @@ jobs:
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
+  australia:
+    # The first push that carries the Australia builder scripts (when the four Australia
+    # fixtures are not in the repo yet) builds them from the OpenStreetMap Australia
+    # extract and Natural Earth, then commits them to main. A later push, with the
+    # fixtures now in main, deploys them. Falls back to nothing: the map works without them.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Check whether the Australia fixtures exist
+        id: check
+        run: |
+          if [ -f client/public/fixtures/australia-outline.json ] && [ -f client/public/fixtures/australia-places.json.gz ] && [ -f client/public/fixtures/australia-parks.json.gz ] && [ -f client/public/fixtures/australia-landmarks.json.gz ]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.check.outputs.needed == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install pyosmium
+        if: steps.check.outputs.needed == 'true'
+        run: python -m pip install --quiet --disable-pip-version-check osmium
+
+      - name: Build the Australia labels
+        if: steps.check.outputs.needed == 'true'
+        run: python3 scripts/build-australia-labels.py
+
+      - name: Build the Australia outline
+        if: steps.check.outputs.needed == 'true'
+        run: python3 scripts/build-australia-outline.py
+
+      - name: Commit the Australia fixtures
+        id: commit
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          set -euo pipefail
+          git add client/public/fixtures
+          if git diff --cached --quiet; then
+            echo "The Australia fixtures did not change."
+            exit 0
+          fi
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Build the Australia-wide labels and outline fixtures
+
+          Built by .github/workflows/pages.yml."
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "Committed the Australia fixtures."
+
   deploy:
     needs: data
     if: >-
       always() &&
       (needs.data.result == 'success' || needs.data.result == 'skipped') &&
       needs.data.outputs.changed != 'false' &&
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+      (github.event_name != 'workflow_run' || needs.data.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # One Pages deployment at a time: two overlapping runs queue instead of one failing.

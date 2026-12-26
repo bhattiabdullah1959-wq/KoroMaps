@@ -1,6 +1,7 @@
 import type { StyleSpecification } from 'maplibre-gl';
 import type { Feature, FeatureCollection, LineString } from 'geojson';
 import type { RoadFeature } from '../data/network';
+import { appUrl } from '../data/base.ts';
 
 /**
  * Map colours are deliberately NOT in tokens.json: they are map terrain, not UI
@@ -18,6 +19,8 @@ type RoadClass = 'motorway' | 'primary' | 'secondary' | 'tertiary' | 'local';
 export type MapPalette = {
   ground: string;
   water: string;
+  /** State and territory border lines outside Victoria (Australia outline). */
+  border: string;
   park: string;
   /** Built-up land (residential, commercial, industrial) in the PMTiles basemap. */
   urban: string;
@@ -50,6 +53,7 @@ export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
   light: {
     ground: '#F2EFE7',
     water: '#BBD9F2',
+    border: '#CDC2AE',
     park: '#CFE3C2',
     urban: '#E7E1D3',
     river: '#8FBCE0',
@@ -85,6 +89,7 @@ export const MAP_PALETTES: Record<MapTheme, MapPalette> = {
   dark: {
     ground: '#0E141B',
     water: '#12314D',
+    border: '#2B3A4C',
     park: '#143122',
     urban: '#18212D',
     river: '#1E4A6B',
@@ -160,6 +165,13 @@ export function buildStyle(
       },
       route: { type: 'geojson', data: EMPTY },
       track: { type: 'geojson', data: EMPTY },
+      // Coast, land and state borders for the rest of Australia (Natural Earth, public
+      // domain). The basemap layers read it; empty when the file cannot be loaded.
+      australia: {
+        type: 'geojson',
+        data: appUrl('/fixtures/australia-outline.json'),
+        attribution: 'Coast and borders: Natural Earth (public domain)',
+      },
     },
     layers: [
       { id: 'ground', type: 'background', paint: { 'background-color': colours.ground } },
@@ -236,6 +248,9 @@ type PaintProp = 'background-color' | 'line-color' | 'fill-color' | 'circle-colo
 /** Paint entries for the PMTiles basemap layers, repainted with the theme like the rest. */
 function basemapPaints(): { id: string; prop: PaintProp; colour: (p: MapPalette) => unknown }[] {
   return [
+    { id: 'australia-land', prop: 'fill-color', colour: (p) => p.ground },
+    { id: 'australia-ground', prop: 'fill-color', colour: (p) => p.ground },
+    { id: 'australia-borders', prop: 'line-color', colour: (p) => p.border },
     { id: 'basemap-water', prop: 'fill-color', colour: (p) => p.water },
     { id: 'basemap-parks', prop: 'fill-color', colour: (p) => p.park },
     { id: 'basemap-urban', prop: 'fill-color', colour: (p) => p.urban },
@@ -378,6 +393,9 @@ export const BASEMAP_TILES_URL = `${BASEMAP_PROTOCOL}://basemap/{z}/{x}/{y}`;
 export const BASEMAP_BASE_MAX_ZOOM = 10;
 export const BASEMAP_ROADS_MAX_ZOOM = 12;
 export const BASEMAP_LAYER_IDS = [
+  'australia-land',
+  'australia-ground',
+  'australia-borders',
   'basemap-water',
   'basemap-parks',
   'basemap-urban',
@@ -424,6 +442,36 @@ export function basemapLayers(theme: MapTheme = 'light'): NonNullable<StyleSpeci
     },
   });
   return [
+    // The rest of Australia, under the Victorian basemap: Natural Earth land polygons
+    // (Australia and its neighbours) in the land colour, the Victoria basemap rectangle
+    // in the same colour so the coarser outline never shows through the detailed
+    // Victorian coast, and the state and territory borders outside that rectangle.
+    {
+      id: 'australia-land',
+      type: 'fill',
+      source: 'australia',
+      filter: ['==', ['get', 'kind'], 'land'] as never,
+      paint: { 'fill-color': colours.ground, 'fill-antialias': true },
+    },
+    {
+      id: 'australia-ground',
+      type: 'fill',
+      source: 'australia',
+      filter: ['==', ['get', 'kind'], 'ground'] as never,
+      paint: { 'fill-color': colours.ground, 'fill-antialias': true },
+    },
+    {
+      id: 'australia-borders',
+      type: 'line',
+      source: 'australia',
+      filter: ['==', ['get', 'kind'], 'border'] as never,
+      layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const },
+      paint: {
+        'line-color': colours.border,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.5, 6, 0.9, 10, 1.4] as never,
+        'line-dasharray': [2.2, 1.6],
+      },
+    },
     {
       id: 'basemap-water',
       type: 'fill',

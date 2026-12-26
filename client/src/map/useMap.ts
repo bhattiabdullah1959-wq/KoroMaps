@@ -444,9 +444,35 @@ export function useMap(
     map.on('resize', () => refresh());
     map.on('click', (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
 
+    // Sheets, search results and the quick suggestions appear and disappear as children
+    // of the map screen without a camera move or an overlay change. Watch for those
+    // panel changes (and for their lists growing or shrinking) and choose the names
+    // again shortly after, so no panel cuts or hides a part of a name.
+    const screenEl = container.current?.parentElement ?? null;
+    let panelTimer: ReturnType<typeof setTimeout> | null = null;
+    const panelObserver = screenEl
+      ? new MutationObserver((records) => {
+          const layer = labelsLayerRef?.current ?? null;
+          const relevant = records.some((r) => {
+            const t = r.target as Node;
+            if (layer && (t === layer || layer.contains(t))) return false;
+            return !(t instanceof Element && t.closest('.maplibregl-map'));
+          });
+          if (!relevant) return;
+          if (panelTimer) clearTimeout(panelTimer);
+          panelTimer = setTimeout(() => {
+            panelTimer = null;
+            if (pointers.size === 0) refresh();
+          }, 80);
+        })
+      : null;
+    if (screenEl && panelObserver) panelObserver.observe(screenEl, { childList: true, subtree: true });
+
     return () => {
       if (frame) cancelAnimationFrame(frame);
       clearStill();
+      if (panelTimer) clearTimeout(panelTimer);
+      panelObserver?.disconnect();
       canvas.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);

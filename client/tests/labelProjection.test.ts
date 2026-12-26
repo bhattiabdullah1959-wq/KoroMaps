@@ -85,6 +85,11 @@ test('names stay off the floating map controls on the right', () => {
   // A name in the clear middle-left of the map stays.
   assert.equal(labelHitsBox({ name: 'Sunday Market', kind: 'shopping', x: 141, y: 460, angle: 0 }, layersButton), false);
   assert.equal(labelHitsBox({ name: 'Federation Wharf', kind: 'poi', x: 200, y: 314, angle: 0 }, layersButton), false);
+  // A turned road name that reaches down to the scale bar in the bottom-left corner.
+  const scaleBar = { x: 16, y: 324, w: 116, h: 22 };
+  assert.equal(labelHitsBox({ name: 'Spencer Street', kind: 'road', x: 61, y: 280, angle: -68 }, scaleBar), true);
+  // A name above the bottom row stays.
+  assert.equal(labelHitsBox({ name: 'Sunday Market', kind: 'shopping', x: 313, y: 292, angle: 0 }, scaleBar), false);
 });
 
 test('labels move with a transform and in-place element updates instead of left/top', () => {

@@ -177,8 +177,9 @@ function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay,
       lat: c.row.lat,
       ...(roadEnd ? { lng2: roadEnd[0], lat2: roadEnd[1] } : {}),
     });
-    // Keep the name off the floating map controls on the right (compass, zoom, layers,
-    // record and All Victoria), so a button never hides part of a name after the map stops.
+    // Keep the name off the floating map controls (compass, zoom, layers, record, All
+    // Victoria, scale bar and bottom buttons), so a control never hides part of a name
+    // after the map stops.
     if (avoid.some((box) => labelHitsBox(label, box))) continue;
     seenNames.add(key);
     if (placed.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < (p.gap + gap) / 2)) continue;
@@ -209,12 +210,16 @@ function collectGroupStops(map: MLMap, stops: GroupStopPin[] = []): GroupStopLab
   });
 }
 
-/** The screen rectangle of a floating control column, if it is on screen and has a size. */
-function keepClearBoxes(el: HTMLElement | null | undefined): LabelBox[] {
-  if (!el || el.offsetParent === null) return [];
-  const r = el.getBoundingClientRect();
-  if (r.width <= 0 || r.height <= 0) return [];
-  return [{ x: r.left, y: r.top, w: r.width, h: r.height }];
+/** Screen rectangles of floating map controls that are on screen and have a size. */
+function keepClearBoxes(els: Iterable<HTMLElement>): LabelBox[] {
+  const boxes: LabelBox[] = [];
+  for (const el of els) {
+    if (el.offsetParent === null) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    boxes.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+  }
+  return boxes;
 }
 
 function emptyCollection(): FeatureCollection {
@@ -267,10 +272,13 @@ export function useMap(
     if (!map) return;
     const current = overlayRef.current;
     const labelIndex = mapLabelsRef.current;
-    // The right-hand map controls (siblings of the map) are measured now, so names are
-    // kept clear of them even while a sheet opens or closes.
-    const tools = container.current?.parentElement?.querySelector('.map-tools') as HTMLElement | null;
-    const avoid = keepClearBoxes(tools);
+    // The floating map controls (siblings of the map: the right-hand tool column, the
+    // scale bar and the bottom buttons) are measured now, so names are kept clear of
+    // them even while a sheet opens or closes or the screen turns to landscape.
+    const screen = container.current?.parentElement;
+    const avoid = keepClearBoxes(
+      screen ? screen.querySelectorAll<HTMLElement>('.map-tools, .bottom__left > *, .bottom__actions > *') : [],
+    );
     // Place names keep their geographic anchors and move with the camera on every frame,
     // so each name stays on its road while zooming, panning or turning. The same names are
     // kept through a gesture; the set is chosen again only when the camera stops.

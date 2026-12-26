@@ -1,0 +1,22 @@
+diff --git a/.github/workflows/pages.yml b/.github/workflows/pages.yml
+index aab2ba0..a985b45 100644
+--- a/.github/workflows/pages.yml
++++ b/.github/workflows/pages.yml
+@@ -175,7 +175,7 @@ jobs:
+ 
+   australia:
+     # On every push: rebuild the small Natural Earth outline (a few seconds) and, when the
+-    # three Australia label files are not in the repo yet, build them from the
++    # Australia label files are not in the repo yet, build them from the
+     # OpenStreetMap Australia extract. New files are committed to main with the workflow
+     # token; a later push deploys them. Falls back to nothing: the map works without them.
+     if: github.event_name == 'push'
+@@ -190,7 +190,7 @@ jobs:
+       - name: Check whether the Australia label files exist
+         id: check
+         run: |
+-          if [ -f client/public/fixtures/australia-places.json.gz ] && [ -f client/public/fixtures/australia-parks.json.gz ] && [ -f client/public/fixtures/australia-landmarks.json.gz ]; then
++          if [ -f client/public/fixtures/australia-places.json.gz ] && [ -f client/public/fixtures/australia-parks.json.gz ] && [ -f client/public/fixtures/australia-landmarks.json.gz ] && [ -f client/public/fixtures/australia-fuel.json.gz ]; then
+             echo "needed=false" >> "$GITHUB_OUTPUT"
+           else
+             echo "needed=true" >> "$GITHUB_OUTPUT"

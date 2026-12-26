@@ -1,0 +1,13 @@
+diff --git a/client/src/data/savedPlaces.ts b/client/src/data/savedPlaces.ts
+index 31ed3f4..dd5d864 100644
+--- a/client/src/data/savedPlaces.ts
++++ b/client/src/data/savedPlaces.ts
+@@ -8,7 +8,7 @@ export type SavedPlaces = {
+ 
+ export const SAVED_PLACES_KEY = 'michi.places.v1';
+ 
+-const KINDS = new Set(['street', 'town', 'trail', 'address', 'poi']);
++const KINDS = new Set(['street', 'town', 'trail', 'address', 'poi', 'pin']);
+ 
+ function isDestination(value: unknown): value is Destination {
+   if (!value || typeof value !== 'object') return false;

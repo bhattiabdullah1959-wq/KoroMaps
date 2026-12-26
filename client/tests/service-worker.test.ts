@@ -159,6 +159,29 @@ test('a push shows the invite and tapping it focuses or opens the invite link', 
     }];
     assert.equal(await tap(inviteUrl), true);
     assert.deepEqual(actions, [`open ${inviteUrl}`]);
+
+    // An SOS push stays on screen, carries a per-SOS tag and vibrates where supported.
+    const sosCode = `K1.${'C'.repeat(20)}`;
+    const sosUrl = `${origin}/#sos=${sosCode}`;
+    assert.equal(shown[0].options.requireInteraction, undefined, 'normal invitations do not stay pinned');
+    await dispatchPush({
+      kind: 'sos',
+      title: 'SOS from Alice',
+      body: 'An emergency contact started an SOS. Tap to see the position and details.',
+      url: sosUrl,
+      code: sosCode,
+    });
+    const sosShown = shown[shown.length - 1];
+    assert.equal(sosShown.title, 'SOS from Alice');
+    assert.equal(sosShown.options.requireInteraction, true);
+    assert.equal(sosShown.options.tag, `koro-sos-${sosCode}`);
+    assert.equal(Array.from(sosShown.options.vibrate).join(','), '200,100,200,100,200');
+    assert.equal(sosShown.options.data.sos, true);
+    assert.equal(sosShown.options.data.code, sosCode);
+    assert.equal(sosShown.options.data.url, sosUrl);
+    actions.length = 0;
+    assert.equal(await tap(sosUrl), true);
+    assert.deepEqual(actions, [`open ${sosUrl}`]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

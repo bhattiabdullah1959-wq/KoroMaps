@@ -13,6 +13,8 @@ import {
 } from './sync.ts';
 
 export const SYNC_RETRY_MS = 10_000;
+/** How often a signed-in engine pulls other-device changes while online. */
+export const SYNC_POLL_MS = 15_000;
 export const SYNC_LOAD_ERROR = 'Could not load your garage and saved places from your account. Open Account to sign out, or reload to try again.';
 
 export type SyncStorage = {
@@ -56,6 +58,8 @@ export class SyncEngine {
   private pulling = false;
   private waiters: (() => void)[] = [];
   private retryTimer: unknown = null;
+  private pollTimer: unknown = null;
+  private disposed = false;
   private abort: AbortController | null = null;
   private pushChain: Promise<unknown> = Promise.resolve();
   /** Consecutive sends refused because another device saved first. */
@@ -78,7 +82,12 @@ export class SyncEngine {
 
   setOnline(online: boolean): void {
     this.online = online;
-    if (!online) this.clearRetry();
+    if (!online) {
+      this.clearRetry();
+      this.clearPoll();
+    } else {
+      this.schedulePoll();
+    }
   }
 
   setAccount(account: { id: string } | null): void {
@@ -93,13 +102,17 @@ export class SyncEngine {
     this.setLoaded(null);
     this.setLoadError(null);
     this.clearRetry();
+    this.clearPoll();
     this.releaseWaiters();
     this.pushConflicts = 0;
+    this.schedulePoll();
   }
 
   dispose(): void {
+    this.disposed = true;
     this.epoch += 1;
     this.clearRetry();
+    this.clearPoll();
     this.pushConflicts = 0;
     this.abort?.abort();
     this.abort = null;
@@ -247,6 +260,27 @@ export class SyncEngine {
     if (this.retryTimer === null) return;
     this.clearTimer(this.retryTimer);
     this.retryTimer = null;
+  }
+
+  private clearPoll(): void {
+    if (this.pollTimer === null) return;
+    this.clearTimer(this.pollTimer);
+    this.pollTimer = null;
+  }
+
+  /** One background pull timer at a time; it keeps running only while signed in and online. */
+  private schedulePoll(): void {
+    if (this.disposed || !this.online || !this.account || this.pollTimer !== null) return;
+    const epoch = this.epoch;
+    const accountId = this.account.id;
+    this.pollTimer = this.setTimer(() => {
+      this.pollTimer = null;
+      if (this.disposed || this.epoch !== epoch || this.account?.id !== accountId || !this.online) return;
+      this.schedulePoll();
+      // A hidden tab saves battery and data; the next tick after it is visible pulls again.
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void this.syncNow();
+    }, SYNC_POLL_MS);
   }
 
   private scheduleRetry(): void {

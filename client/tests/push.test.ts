@@ -55,12 +55,12 @@ function decryptPush(body: Buffer, receiver: crypto.ECDH, authSecret: Buffer): u
   return JSON.parse(record.subarray(0, record.length - 1).toString('utf8'));
 }
 
-function subscriber() {
+function subscriber(endpoint = 'https://push.example/send/abc') {
   const receiver = crypto.createECDH('prime256v1');
   receiver.generateKeys();
   const authSecret = crypto.randomBytes(16);
   const subscription = {
-    endpoint: 'https://push.example/send/abc',
+    endpoint,
     expirationTime: null,
     keys: { p256dh: base64url(receiver.getPublicKey()), auth: base64url(authSecret) },
   };
@@ -281,6 +281,111 @@ test('relay invite notifications: signed-in host sends a Web Push to a subscribe
     assert.equal(deliveries.length, 5, 'a removed subscription is not called again');
   } finally {
     await new Promise<void>((resolve) => running.server.close(() => resolve()));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('SOS upload pushes a high-priority alert to emergency contacts once per SOS code', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'michi-sos-push-'));
+  const files = {
+    accounts: join(dir, 'accounts.json'),
+    push: join(dir, 'push.json'),
+    vapid: join(dir, 'vapid.json'),
+    friends: join(dir, 'friends.json'),
+  };
+  const deliveries: { url: string; headers: Record<string, string>; body: Buffer }[] = [];
+  const pushFetch = async (url: string | URL, init?: RequestInit) => {
+    deliveries.push({
+      url: String(url),
+      headers: { ...(init?.headers as Record<string, string>) },
+      body: Buffer.from(init?.body as Uint8Array),
+    });
+    return new Response(null, { status: 201 });
+  };
+  const server = createRelayServer({
+    auth: { file: files.accounts, publicUrl: 'https://michi.test' },
+    friends: { file: files.friends },
+    push: { file: files.push, vapidFile: files.vapid, subject: 'mailto:ops@michi.test', fetchImpl: pushFetch },
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const base = `http://127.0.0.1:${port}`;
+  const post = (path: string, body: unknown, cookie?: string) =>
+    fetch(base + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify(body),
+    });
+  const get = (path: string, cookie: string) => fetch(base + path, { headers: { Cookie: cookie } });
+  const register = async (name: string, email: string) => {
+    const res = await post('/api/auth/register', { name, email, password: 'longenough' });
+    assert.equal(res.status, 201);
+    return (res.headers.get('set-cookie') || '').split(';')[0];
+  };
+  const befriend = async (fromCookie: string, fromName: string, toCookie: string) => {
+    const toView = (await (await get('/api/friends', toCookie)).json()) as { code: string; incoming: { id: string; name: string }[] };
+    assert.equal((await post('/api/friends/request', { code: toView.code }, fromCookie)).status, 200);
+    const next = (await (await get('/api/friends', toCookie)).json()) as { incoming: { id: string; name: string }[] };
+    const incoming = next.incoming.find((r) => r.name === fromName);
+    assert.ok(incoming, 'friend request arrived');
+    assert.equal((await post('/api/friends/accept', { id: incoming.id }, toCookie)).status, 200);
+  };
+  const waitFor = async (check: () => boolean) => {
+    for (let i = 0; i < 100 && !check(); i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+  };
+  try {
+    const alice = await register('Alice', 'alice@example.com');
+    const bob = await register('Bob', 'bob@example.com');
+    const carol = await register('Carol', 'carol@example.com');
+    await befriend(alice, 'Alice', bob);
+    await befriend(alice, 'Alice', carol);
+
+    const aliceView = (await (await get('/api/friends', alice)).json()) as { friends: { id: string; name: string }[] };
+    const bobId = aliceView.friends.find((f) => f.name === 'Bob')?.id;
+    assert.ok(bobId);
+    assert.equal((await post('/api/friends/emergency', { id: bobId, emergency: true }, alice)).status, 200);
+
+    const bobSub = subscriber('https://push.example/send/bob');
+    const carolSub = subscriber('https://push.example/send/carol');
+    assert.equal((await post('/api/push/subscribe', bobSub.subscription, bob)).status, 200);
+    assert.equal((await post('/api/push/subscribe', carolSub.subscription, carol)).status, 200);
+
+    const code1 = `K1.${'A'.repeat(20)}`;
+    assert.equal((await post('/api/sos/upload', { code: code1, via: 'self' }, alice)).status, 200);
+    await waitFor(() => deliveries.length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(deliveries.length, 1, 'only the marked emergency contact is alerted');
+    assert.equal(deliveries[0].url, bobSub.subscription.endpoint);
+    assert.equal(deliveries[0].headers.Urgency, 'high');
+    assert.equal(deliveries[0].headers.TTL, String(48 * 60 * 60));
+    assert.match(deliveries[0].headers.Authorization, /^vapid t=[^,]+, k=[A-Za-z0-9_-]+$/);
+    assert.deepEqual(decryptPush(deliveries[0].body, bobSub.receiver, bobSub.authSecret), {
+      kind: 'sos',
+      title: 'SOS from Alice',
+      body: 'An emergency contact started an SOS. Tap to see their position and details.',
+      url: `/#sos=${code1}`,
+      code: code1,
+    });
+
+    // A retry of the same SOS code does not buzz the contact again.
+    assert.equal((await post('/api/sos/upload', { code: code1, via: 'self' }, alice)).status, 200);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(deliveries.length, 1);
+
+    // A signed-out upload is kept on the board but cannot name an account to alert.
+    const code2 = `K1.${'B'.repeat(20)}`;
+    assert.equal((await post('/api/sos/upload', { code: code2, via: 'self' })).status, 200);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(deliveries.length, 1);
+
+    // A new SOS code from the same signed-in account sends a new alert.
+    assert.equal((await post('/api/sos/upload', { code: code2, via: 'self' }, alice)).status, 200);
+    await waitFor(() => deliveries.length > 1);
+    assert.equal(deliveries.length, 2);
+    assert.equal(deliveries[1].url, bobSub.subscription.endpoint);
+    assert.equal(decryptPush(deliveries[1].body, bobSub.receiver, bobSub.authSecret).code, code2);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -7,7 +7,7 @@ import type { SavedPlaces } from '../src/data/savedPlaces.ts';
 import {
   emptyGarage, emptyPlaces, type LocalSync, type SyncData, type SyncDirty,
 } from '../src/data/sync.ts';
-import { SYNC_LOAD_ERROR, SYNC_RETRY_MS, SyncEngine, type SyncDeps, type SyncStorage } from '../src/data/syncEngine.ts';
+import { SYNC_LOAD_ERROR, SYNC_POLL_MS, SYNC_RETRY_MS, SyncEngine, type SyncDeps, type SyncStorage } from '../src/data/syncEngine.ts';
 
 const car = (id: string): Car => ({
   id, year: 2021, make: 'Test', model: 'Car', variant: '', fuel: 'U91', l100: 8, hybrid: false, tankL: 50,
@@ -49,7 +49,9 @@ function createHarness(options: { local?: LocalSync; owner?: string | null; dirt
   const timers = new Map<number, { fn: () => void; ms: number }>();
   let nextTimer = 1;
   const timerDelays: number[] = [];
+  const pollDelays: number[] = [];
   const clearedTimers: number[] = [];
+  const clearedPollTimers: number[] = [];
   const fetchCalls: { signal?: AbortSignal }[] = [];
   const pushCalls: { patch: { garage?: Garage; places?: SavedPlaces }; rev: number | null }[] = [];
   const applied: LocalSync[] = [];
@@ -101,18 +103,21 @@ function createHarness(options: { local?: LocalSync; owner?: string | null; dirt
     setTimer: (fn, ms) => {
       const id = nextTimer++;
       timers.set(id, { fn, ms });
-      timerDelays.push(ms);
+      if (ms === SYNC_POLL_MS) pollDelays.push(ms);
+      else timerDelays.push(ms);
       return id;
     },
     clearTimer: (handle) => {
       const id = handle as number;
-      clearedTimers.push(id);
+      const ms = timers.get(id)?.ms;
+      if (ms === SYNC_POLL_MS) clearedPollTimers.push(id);
+      else clearedTimers.push(id);
       timers.delete(id);
     },
   });
 
   return {
-    engine, storage, okSync, fail, fetchCalls, pushCalls, applied, loaded, errors, timerDelays, clearedTimers,
+    engine, storage, okSync, fail, fetchCalls, pushCalls, applied, loaded, errors, timerDelays, pollDelays, clearedTimers, clearedPollTimers,
     get local() { return local; },
     set local(next: LocalSync) { local = cloneLocal(next); },
     get owner() { return owner; },
@@ -123,9 +128,18 @@ function createHarness(options: { local?: LocalSync; owner?: string | null; dirt
     get expired() { return expired; },
     setFetch(fn: SyncDeps['fetchSync']) { fetchImpl = fn; },
     setPush(fn: SyncDeps['pushSync']) { pushImpl = fn; },
-    timerCount: () => timers.size,
+    timerCount: () => [...timers.values()].filter((t) => t.ms !== SYNC_POLL_MS).length,
+    pollTimerCount: () => [...timers.values()].filter((t) => t.ms === SYNC_POLL_MS).length,
     fireTimers() {
       for (const [id, timer] of [...timers]) {
+        if (timer.ms === SYNC_POLL_MS) continue;
+        timers.delete(id);
+        timer.fn();
+      }
+    },
+    firePollTimers() {
+      for (const [id, timer] of [...timers]) {
+        if (timer.ms !== SYNC_POLL_MS) continue;
         timers.delete(id);
         timer.fn();
       }
@@ -604,6 +618,136 @@ test('two dirty sections push in order, each with the latest copy revision', asy
   assert.deepEqual(h.local.places, { home: place('bendigo', 'Bendigo'), work: place('geelong', 'Geelong') });
   assert.deepEqual(h.dirty, { garage: false, places: false });
   assert.equal(h.rev, 6);
+});
+
+test('a signed-in engine polls for other-device changes and applies them without marking local data dirty', async () => {
+  const a = car('a');
+  const base: Garage = { cars: [a], activeId: 'a' };
+  const h = createHarness({ owner: 'u1', base, local: { garage: base, places: emptyPlaces() } });
+  let remote: Garage = base;
+  let rev = 1;
+  h.setFetch(async () => h.okSync({ garage: remote, places: null }, rev));
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  assert.equal(h.fetchCalls.length, 1);
+  assert.equal(h.pollTimerCount(), 1);
+  assert.equal(h.timerCount(), 0);
+  assert.deepEqual(h.pollDelays, [SYNC_POLL_MS]);
+
+  // Another device adds a car; the next background pull brings it in by itself.
+  remote = { cars: [a, car('remote-add')], activeId: 'remote-add' };
+  rev = 2;
+  h.firePollTimers();
+  await tick(8);
+  assert.equal(h.fetchCalls.length, 2);
+  assert.deepEqual(h.local.garage, remote);
+  assert.deepEqual(h.applied.at(-1)?.garage, remote);
+  assert.deepEqual(h.base, remote);
+  assert.equal(h.owner, 'u1');
+  assert.equal(h.dirty.garage, false);
+  assert.equal(h.pushCalls.length, 0);
+  assert.equal(h.pollTimerCount(), 1);
+});
+
+test('poll timers do not stack, do not run offline or signed out, and stop on dispose', async () => {
+  const h = createHarness({ owner: 'u1' });
+  h.setFetch(async () => h.okSync());
+  h.engine.setOnline(true);
+  assert.equal(h.pollTimerCount(), 0);
+  h.engine.setAccount({ id: 'u1' });
+  assert.equal(h.pollTimerCount(), 1);
+  // Repeated calls must keep the one timer instead of adding more.
+  h.engine.setAccount({ id: 'u1' });
+  h.engine.setOnline(true);
+  h.engine.setOnline(true);
+  assert.equal(h.pollTimerCount(), 1);
+  assert.equal(h.pollDelays.length, 1);
+
+  h.engine.setOnline(false);
+  assert.equal(h.pollTimerCount(), 0);
+  assert.equal(h.clearedPollTimers.length, 1);
+  h.firePollTimers();
+  await tick();
+  assert.equal(h.fetchCalls.length, 0);
+
+  h.engine.setOnline(true);
+  assert.equal(h.pollTimerCount(), 1);
+  h.engine.setAccount(null);
+  assert.equal(h.pollTimerCount(), 0);
+  h.firePollTimers();
+  await tick();
+  assert.equal(h.fetchCalls.length, 0);
+
+  h.engine.setAccount({ id: 'u1' });
+  assert.equal(h.pollTimerCount(), 1);
+  h.engine.dispose();
+  assert.equal(h.pollTimerCount(), 0);
+  h.engine.setOnline(true);
+  h.engine.setAccount({ id: 'u1' });
+  assert.equal(h.pollTimerCount(), 0);
+  h.firePollTimers();
+  await tick();
+  assert.equal(h.fetchCalls.length, 0);
+});
+
+test('a hidden tab skips a poll tick but keeps the schedule, and a failed pull does not stop polling', async () => {
+  const h = createHarness({ owner: 'u1' });
+  h.setFetch(async () => h.okSync());
+  h.engine.setAccount({ id: 'u1' });
+  const g = globalThis as { document?: { visibilityState: string } };
+  const hadDocument = Object.prototype.hasOwnProperty.call(globalThis, 'document');
+  const previous = g.document;
+  Object.defineProperty(globalThis, 'document', { value: { visibilityState: 'hidden' }, configurable: true, writable: true });
+  try {
+    h.firePollTimers();
+    await tick();
+    assert.equal(h.fetchCalls.length, 0);
+    assert.equal(h.pollTimerCount(), 1);
+
+    if (g.document) g.document.visibilityState = 'visible';
+    h.firePollTimers();
+    await tick();
+    assert.equal(h.fetchCalls.length, 1);
+    assert.equal(h.pollTimerCount(), 1);
+  } finally {
+    if (hadDocument) Object.defineProperty(globalThis, 'document', { value: previous, configurable: true, writable: true });
+    else delete g.document;
+  }
+
+  h.setFetch(async () => h.fail(503, true));
+  h.firePollTimers();
+  await tick(6);
+  assert.equal(h.fetchCalls.length, 2);
+  assert.equal(h.pollTimerCount(), 1);
+  assert.equal(h.timerCount(), 1);
+});
+
+test('a poll tick during an in-flight pull queues one follow-up pull only', async () => {
+  const a = car('a');
+  const base: Garage = { cars: [a], activeId: 'a' };
+  const h = createHarness({ owner: 'u1', base, local: { garage: base, places: emptyPlaces() } });
+  const held = deferred<ApiResult<SyncData>>();
+  let loads = 0;
+  h.setFetch(() => {
+    loads += 1;
+    if (loads === 1) return Promise.resolve(h.okSync({ garage: base, places: null }));
+    if (loads === 2) return held.promise;
+    return Promise.resolve(h.okSync({ garage: base, places: null }));
+  });
+  h.engine.setAccount({ id: 'u1' });
+  await h.engine.syncNow();
+  assert.equal(h.fetchCalls.length, 1);
+
+  h.firePollTimers();
+  await tick();
+  assert.equal(h.fetchCalls.length, 2);
+  h.firePollTimers();
+  await tick();
+  assert.equal(h.fetchCalls.length, 2);
+  held.resolve(h.okSync({ garage: base, places: null }));
+  await tick(10);
+  assert.equal(h.fetchCalls.length, 3);
+  assert.equal(h.pollTimerCount(), 1);
 });
 
 test('an edit made while signed out stays dirty and merges when the same account signs back in', async () => {

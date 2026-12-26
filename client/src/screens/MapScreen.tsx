@@ -18,6 +18,7 @@ import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/
 import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voiceAvailable } from '../data/voice';
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
 import { buildFastGraph, releaseFeatures, routeFastVia, type FastGraph } from '../data/fastgraph';
+import { GraphWorkerClient } from '../data/graphPrewarm';
 import {
   isPastDeparture, loadTransit, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransitVia,
   type LeaveAt, type TransitNetwork, type TransitPlan,
@@ -296,6 +297,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const sosRelay = useSosRelay(offline, sosActive);
   const friends = useFriends({ user: account, offline, myLoc, sosActive });
 
+  // Closing or reloading the tab stops web SOS breadcrumbs: ask the browser to confirm.
+  useEffect(() => {
+    if (!sosActive) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [sosActive]);
+
   // The browser's position: the "you are here" dot, the default route start and the
   // distances in search. Without a precise fix the start falls back to Melbourne CBD.
   useEffect(() => {
@@ -346,6 +358,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const transitPromiseRef = useRef<Promise<TransitNetwork> | null>(null);
   const highwayFeaturesRef = useRef<RoadFeature[] | null>(null);
   const highwayPromiseRef = useRef<Promise<RoadFeature[]> | null>(null);
+  /** Background worker that builds and routes the state-wide car and trail graphs. */
+  const prewarmRef = useRef<GraphWorkerClient | null>(null);
   const fuelPromiseRef = useRef<Promise<FuelFile> | null>(null);
   const fuelRef = useRef<FuelFile | null>(null);
   const vehiclesPromiseRef = useRef<Promise<VehicleFile> | null>(null);
@@ -542,6 +556,26 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return trailsPromiseRef.current;
   }, []);
 
+  /**
+   * Long car route: use the pre-warmed worker graph when it is available, and fall
+   * back to building the graph on the main thread when the worker is unsupported,
+   * offline, failed, or the route needs the terrain elevation callback.
+   */
+  const routeLongCar = useCallback(async (
+    from: LngLat, via: LngLat[], to: LngLat, options: RouteOptions,
+  ): Promise<RouteResult | null> => {
+    const client = prewarmRef.current;
+    if (client && !options.elevation) {
+      try {
+        return await client.routeCar(from, via, to, options);
+      } catch {
+        // The worker is gone; the main-thread builder below still works.
+      }
+    }
+    const graph = await ensureFullGraph();
+    return routeVia(graph, from, via, to, options);
+  }, [ensureFullGraph]);
+
   /** Compact graph for bikes and walkers outside the CBD: CBD streets, trunk roads, trails and their connector roads. */
   const ensureActiveGraph = useCallback(async (): Promise<FastGraph> => {
     if (activeGraphRef.current) return activeGraphRef.current;
@@ -621,23 +655,45 @@ export function MapScreen({ state }: { state: ScreenState }) {
       let result: RouteResult | null = null;
       const via = stops.map((s): LngLat => [s.lng, s.lat]);
       if (profile.id === 'car') {
-        const graph = dest.kind === 'street' && stops.length === 0 ? await ensureCbdGraph() : await ensureFullGraph();
-        if (!current()) return;
         const carOptions = await carRouteOptions(avoid);
         if (!current()) return;
-        result = routeVia(graph, from, via, [dest.lng, dest.lat], carOptions);
+        if (dest.kind === 'street' && stops.length === 0) {
+          const graph = await ensureCbdGraph();
+          if (!current()) return;
+          result = routeVia(graph, from, via, [dest.lng, dest.lat], carOptions);
+        } else {
+          result = await routeLongCar(from, via, [dest.lng, dest.lat], carOptions);
+          if (!current()) return;
+        }
       } else if (dest.kind === 'street' && stops.length === 0) {
         // Short city trips stay on the CBD street graph, which is already loaded.
         const graph = await ensureCbdGraph();
         if (!current()) return;
         result = routeVia(graph, from, [], [dest.lng, dest.lat], { profile: profile.id, fixedSpeedKph: profile.avgKph ?? 5 });
       } else {
-        const fast = await ensureActiveGraph();
-        if (!current()) return;
-        result = routeFastVia(fast, from, via, [dest.lng, dest.lat], {
-          profile: profile.id === 'roadbike' ? 'roadbike' : profile.id === 'walk' ? 'walk' : 'mtb',
+        const fastOptions = {
+          profile: profile.id === 'roadbike' ? 'roadbike' as const : profile.id === 'walk' ? 'walk' as const : 'mtb' as const,
           fixedSpeedKph: profile.avgKph ?? 5,
-        });
+        };
+        const client = prewarmRef.current;
+        let workerDone = false;
+        if (client) {
+          try {
+            result = await client.routeActive(from, via, [dest.lng, dest.lat], fastOptions);
+            workerDone = true;
+          } catch {
+            // Worker unavailable: build the compact graph on the main thread below.
+          }
+        }
+        if (!workerDone) {
+          const fast = await ensureActiveGraph();
+          if (!current()) return;
+          result = routeFastVia(fast, from, via, [dest.lng, dest.lat], fastOptions);
+        } else if (result) {
+          // The map's trail lines still come from the main-thread trail fixture. Let
+          // them load after the route is drawn instead of making the first route wait.
+          void ensureTrails().catch(() => {});
+        }
       }
       if (!current()) return;
       if (!result) {
@@ -662,7 +718,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     } finally {
       if (current()) setPlanning(false);
     }
-  }, [carRouteOptions, ensureActiveGraph, ensureCbdGraph, ensureFullGraph, ensureTransit]);
+  }, [carRouteOptions, ensureActiveGraph, ensureCbdGraph, ensureTransit, ensureTrails, routeLongCar]);
 
   // The first real GPS fix takes over the default start. If a drive was opened in the
   // moment before it arrived, plan that drive again from the device position.
@@ -708,10 +764,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const dest = destinationRef.current;
     if (!dest) return null;
     const via = viaStopsRef.current.map((s): LngLat => [s.lng, s.lat]);
-    const graph = dest.kind === 'street' && via.length === 0 ? await ensureCbdGraph() : await ensureFullGraph();
     const carOptions = await carRouteOptions(avoidBackRef.current);
-    return routeVia(graph, from, via, [dest.lng, dest.lat], carOptions);
-  }, [carRouteOptions, ensureCbdGraph, ensureFullGraph]);
+    if (dest.kind === 'street' && via.length === 0) {
+      const graph = await ensureCbdGraph();
+      return routeVia(graph, from, via, [dest.lng, dest.lat], carOptions);
+    }
+    return routeLongCar(from, via, [dest.lng, dest.lat], carOptions);
+  }, [carRouteOptions, ensureCbdGraph, routeLongCar]);
 
   const handleNavPosition = useCallback((pos: GeolocationPosition) => {
     const session = navRef.current;
@@ -1729,6 +1788,30 @@ export function MapScreen({ state }: { state: ScreenState }) {
     loaded, panned, bearing, scale, recentre, locateMe, resetNorth, zoomIn, zoomOut, mapRef,
   } = useMap(mapEl, features, overlay, onMapClick, mapTheme, mapLabels);
 
+  // Pre-warm the state-wide road and trail graphs in a background worker once the map
+  // is up. The 12 MB gzip road file and both graph builds then happen off the main
+  // thread, so the first long route does not freeze the page while it waits. Routes
+  // started before the delay trigger the same worker early; failures fall back to the
+  // main-thread builders above.
+  useEffect(() => {
+    if (!loaded || offline || typeof Worker === 'undefined') return;
+    const client = new GraphWorkerClient({
+      cbdUrl: appUrl('/fixtures/melbourne.geojson'),
+      highwaysGzUrl: appUrl('/fixtures/victoria-highways.geojson.gz'),
+      highwaysUrl: appUrl('/fixtures/victoria-highways.geojson'),
+      trailsUrl: appUrl('/fixtures/victoria-trails.json'),
+    }, {
+      onHighways: (major) => setHighways(major),
+    });
+    prewarmRef.current = client;
+    const timer = window.setTimeout(() => client.start(), 1200);
+    return () => {
+      window.clearTimeout(timer);
+      client.dispose();
+      if (prewarmRef.current === client) prewarmRef.current = null;
+    };
+  }, [loaded, offline]);
+
   // Long-distance roads from the road fixture: only the motorway and primary classes are
   // drawn, because the PMTiles basemap already draws every road class at every zoom.
   useEffect(() => {
@@ -2642,7 +2725,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onActiveChange={onSosActiveChange}
           onClose={() => {
             setReceivedSos(null);
-            setSosSheetActive(false);
+            const stillActive = readActiveSos();
+            setStoredSos(stillActive);
+            setSosSheetActive(!!stillActive);
             setPanel(safetyReturn === 'auto' ? (destination ? 'drive' : 'none') : safetyReturn);
             requestAnimationFrame(() => {
               const opener = safetyOpenerRef.current;

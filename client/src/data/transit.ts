@@ -4,9 +4,10 @@
  *
  * The planner is offline and timetable-based: trains, trams, city and town
  * buses and regional coaches and buses leave at their scheduled times, one
- * ride or two rides with one change. Walking to and from stops is an estimate
- * (straight-line distance plus 20% at 4.8 km/h), not a footpath route. There
- * are no live delays.
+ * ride or two rides with one change. Weekday public holidays use the Sunday
+ * timetable, with the Saturday timetable as fallback. Walking to and from
+ * stops is an estimate (straight-line distance plus 20% at 4.8 km/h), not a
+ * footpath route. There are no live delays.
  */
 import { appUrl } from './base.ts';
 import { isPublicHoliday } from './fares.ts';
@@ -172,6 +173,28 @@ export type MelbourneTime = {
 };
 
 const WEEKDAY_INDEX: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+
+/**
+ * The timetable day table for a departure: Saturday (1), Sunday (2), a
+ * weekday Victorian public holiday (2, the Sunday timetable), or another
+ * weekday (0). `melbourneTime`/`melbourneTimeOn` keep their weekday-based
+ * dayIndex because fares and date logic rely on it; the planner uses this.
+ */
+export function transitServiceDay(when: Pick<MelbourneTime, 'weekday' | 'dayIndex' | 'ymd'>): 0 | 1 | 2 {
+  if (when.weekday === 5) return 1;
+  if (when.weekday === 6) return 2;
+  return isPublicHoliday(when.ymd) ? 2 : 0;
+}
+
+/** True for a Victorian public holiday that falls Monday to Friday. */
+function isWeekdayHoliday(ymd: string): boolean {
+  return melbourneTimeOn(ymd, 0).weekday < 5 && isPublicHoliday(ymd);
+}
+
+/** Timetable tables to try in order: Sunday then Saturday on a weekday holiday. */
+function serviceDaysFor(when: Pick<MelbourneTime, 'weekday' | 'dayIndex' | 'ymd'>): (0 | 1 | 2)[] {
+  return isWeekdayHoliday(when.ymd) ? [2, 1] : [transitServiceDay(when)];
+}
 
 export function melbourneTime(now: Date = new Date()): MelbourneTime {
   const fmt = new Intl.DateTimeFormat('en-US', {
@@ -399,19 +422,19 @@ export function planTransit(
   originName = 'your start point',
   suggestTomorrow = true,
 ): TransitResult {
-  const day = when.dayIndex;
+  const serviceDays = serviceDaysFor(when);
+  const day = serviceDays[0];
   const startMin = when.minutes;
   const dayName = (d: 0 | 1 | 2) => `${['Weekday', 'Saturday', 'Sunday'][d]}, ${formatYmd(net.meta.days[(['wd', 'sat', 'sun'] as const)[d]])}`;
-  const dayLabel = dayName(day);
-  // Outside the saved window, and PTV runs a Saturday or Sunday timetable on a public
-  // holiday that falls on a weekday while the saved timetable keeps only one weekday
-  // pattern, so name both limits for whichever day the trips come from.
+  // Outside the saved window, and a weekday public holiday uses the Sunday timetable
+  // (or the Saturday timetable when the Sunday table has no service), so name both
+  // limits for whichever day the trips come from.
   const notesFor = (ymd: string, d: 0 | 1 | 2): string | null => {
     const outside = (ymd < net.meta.validFrom || ymd > net.meta.validTo) && net.meta.validFrom && net.meta.validTo
       ? `The saved timetable covers ${formatYmd(net.meta.validFrom)} to ${formatYmd(net.meta.validTo)}. This date is outside that window, so check times before you travel.`
       : null;
-    const holiday = d === 0 && isPublicHoliday(ymd)
-      ? `${formatYmd(ymd)} is a Victorian public holiday: trains, trams and buses usually run a Saturday or Sunday timetable, so the weekday times here may not run.`
+    const holiday = isWeekdayHoliday(ymd)
+      ? `${formatYmd(ymd)} is a Victorian public holiday: this plan uses the ${d === 1 ? 'Saturday' : 'Sunday'} timetable.`
       : null;
     return [outside, holiday].filter(Boolean).join(' ') || null;
   };
@@ -444,7 +467,7 @@ export function planTransit(
       rideM: 0,
       rides: 0,
       dayIndex: day,
-      dayLabel,
+      dayLabel: dayName(day),
       dateNote,
       coordinates: [from, to],
       walkOnly: true,
@@ -625,9 +648,19 @@ export function planTransit(
   return best;
   };
 
-  let best = search(day, startMin);
-  let offset = 0;
+  let best: Candidate | null = null;
   let planDay: 0 | 1 | 2 = day;
+  // A weekday public holiday uses the Sunday table first; if it has no trip for this
+  // journey, the Saturday table is tried before giving up or rolling over.
+  for (const d of serviceDays) {
+    const found = search(d, startMin);
+    if (found) {
+      best = found;
+      planDay = d;
+      break;
+    }
+  }
+  let offset = 0;
   let planYmd = when.ymd;
   // Nothing is left on this day's table. Look at the early morning of the next day, where
   // the timetable keeps the trips that run on after midnight: the walk to the stop still
@@ -635,13 +668,17 @@ export function planTransit(
   // before 04:00 count as part of tonight; anything later would mean waiting hours at a
   // stop, so it is left to the "no service" message below.
   if (!best) {
-    const nextWhen = melbourneTimeOn(addDaysYmd(when.ymd, 1), 0);
-    const next = search(nextWhen.dayIndex, startMin - 1440);
-    if (next && next.at < ROLLOVER_ARRIVE_BEFORE_MIN) {
-      best = next;
-      offset = 1440;
-      planDay = nextWhen.dayIndex;
-      planYmd = nextWhen.ymd;
+    const nextYmd = addDaysYmd(when.ymd, 1);
+    const nextWhen = melbourneTimeOn(nextYmd, 0);
+    for (const d of serviceDaysFor(nextWhen)) {
+      const next = search(d, startMin - 1440);
+      if (next && next.at < ROLLOVER_ARRIVE_BEFORE_MIN) {
+        best = next;
+        offset = 1440;
+        planDay = d;
+        planYmd = nextYmd;
+        break;
+      }
     }
   }
 
@@ -767,7 +804,7 @@ export function planTransit(
     rides: chosen.rides.length,
     dayIndex: planDay,
     dayLabel: dayName(planDay),
-    dateNote: planDay === day ? dateNote : notesFor(planYmd, planDay),
+    dateNote: notesFor(planYmd, planDay),
     coordinates,
     walkOnly: false,
   };
@@ -806,6 +843,7 @@ export function planTransitVia(
   let totalRides = 0;
   let allWalk = true;
   const notes = new Set<string>();
+  let firstPlan: TransitPlan | null = null;
   for (let i = 1; i < points.length; i++) {
     const isLast = i === points.length - 1;
     const segDest = isLast ? destName : viaNames[i - 1] ?? `stop ${i}`;
@@ -820,6 +858,7 @@ export function planTransitVia(
       return { ok: false, error: `${prefix}${res.error}` };
     }
     const p = res.plan;
+    if (i === 1) firstPlan = p;
     const elapsed = p.arriveMin - p.startMin;
     absoluteNow += elapsed;
     const dayShift = Math.floor(absoluteNow / 1440);
@@ -836,8 +875,9 @@ export function planTransitVia(
     allWalk = allWalk && p.walkOnly;
     if (p.dateNote) notes.add(p.dateNote);
   }
-  const dayKey = (['wd', 'sat', 'sun'] as const)[when.dayIndex];
-  const dayLabel = `${['Weekday', 'Saturday', 'Sunday'][when.dayIndex]}, ${formatYmd(net.meta.days[dayKey])}`;
+  const firstDay = firstPlan?.dayIndex ?? transitServiceDay(when);
+  const dayKey = (['wd', 'sat', 'sun'] as const)[firstDay];
+  const dayLabel = `${['Weekday', 'Saturday', 'Sunday'][firstDay]}, ${formatYmd(net.meta.days[dayKey])}`;
   return {
     ok: true,
     plan: {
@@ -848,7 +888,7 @@ export function planTransitVia(
       walkM: totalWalkM,
       rideM: Math.round(totalRideM),
       rides: totalRides,
-      dayIndex: when.dayIndex,
+      dayIndex: firstDay,
       dayLabel,
       dateNote: notes.size > 0 ? [...notes].join(' ') : null,
       coordinates,

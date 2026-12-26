@@ -8,14 +8,16 @@
  *   GET  /api/sos/inbox?since=             codes newer than `since` (epoch ms), newest first, up to 500
  *
  * Only the compact code (K1.<base64url>, about 27 characters) is accepted. The
- * relay cannot call anyone; it only passes codes between phones.
+ * relay never calls emergency services. When a signed-in phone uploads its own
+ * SOS (`via: 'self'`), the server's `onUpload` hook can push an alert to the
+ * friends that phone marked as emergency contacts.
  */
 const MAX_BODY = 4 * 1024;
 const CODE_RE = /^K1\.[A-Za-z0-9_-]{10,64}$/;
 const MAX_CODES = 500;
 const TTL_MS = 48 * 60 * 60_000;
 
-export function createSosRelay({ now = () => Date.now() } = {}) {
+export function createSosRelay({ now = () => Date.now(), onUpload = null } = {}) {
   /** code -> { code, at, via, carries } */
   const codes = new Map();
 
@@ -84,10 +86,26 @@ export function createSosRelay({ now = () => Date.now() } = {}) {
       const existing = codes.get(code);
       if (existing) {
         if (via === 'mule') existing.carries += 1;
+        if (via === 'self' && onUpload) {
+          try {
+            const pending = onUpload({ code, at: existing.at, via, known: true, req });
+            if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+          } catch {
+            // The SOS is still on the board when a notification hook fails.
+          }
+        }
         return sendJson(res, 200, { ok: true, known: true, total: codes.size, at: existing.at });
       }
       const at = now();
       codes.set(code, { code, at, via, carries: 0 });
+      if (via === 'self' && onUpload) {
+        try {
+          const pending = onUpload({ code, at, via, known: false, req });
+          if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+        } catch {
+          // The SOS is still on the board when a notification hook fails.
+        }
+      }
       return sendJson(res, 200, { ok: true, known: false, total: codes.size, at });
     }
 

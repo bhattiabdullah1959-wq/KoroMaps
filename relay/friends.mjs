@@ -172,6 +172,17 @@ export function createFriends({ accounts, file = null, now = () => Date.now(), o
   const nameOf = (uid) => accounts.findById?.(uid)?.name ?? 'Friend';
   const areFriends = (a, b) => !!user(a).friends[b] && !!user(b).friends[a];
 
+  /** Account ids of mutual friends who marked `uid` as their emergency contact. */
+  function emergencyWatchers(uid) {
+    const out = [];
+    for (const [fid, edge] of Object.entries(user(uid).friends)) {
+      if (edge?.emergency !== true) continue;
+      if (!areFriends(uid, fid)) continue;
+      out.push(fid);
+    }
+    return out;
+  }
+
   function sosActive(uid) {
     const until = sosUntil.get(uid);
     if (until == null) return false;
@@ -365,5 +376,5 @@ export function createFriends({ accounts, file = null, now = () => Date.now(), o
     return sendJson(res, 404, { error: 'not found' });
   }
 
-  return { handle, view, sosActive };
+  return { handle, view, sosActive, emergencyWatchers };
 }

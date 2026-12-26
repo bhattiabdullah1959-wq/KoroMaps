@@ -71,7 +71,9 @@ of the same feed.
   when you arrive below it, and shows a "Point of no return" when the next matching station is
   further than a full tank minus the reserve. Stations with opening hours in OpenStreetMap are
   checked at the planned arrival time: a station that is closed then is left out of the stops
-  and named under the plan, and the fuel stops say "Open when you arrive". When one tank is not enough, the
+  and named under the plan, and the fuel stops say "Open when you arrive". Stations with no
+  tagged hours are flagged more strongly when the drive reaches them between 10 PM and 6 AM,
+  with the arrival time, so a late-night driver knows to confirm before relying on them. When one tank is not enough, the
   alert offers "Plan the stops"; after the stop plan is shown, the amber one-tank warning is
   replaced by a line that names how many fuel stops the plan adds. Add your own car when the list has no
   match, edit any garage car (fuel use, tank, name and more), and attach up to 4 photos that
@@ -93,7 +95,9 @@ of the same feed.
   stays as picked. A ticket card shows the myki daily
   cap for the travel day (with a switch for a concession myki at half the adult cap, and
   Victorian public holidays on the weekend cap), the Free Tram Zone rule and the V/Line
-  paper-ticket rule. When the app is online
+  paper-ticket rule. On a Victorian public holiday that falls Monday to Friday, the plan uses
+  the Sunday timetable (the Saturday timetable if the Sunday table has no trip) and says so.
+  When the app is online
   and the relay has a PTV key, the plan asks the PTV Timetable API for live departures and
   marks each ride "Live" with its delay, or "Cancelled"; a ride with no live match says so and
   keeps the timetable time. No timetable time is ever labelled live. Car and fuel parts are
@@ -114,8 +118,11 @@ of the same feed.
   the coast, lakes and reservoirs, parks and forests, built-up areas, rivers, and roads
   (motorways and primary roads from zoom 4, secondary from zoom 6, local streets from zoom
   12, overzoomed above). A note at the bottom left says "Loading the map…" until it arrives.
-  The 94 MB road GeoJSON is no longer fetched on open; it loads only when a long route needs
-  the road graph.
+  The 94 MB road GeoJSON is not fetched to draw the map. After the map loads, a background Web
+  Worker starts fetching and building the car and trail graphs (and the first long route
+  starts it sooner if needed); the worker keeps the graphs so the first long route is a short
+  message round trip. If a worker is unavailable, the app is offline, or a scenic route needs
+  the elevation callback, the existing main-thread graph builder takes over.
 - Map controls: compass (tap to point the map north again and make the tilt flat), zoom
   buttons, layers, GPS track recording, "All Victoria" (returns to the whole-state home
   view, north-up), scale bar, locate (centres and zooms on the device position when it is
@@ -149,11 +156,15 @@ of the same feed.
   someone else to see their position, status and matching guide card. While an SOS is active
   the screen keeps breadcrumbs on the device (every 30 s in the first hour, 5 min to hour 12,
   15 min after that or under 20% battery, and every 25 m of movement) and shows the live
-  position, elevation and battery. After a reload the map shows "Your <kind> SOS is still
-  active. Open it." so the same code can be reopened. Koro Maps does not call or alert anyone by
-  itself. When a Koro relay is reachable, an active SOS code is also uploaded to the relay's SOS
-  board (see below), with or without an account, so emergency contacts and other phones can
-  pick it up. The hosted copy has no relay, so there the code stays on the device.
+  position, elevation and battery. It asks the browser to warn before closing or reloading
+  the tab, keeps the screen awake where supported, and says if tracking paused while Koro
+  Maps was in the background. After a reload the map shows "Your <kind> SOS is still
+  active. Open it." so the same code can be reopened. Koro Maps does not call 000. When a Koro
+  relay is reachable, an active SOS code is uploaded to the relay's SOS board (see below), with
+  or without an account. If the uploader is signed in, the relay also sends a high-priority Web
+  Push alert to mutual friends marked as emergency contacts who turned notifications on, and
+  tapping it opens the SOS. Other phones can pick the code up from the board too. The hosted
+  copy has no relay, so there the code stays on the device.
 - Offline field guide: 18 cards in four topics (first aid, recovery and the track, bushfire and
   weather, signalling and survival), stored in the app and opened from the Safety sheet, with
   saved cards. The cards are Koro Maps' own short wording of widely taught Australian
@@ -164,9 +175,14 @@ of the same feed.
   requests and votes. If the relay cannot be reached, the invite sheet says so: the link
   still carries the drive plan, but live positions and stop votes wait for the relay.
 - Send a drive invite notification to a friend's account (Web Push), so it arrives even when
-  Koro Maps is closed.
+  Koro Maps is closed. An SOS started while signed in sends a high-priority Web Push alert to
+  marked emergency contacts who have notifications on; the notification stays on screen until
+  acted on, vibrates where supported, and opens the SOS when tapped.
 - Optional email/password accounts on the same relay. A signed-in account syncs the garage and
-  saved Home and Work to other devices, including after clearing browser data. When the relay
+  saved Home and Work to other devices, including after clearing browser data. While the app is
+  open and online, it pulls the account copy every 15 seconds (hidden tabs skip the pull), so
+  garage edits and Home/Work changes made on another device show up without a reload; friends
+  already poll every 15 seconds. When the relay
   cannot be reached, the Account sheet says so and a sign-in or sign-up attempt says to check
   the connection.
 - Friends and live pins (Account → Open Friends, or Safety → Emergency contacts): both people
@@ -180,13 +196,20 @@ of the same feed.
   memory only and are never written to its disk; the friend list, codes, share modes, pause and
   freeze settings are saved. An emergency contact marked by a friend sees that friend's live
   position and SOS pin while their SOS is active, even if they paused, stopped sharing or the
-  pin is frozen. Each friend row knows if it is an emergency contact; Safety shows how many
-  are set and whether the SOS code reached the relay.
+  pin is frozen, and gets a Web Push alert when the emergency contact starts an SOS while signed
+  in. Each friend row knows if it is an emergency contact; Safety shows how many are set and
+  whether the SOS code reached the relay. Because iOS Safari does not expose the Battery Status
+  API, the Safety sheet has quick battery presets (Auto, Low under 20%, 20%, 50%, 100%); a picked
+  preset is kept on the device and used for friend pings and the SOS display instead of the
+  browser reading.
 - SOS relay board: an active SOS code is sent to the relay (`POST /api/sos/upload`, in memory
   only, 48-hour expiry, last 500 kept, no account needed). Other Koro Maps phones read the board
   (`GET /api/sos/inbox`), keep the codes on the device and upload them again as a data mule, so
-  a code can come back after the relay restarts. A code is uploaded once per SOS; the board does
-  not send push alerts, so emergency contacts see an SOS when their app next polls or opens.
+  a code can come back after the relay restarts. A code is uploaded once per SOS. When the
+  uploader is signed in, the relay pushes one high-priority alert per SOS code (TTL 48 hours) to
+  each mutual friend the uploader marked as an emergency contact; a retry of the same code does
+  not buzz them again. Tapping the notification opens `#sos=<code>`. The relay still never calls
+  000, SMS or email.
 - Relay link and outgoing queue (web): the Friends sheet and SOS screen show relay latency, mark
   the link "weak signal" when answers take longer than 800 ms, and show "offline" when the relay
   cannot be reached. Friend actions, SOS uploads and position pings that fail with a network or
@@ -480,25 +503,32 @@ The web app is feature-complete for a Victoria-only release built on fixtures, b
 full Waze or Google Maps replacement. Limits that matter:
 
 - Safety: SOS codes and the field guide are made on the device; the hosted copy has no relay
-  for SOS, friends or the SOS board. Koro Maps does not call or alert anyone by itself. With a
+  for SOS, friends or the SOS board. Koro Maps does not call 000, send SMS or send email. With a
   relay, an active SOS code goes to the relay's memory board while the phone has some network;
   the board is not saved to disk, so a relay restart clears it unless another phone carrying a
-  mule copy uploads it again. The relay does not send push alerts for an SOS: emergency
-  contacts see it when their app polls, opens or reloads. The Call 000 button opens the phone dialler and needs some signal (an
-  emergency call can use any carrier's towers). Satellite SOS is only what the phone offers
-  (for example iPhone 14 or newer, or Google Pixel 9 or newer, with a clear view of the sky). Breadcrumbs stay on the
-  device and are kept only while the SOS screen is open in the tab. The field guide is general
-  information, not medical advice.
+  mule copy uploads it again. The relay sends a Web Push alert for a new SOS only when the
+  uploader is signed in and has mutual friends marked as emergency contacts; those contacts
+  must have notifications turned on, and real push delivery on a phone was not tested here. A
+  contact without notifications sees the SOS when their app next polls or opens. The Call 000
+  button opens the phone dialler and needs some signal (an emergency call can use any carrier's
+  towers). Satellite SOS is only what the phone offers (for example iPhone 14 or newer, or
+  Google Pixel 9 or newer, with a clear view of the sky). Breadcrumbs stay on the device and
+  are kept only while the Safety screen is open and the app is in the foreground: a browser
+  cannot track position after the tab closes, so the app warns before closing or reloading and
+  keeps the screen awake where supported. The iPhone app does not have SOS yet. The field guide
+  is general information, not medical advice.
 - Victoria only. `victoria-highways.geojson` holds the main roads and the local streets
   (tertiary, unclassified, residential, living streets); the router uses a local street at
   50 km/h when no sign is tagged. The raw file is about 94 MB and its gzip copy
-  `victoria-highways.geojson.gz` is about 12 MB. The app loads the gzip copy (the raw file is
-  too big for one browser cache entry, so the saved copy keeps the gzip only) when a long
-  route needs the road graph, not on open; the first long route in a tab takes a few seconds
-  while the browser builds the road graph. The car graph
-  is built in chunks (every 500 road ways it pauses for a moment), so the page keeps
-  painting and taking taps while it builds. Roads outside Victoria are not in the file.
-  Times use speed limits, not live traffic.
+  `victoria-highways.geojson.gz` is about 12 MB. After the map loads, a background Web Worker
+  fetches the gzip copy and builds the car and trail graphs off the main thread, so the first
+  long route does not freeze the page while it waits. If the worker is unsupported or fails,
+  or the app is offline (dedicated-worker fetches bypass the service worker cache), the app
+  falls back to the saved main-thread path: it loads the gzip copy when a long route needs the
+  road graph, and builds the car graph in chunks (every 500 road ways it pauses for a moment).
+  Scenic routes that use the terrain elevation callback stay on the main thread. Worker
+  responsiveness, memory use and first-route timing on a real phone were not measured here.
+  Roads outside Victoria are not in the file. Times use speed limits, not live traffic.
 - The basemap shows water, parks and reserves of 2 ha and more (read from OpenStreetMap
   down to 1 ha), built-up areas, rivers and canals, creeks (waterway=stream, drawn from map
   zoom 12) and roads in four classes. Buildings and house numbers are not drawn: they
@@ -525,8 +555,11 @@ full Waze or Google Maps replacement. Limits that matter:
   live departure matches its stop, route and time (±12 min). A ride with no match, the hosted
   copy (no relay), an offline device, or a relay without keys all fall back to the saved
   timetable and say so. When no service is left on the chosen day, the message names the
-  first trip on the next day. A public holiday that falls on a weekday uses the weekday
-  pattern (PTV usually runs a Saturday or Sunday timetable then) and the plan says so.
+  first trip on the next day. A Victorian public holiday that falls on a weekday uses the
+  Sunday timetable, with the Saturday timetable as fallback when the Sunday table has no trip,
+  and the plan notes the holiday timetable. Walking legs are still straight-line estimates
+  with a 20% detour at 4.8 km/h, not footpaths; the plan warns to allow extra time around
+  stations, creeks and rail fences. Footpath-based transit walking legs are not built yet.
 - Fares on the ticket card: adult and concession myki daily caps (half price until 31 Dec
   2026; $11.40 weekday / $8.00 weekend from 1 Jan 2027, half for concession), the weekend cap
   on Victorian public holidays (the 2026–27 holiday dates from Business Victoria are built
@@ -544,8 +577,10 @@ full Waze or Google Maps replacement. Limits that matter:
   joined by a comma instead of a semicolon. The holiday list ends on 29 Mar 2027; after
   that, an "off" holiday rule gives "not known" instead of a guess. A station with no
   tagged hours, or hours the app cannot read (for example "by appointment"), counts as
-  open; a planned stop with no tagged hours is named under the plan: "Opening hours not
-  tagged for: … These stops count as open." The arrival time is worked out when the plan
+  open. A planned stop with no tagged hours is named under the plan, and any matching
+  station reached between 22:00 and 06:00 device local time gets a prominent late-night
+  warning with its arrival clock, because it may be closed; the driver is told to confirm
+  before relying on it. The arrival time is worked out when the plan
   is made, from the distance along the drive (leave now, no stops, no traffic). The daily
   data refresh
   (03:23 UTC) rebuilds only the fuel prices and commits them when they changed; the monthly
@@ -571,7 +606,10 @@ full Waze or Google Maps replacement. Limits that matter:
   stay on the device (they are not synced to the relay).
 - The iPhone app (see `ios/README.md`) is a separate, offline SwiftUI client (on-device
   Valhalla routing, PMTiles packs, reports). It does not have the web app's features: no fuel
-  planner, no garage, no group drives and no public transport mode or live PTV check.
+  planner, no garage, no group drives, no public transport mode or live PTV check, no
+  Friends/SOS relay sync, no custom start-point picker, no SOS background tracking or SOS push
+  alerts, and no manual battery preset. It has not been compiled or tested here; see
+  `ios/MAC-CHECKLIST.md`.
 - Car list: 22,732 variants, model years 1990–2026 (petrol, diesel, hybrid and LPG; electric and
   plug-in cars are left out because the fuel feed has no electricity price). Cars from 1990 to
   2003 come from the older Fuel Consumption Guide city/highway test: the combined figure is 55%
@@ -584,7 +622,9 @@ full Waze or Google Maps replacement. Limits that matter:
   photos per car (images under 25 MB, shrunk to 1024 px JPEG) are stored on the device in
   IndexedDB, are not in localStorage and do not sync to an account; they are deleted with the car.
 - Fuel planner: a station counts only when the feed has a published price for a grade the car
-  accepts; the feed has no opening hours, so whether a station is open is not checked. Petrol
+  accepts. Opening hours come from OpenStreetMap where tagged, but most stations have no tagged
+  hours and count as open; late-night arrivals at untagged stations get the extra warning
+  described above. Petrol
   grades are matched by octane (Unleaded 91 and E10 count as 91, then Premium 95 and Premium 98).
   "Lowest petrol grade it can use" 95 or 98 drops cheaper grades; diesel accepts diesel or
   premium diesel, and "Premium diesel only" accepts premium diesel alone. Brand ticks limit stops
@@ -607,12 +647,14 @@ full Waze or Google Maps replacement. Limits that matter:
   are kept in relay memory only; the friend list, codes and settings are saved in
   `FRIENDS_FILE`. Positions are dropped after 10 minutes without a fresh ping (a live SOS ping
   keeps the SOS flag on for 10 minutes), so a closed app stops showing as live and friends fall
-  back to the last known spot cached on their own device. Battery is shown only when the browser
-  reports it (the Battery Status API is not available in every browser, for example iOS Safari).
-  The relay board does not send push, SMS or email; it only answers when a phone asks. A browser
-  cannot switch between Wi-Fi and mobile data itself, so the web app detects a weak or offline
-  relay, shows it and queues failed messages; the queue sends only while the app is open and the
-  relay answers.
+  back to the last known spot cached on their own device. Battery is shown when the browser
+  reports it, or from the manual preset picked in the Safety sheet when the Battery Status API
+  is not available (for example iOS Safari). The relay sends a Web Push alert for a new SOS to
+  marked emergency contacts who turned notifications on, and a drive invite to a subscribed
+  friend; it still sends no SMS or email, and the SOS board alone only answers when a phone
+  asks. A browser cannot switch between Wi-Fi and mobile data itself, so the web app detects a
+  weak or offline relay, shows it and queues failed messages; the queue sends only while the
+  app is open and the relay answers.
 - Not built yet: true automatic Wi-Fi/cellular switching and a mesh chat or walkie-talkie are
   not in the web app or the relay. Mesh chat and walkie-talkie are iOS-only plans (Multipeer
   Connectivity, audio clips) and need a Mac and real phones. The iPhone app does not have the
@@ -620,8 +662,10 @@ full Waze or Google Maps replacement. Limits that matter:
   queue, and it has not been compiled or tested here. `ios/MAC-CHECKLIST.md` lists the
   Mac-only work, the build and test commands, and how to publish the IPA and update the
   hosted copy and your relay by hand.
-- Account sync of the garage and Home/Work pulls on sign-in, page load and reconnect; another
-  already-open device does not update live. Edits wait until the account copy loads. A rejected
+- Account sync of the garage and Home/Work pulls on sign-in, page load, reconnect and every
+  15 seconds while the app is open, online and signed in; a hidden tab skips the pull until it
+  is visible again, so another device's garage or Home/Work edits appear without a reload.
+  Friends already poll every 15 seconds. Edits wait until the account copy loads. A rejected
   session stops syncing and signs the browser out. A dirty garage merges with the account copy
   against the last synced copy: local removals apply and cars added on another device stay.
   This also works for edits made after an offline reload; the account signs in again when the
@@ -644,7 +688,8 @@ full Waze or Google Maps replacement. Limits that matter:
 - Live turn-by-turn guidance and speech on the web map were tested as logic under Node and
   built, but not opened in a browser or tried with real GPS and sound on a phone.
 - The iOS app is behind the web client, has not been compiled here, and has not been tested on
-  a phone. Real-phone push and two-device sync were not tested here either.
+  a phone. Real-phone push, two-device live sync, worker graph prewarm timing and footpath-based
+  transit walking legs were not verified here.
 
 See [replica/final-plan.md](replica/final-plan.md) for the full comparison, release checklist and
 next steps, and [PROGRESS.md](PROGRESS.md) for the change log. Design rules are in

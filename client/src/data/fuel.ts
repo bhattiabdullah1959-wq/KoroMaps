@@ -121,6 +121,8 @@ export type FuelPlan = {
   stationCount: number;
   /** Stations left out of the stops because their opening hours say closed at arrival. */
   closed: StationOnRoute[];
+  /** Matching stations with no opening hours tagged that the drive reaches between 22:00 and 06:00 device local time. */
+  lateUntagged: StationOnRoute[];
   /** Fuel left on arrival in the planned case; null when no plan could be made. */
   arriveFuelL: number | null;
   /** True when the planned arrival fuel is below the reserve. */
@@ -141,6 +143,21 @@ export const FUEL_NAMES: Record<string, string> = {
   E85: 'E85',
   LPG: 'LPG',
 };
+
+/** Start hour of the late-night window, in device local time: 22:00. */
+export const LATE_NIGHT_START_HOUR = 22;
+/** End hour of the late-night window, in device local time: 06:00 (not included). */
+export const LATE_NIGHT_END_HOUR = 6;
+
+/**
+ * True when a planned arrival is between 22:00 and 06:00 on the device's local clock.
+ * Midnight wraps: 23:00 and 05:30 are late night; 06:00 is not.
+ */
+export function isLateNightArrival(arriveMs: number | null | undefined): boolean {
+  if (arriveMs == null || !Number.isFinite(arriveMs)) return false;
+  const hour = new Date(arriveMs).getHours();
+  return hour >= LATE_NIGHT_START_HOUR || hour < LATE_NIGHT_END_HOUR;
+}
 
 /** Share of the tank kept as a reserve when warning about arrival fuel and long gaps. */
 export const RESERVE_FRACTION = 0.15;
@@ -332,7 +349,9 @@ function pointName(name: string): string {
  * When `hours` is given (departure time and the opening hours of each station from
  * OpenStreetMap), a station whose hours say it is closed at the planned arrival time
  * is not used: it is kept out of the gaps, the cheapest price and the stops, and
- * listed in `closed`. Stations with no readable hours count as open.
+ * listed in `closed`. Stations with no readable hours count as open. Matching stations
+ * with no tagged hours that the drive reaches between 22:00 and 06:00 device local
+ * time are listed in `lateUntagged`, so the screen can warn about late-night surprises.
  */
 export function planFuel(
   route: RouteResult,
@@ -364,6 +383,9 @@ export function planFuel(
     return { ...c, open, arriveMs };
   });
   const closed = judged.filter((c) => c.open === false).sort((a, b) => a.alongM - b.alongM);
+  const lateUntagged = judged
+    .filter((c) => c.open === null && isLateNightArrival(c.arriveMs))
+    .sort((a, b) => a.alongM - b.alongM);
   const candidates = judged.filter((c) => c.open !== false);
   const cheapest =
     candidates.length > 0
@@ -411,6 +433,7 @@ export function planFuel(
     tripCostAud,
     stationCount: candidates.length,
     closed,
+    lateUntagged,
     gaps,
     noReturn,
   };

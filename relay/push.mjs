@@ -268,11 +268,13 @@ export function createPushService({
     return store.subscriptions[userId]?.length ?? 0;
   }
 
-  async function deliver(subscription, payload) {
+  async function deliver(subscription, payload, options = {}) {
     const body = encryptPushPayload(payload, subscription);
+    const ttl = Number.isFinite(options.ttlSeconds) && options.ttlSeconds > 0 ? Math.round(options.ttlSeconds) : TTL_SECONDS;
+    const urgency = ['very-low', 'low', 'normal', 'high'].includes(options.urgency) ? options.urgency : 'high';
     const headers = {
-      TTL: String(TTL_SECONDS),
-      Urgency: 'high',
+      TTL: String(ttl),
+      Urgency: urgency,
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/json; charset=utf-8',
       Authorization: vapidAuthorization(subscription.endpoint, keys, vapidSubject, now()),
@@ -283,13 +285,13 @@ export function createPushService({
   }
 
   /** Sends a JSON payload to every device subscribed to this account. */
-  async function notify(userId, payload) {
+  async function notify(userId, payload, options = {}) {
     const list = [...(store.subscriptions[userId] ?? [])];
     let sent = 0;
     let removed = 0;
     for (const subscription of list) {
       try {
-        const res = await deliver(subscription, payload);
+        const res = await deliver(subscription, payload, options);
         if (res && res.ok) sent += 1;
         else if (res && (res.status === 404 || res.status === 410)) {
           unsubscribe(userId, subscription.endpoint);

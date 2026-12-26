@@ -9,7 +9,9 @@ Read `README.md`, `SIDELOADING.md` and `TEST-PROTOCOL.md` in this folder too.
 
 - Web app and relay: friends and live pins, share timers (off / 1 hour / until I arrive),
   ghost mode (pause), freeze pin, emergency-contact SOS override, SOS relay board with data
-  mules, weak-link check and outgoing queue. Tested in the browser against a local relay.
+  mules, Web Push SOS alert to marked emergency contacts (relay test with a fake push service),
+  weak-link check and outgoing queue. Tested in the browser against a local relay where noted;
+  real-phone push was not tested.
 - iOS app: offline Valhalla routing, MapLibre basemap, turn-by-turn guidance, region packs,
   GPS tracks with GPX export, Lucky Dip, local incident report queue, diagnostics. It has
   **no** account, no relay, no field guide, no SOS, no friends and no mesh chat.
@@ -57,7 +59,11 @@ Not built in iOS. The iOS app has only the local incident report queue.
   `#sos=` link. The code format must stay compatible with the web app and phone.
 - Keep breadcrumbs and live position/elevation/battery on the phone while an SOS is active.
   Background location is already allowed for navigation (`UIBackgroundModes: location`); make
-  sure the SOS also keeps the location updates it needs.
+  sure the SOS also keeps the location updates it needs when the app is backgrounded or the
+  screen locks. The web build can only warn before closing the tab and ask to keep the screen
+  awake; the native app should keep writing breadcrumbs in the background.
+- Add the same manual battery preset fallback as the web Safety sheet (Auto, Low under 20%,
+  20%, 50%, 100%) so a user can correct or replace the battery reading used in the SOS code.
 - Add Swift tests for encoding/decoding and expiry.
 
 ## 4. Friends, live pins and the SOS relay on iPhone
@@ -87,9 +93,14 @@ Not built in iOS. The relay side is ready (see `relay/friends.mjs`, `relay/sos.m
 - SOS data mule: upload an active SOS code to the relay once, poll the inbox, keep received
   codes for 48 hours on the phone, and upload them again as a mule (`via: "mule"`).
 - Turn "Until I arrive" sharing off when guidance ends.
-- The relay has no push for SOS; emergency contacts see an SOS on their next poll or when
-  they open the app. Add a local notification when a friend's SOS flag or a new inbox code
-  appears if you want a louder alert.
+- The relay now sends a high-priority Web Push alert per SOS code to mutual friends the
+  signed-in uploader marked as emergency contacts (`kind: "sos"`, `code`, `url: "#sos=..."`,
+  48-hour TTL, deduplicated per SOS code). The iOS app should receive an APNs push (needs a paid
+  Apple Developer team) or poll in the background and raise a local notification when a
+  friend's SOS flag or a new inbox code appears. Tapping it should open the received SOS.
+- Manual battery presets for friend pings and SOS display live in
+  `client/src/data/battery.ts` (`michi.battery.preset.v1`). Port the same choices and use the
+  preset before the device battery reading in Swift.
 
 ## 5. Smart connectivity on iPhone
 
@@ -192,3 +203,48 @@ The web app changed Lucky Dip on 26 Dec 2026; the iPhone app has not been change
   dialog and `KoroMapsTests/LuckyDipTests.swift` to the same rules. Keep the stored visit
   file compatible (`count` and `lastMs` stay in each saved visit). Add the town, trail and
   place lists already available in the iOS search index as candidates.
+
+## 10. Latest web hardening not yet on iPhone (26 Dec 2026)
+
+None of these have been compiled, run or tested in Xcode here. They are parity work for the
+native app; the web versions are in the files named below.
+
+- **Active SOS push alerts.** Web relay: `relay/sos.mjs`, `relay/server.mjs`, `relay/push.mjs`,
+  `relay/friends.mjs` (`emergencyWatchers`), and the service worker in
+  `client/scripts/sw-template.js`. Swift needs APNs registration and a paid team, or a
+  background refresh + local notification fallback (see section 4). The push payload is
+  `{ kind: "sos", title, body, url: "/#sos=<code>", code }`; the foreground web alert stays on
+  screen, vibrates where supported, and opens the SOS on tap.
+- **SOS background tracking and warnings.** Web: `SafetySheet.tsx` warns before unload,
+  requests a screen wake lock where available, keeps breadcrumbs while the Safety screen is
+  open in the foreground, and preserves the active SOS when the sheet closes. Native should
+  use its `UIBackgroundModes: location` manager to keep breadcrumbs and keep sharing while
+  backgrounded or locked (section 3).
+- **Public holiday PTV timetables.** Web: `client/src/data/transit.ts` (`transitServiceDay`,
+  `serviceDaysFor`) uses the Sunday table on weekday Victorian public holidays, falling back to
+  Saturday and noting the holiday timetable. Port the same rule to `ios/KoroMaps/Core/Transit*`
+  if the native transit planner exists or is added.
+- **Fuel late-night untagged warning.** Web: `client/src/data/fuel.ts` (`lateUntagged`,
+  `isLateNightArrival`) and `DriveSheet.tsx` flag matching stations with no OSM opening hours
+  reached 22:00–06:00 device local time. Add the same warning to the native fuel planner
+  (currently not built in iOS).
+- **Walking legs in transit are still straight-line estimates.** Web now shows the caveat on
+  every non-walk-only transit plan: walking legs are straight-line at 4.8 km/h, not footpaths.
+  Real footpath routing for transit access, egress and station transfers is not built on web
+  or iOS yet; do not present it as footpath directions.
+- **Road graph prewarm.** Web: `client/src/workers/graphPrewarm.ts` and
+  `client/src/data/graphPrewarm.ts` run the car/trail graph fetch and build in a module Web
+  Worker after map load, with main-thread fallback. Native uses on-device Valhalla, so this
+  worker is web-only; build and test the Swift Valhalla flow separately as in section 1.
+- **Live garage / Home / Work sync.** Web: `SyncEngine` now polls every 15 seconds while
+  signed in and online (hidden tabs skip), and friends poll every 15 seconds. Native needs a
+  timer or push-triggered pull of `/api/auth/sync` with the same revision/merge rules and a
+  visible refresh when the app becomes active.
+- **iOS Safari battery fallback.** Web: quick presets in `SafetySheet.tsx` backed by
+  `client/src/data/battery.ts`; friend pings use the preset when set. On native use
+  `UIDevice.current.isBatteryMonitoringEnabled = true`, with the same manual preset override
+  if the user wants to correct it.
+- **Custom start-point picker.** Web has a From picker (search a place, My location, Start
+  from this place instead); iOS still starts from the current phone position (see the Route
+  start paragraph in `README.md`). Add a native place picker and keep the chosen start for
+  that drive only.

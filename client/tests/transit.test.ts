@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   calendarCells, departureOnDate, formatClock, formatMonthYear, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
-  isPastDeparture, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransit, ROLLOVER_ARRIVE_BEFORE_MIN, shiftMonth, stepDeparture, toTransitNetwork,
+  isPastDeparture, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransit, planTransitVia, ROLLOVER_ARRIVE_BEFORE_MIN, shiftMonth, stepDeparture, toTransitNetwork, transitServiceDay,
   ymdToInputDate, type TransitFile, type TransitPlan, type TransitRideLeg, type TransitWalkLeg,
 } from '../src/data/transit.ts';
 
@@ -299,24 +299,86 @@ test('no service left today: the error names the first trip tomorrow', () => {
   if (!late.ok) assert.doesNotMatch(late.error, /Tomorrow/);
 });
 
-test('a weekday public holiday says the timetable may not run', () => {
+test('a weekday public holiday uses the Sunday timetable, with Saturday as fallback', () => {
+  assert.equal(transitServiceDay(melbourneTimeOn('20261215', 0)), 0, 'normal Tuesday is weekday');
+  assert.equal(transitServiceDay(melbourneTimeOn('20261219', 0)), 1, 'Saturday');
+  assert.equal(transitServiceDay(melbourneTimeOn('20261220', 0)), 2, 'Sunday');
+  assert.equal(transitServiceDay(melbourneTimeOn('20261225', 0)), 2, 'Friday public holiday uses Sunday');
+  assert.equal(melbourneTimeOn('20261225', 0).dayIndex, 0, 'global dayIndex stays weekday for fares');
+
   const net = network({
     stops: [[144.96, -37.81], [144.97, -37.81], [145.05, -37.81], [145.06, -37.81]],
     routes: [['1', 'Line', 'train']],
-    patterns: [{ route: 0, stops: [[0, 0], [2, 30]], wd: [600], sat: [600] }],
+    patterns: [{ route: 0, stops: [[0, 0], [2, 30]], wd: [555], sat: [600], sun: [615] }],
   });
-  // Monday 28 December 2026 is a public holiday with a weekday pattern.
-  const mon = planTransit(net, [144.9605, -37.81], [145.055, -37.81], melbourneTimeOn('20261228', 560), 'End');
-  assert.ok(mon.ok);
-  assert.match(mon.ok ? mon.plan.dateNote ?? '' : '', /28 Dec 2026 is a Victorian public holiday: trains, trams and buses usually run a Saturday or Sunday timetable, so the weekday times here may not run\./);
-  // Saturday 26 December 2026 already uses the Saturday pattern: no such note.
-  const sat = planTransit(net, [144.9605, -37.81], [145.055, -37.81], melbourneTimeOn('20261226', 560), 'End');
+  const from: Pt = [144.9605, -37.81];
+  const to: Pt = [145.055, -37.81];
+  // Friday 25 December 2026 is a weekday public holiday: the 10:15 Sunday trip runs,
+  // not the 09:15 weekday trip or the 10:00 Saturday trip.
+  const holiday = planTransit(net, from, to, melbourneTimeOn('20261225', 9 * 60), 'End');
+  assert.ok(holiday.ok, holiday.ok ? '' : holiday.error);
+  if (holiday.ok) {
+    assert.equal(rides(holiday.plan)[0].departMin, 615, 'uses the Sunday pattern');
+    assert.equal(holiday.plan.dayIndex, 2);
+    assert.ok(holiday.plan.dayLabel.startsWith('Sunday, 20 Dec 2026'), holiday.plan.dayLabel);
+    assert.match(holiday.plan.dateNote ?? '', /25 Dec 2026 is a Victorian public holiday: this plan uses the Sunday timetable\./);
+  }
+  // A normal Tuesday still uses the weekday pattern.
+  const tue = planTransit(net, from, to, melbourneTimeOn('20261215', 9 * 60), 'End');
+  assert.ok(tue.ok, tue.ok ? '' : tue.error);
+  if (tue.ok) {
+    assert.equal(rides(tue.plan)[0].departMin, 555);
+    assert.equal(tue.plan.dayIndex, 0);
+    assert.equal(tue.plan.dateNote, null);
+  }
+
+  // Monday 28 December 2026 has no Sunday trips in this network: the Saturday table
+  // is used, and the note names the Saturday timetable.
+  const satOnly = network({
+    stops: [[144.96, -37.81], [144.97, -37.81], [145.05, -37.81], [145.06, -37.81]],
+    routes: [['1', 'Line', 'train']],
+    patterns: [{ route: 0, stops: [[0, 0], [2, 30]], wd: [555], sat: [600] }],
+  });
+  const mon = planTransit(satOnly, from, to, melbourneTimeOn('20261228', 9 * 60), 'End');
+  assert.ok(mon.ok, mon.ok ? '' : mon.error);
+  if (mon.ok) {
+    assert.equal(rides(mon.plan)[0].departMin, 600, 'falls back to the Saturday pattern');
+    assert.equal(mon.plan.dayIndex, 1);
+    assert.ok(mon.plan.dayLabel.startsWith('Saturday, 19 Dec 2026'), mon.plan.dayLabel);
+    assert.match(mon.plan.dateNote ?? '', /28 Dec 2026 is a Victorian public holiday: this plan uses the Saturday timetable\./);
+  }
+  // Saturday 26 December 2026 already uses the Saturday pattern: no holiday note.
+  const sat = planTransit(satOnly, from, to, melbourneTimeOn('20261226', 9 * 60), 'End');
   assert.ok(sat.ok);
   assert.equal(sat.ok ? sat.plan.dateNote : 'x', null);
-  // A normal weekday carries no note either.
-  const tue = planTransit(net, [144.9605, -37.81], [145.055, -37.81], melbourneTimeOn('20261229', 560), 'End');
-  assert.ok(tue.ok);
-  assert.equal(tue.ok ? tue.plan.dateNote : 'x', null);
+});
+
+test('a holiday multi-leg trip reports the holiday service day and timetable note', () => {
+  const net = network({
+    stops: [[144.96, -37.81], [144.99, -37.81], [145.02, -37.81]],
+    routes: [['1', 'First', 'train'], ['2', 'Second', 'bus']],
+    patterns: [
+      { route: 0, dir: 0, stops: [[0, 0], [1, 10]], wd: [555], sat: [580], sun: [600] },
+      { route: 1, dir: 0, stops: [[1, 0], [2, 10]], wd: [580], sat: [600], sun: [620] },
+    ],
+  });
+  const res = planTransitVia(
+    net,
+    [144.9605, -37.81],
+    [[144.9895, -37.81]],
+    [145.0205, -37.81],
+    melbourneTimeOn('20261225', 9 * 60),
+    'End',
+    'Start',
+    ['Mid'],
+  );
+  assert.ok(res.ok, res.ok ? '' : res.error);
+  if (res.ok) {
+    assert.deepEqual(rides(res.plan).map((r) => r.departMin), [600, 620]);
+    assert.equal(res.plan.dayIndex, 2);
+    assert.ok(res.plan.dayLabel.startsWith('Sunday, 20 Dec 2026'), res.plan.dayLabel);
+    assert.match(res.plan.dateNote ?? '', /25 Dec 2026 is a Victorian public holiday: this plan uses the Sunday timetable\./);
+  }
 });
 
 test('two changes are used when nothing works with one', () => {

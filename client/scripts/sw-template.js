@@ -202,8 +202,10 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// Drive-invite notifications arrived through the relay's Web Push. The payload is
-// tiny JSON { title, body, url }; the URL is only ever opened on this origin.
+// Drive-invite and emergency SOS notifications arrive through the relay's Web Push.
+// The payload is tiny JSON { title, body, url, kind?, code? }; the URL is only ever
+// opened on this origin. SOS alerts stay on screen until the user acts and vibrate
+// on phones that support it.
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -211,8 +213,12 @@ self.addEventListener('push', (event) => {
   } catch {
     data = {};
   }
+  const isSos = data.kind === 'sos' || data.sos === true;
+  const sosCode = typeof data.code === 'string' ? data.code : '';
   const title = typeof data.title === 'string' && data.title ? data.title : 'Koro Maps';
-  const body = typeof data.body === 'string' && data.body ? data.body : 'Open Koro Maps for the latest drive update.';
+  const body = typeof data.body === 'string' && data.body
+    ? data.body
+    : isSos ? 'An emergency contact started an SOS. Tap to see the details.' : 'Open Koro Maps for the latest drive update.';
   let url = SCOPE;
   if (typeof data.url === 'string' && data.url) {
     try {
@@ -222,12 +228,20 @@ self.addEventListener('push', (event) => {
       // A malformed link falls back to the app's home page.
     }
   }
-  event.waitUntil(self.registration.showNotification(title, {
+  const options = {
     body,
     icon: SCOPE + 'icons/icon-192.png',
     badge: SCOPE + 'icons/icon-192.png',
-    data: { url },
-  }));
+    data: { url, ...(isSos ? { sos: true, code: sosCode } : {}) },
+  };
+  if (isSos) {
+    options.requireInteraction = true;
+    options.renotify = true;
+    options.tag = sosCode ? `koro-sos-${sosCode}` : 'koro-sos';
+    options.vibrate = [200, 100, 200, 100, 200];
+    options.silent = false;
+  }
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener('notificationclick', (event) => {

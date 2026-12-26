@@ -90,6 +90,18 @@
 .sos-btn--general { grid-column: 1 / -1; border-color: var(--danger); }
 .sos-btn--general .sos-btn__num { background: var(--text); color: var(--surface); }
 
+/* Battery presets: quick fallback for browsers without the Battery Status API. */
+.battery-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.battery-btn {
+  min-height: 44px; padding: 8px 12px;
+  background: var(--surface-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  font: 600 13.5px/17px var(--font-sans); cursor: pointer;
+}
+.battery-btn:active { background: var(--surface-3); }
+.battery-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.battery-btn--on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); }
+
 /* General SOS countdown */
 .sos-resume {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px;

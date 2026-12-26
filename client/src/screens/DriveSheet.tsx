@@ -396,6 +396,12 @@ export function DriveSheet({
   // in the sheet) must bring the stops into view: on a phone the list sits far below the top of
   // the sheet body. Scroll the body so the first stop is near its top.
   const acceptedStops = stopsAccepted && fuelPlan ? fuelPlan.stops.length : 0;
+  // Late-night warnings name the planned stops when the plan is shown; otherwise every
+  // untagged station on the route reached between 22:00 and 06:00.
+  const lateUntagged = fuelPlan?.lateUntagged ?? [];
+  const lateShown = acceptedStops > 0
+    ? lateUntagged.filter((s) => fuelPlan?.stops.some((stop) => stop.station.id === s.station.id))
+    : lateUntagged;
   useEffect(() => {
     if (acceptedStops === 0 || !stopsRef.current) return;
     const list = stopsRef.current;
@@ -670,10 +676,16 @@ export function DriveSheet({
             </dl>
             {plan.dateNote && !plan.walkOnly && <p className="t-caption">{plan.dateNote}</p>}
             {!plan.walkOnly && (
-              <p className="t-caption">
-                Timetable: Public Transport Victoria / Department of Transport and Planning, GTFS Schedule (CC BY 4.0).
-                No live delays.
-              </p>
+              <>
+                <p className="t-caption">
+                  Walking legs are straight-line estimates at 4.8 km/h, not footpath routes. Allow extra time for station
+                  crossings, creeks and rail fences.
+                </p>
+                <p className="t-caption">
+                  Timetable: Public Transport Victoria / Department of Transport and Planning, GTFS Schedule (CC BY 4.0).
+                  No live delays.
+                </p>
+              </>
             )}
           </div>
         ))}
@@ -824,7 +836,26 @@ export function DriveSheet({
                     </p>
                   )}
 
-                  {stopsAccepted && fuelPlan.stops.length > 0 && fuelPlan.stops.some((s) => s.open == null) && (
+                  {lateShown.length > 0 && (
+                    <div className="fuel-warn fuel-warn--late" role="status">
+                      <AlertIcon className="fuel-warn__icon" />
+                      <div>
+                        <b>Late-night stop: opening hours not tagged</b>
+                        <p>
+                          {stopsAccepted && fuelPlan.stops.length > 0 ? 'The stop plan includes' : 'On this route late at night:'}{' '}
+                          {lateShown.slice(0, 3).map((s) =>
+                            `${s.station.name}${s.arriveMs != null ? ` (about ${arrivalClock(s.arriveMs)})` : ''}`,
+                          ).join(', ')}
+                          {lateShown.length > 3 ? ` and ${lateShown.length - 3} more` : ''}.
+                          {' '}Opening hours are not tagged for {lateShown.length === 1 ? 'this station' : 'these stations'}, so
+                          {' '}{lateShown.length === 1 ? 'it' : 'they'} may be closed between 10 PM and 6 AM.
+                          Confirm before you rely on {lateShown.length === 1 ? 'it' : 'them'}.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {stopsAccepted && fuelPlan.stops.length > 0 && fuelPlan.stops.some((s) => s.open == null) && lateShown.length === 0 && (
                     <p className="t-caption fuel-unknown" role="status">
                       Opening hours not tagged for:{' '}
                       {fuelPlan.stops
@@ -865,6 +896,12 @@ export function DriveSheet({
                               {stop.open === true && (
                                 <span className="stop__sub stop__open">
                                   Open when you arrive{stop.arriveMs != null ? ` (about ${arrivalClock(stop.arriveMs)})` : ''}
+                                </span>
+                              )}
+                              {stop.open === null && lateUntagged.some((s) => s.station.id === stop.station.id) && (
+                                <span className="stop__sub stop__late">
+                                  Hours not tagged — may be closed late at night
+                                  {stop.arriveMs != null ? ` (about ${arrivalClock(stop.arriveMs)})` : ''}
                                 </span>
                               )}
                               <span className="stop__buy">

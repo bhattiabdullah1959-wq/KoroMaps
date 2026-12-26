@@ -134,8 +134,15 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
   const pushService = createPushService({ ...push, publicUrl: push.publicUrl ?? auth?.publicUrl ?? null });
   /** Friends, share timers and live pins; positions stay in RAM, the social graph is saved to friends.file. */
   const friendsService = createFriends({ accounts, file: friends?.file ?? null, now: friends.now, onPersist: friends?.onPersist ?? null });
-  /** SOS relay board: RAM only, hands SOS codes between phones. */
-  const sosRelay = createSosRelay({ now: sos?.now });
+  /** SOS codes that already sent an emergency-contact push, so retries do not repeat it. */
+  const sosAlerted = new Set();
+  /** SOS relay board: RAM only, hands SOS codes between phones and pushes emergency contacts. */
+  const sosRelay = createSosRelay({
+    now: sos?.now,
+    onUpload: (info) => {
+      if (info.via === 'self') void alertEmergencyContacts(info.code, info.req);
+    },
+  });
   /**
    * Live public transport check (relay/ptv.mjs). Reads PTV_DEV_ID and PTV_API_KEY from
    * the environment unless a caller passes its own env / fetch / clock (tests do).
@@ -165,6 +172,44 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim();
     const secure = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
     return `${secure ? 'https' : 'http'}://${host}`;
+  }
+
+  /** Pushes a new SOS to the mutual friends the signed-in uploader marked as emergency contacts. */
+  async function alertEmergencyContacts(code, req) {
+    if (sosAlerted.has(code)) return;
+    const uploader = accounts.currentAccount(req);
+    if (!uploader) return;
+    const watchers = friendsService.emergencyWatchers(uploader.id).filter((id) => id !== uploader.id);
+    if (watchers.length === 0) return;
+    sosAlerted.add(code);
+    if (sosAlerted.size > 500) {
+      const oldest = sosAlerted.values().next().value;
+      if (oldest != null) sosAlerted.delete(oldest);
+    }
+    let path = '/';
+    try {
+      const ref = new URL(String(req.headers.referer || ''));
+      if (ref.origin === externalOrigin(req)) {
+        path = ref.pathname.endsWith('/') ? ref.pathname : ref.pathname.replace(/[^/]*$/, '') || '/';
+      }
+    } catch {
+      // No referer: the app is served from the site root.
+    }
+    const name = typeof uploader.name === 'string' && uploader.name.trim() ? uploader.name.trim().slice(0, 80) : 'A Koro Maps user';
+    const payload = {
+      kind: 'sos',
+      title: `SOS from ${name}`,
+      body: 'An emergency contact started an SOS. Tap to see their position and details.',
+      url: `${path}#sos=${code}`,
+      code,
+    };
+    await Promise.all(watchers.map(async (id) => {
+      try {
+        await pushService.notify(id, payload, { urgency: 'high', ttlSeconds: 48 * 60 * 60 });
+      } catch {
+        // One failed device must not stop the other emergency contacts.
+      }
+    }));
   }
 
   const sendJson = (res, code, body) => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appUrl } from './data/base';
 import type { AccountUser } from './data/account';
+import { readManualBatteryPct, resolveBatteryPct } from './data/battery';
 import type { LngLat } from './data/geo';
 import {
   buildFriendPins, readCachedSpots, writeCachedSpots,
@@ -18,14 +19,18 @@ type BatteryLike = { level: number };
 type NavigatorWithBattery = Navigator & { getBattery?: () => Promise<BatteryLike> };
 
 async function readBatteryPct(): Promise<number | null> {
+  const manual = readManualBatteryPct();
+  let browserPct: number | null = null;
   try {
     const nav = navigator as NavigatorWithBattery;
-    if (typeof nav.getBattery !== 'function') return null;
-    const b = await nav.getBattery();
-    return Number.isFinite(b.level) ? Math.round(Math.min(1, Math.max(0, b.level)) * 100) : null;
+    if (typeof nav.getBattery === 'function') {
+      const b = await nav.getBattery();
+      browserPct = Number.isFinite(b.level) ? b.level * 100 : null;
+    }
   } catch {
-    return null;
+    browserPct = null;
   }
+  return resolveBatteryPct(browserPct, manual);
 }
 
 type Args = {

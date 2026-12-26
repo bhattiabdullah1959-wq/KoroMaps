@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  acceptedFuelCodes, carFigureNote, effectiveL100, fuelAlertToOpen, fuelRequirement, fullTankRangeM, isOlderTest, l100IsUser, litresFor, loadPct, OLDER_TEST_LAST_YEAR, planFuel, RESERVE_FRACTION, stationsOnRoute, type Car, type FuelFile, type Station,
+  acceptedFuelCodes, carFigureNote, effectiveL100, fuelAlertToOpen, fuelRequirement, fullTankRangeM, isLateNightArrival, isOlderTest, l100IsUser, litresFor, loadPct, OLDER_TEST_LAST_YEAR, planFuel, RESERVE_FRACTION, stationsOnRoute, type Car, type FuelFile, type Station,
 } from '../src/data/fuel.ts';
 import { buildGraph, route, type RoadFeature } from '../src/data/network.ts';
 import { metresBetween, type LngLat } from '../src/data/geo.ts';
@@ -363,4 +363,50 @@ test('a station closed when the drive arrives is left out of the stops and liste
   assert.equal(allClosed.stops.length, 0);
   assert.match(allClosed.failure ?? '', /closed when you arrive/);
   assert.equal(allClosed.closed.length, 1);
+});
+
+test('untagged stations reached between 22:00 and 06:00 are listed as late-night stops', () => {
+  const at = (hour: number, minute = 0) => new Date(2026, 11, 28, hour, minute).getTime();
+  assert.equal(isLateNightArrival(at(22)), true, '22:00 is late night');
+  assert.equal(isLateNightArrival(at(23)), true);
+  assert.equal(isLateNightArrival(at(0)), true, 'midnight is late night');
+  assert.equal(isLateNightArrival(at(5, 30)), true);
+  assert.equal(isLateNightArrival(at(6)), false, '06:00 is daytime');
+  assert.equal(isLateNightArrival(at(14)), false);
+  assert.equal(isLateNightArrival(null), false, 'no arrival time means no late-night claim');
+
+  // 600 km drive, 6 hours: the station at 300 km is reached 3 hours after departure.
+  const r = { ...straightRoute(600), durationS: 6 * 3600 };
+  const untagged = stationOn(600, 300, 150);
+  const late = (departMs: number, station = untagged) => planFuel(r, car(), [station], null, 2000, {
+    departMs,
+    stationHours: new Map<string, string>(),
+  });
+
+  const at23 = late(at(20));
+  assert.equal(at23.failure, null);
+  assert.deepEqual(at23.lateUntagged.map((s) => s.station.id), [untagged.id]);
+  assert.equal(at23.stops[0].station.id, untagged.id, 'an untagged late-night stop is still planned');
+  assert.equal(at23.stops[0].open, null);
+  assert.equal(at23.stops[0].arriveMs, at(23));
+
+  const at0530 = late(at(2, 30));
+  assert.deepEqual(at0530.lateUntagged.map((s) => s.station.id), [untagged.id]);
+
+  assert.deepEqual(late(at(8)).lateUntagged, [], '14:00 is daytime');
+  assert.deepEqual(late(at(3)).lateUntagged, [], '06:00 is the end of the window');
+
+  const taggedOpen = planFuel(r, car(), [untagged], null, 2000, {
+    departMs: at(20),
+    stationHours: new Map([[untagged.id, 'Mo-Su 00:00-23:59']]),
+  });
+  assert.equal(taggedOpen.stops[0].open, true);
+  assert.deepEqual(taggedOpen.lateUntagged, [], 'a station tagged open is not untagged');
+  const taggedClosed = planFuel(r, car(), [untagged], null, 2000, {
+    departMs: at(20),
+    stationHours: new Map([[untagged.id, 'Mo-Su 06:00-22:00']]),
+  });
+  assert.equal(taggedClosed.stops.length, 0);
+  assert.equal(taggedClosed.closed.length, 1);
+  assert.deepEqual(taggedClosed.lateUntagged, [], 'a station tagged closed is not untagged');
 });

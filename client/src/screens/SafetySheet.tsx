@@ -9,6 +9,7 @@ import {
   sosIntervalSeconds, sosPositionText, sosShareText, sosTimeText, type SosCategoryId, type SosSignal,
 } from '../data/sos.ts';
 import { addTrailPoint, clearSos, newTrail, readActiveSos, readSosTrail, writeActiveSos, writeSosTrail, type SosTrail } from '../data/sosStore.ts';
+import { BATTERY_PRESETS, readManualBatteryPct, resolveBatteryPct, writeManualBatteryPct } from '../data/battery.ts';
 import { AlertIcon, CarIcon, CheckIcon, CloseIcon, CompassIcon, CopyIcon, HazardIcon, PlusIcon } from '../components/icons';
 import type { SosRelayInfo } from '../useSosRelay';
 import '../styles/safety.css';
@@ -130,6 +131,8 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
   const [pending, setPending] = useState<SosCategoryId | null>(null);
   const [count, setCount] = useState(3);
   const [endConfirm, setEndConfirm] = useState(false);
+  const [manualBatteryPct, setManualBatteryPct] = useState<number | null>(() => readManualBatteryPct());
+  const [browserBatteryPct, setBrowserBatteryPct] = useState<number | null>(null);
   const [codeInput, setCodeInput] = useState('');
   const [receiveError, setReceiveError] = useState<string | null>(null);
   const [bookmarks, setBookmarks] = useState<string[]>(() => {
@@ -147,6 +150,7 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
   const noticeTimer = useRef<number | null>(null);
   const trailRef = useRef<SosTrail | null>(null);
   const eleRequested = useRef(false);
+  const hiddenAtRef = useRef<number | null>(null);
   const activeRef = useRef<ActiveSos | null>(active);
   activeRef.current = active;
   const activeKey = active ? `${active.createdAt}:${active.category}` : '';
@@ -211,7 +215,15 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
     setTrailCount(0);
     setEndConfirm(false);
     setNotice(null);
-    setActive({ category, createdAt, fix: null, elevationM: null, batteryPct: null, geo: 'locating', geoAttempt: 0 });
+    setActive({
+      category,
+      createdAt,
+      fix: null,
+      elevationM: null,
+      batteryPct: resolveBatteryPct(browserBatteryPct, readManualBatteryPct()),
+      geo: 'locating',
+      geoAttempt: 0,
+    });
     setView({ kind: 'active' });
   }
 
@@ -394,7 +406,7 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
   const watchCreatedAt = active?.createdAt ?? 0;
   const watchAttempt = active?.geoAttempt ?? 0;
   useEffect(() => {
-    if (view.kind !== 'active' || watchCategory == null || activeExpired) return;
+    if (watchCategory == null || activeExpired) return;
     const geo = typeof navigator === 'undefined' ? undefined : navigator.geolocation;
     if (!geo) {
       setActive((a) => (a && a.geo !== 'unavailable' ? { ...a, geo: 'unavailable' } : a));
@@ -449,19 +461,18 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
       { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 },
     );
     return () => geo.clearWatch(watchId);
-  }, [view.kind, watchCategory, watchCreatedAt, watchAttempt, activeExpired]);
+  }, [watchCategory, watchCreatedAt, watchAttempt, activeExpired]);
 
-  // Phone battery, when the browser offers it.
+  // Phone battery, when the browser offers it. Browsers that block the Battery
+  // Status API (iOS Safari) keep `browserBatteryPct` null and use the preset below.
   useEffect(() => {
-    if (view.kind !== 'active') return;
     const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryLike> };
     if (typeof nav.getBattery !== 'function') return;
     let cancelled = false;
     let battery: BatteryLike | null = null;
     const apply = () => {
       if (cancelled || !battery || !Number.isFinite(battery.level)) return;
-      const pct = Math.min(100, Math.max(0, Math.round(battery.level * 100)));
-      setActive((a) => (a && a.batteryPct !== pct ? { ...a, batteryPct: pct } : a));
+      setBrowserBatteryPct(Math.min(100, Math.max(0, Math.round(battery.level * 100))));
     };
     nav.getBattery().then((b) => {
       if (cancelled) return;
@@ -473,7 +484,81 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
       cancelled = true;
       battery?.removeEventListener?.('levelchange', apply);
     };
-  }, [view.kind]);
+  }, []);
+
+  // A manual preset (or a new browser reading) updates the active SOS battery at once.
+  useEffect(() => {
+    const pct = resolveBatteryPct(browserBatteryPct, manualBatteryPct);
+    setActive((a) => (a && a.batteryPct !== pct ? { ...a, batteryPct: pct } : a));
+  }, [browserBatteryPct, manualBatteryPct]);
+
+  // Warn before closing or reloading the tab during an active SOS: closing the tab
+  // stops the position watch and breadcrumbs in this web app.
+  const sosActiveKey = activeKey;
+  useEffect(() => {
+    const isActive = (a: ActiveSos | null) => !!a && Date.now() < a.createdAt + SOS_TTL_HOURS * 3600 * 1000;
+    if (!sosActiveKey || !isActive(activeRef.current)) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [sosActiveKey, activeExpired]);
+
+  // Keep the screen awake while an SOS is active, when the browser supports it.
+  useEffect(() => {
+    if (!sosActiveKey || activeExpired) return;
+    let cancelled = false;
+    let sentinel: { release?: () => Promise<void> } | null = null;
+    const request = async () => {
+      const nav = navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<{ release?: () => Promise<void> }> } };
+      if (!nav.wakeLock || document.visibilityState === 'hidden') return;
+      try {
+        const lock = await nav.wakeLock.request('screen');
+        if (cancelled) {
+          void lock.release?.().catch?.(() => {});
+          return;
+        }
+        sentinel = lock;
+      } catch {
+        // The browser refused the wake lock; the warning below still tells the user to keep it open.
+      }
+    };
+    void request();
+    const onVisible = () => { if (document.visibilityState === 'visible') void request(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      try { void sentinel?.release?.(); } catch { /* already released */ }
+    };
+  }, [sosActiveKey, activeExpired]);
+
+  // If the tab was hidden during an active SOS, say that tracking paused when it returns.
+  useEffect(() => {
+    if (!sosActiveKey || activeExpired) {
+      hiddenAtRef.current = null;
+      return;
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now();
+        return;
+      }
+      if (hiddenAtRef.current != null) {
+        const away = Date.now() - hiddenAtRef.current;
+        hiddenAtRef.current = null;
+        if (away >= 1000) {
+          flash('SOS tracking paused while Koro Maps was in the background. Keep this screen open so breadcrumbs and relay updates continue.');
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+    // flash only uses stable setters and refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sosActiveKey, activeExpired]);
 
   // Elevation from the terrain grid, loaded once the first fix is known.
   const hasFix = active?.fix != null;
@@ -498,6 +583,29 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
       cancelled = true;
     };
   }, [needElevation]);
+
+  const currentBatteryPct = resolveBatteryPct(browserBatteryPct, manualBatteryPct);
+  const batteryPresets = (
+    <>
+      <div className="battery-grid" role="group" aria-label="Phone battery preset">
+        {BATTERY_PRESETS.map((p) => (
+          <button
+            key={p.label}
+            className={`battery-btn${manualBatteryPct === p.value ? ' battery-btn--on' : ''}`}
+            type="button"
+            aria-pressed={manualBatteryPct === p.value}
+            onClick={() => { writeManualBatteryPct(p.value); setManualBatteryPct(p.value); }}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <p className="safety-sec__cap">
+        Current reading: {currentBatteryPct != null ? `${currentBatteryPct}%` : 'not known on this browser'}.
+        {manualBatteryPct != null ? ' Using the preset you picked.' : ' Using the browser battery reading when available.'}
+      </p>
+    </>
+  );
 
   const title = view.kind === 'home' ? 'Safety'
     : view.kind === 'active' ? 'SOS active'
@@ -564,7 +672,8 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
                 <h3 className="safety-sec__title" id="sos-heading">Emergency SOS</h3>
                 <p className="safety-sec__cap">
                   Pick what happened. Koro Maps builds a code with your position, elevation, battery and a 48-hour expiry.
-                  No code leaves this phone until you start an SOS. When you start one and a Koro relay is reachable, the code is also sent to the relay in memory so emergency contacts and other phones can pick it up.
+                  No code leaves this phone until you start an SOS. When you start one and a Koro relay is reachable, the code is sent to the relay in memory.
+                  Emergency contacts who are signed in with notifications on get a Web Push alert, and other phones can pick it up.
                 </p>
                 <div className="sos-grid">
                   {SOS_CATEGORIES.map((c) => (
@@ -582,6 +691,14 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
                     </button>
                   ))}
                 </div>
+              </section>
+
+              <section className="safety-sec" aria-labelledby="battery-heading">
+                <h3 className="safety-sec__title" id="battery-heading">Phone battery</h3>
+                <p className="safety-sec__cap">
+                  iPhone Safari does not tell the browser the battery level. Pick a preset so friends and your SOS can show it.
+                </p>
+                {batteryPresets}
               </section>
 
               <section className="safety-sec" aria-labelledby="receive-heading">
@@ -634,8 +751,8 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
               </section>
 
               <p className="guide-note">
-                A guide only. It does not replace first-aid training or calling 000. SOS codes are made on your device;
-                Koro Maps does not alert anyone by itself.
+                A guide only. It does not replace first-aid training or calling 000. SOS codes are made on your device.
+                Koro Maps does not call 000; a relay can push an alert only to the emergency contacts you chose who turned notifications on.
               </p>
             </>
           )
@@ -651,6 +768,9 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
             )}
             <p className="safety-warn">
               Koro Maps does not call 000. Call 000 if you can, and share this SOS with someone who can get help.
+            </p>
+            <p className="safety-warn" role="status">
+              Keep this screen open and the phone awake. Breadcrumbs and relay updates pause if you switch apps, lock the phone, or close the tab.
             </p>
             {relay && (
               relay.relayedAt ? (
@@ -669,6 +789,7 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
             {emergencyCount > 0 ? (
               <p className="info-line" role="status">
                 Emergency contacts: {emergencyCount} friend{emergencyCount === 1 ? '' : 's'} marked as your emergency contact will see this SOS and your live position through the relay while it is active, even if you paused sharing.
+                {' '}If they are signed in and turned on notifications, they also get a Web Push alert.
               </p>
             ) : (
               <p className="info-line">
@@ -695,8 +816,16 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
               <dt>Elevation</dt>
               <dd>{active.elevationM != null ? `about ${active.elevationM} m` : active.fix ? 'not known here' : '—'}</dd>
               <dt>Battery</dt>
-              <dd>{active.batteryPct != null ? `${active.batteryPct}%` : 'not known on this browser'}</dd>
+              <dd>
+                {active.batteryPct != null ? `${active.batteryPct}%` : 'not known on this browser'}
+                {manualBatteryPct != null ? ' (preset)' : ''}
+              </dd>
             </dl>
+            <section className="safety-sec" aria-labelledby="active-battery-heading">
+              <h3 className="safety-sec__title" id="active-battery-heading">Phone battery</h3>
+              <p className="safety-sec__cap">A preset changes friend pings at once. The SOS code updates on the next location fix.</p>
+              {batteryPresets}
+            </section>
             {(active.geo === 'denied' || active.geo === 'unavailable' || active.geo === 'error') && !activeExpired && (
               <button className="btn btn--secondary btn--lg" type="button" onClick={retryLocation}>Try location again</button>
             )}
@@ -755,7 +884,7 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
             {!activeExpired && (
               <p className="sos-hint">
                 Breadcrumbs kept on this device: {trailCount}. Position updates {sosIntervalLabel(intervalS)} while this screen
-                is open. The SOS code is relayed while you are online; the breadcrumbs stay on this device.
+                is open in the foreground. The SOS code is relayed while you are online; the breadcrumbs stay on this device.
               </p>
             )}
 

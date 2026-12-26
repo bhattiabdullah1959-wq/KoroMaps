@@ -8103,3 +8103,21 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - No page errors.
   - Not checked: the 60-place cap in the browser (pure logic covered by tests), the random
     weighting over many spins, and trips older than 30 days (would need a changed clock).
+- Pass 252, offline saved copy after the `7df15b9` deploy on live `7df15b9` (26 Dec 2026): no code change.
+  - Fresh context 360×740, Ballarat, light theme. The Data panel read "Fuel prices are 2
+    days old. Prices are a snapshot, about a day behind the pump. Timetable is valid to
+    21 Mar 2027. Checked just now. You have the latest saved data." and "Saved copy 31
+    files, 80.3 MB".
+  - Cache Storage held one cache, `michi-shell-929dc1ca74a1` (the new build's version; the
+    old build used `michi-shell-506af1e667a8`), with 32 entries (31 files plus the saved-copy
+    manifest). `navigator.storage.estimate()` reported 80.4 MB used.
+  - With the context set offline, a reload returned status 200, title "Koro Maps", the 6 map
+    chips and the note "Offline — Using the map saved on this device. Drives, rides, walks,
+    th…". Offline search for "Melbourne" gave "Melbourne City · Victoria 102 km"; the plan
+    was "115 km about 1 h 10 min Uses 102 km of freeway", heading "Melbourne City, Victoria
+    · 102 km from you", with the sheet note "Offline. It uses the map, trails, saved
+    timetable, fuel prices and speed limits on this device. Group drives need the internet."
+    and the Start button. Screenshot reviewed.
+  - No page errors.
+  - Not checked: "Clear and save a new copy" on this build (button present; pass 240 checked
+    it on `6bee2a7`), offline guidance, and a real phone.

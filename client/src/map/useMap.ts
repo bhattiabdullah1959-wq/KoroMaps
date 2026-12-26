@@ -150,15 +150,15 @@ function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay)
   }
   projected.sort((a, b) => b.def.priority - a.def.priority || a.dist - b.dist);
   const placed: { x: number; y: number; gap: number }[] = [];
-  const seenPlaces = new Set<string>();
+  const seenNames = new Set<string>();
   const out: StreetLabel[] = [];
   for (const c of projected) {
     if (out.length >= MAX_MAP_LABELS) break;
-    if (c.def.kind !== 'road') {
-      const key = c.row.name.toLowerCase();
-      if (seenPlaces.has(key)) continue;
-      seenPlaces.add(key);
-    }
+    // Show each road name and each place name once, so two segments of the same road
+    // cannot land side by side and overlap after the map settles.
+    const key = `${c.def.kind === 'road' ? 'road' : 'place'}:${c.row.name.toLowerCase()}`;
+    if (seenNames.has(key)) continue;
+    seenNames.add(key);
     const gap = Math.max(c.def.gap, 80);
     if (placed.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < (p.gap + gap) / 2)) continue;
     placed.push({ x: c.x, y: c.y, gap });

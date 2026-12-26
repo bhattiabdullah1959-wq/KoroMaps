@@ -21,7 +21,8 @@ iPhone bundle id `app.michi.ios`, and the iPhone pack folder `Application Suppor
 - `https://bhattiabdullah1959-wq.github.io/KoroMaps/app/`: the web app. Map, routes, fuel prices,
   public transport, trails and the garage work in the browser, and offline after the first
   visit. Accounts, group drives, push notifications, friends and the SOS relay board need the
-  self-hosted relay below, so they are off on the hosted copy.
+  self-hosted relay below, so they are off on the hosted copy. To run the app and the relay on
+  a public Node host instead, see "Host it online with accounts (Render)" under "Run it".
 - `https://bhattiabdullah1959-wq.github.io/KoroMaps/`: the iPhone download page with
   `KoroMaps-unsigned.ipa`.
 
@@ -228,6 +229,60 @@ from the PTV open data portal, opendata.transport.vic.gov.au). The relay then an
 API v3, signed on the server). Without the two variables the route replies
 `{ ok: false, reason: "not_configured" }` and the app says live times are not connected and
 uses the saved timetable. The hosted copy has no relay, so it always uses the saved timetable.
+
+### Host it online with accounts (Render)
+
+`render.yaml` in the repo root defines one Render web service that runs `relay/server.mjs`
+with `STATIC_DIR=client/dist`, so one Node process serves the built app and the API at the
+site root (not under `/KoroMaps/app/`). It also attaches a 1 GB disk at `/var/data` for the
+account, friend, group, push and VAPID JSON files. Render sets `PORT` and
+`RENDER_EXTERNAL_URL`; the blueprint uses the latter as `PUBLIC_URL` so OAuth callbacks and
+drive notifications use the service address.
+
+Cost (Render list prices, 26 December 2026): the smallest always-on web service is
+$7/month (0.5 CPU, 512 MB RAM, Starter) plus $0.25/month for a 1 GB persistent disk, so
+about $7.25/month plus tax. HTTPS and the `onrender.com` address are free; two custom
+domains are included in a Hobby workspace. The free plan is not enough for real accounts:
+it cannot attach a disk, sleeps after 15 idle minutes and wakes in about a minute, and
+loses the JSON files on restart or deploy.
+
+Steps:
+
+1. Sign in at [render.com](https://dashboard.render.com/register) with the GitHub account
+   that owns the repo (`bhattiabdullah1959-wq`).
+2. Choose **New → Blueprint**, connect the `bhattiabdullah1959-wq/KoroMaps` repository, keep
+   the branch `main`, and press **Apply**. Render reads `render.yaml` and creates the web
+   service `koro-maps-victoria` with its disk. Accept the paid Starter instance when asked.
+3. Wait for the first build and deploy (about 3–6 minutes: it installs the client, builds it
+   and starts the relay). Open the service URL shown at the top, for example
+   `https://koro-maps-victoria.onrender.com`.
+4. Check `https://<your-service>.onrender.com/api/health` returns `{"ok":true,"rooms":0}`.
+   Then open the site, go to **Account**, and create an account with email and password. Sign
+   in, rename it, save a car in the garage, sign out and sign back in to confirm the account
+   is stored on the disk.
+5. Optional sign-in providers and email, under the service's **Environment** tab (add the
+   keys, then let Render redeploy):
+   - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; allowed redirect URI
+     `https://<your-service>.onrender.com/api/auth/oauth/google/callback`.
+   - Facebook: `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`; redirect URI
+     `https://<your-service>.onrender.com/api/auth/oauth/facebook/callback`.
+   - Email verification and password reset: `MAIL_WEBHOOK_URL` and optional
+     `MAIL_WEBHOOK_TOKEN` (the relay POSTs `{ to, subject, text }`). Without a webhook the
+     code is printed in the service's **Logs** so the owner can copy it.
+   - Live public transport: `PTV_DEV_ID`, `PTV_API_KEY`.
+6. Optional custom domain: **Settings → Custom Domains**, add the domain and the DNS record
+   Render shows. Then set `PUBLIC_URL=https://your.domain` instead of the blueprint's
+   `RENDER_EXTERNAL_URL` link (in `render.yaml` or the service's **Environment** tab), so
+   sign-in callbacks and push notifications use the domain, and redeploy. Use the domain in
+   the OAuth redirect URIs. HTTPS is automatic.
+7. Backups: the state lives in `/var/data` on the Render disk. Render takes no automatic
+   copy of it. Download the files from **Shell** or copy them to your own storage if you
+   want a backup.
+
+Limits to know: one service instance only (the disk is tied to it); live positions and the
+SOS board are in memory and clear on restart, by design; the service sleeps only if you
+choose the free plan, which loses the files. GitHub Pages stays up as the static copy
+without accounts.
 
 ## Checks
 

@@ -1,0 +1,40 @@
+# Koro Maps on Render: one Node web service serves the built app and the relay.
+# Needs a paid instance because Render free services cannot attach a disk, and
+# without a disk accounts, friends, saved drives and push keys are lost on restart.
+# Setup steps and costs: README.md, "Host it online with accounts (Render)".
+services:
+  - type: web
+    name: koro-maps-victoria
+    runtime: node
+    region: singapore
+    plan: starter
+    branch: main
+    buildCommand: cd client && npm ci --include=dev && npm run build
+    startCommand: node relay/server.mjs
+    healthCheckPath: /api/health
+    disk:
+      name: koro-maps-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: NODE_ENV
+        value: production
+      - key: STATIC_DIR
+        value: client/dist
+      - key: PUBLIC_URL
+        fromService:
+          type: web
+          name: koro-maps-victoria
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: ACCOUNTS_FILE
+        value: /var/data/accounts.json
+      - key: FRIENDS_FILE
+        value: /var/data/friends.json
+      - key: GROUP_FILE
+        value: /var/data/groups.json
+      - key: PUSH_FILE
+        value: /var/data/push.json
+      - key: VAPID_FILE
+        value: /var/data/vapid.json

@@ -1799,7 +1799,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (navActive) return;
     const pin = pinDestination(mapLabels, lngLat);
     if (pickingStart) { applyStart(pin); return; }
-    chooseDestination(pin);
+    // Work out the distance from the current start point, so the plan header reads
+    // "Pin on the map · 12 km from you" instead of "0 m from you".
+    chooseDestination({ ...pin, distance: metresBetween(originRef.current, lngLat) });
   }, [picking, navActive, mapLabels, pickingStart, applyStart, chooseDestination]);
 
   // Measure the top controls so map names stay in the clear map area below them.

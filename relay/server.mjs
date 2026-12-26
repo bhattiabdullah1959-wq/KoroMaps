@@ -31,6 +31,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { evaluateRequest } from './decide.mjs';
 import { createAuth } from './auth.mjs';
+import { createUpstashStore, restoreRemote, upstashConfigFromEnv } from './remote.mjs';
 import { createPushService } from './push.mjs';
 import { createPtvClient, parseLiveQuery, ptvErrorText } from './ptv.mjs';
 import { createFriends } from './friends.mjs';
@@ -132,7 +133,7 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
   /** Web Push subscriptions and keys; no disk writes unless push.file / push.vapidFile is set. */
   const pushService = createPushService({ ...push, publicUrl: push.publicUrl ?? auth?.publicUrl ?? null });
   /** Friends, share timers and live pins; positions stay in RAM, the social graph is saved to friends.file. */
-  const friendsService = createFriends({ accounts, file: friends?.file ?? null, now: friends.now });
+  const friendsService = createFriends({ accounts, file: friends?.file ?? null, now: friends.now, onPersist: friends?.onPersist ?? null });
   /** SOS relay board: RAM only, hands SOS codes between phones. */
   const sosRelay = createSosRelay({ now: sos?.now });
   /**
@@ -174,27 +175,37 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
   /**
    * Saves every room, member position and request to the group file. Written to a
    * temp file and renamed, so a crash mid-write cannot leave a half file behind.
+   * When remote storage is on, the same JSON is queued for the remote copy.
    */
   function persistRooms() {
-    if (!groupFile) return;
-    try {
-      fs.mkdirSync(path.dirname(groupFile), { recursive: true });
-      const tmp = `${groupFile}.${process.pid}.tmp`;
-      const body = {
-        v: 1,
-        savedAt: Date.now(),
-        rooms: [...rooms.values()].map((room) => ({
-          id: room.id,
-          hostId: room.hostId,
-          lastActive: room.lastActive,
-          members: [...room.members.values()].map(({ res, ...member }) => member),
-          requests: [...room.requests.values()],
-        })),
-      };
-      fs.writeFileSync(tmp, JSON.stringify(body));
-      fs.renameSync(tmp, groupFile);
-    } catch {
-      // Read-only disk: live drives still work for this run.
+    if (!groupFile && !group?.onPersist) return;
+    const body = {
+      v: 1,
+      savedAt: Date.now(),
+      rooms: [...rooms.values()].map((room) => ({
+        id: room.id,
+        hostId: room.hostId,
+        lastActive: room.lastActive,
+        members: [...room.members.values()].map(({ res, ...member }) => member),
+        requests: [...room.requests.values()],
+      })),
+    };
+    if (groupFile) {
+      try {
+        fs.mkdirSync(path.dirname(groupFile), { recursive: true });
+        const tmp = `${groupFile}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(body));
+        fs.renameSync(tmp, groupFile);
+      } catch {
+        // Read-only disk: live drives still work for this run.
+      }
+    }
+    if (group?.onPersist) {
+      try {
+        group.onPersist(JSON.stringify(body));
+      } catch {
+        // Remote storage is best effort; the local copy was written above.
+      }
     }
   }
 
@@ -709,6 +720,34 @@ if (isMain) {
   const host = process.env.HOST || '0.0.0.0';
   const staticDir = process.env.STATIC_DIR ? path.resolve(process.env.STATIC_DIR) : null;
   const here = path.dirname(fileURLToPath(import.meta.url));
+  const accountsFile = process.env.ACCOUNTS_FILE ? path.resolve(process.env.ACCOUNTS_FILE) : path.join(here, '.data', 'accounts.json');
+  const friendsFile = process.env.FRIENDS_FILE ? path.resolve(process.env.FRIENDS_FILE) : path.join(here, '.data', 'friends.json');
+  const groupFile = process.env.GROUP_FILE ? path.resolve(process.env.GROUP_FILE) : path.join(here, '.data', 'groups.json');
+  const pushFile = process.env.PUSH_FILE ? path.resolve(process.env.PUSH_FILE) : path.join(here, '.data', 'push.json');
+  const vapidFile = process.env.VAPID_FILE ? path.resolve(process.env.VAPID_FILE) : path.join(here, '.data', 'vapid.json');
+  // Optional free remote storage (Upstash Redis REST): on a host without a disk,
+  // restore the state files before the services read them and mirror every save.
+  let remote = null;
+  try {
+    const remoteConfig = upstashConfigFromEnv(process.env);
+    if (remoteConfig) {
+      remote = createUpstashStore(remoteConfig);
+      const restored = await restoreRemote(remote, {
+        'accounts.json': accountsFile,
+        'friends.json': friendsFile,
+        'groups.json': groupFile,
+        'push.json': pushFile,
+        'vapid.json': vapidFile,
+      });
+      if (restored.seeded.length > 0) await remote.flush(8000);
+      console.log(`remote store: on · ${restored.restored} file(s) restored${restored.seeded.length ? ` · ${restored.seeded.length} local file(s) sent` : ''}`);
+    } else {
+      console.log('remote store: off (set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN to keep data across restarts)');
+    }
+  } catch (err) {
+    console.error(`remote store failed: ${err?.message ?? err}`);
+    process.exit(1);
+  }
   // Account emails (verification codes, password reset): POST them as JSON to
   // MAIL_WEBHOOK_URL when set (an operator's own mail bridge), else print them so a
   // self-hoster without a mail service can copy the code from the relay log.
@@ -724,28 +763,48 @@ if (isMain) {
     if (!res.ok) throw new Error(`mail webhook replied ${res.status}`);
   } : null;
   const auth = {
-    file: process.env.ACCOUNTS_FILE ? path.resolve(process.env.ACCOUNTS_FILE) : path.join(here, '.data', 'accounts.json'),
+    file: accountsFile,
     publicUrl: process.env.PUBLIC_URL || null,
     google: { clientId: process.env.GOOGLE_CLIENT_ID || '', clientSecret: process.env.GOOGLE_CLIENT_SECRET || '' },
     facebook: { clientId: process.env.FACEBOOK_CLIENT_ID || '', clientSecret: process.env.FACEBOOK_CLIENT_SECRET || '' },
     mail,
+    onPersist: remote ? (body) => remote.put('accounts.json', body) : null,
   };
   const push = {
-    file: process.env.PUSH_FILE ? path.resolve(process.env.PUSH_FILE) : path.join(here, '.data', 'push.json'),
-    vapidFile: process.env.VAPID_FILE ? path.resolve(process.env.VAPID_FILE) : path.join(here, '.data', 'vapid.json'),
+    file: pushFile,
+    vapidFile,
     subject: process.env.VAPID_SUBJECT || null,
+    onPersist: remote ? (body) => remote.put('push.json', body) : null,
+    onVapidPersist: remote ? (body) => remote.put('vapid.json', body) : null,
   };
   const group = {
-    file: process.env.GROUP_FILE ? path.resolve(process.env.GROUP_FILE) : path.join(here, '.data', 'groups.json'),
+    file: groupFile,
+    onPersist: remote ? (body) => remote.put('groups.json', body) : null,
   };
   const friends = {
-    file: process.env.FRIENDS_FILE ? path.resolve(process.env.FRIENDS_FILE) : path.join(here, '.data', 'friends.json'),
+    file: friendsFile,
+    onPersist: remote ? (body) => remote.put('friends.json', body) : null,
   };
   const server = createRelayServer({ staticDir, auth, push, group, friends });
   server.listen(port, host, () => {
     const id = Boolean(auth.google.clientId && auth.google.clientSecret);
     const fb = Boolean(auth.facebook.clientId && auth.facebook.clientSecret);
     const livePtv = Boolean((process.env.PTV_DEV_ID || '').trim() && (process.env.PTV_API_KEY || '').trim());
-    console.log(`michi relay on http://${host}:${port}${staticDir ? ` · serving ${staticDir}` : ''} · accounts: email + password${id ? ', Google' : ''}${fb ? ', Facebook' : ''} · PTV live check: ${livePtv ? 'on' : 'off'}`);
+    console.log(`michi relay on http://${host}:${port}${staticDir ? ` · serving ${staticDir}` : ''} · accounts: email + password${id ? ', Google' : ''}${fb ? ', Facebook' : ''} · PTV live check: ${livePtv ? 'on' : 'off'} · remote store: ${remote ? 'on' : 'off'}`);
   });
+  // On a deploy or spin-down, give queued remote writes a short chance to finish.
+  let shuttingDown = false;
+  const shutdown = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const finish = () => {
+      remote?.close();
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 1_500).unref();
+    };
+    if (remote) Promise.resolve(remote.flush(6_000)).then(finish, finish);
+    else finish();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }

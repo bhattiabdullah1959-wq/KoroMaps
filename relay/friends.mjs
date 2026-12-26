@@ -70,7 +70,7 @@ export function shareState(edge, now) {
   return { mode: active ? mode : 'off', until: active ? until : null, active };
 }
 
-export function createFriends({ accounts, file = null, now = () => Date.now() } = {}) {
+export function createFriends({ accounts, file = null, now = () => Date.now(), onPersist = null } = {}) {
   /** Persisted shape: { v: 1, codes: { userId: code }, users: { userId: { paused, friends, frozen } }, requests: [] } */
   let store = { v: 1, codes: {}, users: {}, requests: [] };
   if (file) {
@@ -94,14 +94,23 @@ export function createFriends({ accounts, file = null, now = () => Date.now() } 
   const sosUntil = new Map();
 
   function persist() {
-    if (!file) return;
-    try {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(store));
-      fs.renameSync(tmp, file);
-    } catch {
-      // Read-only disk: friends still work for this run.
+    const body = JSON.stringify(store);
+    if (file) {
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const tmp = `${file}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, body);
+        fs.renameSync(tmp, file);
+      } catch {
+        // Read-only disk: friends still work for this run.
+      }
+    }
+    if (onPersist) {
+      try {
+        onPersist(body);
+      } catch {
+        // Remote storage is best effort; the local copy was written above.
+      }
     }
   }
 

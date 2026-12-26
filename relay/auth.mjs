@@ -106,7 +106,7 @@ function providerConfig(p) {
   return p && p.clientId && p.clientSecret ? { clientId: String(p.clientId), clientSecret: String(p.clientSecret) } : null;
 }
 
-export function createAuth({ file = null, publicUrl = null, google = null, facebook = null, mail = null, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+export function createAuth({ file = null, publicUrl = null, google = null, facebook = null, mail = null, fetchImpl = globalThis.fetch, now = () => Date.now(), onPersist = null } = {}) {
   const providers = { google: providerConfig(google), facebook: providerConfig(facebook) };
   /** OAuth state -> { provider, next, expires }; one use, ten minutes. */
   const states = new Map();
@@ -129,14 +129,23 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
   }
 
   function persist() {
-    if (!file) return;
-    try {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(store));
-      fs.renameSync(tmp, file);
-    } catch {
-      // Read-only disk: accounts still work for this run.
+    const body = JSON.stringify(store);
+    if (file) {
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const tmp = `${file}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, body);
+        fs.renameSync(tmp, file);
+      } catch {
+        // Read-only disk: accounts still work for this run.
+      }
+    }
+    if (onPersist) {
+      try {
+        onPersist(body);
+      } catch {
+        // Remote storage is best effort; the local copy was written above.
+      }
     }
   }
 

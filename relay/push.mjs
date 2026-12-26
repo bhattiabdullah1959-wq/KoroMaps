@@ -169,7 +169,7 @@ function writeJsonFile(file, value, mode = 0o600) {
   fs.renameSync(tmp, file);
 }
 
-function loadVapidKeys(vapidFile, provided) {
+function loadVapidKeys(vapidFile, provided, onVapidPersist = null) {
   if (provided && validVapidKeys(provided)) return provided;
   if (vapidFile) {
     try {
@@ -181,6 +181,13 @@ function loadVapidKeys(vapidFile, provided) {
   }
   const keys = generateVapidKeys();
   if (vapidFile) writeJsonFile(vapidFile, keys);
+  if (onVapidPersist) {
+    try {
+      onVapidPersist(JSON.stringify(keys));
+    } catch {
+      // Remote storage is best effort; the local key file is still written.
+    }
+  }
   return keys;
 }
 
@@ -192,8 +199,10 @@ export function createPushService({
   publicUrl = null,
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
+  onPersist = null,
+  onVapidPersist = null,
 } = {}) {
-  const keys = loadVapidKeys(vapidFile, vapid);
+  const keys = loadVapidKeys(vapidFile, vapid, onVapidPersist);
   const publicKey = base64url(vapidPublicKeyBytes(keys));
   const vapidSubject = subject || (typeof publicUrl === 'string' && /^https:\/\//.test(publicUrl) ? publicUrl : 'mailto:michi@localhost');
 
@@ -209,11 +218,20 @@ export function createPushService({
   }
 
   function persist() {
-    if (!file) return;
-    try {
-      writeJsonFile(file, store);
-    } catch {
-      // Read-only disk: notifications still work for this run.
+    const body = JSON.stringify(store);
+    if (file) {
+      try {
+        writeJsonFile(file, store);
+      } catch {
+        // Read-only disk: notifications still work for this run.
+      }
+    }
+    if (onPersist) {
+      try {
+        onPersist(body);
+      } catch {
+        // Remote storage is best effort; the local copy was written above.
+      }
     }
   }
 

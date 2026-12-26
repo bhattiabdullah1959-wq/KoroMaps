@@ -1,21 +1,20 @@
-# Koro Maps on Render: one Node web service serves the built app and the relay.
-# Needs a paid instance because Render free services cannot attach a disk, and
-# without a disk accounts, friends, saved drives and push keys are lost on restart.
-# Setup steps and costs: README.md, "Host it online with accounts (Render)".
+# Koro Maps on Render (free plan) with Upstash Redis (free plan).
+# One Node web service serves the built app and the relay. Render's free service has no
+# persistent disk, so the relay also saves its five JSON state files (accounts, friends,
+# saved group drives, push subscriptions and the VAPID key) to a free Upstash database over
+# its REST API. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN when applying the
+# blueprint; without them the relay uses its local cache files only and loses them on
+# restart. Setup steps, limits and costs: README.md, "Host it online with accounts (Render)".
 services:
   - type: web
     name: koro-maps-victoria
     runtime: node
     region: singapore
-    plan: starter
+    plan: free
     branch: main
     buildCommand: cd client && npm ci --include=dev && npm run build
     startCommand: node relay/server.mjs
     healthCheckPath: /api/health
-    disk:
-      name: koro-maps-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 22.22.0
@@ -29,12 +28,16 @@ services:
           name: koro-maps-victoria
           envVarKey: RENDER_EXTERNAL_URL
       - key: ACCOUNTS_FILE
-        value: /var/data/accounts.json
+        value: /tmp/koro-maps/accounts.json
       - key: FRIENDS_FILE
-        value: /var/data/friends.json
+        value: /tmp/koro-maps/friends.json
       - key: GROUP_FILE
-        value: /var/data/groups.json
+        value: /tmp/koro-maps/groups.json
       - key: PUSH_FILE
-        value: /var/data/push.json
+        value: /tmp/koro-maps/push.json
       - key: VAPID_FILE
-        value: /var/data/vapid.json
+        value: /tmp/koro-maps/vapid.json
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

@@ -221,7 +221,11 @@ restart; live positions and the SOS board are kept in memory only and start empt
 `GROUP_FILE` (saved group drives, default `relay/.data/groups.json`, reloaded after a restart),
 `PUSH_FILE` (drive notification subscriptions, default `relay/.data/push.json`), `VAPID_FILE`
 (the Web Push signing key, generated on first start, default `relay/.data/vapid.json`),
-`VAPID_SUBJECT` (contact for push services, such as `mailto:you@example.com`), and for account
+`VAPID_SUBJECT` (contact for push services, such as `mailto:you@example.com`),
+`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (optional free remote store over the
+Upstash Redis REST API; when both are set, the relay restores the five JSON state files from
+Upstash on start and copies every save to it, so accounts survive a host without a disk;
+`STATE_KEY_PREFIX` changes the key prefix, default `koro-maps:state:`), and for account
 emails (verification codes and password reset) `MAIL_WEBHOOK_URL` with optional
 `MAIL_WEBHOOK_TOKEN`: the relay posts `{ to, subject, text }` as JSON to that URL. With no
 webhook set, the message is printed to the relay's output so the owner can copy the code.
@@ -235,34 +239,56 @@ uses the saved timetable. The hosted copy has no relay, so it always uses the sa
 
 ### Host it online with accounts (Render)
 
-`render.yaml` in the repo root defines one Render web service that runs `relay/server.mjs`
-with `STATIC_DIR=client/dist`, so one Node process serves the built app and the API at the
-site root (not under `/KoroMaps/app/`). It also attaches a 1 GB disk at `/var/data` for the
-account, friend, group, push and VAPID JSON files. Render sets `PORT` and
-`RENDER_EXTERNAL_URL`; the blueprint uses the latter as `PUBLIC_URL` so OAuth callbacks and
-drive notifications use the service address.
+`render.yaml` in the repo root defines one Render web service on the **free** plan that runs
+`relay/server.mjs` with `STATIC_DIR=client/dist`, so one Node process serves the built app and
+the API at the site root (not under `/KoroMaps/app/`). Render's free service has no persistent
+disk, so the relay also saves its five JSON state files (accounts and sessions, friends, saved
+group drives, push subscriptions and the VAPID key) to a free Upstash Redis database over its
+REST API. The relay restores those files from Upstash on start and copies every save to it, so
+accounts keep working after a Render sleep, restart or deploy. The blueprint sets
+`PUBLIC_URL` from `RENDER_EXTERNAL_URL`, so OAuth callbacks and drive notifications use the
+service address. With neither Upstash variable set the relay still runs, but uses local
+files only and loses them when Render restarts it.
 
-Cost (Render list prices, 26 December 2026): the smallest always-on web service is
-$7/month (0.5 CPU, 512 MB RAM, Starter) plus $0.25/month for a 1 GB persistent disk, so
-about $7.25/month plus tax. HTTPS and the `onrender.com` address are free; two custom
-domains are included in a Hobby workspace. The free plan is not enough for real accounts:
-it cannot attach a disk, sleeps after 15 idle minutes and wakes in about a minute, and
-loses the JSON files on restart or deploy.
+Cost: **$0/month, no payment card on either service** (checked 26 December 2026).
+- Render free web service: 512 MB RAM, 0.1 CPU, 750 instance hours per workspace per month,
+  5 GB outbound bandwidth per month, free HTTPS on the `onrender.com` address. It sleeps
+  after 15 minutes with no traffic and wakes in about 1 minute; the first request after a
+  sleep waits for that wake. The app's saved copy is about 80 MB per new device, so a few
+  new devices a month stay inside the 5 GB bandwidth.
+- Upstash Redis free plan: 250 MB data, 500,000 commands per month, 1 database, REST API.
+  Free databases are archived after about 30 days with no requests; Upstash emails warnings
+  at 15 and 22 days and keeps a backup that can be restored from the console. Open the app at
+  least once a month, or use the included keep-awake workflow (step 6), to avoid archiving.
 
 Steps:
 
-1. Sign in at [render.com](https://dashboard.render.com/register) with the GitHub account
-   that owns the repo (`bhattiabdullah1959-wq`).
-2. Choose **New → Blueprint**, connect the `bhattiabdullah1959-wq/KoroMaps` repository, keep
-   the branch `main`, and press **Apply**. Render reads `render.yaml` and creates the web
-   service `koro-maps-victoria` with its disk. Accept the paid Starter instance when asked.
+1. Create the free Upstash database first: sign in at
+   [console.upstash.com](https://console.upstash.com) with GitHub, Google or email (no card),
+   choose **Create Database**, pick **Redis**, enter any name (for example `koro-maps`), pick
+   the region closest to Victoria (for example Singapore) and the **Free** plan. Open the
+   database, go to **REST API** (or **Connect** → **REST**), and copy
+   `UPSTASH_REDIS_REST_URL` (the `https://…upstash.io` endpoint) and
+   `UPSTASH_REDIS_REST_TOKEN`. Treat the token like a password.
+2. Sign in at [render.com](https://dashboard.render.com/register) with the GitHub account
+   that owns the repo (`bhattiabdullah1959-wq`). Choose **New → Blueprint**, connect the
+   `bhattiabdullah1959-wq/KoroMaps` repository, keep the branch `main`, and press **Apply**.
+   Render reads `render.yaml` and creates the free web service `koro-maps-victoria` with no
+   disk. When asked for `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, paste the two
+   values from step 1. If you add or change them later under **Environment**, let Render
+   redeploy.
 3. Wait for the first build and deploy (about 3–6 minutes: it installs the client, builds it
    and starts the relay). Open the service URL shown at the top, for example
-   `https://koro-maps-victoria.onrender.com`.
-4. Check `https://<your-service>.onrender.com/api/health` returns `{"ok":true,"rooms":0}`.
-   Then open the site, go to **Account**, and create an account with email and password. Sign
-   in, rename it, save a car in the garage, sign out and sign back in to confirm the account
-   is stored on the disk.
+   `https://koro-maps-victoria.onrender.com`. A free service may take about a minute to wake
+   on the first request.
+4. Check `https://<your-service>.onrender.com/api/health` returns `{"ok":true,"rooms":0}`,
+   and check **Logs** show `remote store: on`. Open the site, go to **Account**, create an
+   account with email and password, sign in, save a car in the garage, add Home or Work, and
+   sign out. Wait a few seconds, then force a fresh start (**Manual Deploy → Deploy latest
+   commit**, or **Restart service**). After the service wakes, sign in again: the account,
+   garage and saved places come back from Upstash even though the Render disk was empty.
+   The first start also saves `vapid.json` in Upstash, so drive notifications keep the same
+   Web Push key.
 5. Optional sign-in providers and email, under the service's **Environment** tab (add the
    keys, then let Render redeploy):
    - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; allowed redirect URI
@@ -273,19 +299,29 @@ Steps:
      `MAIL_WEBHOOK_TOKEN` (the relay POSTs `{ to, subject, text }`). Without a webhook the
      code is printed in the service's **Logs** so the owner can copy it.
    - Live public transport: `PTV_DEV_ID`, `PTV_API_KEY`.
-6. Optional custom domain: **Settings → Custom Domains**, add the domain and the DNS record
+6. Optional keep-awake for Upstash: add repository secrets `UPSTASH_REDIS_REST_URL` and
+   `UPSTASH_REDIS_REST_TOKEN` under GitHub **Settings → Secrets and variables → Actions**.
+   The free `.github/workflows/keep-data-alive.yml` workflow then sends a weekly `PING` to the
+   database so the free database is not archived after 30 idle days. Without the secrets the
+   workflow does nothing and succeeds.
+7. Optional custom domain: **Settings → Custom Domains**, add the domain and the DNS record
    Render shows. Then set `PUBLIC_URL=https://your.domain` instead of the blueprint's
    `RENDER_EXTERNAL_URL` link (in `render.yaml` or the service's **Environment** tab), so
    sign-in callbacks and push notifications use the domain, and redeploy. Use the domain in
    the OAuth redirect URIs. HTTPS is automatic.
-7. Backups: the state lives in `/var/data` on the Render disk. Render takes no automatic
-   copy of it. Download the files from **Shell** or copy them to your own storage if you
-   want a backup.
+8. Backups: the state lives in Upstash under the keys `koro-maps:state:accounts.json`,
+   `friends.json`, `groups.json`, `push.json` and `vapid.json`. Open the database's **Data
+   Browser** in the Upstash console to view or copy them. Render's local copies in
+   `/tmp/koro-maps` are only a cache and are wiped on restart.
 
-Limits to know: one service instance only (the disk is tied to it); live positions and the
-SOS board are in memory and clear on restart, by design; the service sleeps only if you
-choose the free plan, which loses the files. GitHub Pages stays up as the static copy
-without accounts.
+Limits to know: one service instance only; live positions and the SOS board are in memory and
+clear on restart or wake, by design, while accounts, friends, saved drives and push keys
+survive in Upstash; the free Render service sleeps after 15 idle minutes and wakes in about a
+minute; Upstash free has 500,000 commands per month (the relay makes about one read and one
+write pipeline per start or saved change, well inside that) and archives after 30 idle days
+unless kept awake. GitHub Pages stays up as the static copy without accounts. If you later turn
+on billing, Render's Starter instance with a disk and `plan: starter` in `render.yaml` avoids
+the sleep; the Upstash store can stay off then.
 
 ## Checks
 

@@ -1,0 +1,69 @@
+diff --git a/scripts/build-australia-labels.py b/scripts/build-australia-labels.py
+index 5823197..2ac3bf6 100644
+--- a/scripts/build-australia-labels.py
++++ b/scripts/build-australia-labels.py
+@@ -5,6 +5,7 @@ Output (three small gzipped JSON files, same layout as the Victorian labels):
+     client/public/fixtures/australia-places.json.gz     capitals, cities and towns
+     client/public/fixtures/australia-parks.json.gz      national, state and regional parks
+     client/public/fixtures/australia-landmarks.json.gz  famous landmarks
++    client/public/fixtures/australia-fuel.json.gz       petrol stations (pumps)
+ 
+ The Victorian detail fixture (victoria-labels.json.gz) holds thousands of local
+ names. Outside Victoria the map shows only the major names, from this file:
+@@ -16,6 +17,7 @@ names. Outside Victoria the map shows only the major names, from this file:
+                  with a Wikipedia article or a Wikidata item, and natural places
+                  with a Wikipedia article
+     au_park      national parks, state parks and regional parks
++    au_fuel      petrol stations (amenity=fuel) with a name or brand
+ 
+ Format is the same as the Victorian fixture (see build-victoria-labels.py):
+     [type index, name index, longitude, latitude]
+@@ -52,10 +54,11 @@ GROUPS = [
+     ("australia-places.json.gz", ["au_capital", "au_city", "au_town"]),
+     ("australia-parks.json.gz", ["au_park"]),
+     ("australia-landmarks.json.gz", ["au_landmark"]),
++    ("australia-fuel.json.gz", ["au_fuel"]),
+ ]
+ 
+ # Keep this order in step with client/src/data/mapLabels.ts.
+-TYPES = ["au_capital", "au_city", "au_town", "au_landmark", "au_park"]
++TYPES = ["au_capital", "au_city", "au_town", "au_landmark", "au_park", "au_fuel"]
+ TYPE_ID = {name: i for i, name in enumerate(TYPES)}
+ PLACE_KINDS = {"au_capital", "au_city", "au_town"}
+ 
+@@ -236,6 +239,10 @@ def centroid_from_nodes(nodes) -> tuple[float, float] | None:
+ 
+ def classify(tags) -> tuple[str, str] | None:
+     name = clean_name(tags.get("name"))
++    if tags.get("amenity") == "fuel":
++        # A petrol pump: its name, else its brand or operator. Unnamed pumps are skipped.
++        pump = name or clean_name(tags.get("brand")) or clean_name(tags.get("operator"))
++        return ("au_fuel", pump) if pump else None
+     if not name:
+         return None
+     place = tags.get("place")
+@@ -272,7 +279,7 @@ def main() -> None:
+     c = Collector()
+     pairs = [
+         ("boundary", "protected_area"), ("boundary", "national_park"), ("leisure", "nature_reserve"),
+-        ("place", "city"), ("place", "town"),
++        ("place", "city"), ("place", "town"), ("amenity", "fuel"),
+     ]
+     for key, values in LANDMARK.items():
+         pairs += [(key, v) for v in sorted(values)]
+@@ -329,8 +336,13 @@ def main() -> None:
+             "attribution": "© OpenStreetMap contributors",
+             "source": "https://www.openstreetmap.org/copyright",
+             "retrieved": datetime.date.today().isoformat(),
+-            "note": "Major map label anchors for all of Australia: capitals, cities, towns, famous landmarks "
+-                    "(Wikipedia or Wikidata tags) and national, state and regional parks. One name per place within 1 km.",
++            "note": (
++                "Petrol stations across Australia (OpenStreetMap amenity=fuel with a name or brand). "
++                "One station per name within 1 km."
++                if kinds == ["au_fuel"] else
++                "Major map label anchors for all of Australia: capitals, cities, towns, famous landmarks "
++                "(Wikipedia or Wikidata tags) and national, state and regional parks. One name per place within 1 km."
++            ),
+             "types": kinds,
+             "names": names,
+             "labels": rows,

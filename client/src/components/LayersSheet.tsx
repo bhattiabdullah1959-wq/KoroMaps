@@ -41,7 +41,7 @@ export function LayersSheet({
       <div className="sheet__head">
         <div className="sheet__titles">
           <h2 className="t-title">Map layers</h2>
-          <p className="t-caption">Tracks, contours and terrain from open data. Saved on this device for offline use.</p>
+          <p className="t-caption">Tracks, contours and terrain from open data. Saved on this device for offline use. On phones all three start off to keep panning smooth; turn on what you need.</p>
         </div>
         <button className="sheet__close" type="button" onClick={onClose} aria-label="Close map layers">
           <CloseIcon />

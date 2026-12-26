@@ -155,13 +155,19 @@ test('finished tracks round-trip through storage newest first, and rename works 
   delete (globalThis as { localStorage?: Storage }).localStorage;
 });
 
-test('layer preferences default to all on and survive a round trip', () => {
+test('layer preferences default to all on for PC and all off for phones, and survive a round trip', () => {
   const store = memoryStorage();
   (globalThis as { localStorage?: Storage }).localStorage = store;
   assert.deepEqual(parseLayerPrefs(null), DEFAULT_LAYER_PREFS);
   assert.deepEqual(parseLayerPrefs('{bad'), DEFAULT_LAYER_PREFS);
   assert.deepEqual(parseLayerPrefs(JSON.stringify({ tracks4wd: false })), { tracks4wd: false, contours: true, hillshade: true });
   assert.deepEqual(loadLayerPrefs(), DEFAULT_LAYER_PREFS);
+  // First run on a phone: all three heavy layers are off.
+  assert.deepEqual(parseLayerPrefs(null, true), { tracks4wd: false, contours: false, hillshade: false });
+  assert.deepEqual(loadLayerPrefs(true), { tracks4wd: false, contours: false, hillshade: false });
+  // A saved choice, even all on, wins on a phone.
+  saveLayerPrefs({ tracks4wd: true, contours: true, hillshade: true });
+  assert.deepEqual(loadLayerPrefs(true), { tracks4wd: true, contours: true, hillshade: true });
   saveLayerPrefs({ tracks4wd: true, contours: false, hillshade: false });
   assert.equal(store.getItem(LAYER_PREFS_KEY), JSON.stringify({ tracks4wd: true, contours: false, hillshade: false }));
   assert.deepEqual(loadLayerPrefs(), { tracks4wd: true, contours: false, hillshade: false });

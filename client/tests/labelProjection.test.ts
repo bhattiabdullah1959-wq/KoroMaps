@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { projectLabel, repositionLabels, roadDirectionEnd, roadLabelEnd, type StreetLabel } from '../src/map/labels.ts';
+import { applyLabelPositions, labelTransform, projectLabel, repositionLabels, roadDirectionEnd, roadLabelEnd, type StreetLabel } from '../src/map/labels.ts';
 
 /** A small fake map projector: world metres, zoom scale, pan offset and clockwise screen rotation. */
 function fakeMap(scale = 1, offsetX = 0, offsetY = 0, rotationDeg = 0) {
@@ -72,4 +72,22 @@ test('repositionLabels keeps the same names and order and avoids new work when n
   assert.deepEqual(zoomed.map((l) => l.name), ['Ballarat', 'Test Road']);
   assert.notEqual(zoomed[0].x, placed[0].x);
   assert.ok(Math.abs(zoomed[1].angle - placed[1].angle) < 0.01, 'zoom does not change the road angle');
+});
+
+test('labels move with a transform and in-place element updates instead of left/top', () => {
+  assert.equal(
+    labelTransform({ x: 12.5, y: 80, angle: -20 }),
+    'translate3d(12.5px, 80px, 0) translate(-50%, -50%) rotate(-20deg)',
+  );
+  const first = { dataset: { labelId: '1' }, style: { transform: 'old' } };
+  const second = { dataset: { labelId: '2' }, style: { transform: 'old' } };
+  const other = { dataset: { labelId: '9' }, style: { transform: 'untouched' } };
+  const layer = { children: [first, second, other] } as unknown as HTMLElement;
+  applyLabelPositions(layer, [
+    { id: 1, kind: 'road', name: 'Test Road', x: 10, y: 20, angle: 15, lng: 144, lat: -37 },
+  ]);
+  assert.equal(first.style.transform, 'translate3d(10px, 20px, 0) translate(-50%, -50%) rotate(15deg)');
+  assert.equal(second.style.transform, 'old', 'a label not in the new list is left alone');
+  assert.equal(other.style.transform, 'untouched', 'an unrelated child is left alone');
+  applyLabelPositions(null, []);
 });

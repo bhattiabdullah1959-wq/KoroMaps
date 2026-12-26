@@ -104,9 +104,10 @@ of the same feed.
   hidden in this mode.
 - Map layers panel: 4WD tracks and fire trails coloured by OSM grade 1–5 with surface, 4WD-only,
   seasonal and closed marks and gate dots (from zoom 10); 100 m contour lines with 500 m index
-  lines; terrain shading; and the elevation under the map centre. A car route shows climb,
-  descent and steepest gradient, and warns before it uses a grade 4–5, 4WD-only, seasonal,
-  gated, soft-surface or closed track.
+  lines; terrain shading; and the elevation under the map centre. On PC all three layers start
+  on; on phones all three start off to keep the map smooth, and the Layers panel turns them on.
+  A car route shows climb, descent and steepest gradient, and warns before it uses a grade 4–5,
+  4WD-only, seasonal, gated, soft-surface or closed track.
 - GPS track recording: start, pause and finish a recording (paused time is left out of the track
   time, and the paused tail is left out when a paused track is finished), watch live time, distance,
   climb and points, keep saved tracks on the device, show them on the map, rename or delete them, and
@@ -137,7 +138,9 @@ of the same feed.
   their roads and places during a drag, pinch, zoom or heading turn: every shown name moves
   with its map anchor on each camera frame, and the same set is kept until the map stops,
   when the app chooses the names for the new zoom and view. Road names turn to match the
-  projected road.
+  projected road. Names move with CSS transforms and direct page updates, so a camera frame
+  does not redraw the app's React screen. On phones the map canvas is capped at 1.5 times
+  screen density (instead of the phone's 2x or 3x) to keep touch pan and pinch smoother.
 - Route start: the web app asks the browser for a precise (high-accuracy) location and puts
   the blue "you are here" dot there, measures the distances in search from there, and starts
   every route from there (the plan says "from you"). A vague network or cell fix (accuracy

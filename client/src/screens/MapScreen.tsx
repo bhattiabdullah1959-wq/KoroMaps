@@ -5,6 +5,7 @@ import {
   type MapOverlay, type RoadFeature,
 } from '../map/useMap';
 import { CONTOUR_LAYER_IDS, HILLSHADE_LAYER_ID, TRACKS4WD_LAYER_IDS } from '../map/style';
+import { labelTransform } from '../map/labels';
 import {
   MAX_POI_RESULTS, alreadyOnDriveText, findOnDrive, isDestinationSearch, loadFixture, loadTrailHeads, loadTowns,
   rankDestinations, toStreets, type Destination, type Street, type Town, type TrailHead,
@@ -113,6 +114,7 @@ function turnGlyph(kind: ManeuverKind | 'straight'): string {
 
 export function MapScreen({ state }: { state: ScreenState }) {
   const mapEl = useRef<HTMLDivElement>(null);
+  const labelsElRef = useRef<HTMLDivElement>(null);
   const [features, setFeatures] = useState<RoadFeature[]>([]);
   const [mapLabels, setMapLabels] = useState<MapLabelIndex | null>(null);
   const [streets, setStreets] = useState<Street[]>([]);
@@ -1786,7 +1788,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const {
     labels, stops: stopLabels, waypoints: waypointLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, startPin, destPin,
     loaded, panned, bearing, scale, recentre, locateMe, resetNorth, zoomIn, zoomOut, mapRef,
-  } = useMap(mapEl, features, overlay, onMapClick, mapTheme, mapLabels);
+  } = useMap(mapEl, features, overlay, onMapClick, mapTheme, mapLabels, labelsElRef);
 
   // Pre-warm the state-wide road and trail graphs in a background worker once the map
   // is up. The 12 MB gzip road file and both graph builds then happen off the main
@@ -2096,9 +2098,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
         </div>
       )}
 
-      <div className="street-labels" aria-hidden="true">
+      <div ref={labelsElRef} className="street-labels" aria-hidden="true">
         {labels.map((l) => (
-          <span key={l.id} className={`street-label street-label--${l.kind}`} style={{ left: l.x, top: l.y, transform: `translate(-50%,-50%) rotate(${l.angle}deg)` }}>
+          <span key={l.id} data-label-id={l.id} className={`street-label street-label--${l.kind}`} style={{ transform: labelTransform(l) }}>
             {l.name}
           </span>
         ))}

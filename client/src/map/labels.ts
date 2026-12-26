@@ -89,3 +89,25 @@ export function repositionLabels(map: Projector, labels: StreetLabel[]): StreetL
   });
   return changed ? next : labels;
 }
+
+/** CSS transform that places a label at its screen spot and turns it, without changing left/top. */
+export function labelTransform(label: Pick<StreetLabel, 'x' | 'y' | 'angle'>): string {
+  return `translate3d(${label.x}px, ${label.y}px, 0) translate(-50%, -50%) rotate(${label.angle}deg)`;
+}
+
+/**
+ * Moves the label elements already in the page to their new screen spots. This
+ * changes only `transform`, so the browser does not redo layout for each name on
+ * every camera frame, and no React render is needed while the map moves.
+ */
+export function applyLabelPositions(layer: HTMLElement | null | undefined, labels: StreetLabel[]): void {
+  if (!layer || labels.length === 0) return;
+  const byId = new Map<string, StreetLabel>();
+  for (const label of labels) byId.set(String(label.id), label);
+  for (const child of Array.from(layer.children)) {
+    const el = child as HTMLElement;
+    const id = el.dataset.labelId;
+    const label = id ? byId.get(id) : undefined;
+    if (label) el.style.transform = labelTransform(label);
+  }
+}

@@ -53,7 +53,9 @@ body { overflow: hidden; }
 /* ---------- street labels (fixture only, no glyphs yet) ---------- */
 .street-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .street-label {
-  position: absolute; white-space: nowrap;
+  position: absolute; left: 0; top: 0; white-space: nowrap;
+  /* Moved with transform only, so a camera frame skips layout for every name. */
+  will-change: transform;
   font-size: 12px; letter-spacing: 0.03em; text-transform: uppercase; font-weight: 500;
   color: var(--text-muted);
   /* halo so the name survives crossing a road edge */

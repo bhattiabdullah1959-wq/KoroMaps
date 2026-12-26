@@ -12,7 +12,8 @@ import { metresBetween, scaleBar, type LngLat } from '../data/geo';
 import { labelCandidates, type MapLabelIndex } from '../data/mapLabels';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
-import { projectLabel, repositionLabels, roadLabelEnd, type StreetLabel } from './labels';
+import { applyLabelPositions, projectLabel, repositionLabels, roadLabelEnd, type StreetLabel } from './labels';
+import { deviceMapPixelRatio } from './perf';
 
 if (import.meta.env.PROD) {
   // MapLibre resolves its parser worker next to its own module. In a built app
@@ -24,6 +25,11 @@ export type { StreetLabel };
 export type StopLabel = { id: string; x: number; y: number; index: number };
 export type FriendLabel = { id: string; name: string; x: number; y: number; detail?: string; sos?: boolean; cached?: boolean };
 export type GroupStopLabel = { id: string; type: StopType; x: number; y: number };
+// Shared empty lists let a camera frame skip React updates when there are no pins to move.
+const EMPTY_STOPS: StopLabel[] = [];
+const EMPTY_WAYPOINTS: StopLabel[] = [];
+const EMPTY_FRIENDS: FriendLabel[] = [];
+const EMPTY_GROUP_STOPS: GroupStopLabel[] = [];
 export type { RoadFeature };
 
 /** A friend's live or last known position to draw on the map. */
@@ -211,6 +217,7 @@ export function useMap(
   onMapClick?: (lngLat: LngLat) => void,
   theme: MapTheme = 'light',
   mapLabels: MapLabelIndex | null = null,
+  labelsLayerRef?: React.RefObject<HTMLDivElement | null>,
 ) {
   const themeRef = useRef<MapTheme>(theme);
   themeRef.current = theme;
@@ -225,6 +232,8 @@ export function useMap(
   clickRef.current = onMapClick;
 
   const [labels, setLabels] = useState<StreetLabel[]>([]);
+  /** The same shown labels, readable during camera frames that move them without a React render. */
+  const shownLabelsRef = useRef<StreetLabel[]>([]);
   const [stops, setStops] = useState<StopLabel[]>([]);
   const [waypoints, setWaypoints] = useState<StopLabel[]>([]);
   const [friends, setFriends] = useState<FriendLabel[]>([]);
@@ -253,16 +262,31 @@ export function useMap(
     if (updateLabels && !movingRef.current) {
       // Until the state-wide labels file is ready (or if it fails to load), fall back to the
       // Melbourne CBD road fixture so the map still has street names in the city centre.
-      setLabels(labelIndex
+      const next = labelIndex
         ? collectMapLabels(map, labelIndex, current)
-        : map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current));
+        : map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current);
+      shownLabelsRef.current = next;
+      setLabels(next);
     } else {
-      setLabels((prev) => repositionLabels(map, prev));
+      // A camera frame moves the names already on the page in place, with transforms.
+      // No label selection and no React state change happens until the map stops.
+      const prev = shownLabelsRef.current;
+      if (prev.length > 0) {
+        const next = repositionLabels(map, prev);
+        if (next !== prev) {
+          shownLabelsRef.current = next;
+          applyLabelPositions(labelsLayerRef?.current ?? null, next);
+        }
+      }
     }
-    setStops(collectStops(map, current.stops));
-    setWaypoints(collectStops(map, current.waypoints ?? []));
-    setFriends(collectFriends(map, current.friends));
-    setGroupStops(collectGroupStops(map, current.groupStops));
+    if (current.stops.length > 0) setStops(collectStops(map, current.stops));
+    else setStops(EMPTY_STOPS);
+    if ((current.waypoints ?? []).length > 0) setWaypoints(collectStops(map, current.waypoints ?? []));
+    else setWaypoints(EMPTY_WAYPOINTS);
+    if ((current.friends ?? []).length > 0) setFriends(collectFriends(map, current.friends));
+    else setFriends(EMPTY_FRIENDS);
+    if ((current.groupStops ?? []).length > 0) setGroupStops(collectGroupStops(map, current.groupStops));
+    else setGroupStops(EMPTY_GROUP_STOPS);
     const draft = current.draft;
     setDraftPin(draft ? map.project(draft) : null);
     // Live guidance follows the driver; in free mode the dot sits at the device position
@@ -280,7 +304,11 @@ export function useMap(
     const b = map.unproject([a.x + 100, a.y]);
     const metresPerPx = metresBetween([centre.lng, centre.lat], [b.lng, b.lat]) / 100;
     const bar = scaleBar(metresPerPx, 96);
-    setScale(bar.width > 0 ? { width: bar.width, label: bar.label } : null);
+    const nextScale = bar.width > 0 ? { width: bar.width, label: bar.label } : null;
+    setScale((prev) => {
+      if (prev && nextScale && prev.width === nextScale.width && prev.label === nextScale.label) return prev;
+      return nextScale;
+    });
     setBearing(map.getBearing());
   }, []);
 
@@ -296,6 +324,8 @@ export function useMap(
     const map = new MLMap({
       container: container.current,
       style: buildStyle(featuresRef.current, themeRef.current),
+      // Draw fewer pixels on a phone (2x/3x screens), so each gesture frame is cheaper.
+      pixelRatio: deviceMapPixelRatio(),
       center: CENTRE,
       zoom: ZOOM,
       // Always boot north-up (0 degrees, flat); nothing turns the map until a route follows a heading.

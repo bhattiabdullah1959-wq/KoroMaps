@@ -33,7 +33,7 @@ export const VISIT_KIND_LABEL: Record<Destination['kind'], string> = {
   town: 'Town',
   trail: 'Trail',
   address: 'Address',
-  poi: 'Shop or service',
+  poi: 'Place',
 };
 
 const KINDS = new Set(['street', 'town', 'trail', 'address', 'poi']);

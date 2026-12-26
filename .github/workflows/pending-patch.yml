@@ -35,12 +35,11 @@ jobs:
       - name: Commit and push
         run: |
           set -euo pipefail
-          git add -A client scripts
+          git add -A
           git rm -q -r -- tools/pp
           git rm -q -- tools/pending-go.txt .github/workflows/pending-patch.yml
           git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Add petrol pumps across Australia and pins on map taps
 
           Applied by .github/workflows/pending-patch.yml."
-          git pull --rebase origin main
           git push origin HEAD:main
           echo "Applied."

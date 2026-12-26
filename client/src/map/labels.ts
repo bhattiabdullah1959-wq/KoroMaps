@@ -25,6 +25,9 @@ export type StreetLabel = {
   lat2?: number;
 };
 
+/** A screen rectangle (CSS px, from getBoundingClientRect) that names must stay clear of. */
+export type LabelBox = { x: number; y: number; w: number; h: number };
+
 type Projector = {
   project(point: [number, number]): { x: number; y: number };
 };
@@ -76,6 +79,32 @@ export function projectLabel(map: Projector, label: StreetLabel): StreetLabel {
     return label;
   }
   return { ...label, x: p.x, y: p.y, angle };
+}
+
+/** Rough screen half-size of a name at its angle, so it can be kept off floating controls. */
+export function labelHalfExtent(label: Pick<StreetLabel, 'name' | 'kind' | 'angle'>): { hw: number; hh: number } {
+  const charW = label.kind === 'road' ? 8 : label.kind === 'city' ? 10 : 7.5;
+  const w = Math.max(24, label.name.length * charW + 8);
+  const h = label.kind === 'city' ? 24 : 22;
+  const rad = (label.angle * Math.PI) / 180;
+  const c = Math.abs(Math.cos(rad));
+  const s = Math.abs(Math.sin(rad));
+  return { hw: (w * c + h * s) / 2, hh: (w * s + h * c) / 2 };
+}
+
+/** True when a name's box touches a control rectangle (with a little air). */
+export function labelHitsBox(
+  label: Pick<StreetLabel, 'x' | 'y' | 'name' | 'kind' | 'angle'>,
+  box: LabelBox,
+  margin = 4,
+): boolean {
+  const { hw, hh } = labelHalfExtent(label);
+  return (
+    label.x + hw + margin > box.x
+    && label.x - hw - margin < box.x + box.w
+    && label.y + hh + margin > box.y
+    && label.y - hh - margin < box.y + box.h
+  );
 }
 
 /** Moves a list of shown labels to the camera's current view without reselecting them. */

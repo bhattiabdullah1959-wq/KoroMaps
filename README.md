@@ -123,8 +123,9 @@ of the same feed.
   map icon, and on short landscape screens it sits in the bottom row; the "No saved places
   yet" hint is hidden on narrow or short screens so it cannot cover the map tools. A saved Home or Work has a small × beside it that
   removes it from the device (and from the account copy when signed in); it comes back as
-  "Add Home" or "Add Work". Street labels, pins, the blue dot and the scale bar follow
-  the map while it is dragged, pinched or zoomed, not only when the movement stops.
+  "Add Home" or "Add Work". Pins, the blue dot and the scale bar follow the map while it
+  is dragged, pinched or zoomed, not only when the movement stops. Place names stay at
+  their last screen spot while the map moves, then go to their new spots when it stops.
 - Route start: the web app asks the browser for a precise (high-accuracy) location and puts
   the blue "you are here" dot there, measures the distances in search from there, and starts
   every route from there (the plan says "from you"). A vague network or cell fix (accuracy

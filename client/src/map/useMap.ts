@@ -222,17 +222,24 @@ export function useMap(
   const [scale, setScale] = useState<{ width: number; label: string } | null>(null);
   // The device dot spot chosen by the last locate, so the zoom buttons can keep it still.
   const locatedRef = useRef<{ lng: number; lat: number; offsetY: number } | null>(null);
+  // True from movestart to moveend: the map is being dragged, pinched, wheeled or eased.
+  const movingRef = useRef(false);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback((updateLabels = true) => {
     const map = mapRef.current;
     if (!map) return;
     const current = overlayRef.current;
     const labelIndex = mapLabelsRef.current;
-    // Until the state-wide labels file is ready (or if it fails to load), fall back to the
-    // Melbourne CBD road fixture so the map still has street names in the city centre.
-    setLabels(labelIndex
-      ? collectMapLabels(map, labelIndex, current)
-      : map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current));
+    // Place names stay at their last screen spot while the camera moves, then move to
+    // their new spots when it stops. This keeps them still instead of sliding or
+    // reshuffling on every frame of a drag. Pins, the blue dot and the scale still follow.
+    if (updateLabels && !movingRef.current) {
+      // Until the state-wide labels file is ready (or if it fails to load), fall back to the
+      // Melbourne CBD road fixture so the map still has street names in the city centre.
+      setLabels(labelIndex
+        ? collectMapLabels(map, labelIndex, current)
+        : map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current));
+    }
     setStops(collectStops(map, current.stops));
     setWaypoints(collectStops(map, current.waypoints ?? []));
     setFriends(collectFriends(map, current.friends));
@@ -288,22 +295,27 @@ export function useMap(
 
     map.on('error', (e) => console.error('[maplibre]', e.error?.message ?? e));
     map.on('load', () => { setLoaded(true); refresh(); });
-    // The street labels, pins, dot and scale are DOM elements projected from the map
-    // camera. Keep them in step with every camera frame (drag, pinch, wheel, ease), not
-    // just at the end of the movement, so they stay on the map while it moves.
+    // Pins, the blue dot and the scale are DOM elements projected from the map camera.
+    // Keep them in step with every camera frame (drag, pinch, wheel, ease), so they stay
+    // on the map while it moves. Place names do not move with those frames: they stay at
+    // their last screen spot during the movement and are placed again when it stops.
+    map.on('movestart', () => { movingRef.current = true; });
     let frame = 0;
     const onMove = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        refresh();
+        refresh(false);
       });
     };
     map.on('move', onMove);
-    map.on('moveend', refresh);
+    map.on('moveend', () => {
+      movingRef.current = false;
+      refresh();
+    });
     map.on('rotate', () => setBearing(map.getBearing()));
     map.on('dragstart', () => setPanned(true));
-    map.on('resize', refresh);
+    map.on('resize', () => refresh());
     map.on('click', (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
 
     return () => {

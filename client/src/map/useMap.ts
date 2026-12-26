@@ -177,9 +177,9 @@ function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay,
       lat: c.row.lat,
       ...(roadEnd ? { lng2: roadEnd[0], lat2: roadEnd[1] } : {}),
     });
-    // Keep the name off the controls over the map (search bar, chips, hint, compass,
-    // zoom, layers, record, All Victoria, scale bar and bottom buttons), so a control
-    // never hides part of a name after the map stops.
+    // Keep the name off the controls and open panels over the map (search bar, chips,
+    // hint, open sheet or results list, Start button, compass, zoom, layers, record, All
+    // Victoria, scale bar and bottom buttons), so nothing covers part of a name.
     if (avoid.some((box) => labelHitsBox(label, box))) continue;
     // Keep two names from sharing screen space: compare the screen box of each name
     // (from its length, kind and angle), not only the distance between anchors below.
@@ -213,7 +213,7 @@ function collectGroupStops(map: MLMap, stops: GroupStopPin[] = []): GroupStopLab
   });
 }
 
-/** Screen rectangles of floating map controls that are on screen and have a size. */
+/** Screen rectangles of floating controls and open panels that are on screen and have a size. */
 function keepClearBoxes(els: Iterable<HTMLElement>): LabelBox[] {
   const boxes: LabelBox[] = [];
   for (const el of els) {
@@ -275,13 +275,18 @@ export function useMap(
     if (!map) return;
     const current = overlayRef.current;
     const labelIndex = mapLabelsRef.current;
-    // The controls over the map (siblings of the map: the top header with the search bar,
-    // chips and hint, the right-hand tool column, the scale bar and the bottom buttons)
-    // are measured now, so names are kept clear of them even while a sheet opens or
-    // closes, the header grows, or the screen turns to landscape.
+    // The controls and open panels over the map (siblings of the map: the top header with
+    // the search bar, chips and hint, the live guidance bar or pick footer, any open sheet
+    // or search results list, the Start button, the right-hand tool column, the scale bar
+    // and the bottom buttons) are measured now, so names are kept clear of them even while
+    // a sheet opens or closes, the header grows, or the screen turns to landscape.
     const screen = container.current?.parentElement;
     const avoid = keepClearBoxes(
-      screen ? screen.querySelectorAll<HTMLElement>('header.top, .map-tools, .bottom__left > *, .bottom__actions > *') : [],
+      screen
+        ? screen.querySelectorAll<HTMLElement>(
+          'header.top, .nav-bar, .pickfoot, .sheet, .results, .nav-start, .map-tools, .bottom__left > *, .bottom__actions > *',
+        )
+        : [],
     );
     // Place names keep their geographic anchors and move with the camera on every frame,
     // so each name stays on its road while zooming, panning or turning. The same names are

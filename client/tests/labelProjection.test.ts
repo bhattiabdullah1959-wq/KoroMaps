@@ -98,6 +98,17 @@ test('names stay off the floating map controls on the right', () => {
   assert.equal(labelHitsBox({ name: 'Swanston Street', kind: 'road', x: 95, y: 330, angle: 70 }, header), true);
   // A name below the header stays.
   assert.equal(labelHitsBox({ name: 'Sunday Market', kind: 'shopping', x: 141, y: 464, angle: 0 }, header), false);
+  // An open drive plan (sheet) on a 1280 x 800 desktop starts at y 320, with a floating Start button above it.
+  const sheet = { x: 0, y: 320, w: 1280, h: 480 };
+  const startButton = { x: 582, y: 254, w: 117, h: 52 };
+  // A turned road name anchored above the sheet can still reach down into its top edge.
+  assert.equal(labelHitsBox({ name: 'Queen Street', kind: 'road', x: 184, y: 280, angle: 70 }, sheet), true);
+  assert.equal(labelHitsBox({ name: 'Queen Street', kind: 'road', x: 184, y: 280, angle: 70 }, startButton), false);
+  // A place name under the Start button.
+  assert.equal(labelHitsBox({ name: 'Australian Museum of Performing Arts', kind: 'poi', x: 660, y: 285, angle: 0 }, startButton), true);
+  // A name above the Start button stays.
+  assert.equal(labelHitsBox({ name: 'ACMI', kind: 'poi', x: 638, y: 213, angle: 0 }, startButton), false);
+  assert.equal(labelHitsBox({ name: 'ACMI', kind: 'poi', x: 638, y: 213, angle: 0 }, sheet), false);
 });
 
 test('two names never share screen space', () => {

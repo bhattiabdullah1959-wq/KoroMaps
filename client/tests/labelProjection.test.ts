@@ -90,6 +90,14 @@ test('names stay off the floating map controls on the right', () => {
   assert.equal(labelHitsBox({ name: 'Spencer Street', kind: 'road', x: 61, y: 280, angle: -68 }, scaleBar), true);
   // A name above the bottom row stays.
   assert.equal(labelHitsBox({ name: 'Sunday Market', kind: 'shopping', x: 313, y: 292, angle: 0 }, scaleBar), false);
+  // The top header (search bar, chips and hint) is one clear zone 302 px tall on a phone.
+  const header = { x: 0, y: 0, w: 390, h: 302 };
+  assert.equal(labelHitsBox({ name: 'ACMI', kind: 'poi', x: 194, y: 205, angle: 0 }, header), true, 'a place name between the chips');
+  assert.equal(labelHitsBox({ name: 'Swanston Street', kind: 'road', x: 95, y: 272, angle: 70 }, header), true, 'a turned road name behind the hint');
+  // A turned name anchored below the header can still reach up into it.
+  assert.equal(labelHitsBox({ name: 'Swanston Street', kind: 'road', x: 95, y: 330, angle: 70 }, header), true);
+  // A name below the header stays.
+  assert.equal(labelHitsBox({ name: 'Sunday Market', kind: 'shopping', x: 141, y: 464, angle: 0 }, header), false);
 });
 
 test('two names never share screen space', () => {

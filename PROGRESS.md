@@ -8052,3 +8052,27 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Not checked: the Arrive-by result text in the second run was captured while the plan
     was still being worked out (pass 245 checked an Arrive-by plan), real phone background
     behaviour, and a chosen time passing midnight.
+- Pass 250, live route guidance, off-route reroute and arrival retest on live `6bee2a7` (26 Dec 2026): no code change.
+  - Fresh context 360×740, device at Ballarat, light theme. "lal lal falls" gave "Lal Lal
+    Falls Hotel Pub, Lal Lal 19.1 km", "Lal Lal Falls Scenic Reserve Reserve, Lal Lal
+    19.1 km" and "Lal Lal Falls Attraction, Lal Lal 19.3 km". Picking the Attraction showed
+    "19.3 km from you" and "23.7 km about 22 min No freeways on this route." with climb
+    199 m, descent 179 m, steepest 8.1%, high point 549 m and 342 m of unrated track.
+  - Pressing the floating Start opened guidance: banner "← 360 m Turn left", bar "23.7 km ·
+    about 22 min Following your position Voice on End"; the SOS button had aria-label
+    "Open Safety and SOS".
+  - Moving to points near -37.60, 143.90 (south-east of the route): remaining went to
+    "16.8 km · about 15 min" with "↖ 460 m Bear left", then after the reroute "17.5 km ·
+    about 16 min" with "← 430 m Turn left".
+  - Moving far west to about -37.5622, 143.70: fixes 1–3 kept the original route ("↗ 790 m
+    Bear right", 23.4 km · about 21 min); fix 4 rerouted to "→ 920 m Turn right", "44.8 km
+    · about 33 min", and the notice cleared. A note: between simulated fixes a transient
+    "Koro Maps cannot get a GPS fix right now. Move somewhere with a view of the sky."
+    notice appeared and cleared on the next fix (geolocation emulation); the reroute notice
+    "You are off the route. Finding a new way…" was not painted long enough to be seen.
+  - Moving to the attraction (-37.65509, 144.03551) showed banner "Arrived — You have arrived
+    at your destination." and bar "Arrived — Trip complete — Voice on — Done". Done closed
+    guidance and returned the drive plan for Lal Lal Falls Attraction with Start.
+  - No page errors; screenshot reviewed.
+  - Not checked: spoken audio, map rotation to heading, turn-by-turn prompts while moving
+    smoothly along the route, seeing the rerouting notice, and offline guidance.

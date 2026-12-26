@@ -5,9 +5,11 @@ Output:
     client/public/fixtures/australia-outline.json
 
 The PMTiles basemap covers Victoria only. This small GeoJSON gives the rest of
-the map a coast, a land colour and state borders, so the rest of Australia shows
-when the user zooms out or pans away from Victoria:
+the map a sea, a coast, a land colour and state borders, so the rest of Australia
+shows when the user zooms out or pans away from Victoria:
 
+    kind = "sea"     the world rectangle in the sea colour, under everything, so
+                     the land shows as an island and the basemap edge is not seen
     kind = "land"    land polygons of Australia and its neighbours (Natural Earth
                      1:50m countries: Australia, Papua New Guinea, Indonesia,
                      Timor-Leste, New Zealand, Solomon Islands, New Caledonia,
@@ -185,11 +187,13 @@ def main() -> None:
 
     x0, y0, x1, y1 = VICTORIA_BBOX
     ground = [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]
+    sea = [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]]
 
     doc = {
         "type": "FeatureCollection",
         "source": "Natural Earth 1:50m (public domain), naturalearthdata.com",
         "features": [
+            {"type": "Feature", "properties": {"kind": "sea"}, "geometry": {"type": "Polygon", "coordinates": sea}},
             {"type": "Feature", "properties": {"kind": "land"}, "geometry": {"type": "MultiPolygon", "coordinates": [[r] for r in land_rings]}},
             {"type": "Feature", "properties": {"kind": "ground"}, "geometry": {"type": "Polygon", "coordinates": ground}},
             {"type": "Feature", "properties": {"kind": "border"}, "geometry": {"type": "MultiLineString", "coordinates": borders}},

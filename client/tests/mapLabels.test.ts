@@ -82,4 +82,9 @@ test('the real label fixture names water, waterfalls, peaks, shops and roads', (
   assert.ok(has('primary', 'Skipton Street'));
   assert.ok(has('local', 'Windermere Street'));
   assert.ok(has('national_park', 'Grampians (Gariwerd) National Park'));
+  // The whole-state view on a phone is MapLibre zoom 4.6: big cities must be named there.
+  const home = labelCandidates(idx, 4.6, { west: 140.6, south: -39.35, east: 150.45, north: -33.8 });
+  const homeNames = home.map((c) => c.row.name);
+  assert.ok(homeNames.includes('Melbourne') && homeNames.includes('Ballarat'), `home names: ${homeNames.join(', ')}`);
+  assert.equal(home.every((c) => c.def.id === 'city'), true, 'only cities appear on the whole-state view');
 });

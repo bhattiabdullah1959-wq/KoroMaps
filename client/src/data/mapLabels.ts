@@ -35,7 +35,7 @@ export type MapLabelType = {
  * cities show on the whole-state view, suburbs and local roads only up close.
  */
 export const MAP_LABEL_TYPES: MapLabelType[] = [
-  { id: 'city', kind: 'city', minZoom: 5.0, priority: 100, gap: 154 },
+  { id: 'city', kind: 'city', minZoom: 4.5, priority: 100, gap: 154 },
   { id: 'town', kind: 'town', minZoom: 8.2, priority: 92, gap: 136 },
   { id: 'suburb', kind: 'suburb', minZoom: 11.5, priority: 58, gap: 122 },
   { id: 'village', kind: 'suburb', minZoom: 12.5, priority: 44, gap: 112 },

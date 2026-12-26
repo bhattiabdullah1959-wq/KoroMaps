@@ -45,6 +45,12 @@ of the same feed.
   every matching store nearest first, and finds shops by brand or name, so "kmart" shows
   every Kmart in Victoria from the nearest to the farthest. A second word narrows by town
   ("kmart mildura").
+- Map names: towns and suburbs, reservoirs, lakes, dams and bays, rivers, creeks,
+  waterfalls, mountains (peaks), national parks, parks and reserves, shopping centres,
+  campgrounds and visitor places, and roads from motorways down to local streets. Each
+  kind appears from a set zoom level; names that would overlap on screen are hidden, and
+  names stay clear of the top controls and an open sheet. The names are built into the
+  offline copy from `scripts/build-victoria-labels.py`.
 - Lucky Dip: on the map, the Lucky Dip button picks a random place from the trips you have
   planned on this device. Each place gets one share per planned trip, plus one share when
   the last trip was within 30 days. The dialog names the place, how many times you planned
@@ -254,6 +260,7 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 | Melbourne CBD streets | OpenStreetMap | ODbL 1.0 |
 | Victorian main roads, places, trails and addresses | OpenStreetMap, extracted with `scripts/fetch-victoria-*.py` | ODbL 1.0 |
 | Victorian shops, services, parks and peaks | OpenStreetMap, `scripts/fetch-victoria-pois.py` | ODbL 1.0 |
+| Map names: towns, water, rivers, waterfalls, peaks, parks, shopping centres and roads (`scripts/build-victoria-labels.py`) | OpenStreetMap | ODbL 1.0 |
 | Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py` | CC BY 4.0 |
 | Fuel prices | Service Victoria Fair Fuel Open Data (snapshot), `scripts/fetch-fuel-prices.py` | CC BY 4.0 |
 | Car list | Australian Government Green Vehicle Guide (2004–2026) and Fuel Consumption Guide (1990–2003), `scripts/fetch-vehicles.py` | CC BY 4.0 |

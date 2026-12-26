@@ -11,6 +11,7 @@ import {
 } from '../data/streets';
 import { matchStationHours } from '../data/hours';
 import { loadPoiIndex, type PoiIndex } from '../data/pois';
+import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
 import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
@@ -112,6 +113,7 @@ function turnGlyph(kind: ManeuverKind | 'straight'): string {
 export function MapScreen({ state }: { state: ScreenState }) {
   const mapEl = useRef<HTMLDivElement>(null);
   const [features, setFeatures] = useState<RoadFeature[]>([]);
+  const [mapLabels, setMapLabels] = useState<MapLabelIndex | null>(null);
   const [streets, setStreets] = useState<Street[]>([]);
   const [towns, setTowns] = useState<Town[]>([]);
   const [query, setQuery] = useState('');
@@ -444,6 +446,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
       .catch(() => setStreets([]));
     loadTowns().then(setTowns).catch(() => setTowns([]));
     loadTrailHeads().then(setTrailHeads).catch(() => setTrailHeads([]));
+    // State-wide map names: towns, water, mountains, waterfalls, parks, shops and roads.
+    loadMapLabelIndex().then(setMapLabels).catch(() => {});
   }, []);
 
   // Addresses are 11 MB compressed: load them on the first query with a house number.
@@ -1679,7 +1683,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const {
     labels, stops: stopLabels, waypoints: waypointLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, startPin, destPin,
     loaded, panned, bearing, scale, recentre, locateMe, resetNorth, zoomIn, zoomOut, mapRef,
-  } = useMap(mapEl, features, overlay, onMapClick, mapTheme);
+  } = useMap(mapEl, features, overlay, onMapClick, mapTheme, mapLabels);
 
   // Long-distance roads from the road fixture: only the motorway and primary classes are
   // drawn, because the PMTiles basemap already draws every road class at every zoom.
@@ -1967,7 +1971,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
       <div className="street-labels" aria-hidden="true">
         {labels.map((l) => (
-          <span key={l.id} className="street-label" style={{ left: l.x, top: l.y, transform: `translate(-50%,-50%) rotate(${l.angle}deg)` }}>
+          <span key={l.id} className={`street-label street-label--${l.kind}`} style={{ left: l.x, top: l.y, transform: `translate(-50%,-50%) rotate(${l.angle}deg)` }}>
             {l.name}
           </span>
         ))}

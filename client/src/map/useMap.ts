@@ -9,6 +9,7 @@ import {
 } from './style';
 import { loadPmtiles, type PmtilesArchive } from './pmtiles';
 import { metresBetween, scaleBar, type LngLat } from '../data/geo';
+import { labelCandidates, type MapLabelIndex, type MapLabelKind } from '../data/mapLabels';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
 
@@ -18,7 +19,7 @@ if (import.meta.env.PROD) {
   setWorkerUrl(maplibreWorkerUrl);
 }
 
-export type StreetLabel = { id: number; name: string; x: number; y: number; angle: number };
+export type StreetLabel = { id: number; kind: MapLabelKind; name: string; x: number; y: number; angle: number };
 export type StopLabel = { id: string; x: number; y: number; index: number };
 export type FriendLabel = { id: string; name: string; x: number; y: number; detail?: string; sos?: boolean; cached?: boolean };
 export type GroupStopLabel = { id: string; type: StopType; x: number; y: number };
@@ -99,6 +100,7 @@ function collectLabels(map: MLMap, features: RoadFeature[]): StreetLabel[] {
     placed.push({ x: a.x, y: a.y });
     picked.set(name, {
       id: Number(props.osm_id ?? picked.size),
+      kind: 'road',
       name,
       x: a.x,
       y: a.y,
@@ -107,6 +109,54 @@ function collectLabels(map: MLMap, features: RoadFeature[]): StreetLabel[] {
     if (picked.size >= MAX_LABELS) break;
   }
   return [...picked.values()];
+}
+
+const MAX_MAP_LABELS = 42;
+
+/**
+ * Picks the names shown in the current view: screen bounds and the clear map area
+ * around the top controls and the open sheet, then declutters by type priority.
+ * Higher-priority names (cities, reservoirs, shopping centres, waterfalls, peaks)
+ * win over local road names when space is tight.
+ */
+function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay): StreetLabel[] {
+  const zoom = map.getZoom();
+  const bounds = map.getBounds();
+  const candidates = labelCandidates(index, zoom, {
+    west: bounds.getWest(), south: bounds.getSouth(), east: bounds.getEast(), north: bounds.getNorth(),
+  });
+  if (candidates.length === 0) return [];
+  const canvas = map.getCanvas();
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  // Keep names clear of the search bar and chips at the top and the controls or sheet below.
+  const topPad = Math.min(150, Math.max(116, h * 0.18));
+  const bottomPad = Math.max(92, (current.bottomPad ?? 0) + 24);
+  const cx = w / 2;
+  const cy = (topPad + Math.max(topPad, h - bottomPad)) / 2;
+  const projected: { row: (typeof candidates)[number]['row']; def: (typeof candidates)[number]['def']; x: number; y: number; dist: number }[] = [];
+  for (const c of candidates) {
+    const p = map.project([c.row.lng, c.row.lat]);
+    if (p.x < 48 || p.x > w - 48 || p.y < topPad || p.y > h - bottomPad) continue;
+    projected.push({ row: c.row, def: c.def, x: p.x, y: p.y, dist: Math.hypot(p.x - cx, p.y - cy) });
+  }
+  projected.sort((a, b) => b.def.priority - a.def.priority || a.dist - b.dist);
+  const placed: { x: number; y: number; gap: number }[] = [];
+  const seenPlaces = new Set<string>();
+  const out: StreetLabel[] = [];
+  for (const c of projected) {
+    if (out.length >= MAX_MAP_LABELS) break;
+    if (c.def.kind !== 'road') {
+      const key = c.row.name.toLowerCase();
+      if (seenPlaces.has(key)) continue;
+      seenPlaces.add(key);
+    }
+    const gap = Math.max(c.def.gap, 80);
+    if (placed.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < (p.gap + gap) / 2)) continue;
+    placed.push({ x: c.x, y: c.y, gap });
+    out.push({ id: c.row.id, kind: c.def.kind, name: c.row.name, x: c.x, y: c.y, angle: c.row.angle });
+  }
+  return out;
 }
 
 function collectStops(map: MLMap, stops: MapOverlay['stops']): StopLabel[] {
@@ -140,12 +190,15 @@ export function useMap(
   overlay: MapOverlay = NO_OVERLAY,
   onMapClick?: (lngLat: LngLat) => void,
   theme: MapTheme = 'light',
+  mapLabels: MapLabelIndex | null = null,
 ) {
   const themeRef = useRef<MapTheme>(theme);
   themeRef.current = theme;
   const mapRef = useRef<MLMap | null>(null);
   const featuresRef = useRef<RoadFeature[]>(features);
   featuresRef.current = features;
+  const mapLabelsRef = useRef<MapLabelIndex | null>(mapLabels);
+  mapLabelsRef.current = mapLabels;
   const overlayRef = useRef<MapOverlay>(overlay);
   overlayRef.current = overlay;
   const clickRef = useRef(onMapClick);
@@ -171,7 +224,12 @@ export function useMap(
     const map = mapRef.current;
     if (!map) return;
     const current = overlayRef.current;
-    setLabels(map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current));
+    const labelIndex = mapLabelsRef.current;
+    // Until the state-wide labels file is ready (or if it fails to load), fall back to the
+    // Melbourne CBD road fixture so the map still has street names in the city centre.
+    setLabels(labelIndex
+      ? collectMapLabels(map, labelIndex, current)
+      : map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current));
     setStops(collectStops(map, current.stops));
     setWaypoints(collectStops(map, current.waypoints ?? []));
     setFriends(collectFriends(map, current.friends));
@@ -254,7 +312,7 @@ export function useMap(
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, overlay.me, overlay.origin, followLng, followLat, loaded, refresh]);
+  }, [features, mapLabels, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, overlay.me, overlay.origin, followLng, followLat, loaded, refresh]);
 
   // Live guidance camera: centre on the driver and turn so their heading is up.
   // An ease, not a jump, so each GPS fix glides instead of flickering.

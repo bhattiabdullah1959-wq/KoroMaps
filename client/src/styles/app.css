@@ -59,6 +59,46 @@ body { overflow: hidden; }
   /* halo so the name survives crossing a road edge */
   text-shadow: 0 0 2px var(--bg), 0 0 4px var(--bg), 0 0 6px var(--bg);
 }
+/* Place names sit on top of roads and water, so each kind has its own colour and
+   lettering. The halo above keeps them readable over any basemap colour. */
+.street-label--city {
+  font-family: var(--font-display); font-size: 17px; line-height: 20px; font-weight: 600;
+  letter-spacing: 0.01em; text-transform: none; color: var(--text);
+}
+.street-label--town {
+  font-family: var(--font-display); font-size: 14px; line-height: 17px; font-weight: 600;
+  letter-spacing: 0.01em; text-transform: none; color: var(--text);
+}
+.street-label--suburb {
+  font-size: 12px; line-height: 15px; font-weight: 600; letter-spacing: 0.02em;
+  text-transform: none; color: var(--text-muted);
+}
+.street-label--water, .street-label--river {
+  font-size: 12px; font-style: italic; font-weight: 600; letter-spacing: 0.01em;
+  text-transform: none; color: var(--primary-ink);
+}
+.street-label--river { font-weight: 500; }
+.street-label--waterfall {
+  font-size: 12px; font-weight: 700; letter-spacing: 0.01em; text-transform: none;
+  color: var(--primary-ink);
+}
+.street-label--peak {
+  font-size: 12px; font-weight: 600; letter-spacing: 0.01em; text-transform: none;
+  color: var(--warning);
+}
+.street-label--peak::before { content: '▲ '; font-size: 8px; vertical-align: 1px; }
+.street-label--park {
+  font-size: 12px; font-weight: 600; letter-spacing: 0.01em; text-transform: none;
+  color: var(--success);
+}
+.street-label--shopping {
+  font-size: 12.5px; font-weight: 700; letter-spacing: 0.01em; text-transform: none;
+  color: var(--text);
+}
+.street-label--poi {
+  font-size: 11.5px; font-weight: 500; letter-spacing: 0.01em; text-transform: none;
+  color: var(--text-muted);
+}
 
 /* ---------- top floating controls ---------- */
 /* Above the projected map labels (friends at 6, stops 5, waypoints 4), so a friend pin

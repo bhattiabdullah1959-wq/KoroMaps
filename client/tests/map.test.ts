@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compassAngle, formatDistance, scaleBar } from '../src/data/geo.ts';
+import { compassAngle, formatDistance, isPreciseLocationFix, scaleBar } from '../src/data/geo.ts';
 import { SAVED_PLACES_KEY, loadPlaces, parsePlaces, savePlaces, type SavedPlaces } from '../src/data/savedPlaces.ts';
 import type { Destination } from '../src/data/streets.ts';
 
@@ -23,6 +23,17 @@ test('the scale bar picks a round 1-2-5 length that fits its width', () => {
 
   assert.deepEqual(scaleBar(0), { metres: 0, width: 0, label: '' });
   assert.deepEqual(scaleBar(Number.NaN), { metres: 0, width: 0, label: '' });
+});
+
+test('only a reasonably precise browser fix is shown as your position', () => {
+  assert.equal(isPreciseLocationFix(5), true);
+  assert.equal(isPreciseLocationFix(50), true);
+  assert.equal(isPreciseLocationFix(51), false);
+  assert.equal(isPreciseLocationFix(1200), false, 'a network fix 1.2 km wide is not a street position');
+  assert.equal(isPreciseLocationFix(null), true, 'a browser that omits accuracy is trusted');
+  assert.equal(isPreciseLocationFix(undefined), true);
+  assert.equal(isPreciseLocationFix(Number.NaN), false);
+  assert.equal(isPreciseLocationFix(80, 100), true);
 });
 
 test('distance text never drops below a value it has already shown', () => {

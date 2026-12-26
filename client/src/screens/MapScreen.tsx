@@ -27,7 +27,7 @@ import { decodeSos, sosCategory, type SosSignal } from '../data/sos';
 import { readActiveSos } from '../data/sosStore';
 import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
-import { compassAngle, formatDistance, formatDuration, metresBetween, type LngLat } from '../data/geo';
+import { compassAngle, formatDistance, formatDuration, isPreciseLocationFix, metresBetween, type LngLat } from '../data/geo';
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
@@ -292,13 +292,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const friends = useFriends({ user: account, offline, myLoc, sosActive });
 
   // The browser's position: the "you are here" dot, the default route start and the
-  // distances in search. Without permission the start falls back to Melbourne CBD.
+  // distances in search. Without a precise fix the start falls back to Melbourne CBD.
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
     let alive = true;
     const watch = navigator.geolocation.watchPosition(
       (p) => {
         if (!alive) return;
+        // Ask for GPS precision and ignore vague network or cell fixes. A fix that could be
+        // hundreds of metres out must not put the blue dot in the wrong street or river, or
+        // become a route start that has no road on its side of the water.
+        if (!isPreciseLocationFix(p.coords.accuracy)) return;
         const next: LngLat = [p.coords.longitude, p.coords.latitude];
         const prev = myLocRef.current;
         // Small GPS shifts should not redraw the map or move the default start.
@@ -307,7 +311,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         setMyLoc(next);
       },
       () => {},
-      { enableHighAccuracy: false, maximumAge: 30000, timeout: 15000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
     );
     return () => {
       alive = false;
@@ -1955,7 +1959,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       <div ref={mapEl} className="map" />
 
       {(state === 'ready' || state === 'empty' || state === 'offline') && loaded && me && (
-        <div className="me" style={{ left: me.x, top: me.y }} aria-label="Your position, approximate">
+        <div className="me" style={{ left: me.x, top: me.y }} aria-label="Your position">
           <span className="me__halo" />
           <span className="me__dot" />
         </div>

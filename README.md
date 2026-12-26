@@ -115,10 +115,12 @@ of the same feed.
   removes it from the device (and from the account copy when signed in); it comes back as
   "Add Home" or "Add Work". Street labels, pins, the blue dot and the scale bar follow
   the map while it is dragged, pinched or zoomed, not only when the movement stops.
-- Route start: the web app asks the browser for your location and puts the blue "you are here"
-  dot there, measures the distances in search from there, and starts every route from there
-  (the plan says "from you"). If location is refused or unknown, the start says "Melbourne CBD"
-  instead of pretending to be you. The "From: …" chip on the map and the "START FROM" row in
+- Route start: the web app asks the browser for a precise (high-accuracy) location and puts
+  the blue "you are here" dot there, measures the distances in search from there, and starts
+  every route from there (the plan says "from you"). A vague network or cell fix (accuracy
+  radius over 50 m) is ignored, so the dot and the route start never claim a spot that could
+  be on the wrong street or in a river. If location is refused or no precise fix arrives, the
+  start says "Melbourne CBD" instead of pretending to be you. The "From: …" chip on the map and the "START FROM" row in
   a drive plan let you choose another start: press "Change" to search for a place, press "My
   location" to go back to the device position, or press "Start from this place instead" on a
   place (for example a waterfall) to make it the start and then search where to go. A chosen

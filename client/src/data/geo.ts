@@ -3,6 +3,20 @@ export type LngLat = [number, number];
 
 const EARTH_RADIUS_M = 6_371_000;
 
+/**
+ * a browser fix is only shown as "you are here" when its accuracy radius is this small.
+ * Network, Wi-Fi and cell-tower fixes can be hundreds of metres or kilometres out, which
+ * would put the blue dot and the route start on the wrong street or in a river.
+ */
+export const MAX_ME_ACCURACY_M = 50;
+
+/** True when a reported position accuracy is precise enough to show as the device spot. */
+export function isPreciseLocationFix(accuracyM: number | null | undefined, maxM = MAX_ME_ACCURACY_M): boolean {
+  if (accuracyM == null) return true;
+  if (!Number.isFinite(accuracyM)) return false;
+  return accuracyM <= maxM;
+}
+
 /** Great-circle distance in metres. Same formula as the iOS PlaceIndex and the original fixture. */
 export function metresBetween(a: LngLat, b: LngLat): number {
   const toRad = (d: number) => (d * Math.PI) / 180;

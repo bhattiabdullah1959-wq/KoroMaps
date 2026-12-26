@@ -38,6 +38,8 @@ export type MapOverlay = {
   destination: LngLat | null;
   /** Height in px of the sheet that covers the bottom of the map, so the route fits above it. */
   bottomPad?: number;
+  /** Height in px of the top controls (search bar, chips, hints), so map names stay below them. */
+  topPad?: number;
   friends?: FriendPin[];
   groupStops?: GroupStopPin[];
   /** Where a new stop request would land while picking a spot for it. */
@@ -57,7 +59,7 @@ export type MapOverlay = {
 };
 
 export const NO_OVERLAY: MapOverlay = {
-  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, me: null, origin: null,
+  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, topPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, me: null, origin: null,
 };
 
 const CENTRE: [number, number] = [144.969, -37.8165];
@@ -129,8 +131,9 @@ function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay)
   const canvas = map.getCanvas();
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
-  // Keep names clear of the search bar and chips at the top and the controls or sheet below.
-  const topPad = Math.min(150, Math.max(116, h * 0.18));
+  // Keep names clear of the measured top controls (search bar, chips and hints) and the
+  // controls or open sheet below.
+  const topPad = Math.min(h * 0.55, Math.max(116, (current.topPad ?? 0) + 16));
   const bottomPad = Math.max(92, (current.bottomPad ?? 0) + 24);
   const cx = w / 2;
   const cy = (topPad + Math.max(topPad, h - bottomPad)) / 2;
@@ -312,7 +315,7 @@ export function useMap(
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, mapLabels, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, overlay.me, overlay.origin, followLng, followLat, loaded, refresh]);
+  }, [features, mapLabels, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, overlay.me, overlay.origin, overlay.bottomPad, overlay.topPad, followLng, followLat, loaded, refresh]);
 
   // Live guidance camera: centre on the driver and turn so their heading is up.
   // An ease, not a jump, so each GPS fix glides instead of flickering.

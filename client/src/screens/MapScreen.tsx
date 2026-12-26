@@ -189,6 +189,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [alertOpen, setAlertOpen] = useState(false);
   const [sheetH, setSheetH] = useState(0);
   const driveSheetRef = useRef<HTMLElement | null>(null);
+  const [topH, setTopH] = useState(0);
+  const topRef = useRef<HTMLElement | null>(null);
 
   const [garage, setGarage] = useState<Garage>(() => loadGarage());
   const garageActiveRef = useRef<string | null>(garage.activeId);
@@ -1655,6 +1657,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           ? fuelPlan.stops.map((s, i) => ({ id: `stop-${i}-${s.station.id}`, lng: s.station.lng, lat: s.station.lat }))
           : [],
       bottomPad: picking ? 150 : sheetH,
+      topPad: topH,
       friends: friendPins,
       groupStops: groupStops.map((s) => ({ id: s.id, type: s.type, lng: s.lng, lat: s.lat })),
       draft: pickSnap ? pickSnap.point : null,
@@ -1663,11 +1666,22 @@ export function MapScreen({ state }: { state: ScreenState }) {
       me: myLoc,
       origin: startPlace || (!myLoc && destination) ? origin : null,
     };
-  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, myLoc, startPlace, origin]);
+  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, topH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, myLoc, startPlace, origin]);
 
   const onMapClick = useCallback((lngLat: LngLat) => {
     if (picking) setPickPoint(lngLat);
   }, [picking]);
+
+  // Measure the top controls so map names stay in the clear map area below them.
+  useEffect(() => {
+    const el = topRef.current;
+    if (!el) return;
+    const measure = () => setTopH(Math.ceil(el.getBoundingClientRect().height));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Fit the route into the part of the map the drive sheet leaves uncovered.
   useEffect(() => {
@@ -2027,7 +2041,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         </div>
       )}
 
-      <header className="top">
+      <header ref={topRef} className="top">
         {picking ? (
           <div className="pickbar">
             <div className="pickbar__head">

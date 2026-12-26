@@ -122,3 +122,35 @@ test('the real label fixture names water, waterfalls, peaks, shops and roads', (
   assert.ok(homeNames.includes('Melbourne') && homeNames.includes('Ballarat'), `home names: ${homeNames.join(', ')}`);
   assert.equal(home.every((c) => c.def.id === 'city'), true, 'only cities appear on the whole-state view');
 });
+
+test('the Australia fixtures name every capital, famous landmarks and major parks', () => {
+  const parts = ['australia-places.json.gz', 'australia-parks.json.gz', 'australia-landmarks.json.gz']
+    .map((file) => {
+      const raw = readFileSync(new URL(`../public/fixtures/${file}`, import.meta.url));
+      return parseMapLabelIndex(JSON.parse(gunzipSync(raw).toString('utf8')));
+    });
+  const idx = mergeMapLabelIndexes(mergeMapLabelIndexes(parts[0], parts[1]), parts[2]);
+  const namesOf = (typeId: string): string[] => {
+    const t = idx.types.findIndex((d) => d.id === typeId);
+    return t >= 0 ? idx.byType[t].map((r) => r.name) : [];
+  };
+  const caps = namesOf('au_capital');
+  for (const city of ['Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide', 'Hobart', 'Darwin', 'Canberra']) {
+    assert.ok(caps.includes(city), `capital ${city}`);
+  }
+  assert.equal(caps.length, 8, `capital rows: ${caps.join(', ')}`);
+  const landmarks = namesOf('au_landmark');
+  for (const name of ['Sydney Opera House', 'Sydney Harbour Bridge', 'Bondi Beach', 'Great Barrier Reef', 'Blue Mountains']) {
+    assert.ok(landmarks.includes(name), `landmark ${name}`);
+  }
+  const parks = namesOf('au_park');
+  for (const name of ['Kakadu National Park', 'Daintree National Park', 'Kosciuszko National Park', 'Blue Mountains National Park']) {
+    assert.ok(parks.includes(name), `park ${name}`);
+  }
+  // One row per place name for capitals, cities and towns.
+  for (const typeId of ['au_capital', 'au_city', 'au_town']) {
+    const list = namesOf(typeId);
+    assert.equal(new Set(list).size, list.length, `duplicate names in ${typeId}`);
+  }
+  assert.ok(idx.count > 3200, `only ${idx.count} labels`);
+});

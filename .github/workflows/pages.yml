@@ -252,7 +252,7 @@ jobs:
       always() &&
       (needs.data.result == 'success' || needs.data.result == 'skipped') &&
       needs.data.outputs.changed != 'false' &&
-      (github.event_name != 'workflow_run' || needs.data.workflow_run.conclusion == 'success')
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # One Pages deployment at a time: two overlapping runs queue instead of one failing.

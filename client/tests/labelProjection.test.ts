@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyLabelPositions, labelTransform, projectLabel, repositionLabels, roadDirectionEnd, roadLabelEnd, type StreetLabel } from '../src/map/labels.ts';
+import { applyLabelPositions, labelHitsBox, labelTransform, projectLabel, repositionLabels, roadDirectionEnd, roadLabelEnd, type StreetLabel } from '../src/map/labels.ts';
 
 /** A small fake map projector: world metres, zoom scale, pan offset and clockwise screen rotation. */
 function fakeMap(scale = 1, offsetX = 0, offsetY = 0, rotationDeg = 0) {
@@ -72,6 +72,19 @@ test('repositionLabels keeps the same names and order and avoids new work when n
   assert.deepEqual(zoomed.map((l) => l.name), ['Ballarat', 'Test Road']);
   assert.notEqual(zoomed[0].x, placed[0].x);
   assert.ok(Math.abs(zoomed[1].angle - placed[1].angle) < 0.01, 'zoom does not change the road angle');
+});
+
+test('names stay off the floating map controls on the right', () => {
+  const layersButton = { x: 322, y: 254, w: 52, h: 52 };
+  // A horizontal road name whose right end would run under the Map layers button.
+  assert.equal(labelHitsBox({ name: 'Russell Street', kind: 'road', x: 286, y: 255, angle: 0 }, layersButton), true);
+  // A vertical road name that crosses the zoom pill column.
+  assert.equal(labelHitsBox({ name: 'Spring Street', kind: 'road', x: 340, y: 180, angle: -90 }, { x: 322, y: 140, w: 52, h: 104 }), true);
+  // A place name under the All Victoria pill.
+  assert.equal(labelHitsBox({ name: 'Alexandra Gardens', kind: 'park', x: 315, y: 421, angle: 0 }, { x: 260, y: 378, w: 114, h: 40 }), true);
+  // A name in the clear middle-left of the map stays.
+  assert.equal(labelHitsBox({ name: 'Sunday Market', kind: 'shopping', x: 141, y: 460, angle: 0 }, layersButton), false);
+  assert.equal(labelHitsBox({ name: 'Federation Wharf', kind: 'poi', x: 200, y: 314, angle: 0 }, layersButton), false);
 });
 
 test('labels move with a transform and in-place element updates instead of left/top', () => {

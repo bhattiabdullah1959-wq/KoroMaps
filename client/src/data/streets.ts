@@ -26,12 +26,13 @@ export type Town = {
 export type Destination = {
   id: string;
   name: string;
-  kind: 'street' | 'town' | 'trail' | 'address' | 'poi';
+  kind: 'street' | 'town' | 'trail' | 'address' | 'poi' | 'pin';
   lng: number;
   lat: number;
   /**
    * Road class for a street; the OSM place kind for a town; the trail kind for a trail;
-   * "suburb postcode" for an address; "Category, Locality" for a shop or service ("poi").
+   * "suburb postcode" for an address; "Category, Locality" for a shop or service ("poi");
+   * "Pin on the map" for a point tapped on the map ("pin").
    */
   klass: string;
   distance?: number;

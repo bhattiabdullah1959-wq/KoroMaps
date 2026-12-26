@@ -13,6 +13,7 @@ import {
 import { matchStationHours } from '../data/hours';
 import { loadPoiIndex, type PoiIndex } from '../data/pois';
 import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
+import { insideRoadCoverage, pinDestination } from '../data/mapPin';
 import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
@@ -654,6 +655,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
         return;
       }
       setTransitPlan(null);
+      // Koro Maps has road data for Victoria only. A pin or start outside it must not be
+      // snapped to the nearest Victorian road, which would draw a route to the wrong place.
+      if (
+        !insideRoadCoverage(dest)
+        || stops.some((s) => !insideRoadCoverage(s))
+        || !insideRoadCoverage({ lng: from[0], lat: from[1] })
+      ) {
+        setRouteResult(null);
+        setRouteError(
+          insideRoadCoverage(dest)
+            ? 'No route from this start: Koro Maps plans routes on Victorian roads only.'
+            : dest.kind === 'pin'
+              ? 'No route to this pin: Koro Maps plans routes on Victorian roads only.'
+              : `No route to ${dest.name}: Koro Maps plans routes on Victorian roads only.`,
+        );
+        return;
+      }
       let result: RouteResult | null = null;
       const via = stops.map((s): LngLat => [s.lng, s.lat]);
       if (profile.id === 'car') {
@@ -1759,9 +1777,19 @@ export function MapScreen({ state }: { state: ScreenState }) {
     };
   }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, topH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, myLoc, startPlace, origin]);
 
+  /**
+   * A tap on the map: while picking a group stop it moves that stop; during guidance it
+   * does nothing; otherwise it drops a pin at the tapped point (named after the closest
+   * map name, e.g. "Sydney" or "Near Dubbo") and opens the drive sheet to plan a route to
+   * it. While choosing a start point the pin becomes the start instead.
+   */
   const onMapClick = useCallback((lngLat: LngLat) => {
-    if (picking) setPickPoint(lngLat);
-  }, [picking]);
+    if (picking) { setPickPoint(lngLat); return; }
+    if (navActive) return;
+    const pin = pinDestination(mapLabels, lngLat);
+    if (pickingStart) { applyStart(pin); return; }
+    chooseDestination(pin);
+  }, [picking, navActive, mapLabels, pickingStart, applyStart, chooseDestination]);
 
   // Measure the top controls so map names stay in the clear map area below them.
   useEffect(() => {

@@ -8,7 +8,7 @@ export type SavedPlaces = {
 
 export const SAVED_PLACES_KEY = 'michi.places.v1';
 
-const KINDS = new Set(['street', 'town', 'trail', 'address', 'poi']);
+const KINDS = new Set(['street', 'town', 'trail', 'address', 'poi', 'pin']);
 
 function isDestination(value: unknown): value is Destination {
   if (!value || typeof value !== 'object') return false;

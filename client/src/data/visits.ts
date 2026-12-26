@@ -48,9 +48,10 @@ export const VISIT_KIND_LABEL: Record<Destination['kind'], string> = {
   trail: 'Trail',
   address: 'Address',
   poi: 'Place',
+  pin: 'Pin',
 };
 
-const KINDS = new Set(['street', 'town', 'trail', 'address', 'poi']);
+const KINDS = new Set(['street', 'town', 'trail', 'address', 'poi', 'pin']);
 
 function isVisit(value: unknown): value is Visit {
   if (!value || typeof value !== 'object') return false;

@@ -173,3 +173,22 @@ Update the web app and relay manually after a change:
    workers need a secure origin; `localhost` is the exception for a desktop test).
 4. The hosted GitHub Pages copy has no relay, so friends, accounts, group drives, push and
    the SOS relay board only work on your own relay.
+
+## 9. Lucky Dip on iPhone matches the web app
+
+The web app changed Lucky Dip on 26 Dec 2026; the iPhone app has not been changed here.
+
+- Web version: remove the Lucky Dip chip from the map controls and keep only the row in the
+  empty search box. A pick now chooses one past trip at random (plain random, not weighted
+  by count or age), then a random new place near it that is not in the past-trip list.
+  Places come from towns, trail heads and shops/services; a visited town suggests a new
+  town, a visited trail a new trail, a visited place a new place of the same category, and
+  a visited street or address a new town, trail or place (choose the kind at random first).
+  Search 50 km, then 150 km, then all of Victoria. The dialog shows the new place, its kind,
+  the distance from the past trip and its name, plus Spin again and Plan trip. Spin again
+  leaves out the place just shown when another exists. Reference: `client/src/data/visits.ts`,
+  `client/src/screens/LuckyDipDialog.tsx`, `client/tests/visits.test.ts`.
+- Swift: update `ios/KoroMaps/Core/LuckyDip.swift`, the map view chip, the route preview
+  dialog and `KoroMapsTests/LuckyDipTests.swift` to the same rules. Keep the stored visit
+  file compatible (`count` and `lastMs` stay in each saved visit). Add the town, trail and
+  place lists already available in the iOS search index as candidates.

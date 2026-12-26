@@ -52,13 +52,16 @@ of the same feed.
   kind appears from a set zoom level; names that would overlap on screen are hidden, and
   names stay clear of the top controls and an open sheet. The names are built into the
   offline copy from `scripts/build-victoria-labels.py`.
-- Lucky Dip: on the map, the Lucky Dip button picks a random place from the trips you have
-  planned on this device. Each place gets one share per planned trip, plus one share when
-  the last trip was within 30 days. The dialog names the place, how many times you planned
-  it and when, with "Spin again" and "Plan trip". The list keeps the 60 newest places,
-  stays on the device and is not synced to an account. Clicking an empty "Where to?" search
-  box also shows a Lucky Dip suggestion that opens the same dialog. The iPhone app has the
-  same button.
+- Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky
+  Dip; there is no home-screen chip. It picks one of the trips you have planned on this
+  device at random (not weighted by count or age), then picks a random new place near it
+  that is not in your past trips: a town near a visited town, a trail near a visited trail,
+  a place of the same category near a visited place, or for a visited street or address a
+  town, trail or place near it (the kind is chosen at random first). Near means within
+  50 km, then 150 km, then anywhere in Victoria. The dialog shows the new place, its kind,
+  how far it is from the past trip, and "Spin again" and "Plan trip". The list keeps the 60
+  newest places, stays on the device and is not synced to an account. The old iPhone app
+  still has the home-screen chip and the old past-trip pick rule (see ios/MAC-CHECKLIST.md).
 - Plan car routes with speed limits, "Scenic / back roads", and a garage of real Australian cars
   with a fuel-stop planner using published fuel prices. Lock a petrol car to 95 or 98 octane, a
   diesel to premium diesel, or tick the fuel brands you use. Add roof racks, a full load, a
@@ -493,7 +496,7 @@ full Waze or Google Maps replacement. Limits that matter:
   This also works for edits made after an offline reload; the account signs in again when the
   connection returns. A removed Home or Work is sent the same way (as an empty slot), so the
   other device drops it on its next sync. Without that base (older data), every car from both sides is kept. Lucky Dip's
-  past-trip list is not part of account sync: it stays on each device. A dirty Home or Work
+  past-trip list is not part of account sync: it stays on each device, and Lucky Dip never suggests a place already in it. A dirty Home or Work
   merges slot by slot: local changes stay, and an unchanged slot takes the account's saved
   place. Without a base, the account's place wins when both have one. The relay keeps a
   revision for each account copy; a send based on an older revision is refused (409), and the

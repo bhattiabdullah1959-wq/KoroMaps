@@ -1,18 +1,24 @@
 /**
- * Past visits for Lucky Dip: the places the driver has planned a trip to on this
+ * Past visits and Lucky Dip: the places the driver has planned a trip to on this
  * device. Kept in localStorage only — there is no account and no relay copy — and
  * capped at the 60 most recently planned places.
  *
- * Lucky Dip picks one of them at random, weighted by how often the place was planned
- * (one extra share when it was planned in the last 30 days). A place that was never
- * planned before cannot be picked: Lucky Dip only chooses from the driver's own list.
+ * Lucky Dip picks one past visit at random, then picks a random place near it that
+ * is not already in the past visits: a town near a visited town, a trail near a
+ * visited trail, a place of the same category near a visited place, or (for a
+ * visited street or address) a town, trail or place near it. The pick is uniform,
+ * not weighted by how often a place was planned.
  */
-import type { Destination } from './streets.ts';
+import { metresBetween } from './geo.ts';
+import { TRAIL_KIND_LABEL, fold, placeKindLabel, type Destination, type Town, type TrailHead } from './streets.ts';
+import { poiKlass, type PoiIndex } from './pois.ts';
 
 export const VISITS_KEY = 'michi.visits.v1';
 export const MAX_VISITS = 60;
-/** A visit in this window adds one extra share to the pick. */
-export const RECENT_VISIT_MS = 30 * 24 * 60 * 60 * 1000;
+/** A new place within this distance of the past trip counts as near it. */
+export const LUCKY_NEAR_M = 50_000;
+/** Next rings tried when there is no new place in the nearer ring. */
+const LUCKY_RINGS = [LUCKY_NEAR_M, 150_000, Number.POSITIVE_INFINITY] as const;
 
 export type Visit = {
   /** The destination id, so planning the same place again counts as one place. */
@@ -26,6 +32,14 @@ export type Visit = {
   count: number;
   /** Time of the latest planned trip to this place, in ms since 1970. */
   lastMs: number;
+};
+
+/** A Lucky Dip result: a new place and the past trip it is near. */
+export type LuckyPick = {
+  destination: Destination;
+  anchor: Visit;
+  /** Straight-line metres from the past trip to the new place. */
+  nearM: number;
 };
 
 export const VISIT_KIND_LABEL: Record<Destination['kind'], string> = {
@@ -117,27 +131,139 @@ export function visitToDestination(visit: Visit): Destination {
 }
 
 /**
- * Picks one past visit at random. Each place gets one share per planned trip, plus
- * one share when its latest trip is within 30 days. `excludeId` (for "Spin again")
- * leaves out the place just shown, unless it is the only one. Null when there are
- * no visits to pick from.
+ * All the searchable places Lucky Dip can suggest, in the same shape and with the
+ * same ids as search results so a planned trip is excluded next time. Placeholder
+ * trail names such as "(dead end)" are left out.
+ */
+export function luckyPlaces(towns: Town[], trailHeads: TrailHead[], pois: PoiIndex | null): Destination[] {
+  const out: Destination[] = [];
+  for (const t of towns) {
+    out.push({ id: `town-${t.id}`, name: t.name, kind: 'town', lng: t.lng, lat: t.lat, klass: t.place });
+  }
+  for (let i = 0; i < trailHeads.length; i++) {
+    const t = trailHeads[i];
+    const name = t.name.trim();
+    if (name.length < 3 || name.startsWith('(')) continue;
+    out.push({ id: `trail-${i}`, name, kind: 'trail', lng: t.lng, lat: t.lat, klass: t.kind });
+  }
+  if (pois) {
+    for (const p of pois.places) {
+      out.push({
+        id: `poi-${p.fn.replace(/ /g, '-')}-${p.lat.toFixed(4)},${p.lng.toFixed(4)}`,
+        name: p.name,
+        kind: 'poi',
+        lng: p.lng,
+        lat: p.lat,
+        klass: poiKlass(p),
+      });
+    }
+  }
+  return out;
+}
+
+/** Heading text for a Lucky Dip pick, e.g. "Town · Suburb" or "Place · Attraction, Lal Lal". */
+export function luckyKindLabel(dest: Destination): string {
+  if (dest.kind === 'town') {
+    const label = placeKindLabel(dest.klass);
+    return label === 'Town' ? 'Town' : `Town · ${label}`;
+  }
+  if (dest.kind === 'trail') {
+    return `Trail · ${TRAIL_KIND_LABEL[dest.klass] ?? dest.klass}`;
+  }
+  return `${VISIT_KIND_LABEL[dest.kind]}${dest.klass ? ` · ${dest.klass}` : ''}`;
+}
+
+const clampRoll = (roll: number) => (Number.isFinite(roll) ? Math.min(Math.max(roll, 0), 0.999999) : 0);
+
+function pickRandom<T>(items: T[], random: () => number): T {
+  return items[Math.floor(clampRoll(random()) * items.length)];
+}
+
+/** First part of a place's klass, e.g. "Attraction" from "Attraction, Lal Lal". */
+function categoryOf(dest: Destination): string {
+  return dest.klass.split(',')[0].trim();
+}
+
+/** A place is visited when it has a visit id, or the same folded name within 300 m. */
+function isVisited(candidate: Destination, visits: Visit[]): boolean {
+  const folded = fold(candidate.name);
+  return visits.some(
+    (v) =>
+      v.id === candidate.id ||
+      (fold(v.name) === folded && metresBetween([v.lng, v.lat], [candidate.lng, candidate.lat]) < 300),
+  );
+}
+
+/**
+ * Picks one place from the pool in the nearest ring around the anchor. With
+ * `balanced`, the kind (town, trail or place) is chosen at random first so the
+ * many shops and services do not crowd out towns and trails.
+ */
+function chooseNear(pool: Destination[], anchor: Visit, random: () => number, balanced: boolean): Destination | null {
+  if (pool.length === 0) return null;
+  for (const radius of LUCKY_RINGS) {
+    const near = pool.filter((d) => metresBetween([anchor.lng, anchor.lat], [d.lng, d.lat]) <= radius);
+    if (near.length === 0) continue;
+    if (!balanced) return pickRandom(near, random);
+    const buckets = new Map<Destination['kind'], Destination[]>();
+    for (const d of near) {
+      const bucket = buckets.get(d.kind);
+      if (bucket) bucket.push(d);
+      else buckets.set(d.kind, [d]);
+    }
+    const kinds = [...buckets.keys()].sort();
+    const kind = kinds[Math.floor(clampRoll(random()) * kinds.length)];
+    return pickRandom(buckets.get(kind) as Destination[], random);
+  }
+  return null;
+}
+
+/**
+ * Lucky Dip: base the pick on one past trip chosen at random, then choose a random
+ * new place near it that has never been planned before. The pick is uniform, not
+ * weighted by visit count or recency. `excludeId` (for "Spin again") leaves out
+ * the place just shown when another choice exists. Null when there are no past
+ * visits or no new places to pick from.
  */
 export function luckyDip(
   visits: Visit[],
+  candidates: Destination[],
   random: () => number = Math.random,
-  nowMs: number = Date.now(),
   excludeId?: string | null,
-): Visit | null {
-  if (visits.length === 0) return null;
-  const pool = excludeId && visits.length > 1 ? visits.filter((v) => v.id !== excludeId) : visits;
-  if (pool.length === 0) return null;
-  const weights = pool.map((v) => Math.max(1, Math.floor(v.count)) + (nowMs - v.lastMs >= 0 && nowMs - v.lastMs <= RECENT_VISIT_MS ? 1 : 0));
-  const total = weights.reduce((sum, w) => sum + w, 0);
-  const roll = Math.min(Math.max(random(), 0), 0.999999) * total;
-  let left = roll;
-  for (let i = 0; i < pool.length; i++) {
-    left -= weights[i];
-    if (left < 0) return pool[i];
+): LuckyPick | null {
+  if (visits.length === 0 || candidates.length === 0) return null;
+  const fresh = candidates.filter((c) => !isVisited(c, visits));
+  if (fresh.length === 0) return null;
+  const anchor = pickRandom(visits, random);
+  const finish = (destination: Destination | null): LuckyPick | null =>
+    destination
+      ? { destination, anchor, nearM: metresBetween([anchor.lng, anchor.lat], [destination.lng, destination.lat]) }
+      : null;
+
+  const pools: { items: Destination[]; balanced: boolean }[] = [];
+  if (anchor.kind === 'town' || anchor.kind === 'trail') {
+    pools.push({ items: fresh.filter((d) => d.kind === anchor.kind), balanced: false });
+  } else if (anchor.kind === 'poi') {
+    const category = categoryOf(anchor);
+    pools.push({ items: fresh.filter((d) => d.kind === 'poi' && categoryOf(d) === category), balanced: false });
+    pools.push({ items: fresh.filter((d) => d.kind === 'poi'), balanced: false });
+    pools.push({ items: fresh, balanced: true });
+  } else {
+    pools.push({ items: fresh, balanced: true });
   }
-  return pool[pool.length - 1];
+
+  // First try to honour "Spin again" by leaving out the place just shown.
+  if (excludeId) {
+    for (const pool of pools) {
+      const items = pool.items.filter((d) => d.id !== excludeId);
+      if (items.length === 0) continue;
+      const found = chooseNear(items, anchor, random, pool.balanced);
+      if (found) return finish(found);
+    }
+  }
+  for (const pool of pools) {
+    const found = chooseNear(pool.items, anchor, random, pool.balanced);
+    if (found) return finish(found);
+  }
+  return null;
 }

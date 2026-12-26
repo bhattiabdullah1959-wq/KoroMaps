@@ -53,7 +53,7 @@ import {
   AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, DiceIcon, HazardIcon, HomeIcon, LayersIcon, LocateIcon,
   MinusIcon, MoonIcon, PersonIcon, PlusIcon, RecordIcon, StateIcon, StopGlyph, SunIcon, TransitIcon, WorkIcon,
 } from '../components/icons';
-import { loadVisits, luckyDip, recordVisit, saveVisits, visitToDestination, type Visit } from '../data/visits';
+import { loadVisits, luckyDip, luckyPlaces, recordVisit, saveVisits, type LuckyPick, type Visit } from '../data/visits';
 import { LuckyDipDialog } from './LuckyDipDialog';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 import { applyLive, fetchLive } from '../data/ptlive';
@@ -145,7 +145,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const visitsRef = useRef<Visit[]>(visits);
   visitsRef.current = visits;
   const [luckyOpen, setLuckyOpen] = useState(false);
-  const [lucky, setLucky] = useState<Visit | null>(null);
+  const [lucky, setLucky] = useState<LuckyPick | null>(null);
+  const [luckyLoading, setLuckyLoading] = useState(false);
+  const luckySeqRef = useRef(0);
   const [avoidBack, setAvoidBack] = useState(false);
   const avoidBackRef = useRef(avoidBack);
   avoidBackRef.current = avoidBack;
@@ -215,7 +217,6 @@ export function MapScreen({ state }: { state: ScreenState }) {
   /** Short message when the picked place is already the destination or a stop. */
   const [stopNotice, setStopNotice] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const luckyChipRef = useRef<HTMLButtonElement>(null);
   const safetyChipRef = useRef<HTMLButtonElement>(null);
   const safetyOpenerRef = useRef<HTMLElement | null>(null);
   const pickCancelRef = useRef<HTMLButtonElement>(null);
@@ -993,31 +994,60 @@ export function MapScreen({ state }: { state: ScreenState }) {
     void plan(dest, avoid, act, []);
   }, [plan, avoidBack, activity, savingChip, savedPlaces, addingStop, destination, leaveGroup, stopNavigation, pushSyncSection, syncLockedNow, pickingStart, applyStart]);
 
+  const pickLucky = useCallback(async (excludeId: string | null) => {
+    const seq = ++luckySeqRef.current;
+    setLucky(null);
+    if (visitsRef.current.length === 0) {
+      setLuckyLoading(false);
+      return;
+    }
+    setLuckyLoading(true);
+    // Shops and services load on demand, like search: the first Lucky Dip waits
+    // for them, then later spins reuse the loaded list.
+    let poiIndex = pois;
+    if (!poiIndex) {
+      try {
+        poiIndex = await loadPoiIndex();
+        setPois(poiIndex);
+      } catch {
+        poiIndex = null;
+      }
+    }
+    if (seq !== luckySeqRef.current) return;
+    const places = luckyPlaces(towns, trailHeads, poiIndex);
+    setLucky(luckyDip(visitsRef.current, places, Math.random, excludeId));
+    setLuckyLoading(false);
+  }, [pois, towns, trailHeads]);
+
   const openLucky = useCallback(() => {
     setQuery('');
     setFocused(false);
     setAddingStop(false);
     setStopNotice(null);
-    setLucky(luckyDip(visitsRef.current, Math.random, Date.now()));
     setLuckyOpen(true);
-  }, []);
+    void pickLucky(null);
+  }, [pickLucky]);
 
   const spinLucky = useCallback(() => {
-    setLucky((prev) => luckyDip(visitsRef.current, Math.random, Date.now(), prev?.id ?? null));
-  }, []);
+    if (luckyLoading) return;
+    void pickLucky(lucky?.destination.id ?? null);
+  }, [luckyLoading, pickLucky, lucky?.destination.id]);
 
   const closeLucky = useCallback(() => {
+    luckySeqRef.current += 1;
     setLuckyOpen(false);
-    // Closing the dialog puts keyboard focus back on the chip that opened it.
-    requestAnimationFrame(() => luckyChipRef.current?.focus());
+    setLuckyLoading(false);
+    // Closing the dialog puts keyboard focus back on the search bar that opened it.
+    requestAnimationFrame(() => searchInputRef.current?.focus());
   }, []);
 
   const planLucky = useCallback(() => {
     if (!lucky) return;
     setLuckyOpen(false);
-    // A past visit has no stored distance; work it out from the start point so the
+    const dest = lucky.destination;
+    // A new pick has no stored distance; work it out from the start point so the
     // plan header does not read "0 m from you".
-    chooseDestination({ ...visitToDestination(lucky), distance: metresBetween(originRef.current, [lucky.lng, lucky.lat]) });
+    chooseDestination({ ...dest, distance: metresBetween(originRef.current, [dest.lng, dest.lat]) });
   }, [lucky, chooseDestination]);
 
   const pickSavedPlace = useCallback((slot: 'home' | 'work') => {
@@ -2211,14 +2241,6 @@ export function MapScreen({ state }: { state: ScreenState }) {
                       >
                         <AlertIcon /> Safety
                       </button>
-                      <button
-                        ref={luckyChipRef}
-                        className="chip chip--lucky"
-                        type="button"
-                        onClick={openLucky}
-                      >
-                        <DiceIcon /> Lucky Dip
-                      </button>
                     </div>
                     {!savedPlaces.home && !savedPlaces.work && (
                       <p className="chips-hint">
@@ -2401,7 +2423,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 <span className="result__icon"><DiceIcon size={20} /></span>
                 <span className="result__main">
                   <span className="result__name">Lucky Dip</span>
-                  <span className="result__sub">A random place from your past trips</span>
+                  <span className="result__sub">A random new place near your past trips</span>
                 </span>
               </button>
             </li>
@@ -2663,7 +2685,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       )}
 
       {luckyOpen && (
-        <LuckyDipDialog pick={lucky} onPlan={planLucky} onSpin={spinLucky} onClose={closeLucky} />
+        <LuckyDipDialog pick={lucky} loading={luckyLoading} onPlan={planLucky} onSpin={spinLucky} onClose={closeLucky} />
       )}
 
       {picking && (

@@ -39,6 +39,7 @@ import math
 import pathlib
 import re
 import shutil
+import subprocess
 import time
 import unicodedata
 import urllib.request
@@ -75,6 +76,12 @@ NATURAL_ALL = {"peak", "volcano", "bay", "beach", "cape", "reef", "tree", "rock"
 
 MAX_NAME = 64
 PBF_URL = "https://download.geofabrik.de/australia-oceania/australia-latest.osm.pbf"
+# Mirrors of the same extract, tried in order when the main download fails
+# (for example when a network has no IPv6 route to Geofabrik).
+PBF_URLS = [
+    PBF_URL,
+    "https://download.openstreetmap.fr/extracts/oceania/australia-latest.osm.pbf",
+]
 
 
 def log(*args) -> None:
@@ -85,13 +92,29 @@ def ensure_pbf(path: pathlib.Path) -> None:
     """Downloads the Australia extract once when it is not on disk."""
     if path.exists():
         return
-    log(f"downloading {PBF_URL} ...")
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".part")
-    with urllib.request.urlopen(PBF_URL, timeout=180) as r, open(tmp, "wb") as f:
-        shutil.copyfileobj(r, f, length=1 << 20)
-    tmp.rename(path)
-    log(f"downloaded {path} ({path.stat().st_size / 1e6:.0f} MB)")
+    last: Exception | None = None
+    for url in PBF_URLS:
+        log(f"downloading {url} ...")
+        tmp.unlink(missing_ok=True)
+        try:
+            if shutil.which("curl"):
+                # -4 avoids a long wait when the host has no IPv6 route; --fail stops on HTTP errors.
+                subprocess.run(
+                    ["curl", "-fL", "-4", "--retry", "3", "--retry-delay", "5", "--connect-timeout", "60", "-o", str(tmp), url],
+                    check=True,
+                )
+            else:
+                with urllib.request.urlopen(url, timeout=180) as r, open(tmp, "wb") as f:
+                    shutil.copyfileobj(r, f, length=1 << 20)
+            tmp.rename(path)
+            log(f"downloaded {path} ({path.stat().st_size / 1e6:.0f} MB)")
+            return
+        except Exception as exc:  # noqa: BLE001 - try the next mirror
+            last = exc
+            log(f"download failed: {exc}")
+    raise SystemExit(f"could not download the Australia extract: {last}")
 
 
 def clean_name(raw: str | None) -> str:

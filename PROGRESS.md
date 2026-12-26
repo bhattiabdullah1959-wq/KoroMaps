@@ -8121,3 +8121,48 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - No page errors.
   - Not checked: "Clear and save a new copy" on this build (button present; pass 240 checked
     it on `6bee2a7`), offline guidance, and a real phone.
+- Pass 253, garage load, fuel grade and brand settings with the Mildura fuel stop plan on live `7df15b9` (26 Dec 2026): no code change.
+  - Fresh context 360×740, Ballarat, light theme. In Garage, "Add your own car" with Year
+    2019, Make Test, Model Fuel Van, name Fuel Van, 10 L/100 km, 30 L tank and the default
+    Unleaded 91 (fuel options: Unleaded 91, Premium 95, Premium 98, Diesel, LPG) saved
+    "Fuel Van (2019 Test Fuel Van) · ACTIVE · YOUR CAR · Unleaded 91 · 10.0 L/100 km (your
+    figure) · 30 L tank · about 300 km on a full tank".
+  - Edit car → "Lowest petrol grade": Premium 98 only; "Load or towing": Caravan or heavy
+    trailer (+35%); fuel brand BP ticked → Save changes. The card read "Fuel Van (2019 Test
+    Fuel Van) · ACTIVE · YOUR CAR · Unleaded 91 (98 only) · 10.0 L/100 km (your figure) ·
+    with caravan about 13.5 L/100 km · 30 L tank · about 222 km on a full tank · BP only".
+  - Melbourne plan (115 km, about 1 h 10 min): car line "Fuel Van … with caravan about 13.5
+    L/100 km · 30 L tank"; "Fuel stops must sell Premium 98 and be BP."; "Cheapest Premium
+    Unleaded 98 on this route: 210.9 c/L at BP Energy Fuel. The fuel this drive uses would
+    cost about $32.60 at that price."; "One full tank covers this drive, arriving with
+    about 14.5 L."
+  - Mildura plan (heading 404 km from you; route 442 km, about 4 h 38 min): same car line and
+    "Fuel stops must sell Premium 98 and be BP."; "Cheapest Premium Unleaded 98 on this
+    route: 219.9 c/L at BP Red Cliffs. The fuel this drive uses would cost about $131.19 at
+    that price."
+  - The "One tank is not enough" alert said the Fuel Van holds 30 L and uses about 13.5
+    L/100 km with caravan, so a full tank goes about 222 km; the 442 km drive uses 59.7 L of
+    Premium Unleaded 98; it found 3 stations and picks the cheapest at each stop. Its "Point
+    of no return" text: no station selling Premium Unleaded 98 with a published price for
+    205 km between BP DONALD and Hattah Outback Roadhouse; a full tank with the 4.5 L
+    reserve covers about 189 km; from about 359 km along the next matching station is out of
+    reach; fill up at BP DONALD, next is Hattah Outback Roadhouse at 375 km. Not now / Plan
+    the stops.
+  - Pressing "Plan the stops" gave "One tank is not enough, so the plan adds 3 fuel stops on
+    the way." and these stops (all Premium 98, all BP brand — Hattah Outback Roadhouse has
+    brand "BP" in the price feed):
+    1. BP MITCHELL PARK, 361 Learmonth Road, Mitchell Park 3355 — 222.9 c/L, 8.2 km along,
+       937 m off route; put in 1.1 L for $2.46.
+    2. BP DONALD, 104 Wood Street, Donald 3480 — 224.9 c/L, 170 km along, 3 m off route; put
+       in 21.9 L for $49.17.
+    3. Hattah Outback Roadhouse, 3478 Calder Highway, Hattah 3501 — 239.9 c/L, 375 km along,
+       47 m off route; put in 13.5 L for $32.44.
+    "Fuel bought on the way: $84.07. The car starts on a full tank."; the footer read
+    "Invite friends to this drive" and the map showed stop pins 1, 2, 3. Screenshots seen.
+  - Observation: the Point of no return sentence does not repeat the BP-only brand choice,
+    though the stop list and the gap calculation do use the brand filter.
+  - No page errors. Escape closed the drive sheet. One first click on the drive sheet Close
+    button timed out in the first run; the same button had normal bounds (304, 280, 48×48)
+    and worked in the next run.
+  - Not checked: closed-on-arrival stations on this route, removing the load again, other
+    brands, and a real departure time.

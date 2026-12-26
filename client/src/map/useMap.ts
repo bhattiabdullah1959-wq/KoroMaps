@@ -269,6 +269,8 @@ export function useMap(
   const locatedRef = useRef<{ lng: number; lat: number; offsetY: number } | null>(null);
   // True while the map is being dragged, pinched, wheeled or eased: place names stay put.
   const movingRef = useRef(false);
+  // Bounding box of the route last fitted, so the camera can come back to it when the plan closes.
+  const lastRouteBoxRef = useRef<[number, number, number, number] | null>(null);
 
   const refresh = useCallback((updateLabels = true) => {
     const map = mapRef.current;
@@ -544,8 +546,20 @@ export function useMap(
         maxZoom: 15.5,
         duration: 0,
       });
+      lastRouteBoxRef.current = [minLng, minLat, maxLng, maxLat];
+    } else if (!overlay.route && overlay.destination) {
+      // A new plan is still being worked out: the box of the old route no longer applies.
+      lastRouteBoxRef.current = null;
+    } else if (!overlay.route && !overlay.destination && !following && lastRouteBoxRef.current) {
+      // The plan closed and its route and pin are gone. The camera was left below the route,
+      // because the fit above had to keep the route clear of the drive sheet. Move back to the
+      // middle of the route area at the same zoom, so the map shows that place again and not
+      // the empty land or sea south of it.
+      const [minLng, minLat, maxLng, maxLat] = lastRouteBoxRef.current;
+      lastRouteBoxRef.current = null;
+      map.easeTo({ center: [(minLng + maxLng) / 2, (minLat + maxLat) / 2], duration: 300 });
     }
-  }, [overlay.route, overlay.bottomPad, following, loaded]);
+  }, [overlay.route, overlay.bottomPad, overlay.destination, following, loaded]);
 
   // Recorded GPS track: one setData each time a point is added or a saved track is shown.
   useEffect(() => {

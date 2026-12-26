@@ -1815,6 +1815,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => ro.disconnect();
   }, []);
 
+  // A closed drive sheet no longer pads anything. The measured height is the room the route
+  // fit and the map names keep clear for the sheet, so it goes back to zero when the plan
+  // closes; otherwise the map names kept the old bottom strip (and vanished) and the map
+  // stayed shifted below the route.
+  useEffect(() => {
+    if (panel !== 'drive') setSheetH(0);
+  }, [panel]);
+
   // Fit the route into the part of the map the drive sheet leaves uncovered.
   useEffect(() => {
     const el = driveSheetRef.current;

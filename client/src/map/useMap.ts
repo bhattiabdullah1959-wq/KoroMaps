@@ -299,9 +299,10 @@ export function useMap(
     // Keep them in step with every camera frame (drag, pinch, wheel, ease), so they stay
     // on the map while it moves. Place names do not move with those frames: they stay at
     // their last screen spot during the movement and are placed again when it stops.
-    // A drag can fire moveend between frames, so freeze names from dragstart to dragend;
-    // other camera moves (wheel, pinch, ease) wait for a short quiet spell after moveend.
-    let dragging = false;
+    // A finger or mouse being down holds them, and after it lifts they wait for the map
+    // to be quiet, so a glide or inertia after release does not place them early.
+    const canvas = map.getCanvas();
+    const pointers = new Set<number>();
     let stillTimer: ReturnType<typeof setTimeout> | null = null;
     const clearStill = () => {
       if (stillTimer) {
@@ -309,25 +310,41 @@ export function useMap(
         stillTimer = null;
       }
     };
+    const scheduleLabels = () => {
+      clearStill();
+      stillTimer = setTimeout(() => {
+        stillTimer = null;
+        if (pointers.size > 0) return;
+        movingRef.current = false;
+        refresh();
+      }, 140);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      pointers.add(e.pointerId);
+      movingRef.current = true;
+      clearStill();
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (!pointers.delete(e.pointerId)) return;
+      if (pointers.size === 0) scheduleLabels();
+    };
+    const onBlur = () => {
+      if (pointers.size === 0) return;
+      pointers.clear();
+      scheduleLabels();
+    };
+    canvas.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerUp, { passive: true });
+    window.addEventListener('blur', onBlur);
     map.on('movestart', () => {
       movingRef.current = true;
       clearStill();
     });
-    map.on('dragstart', () => {
-      dragging = true;
-      movingRef.current = true;
-      clearStill();
-      setPanned(true);
-    });
-    map.on('dragend', () => {
-      dragging = false;
-      movingRef.current = false;
-      clearStill();
-      refresh();
-    });
     let frame = 0;
     const onMove = () => {
       movingRef.current = true;
+      clearStill();
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -336,22 +353,23 @@ export function useMap(
     };
     map.on('move', onMove);
     map.on('moveend', () => {
-      if (dragging) return;
-      clearStill();
-      stillTimer = setTimeout(() => {
-        stillTimer = null;
-        if (dragging) return;
-        movingRef.current = false;
-        refresh();
-      }, 140);
+      if (pointers.size === 0) scheduleLabels();
     });
     map.on('rotate', () => setBearing(map.getBearing()));
+    map.on('dragstart', () => setPanned(true));
+    map.on('dragend', () => {
+      if (pointers.size === 0) scheduleLabels();
+    });
     map.on('resize', () => refresh());
     map.on('click', (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
 
     return () => {
       if (frame) cancelAnimationFrame(frame);
       clearStill();
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      window.removeEventListener('blur', onBlur);
       map.remove();
       mapRef.current = null;
     };

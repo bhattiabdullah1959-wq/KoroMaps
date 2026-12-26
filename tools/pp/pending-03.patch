@@ -1,0 +1,20 @@
+diff --git a/scripts/build-australia-labels.py b/scripts/build-australia-labels.py
+index 5823197..2ac3bf6 100644
+--- a/scripts/build-australia-labels.py
++++ b/scripts/build-australia-labels.py
+@@ -329,8 +336,13 @@ def main() -> None:
+             "attribution": "© OpenStreetMap contributors",
+             "source": "https://www.openstreetmap.org/copyright",
+             "retrieved": datetime.date.today().isoformat(),
+-            "note": "Major map label anchors for all of Australia: capitals, cities, towns, famous landmarks "
+-                    "(Wikipedia or Wikidata tags) and national, state and regional parks. One name per place within 1 km.",
++            "note": (
++                "Petrol stations across Australia (OpenStreetMap amenity=fuel with a name or brand). "
++                "One station per name within 1 km."
++                if kinds == ["au_fuel"] else
++                "Major map label anchors for all of Australia: capitals, cities, towns, famous landmarks "
++                "(Wikipedia or Wikidata tags) and national, state and regional parks. One name per place within 1 km."
++            ),
+             "types": kinds,
+             "names": names,
+             "labels": rows,

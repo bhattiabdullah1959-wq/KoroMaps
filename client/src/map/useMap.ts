@@ -12,7 +12,7 @@ import { metresBetween, scaleBar, type LngLat } from '../data/geo';
 import { labelCandidates, type MapLabelIndex } from '../data/mapLabels';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
-import { applyLabelPositions, projectLabel, repositionLabels, roadLabelEnd, type StreetLabel } from './labels';
+import { applyLabelPositions, labelHitsBox, projectLabel, repositionLabels, roadLabelEnd, type LabelBox, type StreetLabel } from './labels';
 import { deviceMapPixelRatio } from './perf';
 
 if (import.meta.env.PROD) {
@@ -132,7 +132,7 @@ const MAX_MAP_LABELS = 42;
  * Higher-priority names (cities, reservoirs, shopping centres, waterfalls, peaks)
  * win over local road names when space is tight.
  */
-function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay): StreetLabel[] {
+function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay, avoid: LabelBox[] = []): StreetLabel[] {
   const zoom = map.getZoom();
   const bounds = map.getBounds();
   const candidates = labelCandidates(index, zoom, {
@@ -164,10 +164,7 @@ function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay)
     // cannot land side by side and overlap after the map settles.
     const key = `${c.def.kind === 'road' ? 'road' : 'place'}:${c.row.name.toLowerCase()}`;
     if (seenNames.has(key)) continue;
-    seenNames.add(key);
     const gap = Math.max(c.def.gap, 80);
-    if (placed.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < (p.gap + gap) / 2)) continue;
-    placed.push({ x: c.x, y: c.y, gap });
     const roadEnd = c.def.kind === 'road' ? roadLabelEnd(c.row) : null;
     const label = projectLabel(map, {
       id: c.row.id,
@@ -180,6 +177,12 @@ function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay)
       lat: c.row.lat,
       ...(roadEnd ? { lng2: roadEnd[0], lat2: roadEnd[1] } : {}),
     });
+    // Keep the name off the floating map controls on the right (compass, zoom, layers,
+    // record and All Victoria), so a button never hides part of a name after the map stops.
+    if (avoid.some((box) => labelHitsBox(label, box))) continue;
+    seenNames.add(key);
+    if (placed.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < (p.gap + gap) / 2)) continue;
+    placed.push({ x: c.x, y: c.y, gap });
     out.push(label);
   }
   return out;
@@ -204,6 +207,14 @@ function collectGroupStops(map: MLMap, stops: GroupStopPin[] = []): GroupStopLab
     const p = map.project([stop.lng, stop.lat]);
     return { id: stop.id, type: stop.type, x: p.x, y: p.y };
   });
+}
+
+/** The screen rectangle of a floating control column, if it is on screen and has a size. */
+function keepClearBoxes(el: HTMLElement | null | undefined): LabelBox[] {
+  if (!el || el.offsetParent === null) return [];
+  const r = el.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return [];
+  return [{ x: r.left, y: r.top, w: r.width, h: r.height }];
 }
 
 function emptyCollection(): FeatureCollection {
@@ -256,6 +267,10 @@ export function useMap(
     if (!map) return;
     const current = overlayRef.current;
     const labelIndex = mapLabelsRef.current;
+    // The right-hand map controls (siblings of the map) are measured now, so names are
+    // kept clear of them even while a sheet opens or closes.
+    const tools = container.current?.parentElement?.querySelector('.map-tools') as HTMLElement | null;
+    const avoid = keepClearBoxes(tools);
     // Place names keep their geographic anchors and move with the camera on every frame,
     // so each name stays on its road while zooming, panning or turning. The same names are
     // kept through a gesture; the set is chosen again only when the camera stops.
@@ -263,7 +278,7 @@ export function useMap(
       // Until the state-wide labels file is ready (or if it fails to load), fall back to the
       // Melbourne CBD road fixture so the map still has street names in the city centre.
       const next = labelIndex
-        ? collectMapLabels(map, labelIndex, current)
+        ? collectMapLabels(map, labelIndex, current, avoid)
         : map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current);
       shownLabelsRef.current = next;
       setLabels(next);

@@ -1,0 +1,36 @@
+diff --git a/client/src/screens/MapScreen.tsx b/client/src/screens/MapScreen.tsx
+index 4f5f93a..c5ab4c4 100644
+--- a/client/src/screens/MapScreen.tsx
++++ b/client/src/screens/MapScreen.tsx
+@@ -13,6 +13,7 @@ import {
+ import { matchStationHours } from '../data/hours';
+ import { loadPoiIndex, type PoiIndex } from '../data/pois';
+ import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
++import { insideRoadCoverage, pinDestination } from '../data/mapPin';
+ import { appUrl } from '../data/base';
+ import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
+ import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
+@@ -654,6 +655,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
+         return;
+       }
+       setTransitPlan(null);
++      // Koro Maps has road data for Victoria only. A pin or start outside it must not be
++      // snapped to the nearest Victorian road, which would draw a route to the wrong place.
++      if (
++        !insideRoadCoverage(dest)
++        || stops.some((s) => !insideRoadCoverage(s))
++        || !insideRoadCoverage({ lng: from[0], lat: from[1] })
++      ) {
++        setRouteResult(null);
++        setRouteError(
++          insideRoadCoverage(dest)
++            ? 'No route from this start: Koro Maps plans routes on Victorian roads only.'
++            : dest.kind === 'pin'
++              ? 'No route to this pin: Koro Maps plans routes on Victorian roads only.'
++              : `No route to ${dest.name}: Koro Maps plans routes on Victorian roads only.`,
++        );
++        return;
++      }
+       let result: RouteResult | null = null;
+       const via = stops.map((s): LngLat => [s.lng, s.lat]);
+       if (profile.id === 'car') {

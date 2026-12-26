@@ -1,0 +1,12 @@
+diff --git a/client/src/screens/DriveSheet.tsx b/client/src/screens/DriveSheet.tsx
+index 0cbb984..d3638f3 100644
+--- a/client/src/screens/DriveSheet.tsx
++++ b/client/src/screens/DriveSheet.tsx
+@@ -102,6 +102,7 @@ function kindLine(d: Destination): string {
+   if (d.kind === 'town') return `${placeKindLabel(d.klass)}, Victoria`;
+   if (d.kind === 'address') return `Address, ${d.klass}`;
+   if (d.kind === 'poi') return d.klass;
++  if (d.kind === 'pin') return d.klass;
+   return `${CLASS_LABEL[d.klass] ?? 'Road'}, Melbourne`;
+ }
+ 

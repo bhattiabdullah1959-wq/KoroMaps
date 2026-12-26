@@ -12,7 +12,7 @@ import { metresBetween, scaleBar, type LngLat } from '../data/geo';
 import { labelCandidates, type MapLabelIndex } from '../data/mapLabels';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
-import { applyLabelPositions, labelHitsBox, projectLabel, repositionLabels, roadLabelEnd, type LabelBox, type StreetLabel } from './labels';
+import { applyLabelPositions, labelHitsBox, labelsOverlap, projectLabel, repositionLabels, roadLabelEnd, type LabelBox, type StreetLabel } from './labels';
 import { deviceMapPixelRatio } from './perf';
 
 if (import.meta.env.PROD) {
@@ -181,6 +181,9 @@ function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay,
     // Victoria, scale bar and bottom buttons), so a control never hides part of a name
     // after the map stops.
     if (avoid.some((box) => labelHitsBox(label, box))) continue;
+    // Keep two names from sharing screen space: compare the screen box of each name
+    // (from its length, kind and angle), not only the distance between anchors below.
+    if (out.some((other) => labelsOverlap(label, other))) continue;
     seenNames.add(key);
     if (placed.some((p) => Math.hypot(p.x - c.x, p.y - c.y) < (p.gap + gap) / 2)) continue;
     placed.push({ x: c.x, y: c.y, gap });

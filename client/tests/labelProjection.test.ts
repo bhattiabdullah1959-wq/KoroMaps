@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyLabelPositions, labelHitsBox, labelTransform, projectLabel, repositionLabels, roadDirectionEnd, roadLabelEnd, type StreetLabel } from '../src/map/labels.ts';
+import { applyLabelPositions, labelHitsBox, labelTransform, labelsOverlap, projectLabel, repositionLabels, roadDirectionEnd, roadLabelEnd, type StreetLabel } from '../src/map/labels.ts';
 
 /** A small fake map projector: world metres, zoom scale, pan offset and clockwise screen rotation. */
 function fakeMap(scale = 1, offsetX = 0, offsetY = 0, rotationDeg = 0) {
@@ -90,6 +90,18 @@ test('names stay off the floating map controls on the right', () => {
   assert.equal(labelHitsBox({ name: 'Spencer Street', kind: 'road', x: 61, y: 280, angle: -68 }, scaleBar), true);
   // A name above the bottom row stays.
   assert.equal(labelHitsBox({ name: 'Sunday Market', kind: 'shopping', x: 313, y: 292, angle: 0 }, scaleBar), false);
+});
+
+test('two names never share screen space', () => {
+  // Seen on a landscape phone (844 x 390) after zoom out: these two names met at their corner.
+  const arena = { name: 'Margaret Court Arena', kind: 'poi' as const, x: 591, y: 262, angle: 0 };
+  const avenue = { name: 'Linlithgow Avenue', kind: 'road' as const, x: 477, y: 292, angle: -14 };
+  assert.equal(labelsOverlap(arena, avenue), true);
+  assert.equal(labelsOverlap(avenue, arena), true, 'the check works in either order');
+  // Two names well apart stay.
+  assert.equal(labelsOverlap({ name: 'Sunday Market', kind: 'shopping', x: 368, y: 244, angle: 0 }, { name: 'Yarra River', kind: 'river', x: 211, y: 238, angle: 0 }), false);
+  // A turned name that runs into a straight one.
+  assert.equal(labelsOverlap({ name: 'Queen Street', kind: 'road', x: 93, y: 204, angle: 70 }, { name: 'City Library', kind: 'poi', x: 120, y: 196, angle: 0 }), true);
 });
 
 test('labels move with a transform and in-place element updates instead of left/top', () => {

@@ -23,6 +23,8 @@ iPhone bundle id `app.michi.ios`, and the iPhone pack folder `Application Suppor
   visit. Accounts, group drives, push notifications, friends and the SOS relay board need the
   self-hosted relay below, so they are off on the hosted copy. To run the app and the relay on
   a public Node host instead, see "Host it online with accounts (Render)" under "Run it".
+  To run it for free on your own computer with no cloud limits, see "Run it at home for free
+  (no cloud limits)" under "Run it".
 - `https://bhattiabdullah1959-wq.github.io/KoroMaps/`: the iPhone download page with
   `KoroMaps-unsigned.ipa`.
 
@@ -237,6 +239,98 @@ from the PTV open data portal, opendata.transport.vic.gov.au). The relay then an
 API v3, signed on the server). Without the two variables the route replies
 `{ ok: false, reason: "not_configured" }` and the app says live times are not connected and
 uses the saved timetable. The hosted copy has no relay, so it always uses the saved timetable.
+
+### Run it at home for free (no cloud limits)
+
+Run the relay on a computer you own. The same Node process serves the app and the API, and all
+account, friend, group-drive, push and VAPID files stay on that computer in `relay/.data/`.
+Render, Upstash and other cloud services are not used, so there are no cloud quotas, no monthly
+fees and no sleep timer.
+
+**The computer must stay on all the time.** The site and accounts work only while the script is
+running and the computer is awake and connected to the network. If the computer sleeps, shuts
+down or loses its network, nobody can sign in, sync, use friends or join group drives until it
+runs again. Set the power settings so the computer does not sleep. Start the script again after
+a reboot, or add `node scripts/start-home-relay.mjs` to your login startup. Files in
+`relay/.data/` stay on the disk and are there when it starts again. Copy that folder to make a
+backup, and keep the copy private: it holds password hashes and the push private key.
+
+**Start it**
+
+Needs Node.js 22 or newer and `npm` (to build the app). From the project root:
+
+```sh
+node scripts/start-home-relay.mjs
+```
+
+The script checks Node, installs web dependencies on the first run, builds the app, turns
+Upstash off, starts `relay/server.mjs` on port 3000, and prints the addresses and data folder.
+To use another port, run `PORT=8080 node scripts/start-home-relay.mjs` (PowerShell:
+`$env:PORT=8080; node scripts/start-home-relay.mjs`). Press Ctrl+C to stop. The script always
+removes `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from its environment, so home
+mode never sends data to a cloud store.
+
+**Use it on home Wi-Fi**
+
+Open the address the script prints on a phone or another computer on the same Wi-Fi, for example
+`http://192.168.1.50:3000`. If the first connection fails, allow Node.js through the computer's
+firewall on private networks (Windows asks the first time). The router can give the computer a
+new address after a reboot; run the script again to see the new address.
+
+- On the computer itself, `http://localhost:3000` is a secure address. The map, accounts,
+  offline saved copy, exact location and notifications work there.
+- On a phone at `http://192.168...`, the browser treats the page as not secure. The map, search,
+  routes, accounts and sync work, but exact GPS location, the offline saved copy and push
+  notifications can be blocked. Use the HTTPS Tailscale Funnel address below on phones for those.
+
+**Use it away from home with Tailscale Funnel (free HTTPS)**
+
+Tailscale Funnel gives the relay a public HTTPS address that works from mobile data and other
+Wi-Fi. It needs no open router port and no domain or paid server. Tailscale's free Personal plan
+needs no payment card and is for non-commercial use; it is limited to 3 users and 100 devices
+(people who open the Funnel link do not need a Tailscale account). Funnel is in beta, has
+unpublished speed limits and lists no monthly traffic cap.
+
+1. Install Tailscale on the relay computer and sign in at [tailscale.com](https://tailscale.com).
+   In the Tailscale admin console, turn on MagicDNS and HTTPS for your tailnet if they are off.
+2. In a terminal on the relay computer, run (use your port if it is not 3000):
+   ```sh
+   tailscale funnel --bg 3000
+   ```
+   Tailscale prints a public address like `https://<computer>.<your-tailnet>.ts.net`. Keep
+   Tailscale running on the computer. Turn Funnel off in the Tailscale admin console when you do
+   not want the public address.
+3. To make Google/Facebook sign-in callbacks and drive notifications use the public address,
+   stop the relay, set `PUBLIC_URL` to that HTTPS address, and start it again:
+   ```sh
+   PUBLIC_URL=https://<computer>.<your-tailnet>.ts.net node scripts/start-home-relay.mjs
+   ```
+   In PowerShell: `$env:PUBLIC_URL="https://..."; node scripts/start-home-relay.mjs`. For
+   Google sign-in, add `https://<computer>.<your-tailnet>.ts.net/api/auth/oauth/google/callback`
+   to the Google OAuth app and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` before starting.
+   For Facebook sign-in, add the same address ending in
+   `/api/auth/oauth/facebook/callback` and set `FACEBOOK_CLIENT_ID` and `FACEBOOK_CLIENT_SECRET`.
+4. Anyone with the Funnel address can open the app and create an account. Share the address only
+   with people you trust.
+
+**What it can do**
+
+- Serve the full Koro Maps web app and relay at one address: map, search, routes, fuel planner,
+  garage, public transport, tracks, safety guide and the offline data.
+- Email and password accounts, plus optional Google and Facebook sign-in when their keys and
+  `PUBLIC_URL` are set. Sync the garage and saved Home/Work between signed-in devices.
+- Email verification and password reset codes, printed in the relay terminal. Set
+  `MAIL_WEBHOOK_URL` (and optional `MAIL_WEBHOOK_TOKEN`) to send them by a mail bridge.
+- Friends and live pins, emergency contacts, pause/freeze, and the SOS relay board.
+- Live group drives with positions, ordered stops, stop requests and votes.
+- Drive invite push notifications where HTTPS and a supported browser are used.
+- Live public transport departures when `PTV_DEV_ID` and `PTV_API_KEY` are set (free PTV key).
+
+Saved on the computer: `relay/.data/accounts.json`, `friends.json`, `groups.json`, `push.json`
+and `vapid.json`. Live friend positions and the SOS board stay in memory and clear when the
+relay restarts. There are no cloud limits; the real limits are the computer's disk, memory,
+upload speed and the power and internet you already have. If the computer is off, the relay is
+off.
 
 ### Host it online with accounts (Render)
 

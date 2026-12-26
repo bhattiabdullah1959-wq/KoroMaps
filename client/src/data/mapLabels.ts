@@ -3,11 +3,15 @@
  * waterfalls, mountains, parks, reserves, shopping centres, visitor places and
  * roads, from OpenStreetMap (ODbL 1.0).
  *
- * The fixture `victoria-labels.json.gz` holds compact label anchors:
- *   [type index, name index, longitude, latitude, angle?]
+ * Two sets of fixtures hold compact label anchors:
+ *   victoria-labels.json.gz       the detailed Victorian names
+ *   australia-places.json.gz,     major names for the rest of Australia:
+ *   australia-parks.json.gz,      capitals, cities, towns, parks and landmarks
+ *   australia-landmarks.json.gz
+ * Each row is [type index, name index, longitude, latitude, angle?].
  * `angle` is present on road labels only (degrees, 0-180). The map client sets
- * the zoom range, priority and spacing of each type, so the same file fits a
- * phone and a large screen.
+ * the zoom range, priority and spacing of each type, so the files fit a phone
+ * and a large screen.
  */
 import { appUrl } from './base.ts';
 
@@ -53,6 +57,14 @@ export const MAP_LABEL_TYPES: MapLabelType[] = [
   { id: 'primary', kind: 'road', minZoom: 10.5, priority: 64, gap: 100 },
   { id: 'secondary', kind: 'road', minZoom: 12, priority: 48, gap: 92 },
   { id: 'local', kind: 'road', minZoom: 14.2, priority: 32, gap: 80 },
+  // Major names for the rest of Australia (from the australia-*.json.gz fixtures). The
+  // capital cities appear once the whole continent fits on screen; other cities,
+  // landmarks and parks join as the user zooms in; towns only for a regional view.
+  { id: 'au_capital', kind: 'city', minZoom: 2.6, priority: 100, gap: 88 },
+  { id: 'au_city', kind: 'city', minZoom: 4.6, priority: 96, gap: 96 },
+  { id: 'au_town', kind: 'town', minZoom: 7.8, priority: 80, gap: 112 },
+  { id: 'au_landmark', kind: 'poi', minZoom: 4.8, priority: 84, gap: 96 },
+  { id: 'au_park', kind: 'park', minZoom: 4.2, priority: 82, gap: 104 },
 ];
 
 export type MapLabelRow = {
@@ -79,6 +91,11 @@ export type MapLabelIndex = {
 export type MapLabelCandidate = { row: MapLabelRow; def: MapLabelType };
 
 export const MAP_LABEL_FIXTURE = '/fixtures/victoria-labels.json.gz';
+export const AUSTRALIA_LABEL_FIXTURES = [
+  '/fixtures/australia-places.json.gz',
+  '/fixtures/australia-parks.json.gz',
+  '/fixtures/australia-landmarks.json.gz',
+];
 
 /** Reads the fixture JSON strictly enough to trust every row; bad rows are left out. */
 export function parseMapLabelIndex(doc: unknown): MapLabelIndex {
@@ -168,16 +185,55 @@ export function labelCandidates(index: MapLabelIndex, zoom: number, bounds: Labe
   return out;
 }
 
+/** Joins two label indexes into one: types keep the MAP_LABEL_TYPES order, rows are renumbered. */
+export function mergeMapLabelIndexes(a: MapLabelIndex, b: MapLabelIndex): MapLabelIndex {
+  const present = new Set<string>([...a.types, ...b.types].map((t) => t.id));
+  const types = MAP_LABEL_TYPES.filter((t) => present.has(t.id));
+  const dest = new Map(types.map((t, i) => [t.id, i]));
+  const byType: MapLabelRow[][] = types.map(() => []);
+  let count = 0;
+  for (const src of [a, b]) {
+    for (let t = 0; t < src.types.length; t++) {
+      const to = dest.get(src.types[t].id);
+      if (to === undefined) continue;
+      for (const row of src.byType[t]) byType[to].push({ ...row, id: count++, type: to });
+    }
+  }
+  for (const list of byType) list.sort((x, y) => x.lat - y.lat || x.lng - y.lng);
+  return {
+    types,
+    byType,
+    count,
+    licence: a.licence || b.licence,
+    attribution: a.attribution || b.attribution,
+  };
+}
+
 let cache: Promise<MapLabelIndex> | null = null;
 
-/** Loads the label names fixture on first use (gzipped JSON, decompressed in the browser). */
+/** Gzipped label fixture: decompressed in the browser while it is read. */
+async function loadGzipLabelIndex(url: string): Promise<MapLabelIndex> {
+  const r = await fetch(appUrl(url));
+  if (!r.ok) throw new Error(`labels ${r.status}`);
+  if (!r.body) throw new Error('label fixture has no body');
+  const stream = r.body.pipeThrough(new DecompressionStream('gzip'));
+  return parseMapLabelIndex(await new Response(stream).json());
+}
+
+/**
+ * Loads the label fixtures on first use: the Victorian names, plus the major
+ * names of the rest of Australia. If an Australia file cannot be loaded the
+ * rest still work.
+ */
 export function loadMapLabelIndex(): Promise<MapLabelIndex> {
-  cache ??= fetch(appUrl(MAP_LABEL_FIXTURE))
-    .then(async (r) => {
-      if (!r.ok) throw new Error(`labels ${r.status}`);
-      if (!r.body) throw new Error('label fixture has no body');
-      const stream = r.body.pipeThrough(new DecompressionStream('gzip'));
-      return parseMapLabelIndex(await new Response(stream).json());
+  cache ??= Promise.all([
+    loadGzipLabelIndex(MAP_LABEL_FIXTURE),
+    ...AUSTRALIA_LABEL_FIXTURES.map((url) => loadGzipLabelIndex(url).catch(() => null)),
+  ])
+    .then(([victoria, ...australia]) => {
+      let merged = victoria;
+      for (const extra of australia) if (extra) merged = mergeMapLabelIndexes(merged, extra);
+      return merged;
     })
     .catch((err) => {
       cache = null;

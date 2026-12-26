@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { MAP_LABEL_TYPES, labelCandidates, parseMapLabelIndex } from '../src/data/mapLabels.ts';
+import { MAP_LABEL_TYPES, labelCandidates, mergeMapLabelIndexes, parseMapLabelIndex } from '../src/data/mapLabels.ts';
 
 const fixture = {
   v: 1,
@@ -57,6 +57,40 @@ test('labels appear only at their zoom and inside the view', () => {
   assert.equal(labelCandidates(idx, 14, ballarat).some((c) => c.def.id === 'waterfall'), false);
   assert.equal(labelCandidates(idx, 14, state).some((c) => c.row.type === city && c.row.name === 'Ballarat'), true);
   assert.equal(labelCandidates(idx, 14, ballarat).some((c) => c.def.kind === 'road'), true);
+});
+
+test('Australia-wide major names merge with the Victorian names and use their own zooms', () => {
+  const vic = parseMapLabelIndex(fixture);
+  const au = parseMapLabelIndex({
+    v: 1,
+    licence: 'ODbL 1.0',
+    attribution: '© OpenStreetMap contributors',
+    types: ['au_capital', 'au_city', 'au_town', 'au_landmark', 'au_park'],
+    names: ['Sydney', 'Newcastle', 'Broken Hill', 'Sydney Opera House', 'Kosciuszko National Park'],
+    labels: [
+      [0, 0, 151.21, -33.87],
+      [1, 1, 151.78, -32.93],
+      [2, 2, 141.46, -31.96],
+      [3, 3, 151.215, -33.857],
+      [4, 4, 148.26, -36.45],
+    ],
+  });
+  const merged = mergeMapLabelIndexes(vic, au);
+  const all = { west: 110, south: -45, east: 160, north: -8 };
+  const nsw = { west: 147, south: -37.5, east: 152, north: -30 };
+
+  // Whole-Australia view: only capitals.
+  assert.deepEqual(labelCandidates(merged, 3, all).map((c) => c.row.name), ['Sydney']);
+  // Zoomed to one state: capital, other cities, landmarks and parks; towns wait for a closer view.
+  assert.deepEqual(
+    labelCandidates(merged, 5, nsw).map((c) => c.row.name).sort(),
+    ['Kosciuszko National Park', 'Newcastle', 'Sydney', 'Sydney Opera House'],
+  );
+  // Victorian detail stays: Ballarat is a Victorian city name at zoom 6.
+  assert.ok(labelCandidates(merged, 6, { west: 140.6, south: -39.35, east: 150.45, north: -33.8 }).some((c) => c.row.name === 'Ballarat'));
+  // Types are unique and rows renumbered.
+  assert.equal(new Set(merged.types.map((t) => t.id)).size, merged.types.length);
+  assert.equal(merged.count, vic.count + au.count);
 });
 
 test('a malformed or empty label fixture is rejected', () => {

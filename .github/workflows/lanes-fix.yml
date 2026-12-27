@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           git diff --stat
-          git add -A client scripts .github/workflows/lanes-data.yml
+          git add -A client scripts
           git rm -q -- tools/lanes_router_fix.py tools/lanes_ui_fix.py tools/lanes_tests_fix.py tools/lanes_data_fix.py tools/lanes-go.txt .github/workflows/lanes-fix.yml
           git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Lane guidance: turn lanes from OpenStreetMap turn:lanes, shown only where tagged"
           git push origin HEAD:main

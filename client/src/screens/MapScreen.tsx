@@ -937,15 +937,33 @@ export function MapScreen({ state }: { state: ScreenState }) {
     };
     navLastFixRef.current = fix;
     const update = session.update(fix);
+    const snap = update.snapshot;
     setDriver({ lng: c.longitude, lat: c.latitude, heading: update.heading ?? heading });
-    setNavSnap(update.snapshot);
+    setNavSnap(snap);
     // "Keep my route" lasts until the driver is back on the planned route.
-    if (keepRouteRef.current && !update.arrived && update.snapshot.offRouteM <= OFF_ROUTE_M) {
+    if (keepRouteRef.current && !update.arrived && snap.offRouteM <= OFF_ROUTE_M) {
       keepRouteRef.current = false;
       setKeepRoute(false);
       session.setKeepRoute(false);
     }
-    if (update.announce.length > 0) speak(update.announce.join(' '), { muted: navMutedRef.current });
+    // A stop the driver has reached is dropped from the drive, so a new route later does not
+    // send the driver back to it. The stop is spoken once, before any turn prompt.
+    const spoken = [...update.announce];
+    const stops = viaStopsRef.current;
+    if (stops.length > 0 && !snap.arrived && !snap.offRoute) {
+      const kept: Destination[] = [];
+      const reached: string[] = [];
+      for (const stop of stops) {
+        if (session.alongMOf([stop.lng, stop.lat]) <= snap.alongM + 1) reached.push(`You have reached your stop, ${stop.name}.`);
+        else kept.push(stop);
+      }
+      if (reached.length > 0) {
+        viaStopsRef.current = kept;
+        setViaStops(kept);
+        spoken.splice(0, 0, ...reached);
+      }
+    }
+    if (spoken.length > 0) speak(spoken.join(' '), { muted: navMutedRef.current });
     if (update.arrived) {
       if (navWatchRef.current != null && navigator.geolocation) {
         navigator.geolocation.clearWatch(navWatchRef.current);

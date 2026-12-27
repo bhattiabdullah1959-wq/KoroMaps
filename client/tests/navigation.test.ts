@@ -50,6 +50,19 @@ function leftRoute(): RouteResult {
   return routeOf([at(0, 0), at(100, 0), at(100, 100)]);
 }
 
+test('alongMOf places a stop on the route, so a stop behind the driver is not counted as ahead', () => {
+  // East 300 m (the stop), then north 200 m (the destination).
+  const route = routeOf([at(0, 0), at(300, 0), at(300, 200)]);
+  const stop = at(300, 0);
+  const session = new NavigationSession(route, { bands: [500, 150, 40] });
+  assert.ok(Math.abs(session.alongMOf(stop) - 300) < 5, `stop along ${session.alongMOf(stop)}`);
+  assert.ok(Math.abs(session.alongMOf(at(300, 200)) - 500) < 5, `destination along ${session.alongMOf(at(300, 200))}`);
+  const before = new NavigationSession(route, { bands: [500, 150, 40] }).update(fixAt(250, 0));
+  assert.ok(session.alongMOf(stop) > before.snapshot.alongM + 30, 'the stop is still ahead 50 m before it');
+  const after = new NavigationSession(route, { bands: [500, 150, 40] }).update(fixAt(350, 0));
+  assert.ok(session.alongMOf(stop) <= after.snapshot.alongM + 1, 'the stop is behind 50 m after it');
+});
+
 test('a left turn route becomes depart, left, arrive', () => {
   const steps = buildSteps(leftRoute());
   assert.deepEqual(steps.map((s) => s.kind), ['depart', 'left', 'arrive']);

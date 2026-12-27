@@ -398,6 +398,12 @@ export class NavigationSession {
     return this.snapshot();
   }
 
+  /** Route metres from the start to the point on the current route nearest `point`. */
+  alongMOf(point: LngLat): number {
+    const proj = projectOntoRoute(this.route.coordinates, point);
+    return proj ? proj.alongM * this.geo.scale : 0;
+  }
+
   snapshot(): NavSnapshot {
     const distTotal = this.geo.routeTotal;
     const alongM = Math.max(0, Math.min(distTotal, this.alongM));

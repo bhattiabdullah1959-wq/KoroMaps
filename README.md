@@ -52,8 +52,25 @@ of the same feed.
   waterfalls, mountains (peaks), national parks, parks and reserves, shopping centres,
   campgrounds and visitor places, and roads from motorways down to local streets. Each
   kind appears from a set zoom level; names that would overlap on screen are hidden, and
-  names stay clear of the top controls and an open sheet. The names are built into the
-  offline copy from `scripts/build-victoria-labels.py`.
+  names stay clear of the top controls, the floating map controls (compass, zoom, layers,
+  record and All Victoria in the right-hand column; the scale bar, attribution and bottom
+  buttons, including the All Victoria pill in landscape) and an open sheet. While a drive plan
+  is open, the route is fitted into the part of the map above the sheet. When the plan closes,
+  the map moves back to the middle of the route area at the same zoom, and the names come
+  back. The names are built into the offline copy from `scripts/build-victoria-labels.py`.
+- Rest of Australia: pan or zoom out of Victoria and the map still shows the coast, the
+  land and the state and territory borders (Natural Earth 1:50m, public domain, in
+  `client/public/fixtures/australia-outline.json`, built by
+  `scripts/build-australia-outline.py`), with the sea around it. Outside Victoria only the
+  major names show: the eight capitals from the whole-continent view, other cities,
+  national, state and regional parks, and famous landmarks (attractions, museums, historic
+  buildings, bridges, lighthouses, stadiums, beaches, bays, ranges, gorges and similar
+  places with a Wikipedia tag or a Wikidata item; natural places need a Wikipedia tag),
+  then towns when zoomed in to a region, then petrol pumps when zoomed in to a town. They
+  come from `scripts/build-australia-labels.py` (OpenStreetMap, ODbL 1.0) into
+  `client/public/fixtures/australia-places.json.gz`, `australia-parks.json.gz`,
+  `australia-landmarks.json.gz` and `australia-fuel.json.gz`. Roads, addresses, search,
+  routing and the detailed basemap stay Victoria-only.
 - Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky
   Dip; there is no home-screen chip. It picks one of the trips you have planned on this
   device at random (not weighted by count or age), then picks a random new place near it
@@ -64,7 +81,25 @@ of the same feed.
   how far it is from the past trip, and "Spin again" and "Plan trip". The list keeps the 60
   newest places, stays on the device and is not synced to an account. The old iPhone app
   still has the home-screen chip and the old past-trip pick rule (see ios/MAC-CHECKLIST.md).
-- Plan car routes with speed limits, "Scenic / back roads", and a garage of real Australian cars
+- Tap a place name on the map (a city, town, suburb, park, lake, river, waterfall, peak,
+  shopping centre, place or petrol pump, not a road name) to open the drive sheet and plan a
+  route to that place at once, at the place's map point. Tap any other spot (open ground or a
+  road name) to drop a pin there only: no route starts. The pin is named after the closest map
+  name: within 1.5 km the name itself, within 25 km "Near <name>", else "Pinned location".
+  The pin shows the hint "Double-click to go here" ("Double-tap to go here" on a touch
+  screen); a double click or double tap on that spot plans a route to the pin. Double-click
+  zoom is off on the map so a double click never zooms. While adding a stop, a tap on a place
+  name adds that place as a stop, and a tap on open ground drops a pin that a double click
+  adds as a stop ("Double-click to add this stop"). Route planning uses the roads in the road file only: Victoria and the strip of
+  southern New South Wales inside the road data box (about latitude -33.75 to -39.45 and
+  longitude 140.6 to 150.55, which keeps border towns such as Albury, Moama, Yarrawonga and
+  Mildura). A pin or start outside that box is refused with a message ("No route to this pin:
+  Koro Maps plans routes on Victorian roads only.") instead of snapping to a road far away.
+  Petrol pumps (OpenStreetMap
+  `amenity=fuel` with a name or brand) show as amber ⛽ names when zoomed in to a town,
+  across Australia.
+- Plan car routes with speed limits, "Scenic / back roads" and "Prefer main roads" choices, and a
+  garage of real Australian cars
   with a fuel-stop planner using published fuel prices. Lock a petrol car to 95 or 98 octane, a
   diesel to premium diesel, or tick the fuel brands you use. Add roof racks, a full load, a
   camper trailer or a caravan to raise the fuel figure. The planner keeps a 15% reserve, warns
@@ -81,6 +116,46 @@ of the same feed.
 - Live turn-by-turn guidance on the web map for a car route: a Start button follows your GPS
   position, rotates the map to your heading, shows the next turn and the distance and time
   left, speaks prompts (with a Voice on/off switch), and plans a new route if you go off it.
+  Spoken prompts come at distance bands that scale with your speed, so the warning time is
+  about the same on a highway and in town: 800, 300 and 80 m from 80 km/h up (the last one
+  is just "Turn left"), 600, 200 and 60 m from 60 km/h, and 500, 150 and 40 m below that.
+  When the device gives no speed, the bands follow the posted limit of the road under the
+  car; when neither is known, they stay at 500, 150 and 40 m. Each band is spoken once per
+  turn, and a change of speed never repeats a band already spoken for that turn.
+  When a new route was planned, or you are off the route, the guidance banner shows a
+  "Keep my route" button: it puts the planned route back, keeps it and directs you back to it
+  (the banner shows how far you are off the route and says "Return to your route."). No new
+  route is planned until you are back on the planned route or press the button again; automatic
+  rerouting then resumes.
+  The bar also shows your current speed in km/h when the device reports it; when the
+  device gives no speed, nothing is shown rather than a guessed number. Next to the speed it
+  shows the posted speed limit of the road under the car from OpenStreetMap `maxspeed` data
+  (for example `limit 40 km/h`); a road with only a road-class speed default shows no limit.
+  A reroute uses the posted limits of the new route. Near a turn, the guidance banner shows a
+  lane strip from OpenStreetMap `turn:lanes` data: one box per lane of the road under the car,
+  left to right, with an arrow for each direction that lane serves (for example left and
+  straight, then right), a plain box for a lane with no arrow, and the note "Lanes from map
+  data · OpenStreetMap". The strip shows from 500 m before the turn while the car is on the
+  tagged road, and only for a turn at the end of that road. A road with no `turn:lanes` tag, an
+  untagged stretch, off-route driving and the arrival show no strip; nothing is guessed. Lane
+  data comes only from OpenStreetMap tags, so the strip appears only on roads that are tagged.
+  On a drive with stops, guidance speaks "You have reached your stop, <name>." when the car
+  reaches each stop, and the stop is then dropped from the drive: a later new route goes on to
+  the next stop or the destination and does not send the car back to a stop it has passed. A
+  detour before the stop keeps the stop.
+  While guidance runs,
+  the app asks the browser for a screen wake lock so the screen stays on and GPS and speech
+  keep working. A "Keep screen on" switch in the guidance bar turns this off and on (on by
+  default, saved on the device). The lock is released on End, on arrival and when the tab is
+  hidden, and asked for again when the tab comes back. A browser without the Screen Wake Lock
+  API shows a disabled "No screen lock" button and guidance still works.
+- Back to results from the drive plan: when a plan comes from the search results list, the plan
+  shows "Back to results" above the activity chips. It closes the results view, puts the same
+  search text back in the search box and shows the same result list, while the plan stays as
+  it is (destination, travel mode, stops and route are kept). Press Cancel or Escape in the
+  list to come back to the same plan, or pick another result to plan that place instead. A
+  plan that did not come from the result list (Lucky Dip, Home or Work, an invite link, a map
+  pin, "Start from this place instead") shows no "Back to results" button.
 - A Data status panel shows how old the saved fuel prices and timetable are, warns when they
   are stale or the timetable is about to end, and checks for newer copies when online.
 - Add up to 20 stops in the order you choose, remove stops, and see numbered waypoint pins.
@@ -140,13 +215,25 @@ of the same feed.
   when the app chooses the names for the new zoom and view. Road names turn to match the
   projected road. Names move with CSS transforms and direct page updates, so a camera frame
   does not redraw the app's React screen. On phones the map canvas is capped at 1.5 times
-  screen density (instead of the phone's 2x or 3x) to keep touch pan and pinch smoother.
-- Route start: the web app asks the browser for a precise (high-accuracy) location and puts
-  the blue "you are here" dot there, measures the distances in search from there, and starts
-  every route from there (the plan says "from you"). A vague network or cell fix (accuracy
-  radius over 50 m) is ignored, so the dot and the route start never claim a spot that could
-  be on the wrong street or in a river. If location is refused or no precise fix arrives, the
-  start says "Melbourne CBD" instead of pretending to be you. The "From: …" chip on the map and the "START FROM" row in
+  screen density (instead of the phone's 2x or 3x) to keep touch pan and pinch smoother. A
+  name whose box would touch a control or open panel over the map (the top header with
+  the search bar, chips and hint; an open drive plan, layers or other sheet; the search
+  results list or quick suggestions; the Start button; the right-hand tool column, the
+  scale bar, the attribution or a bottom button) after the map settles is left out, so
+  nothing covers part of a name. The map also chooses the names again when a sheet, the
+  search results or the quick suggestions open, close or change their list. Two names never share screen space either: a name whose
+  screen box (from its length, kind and angle) would touch a name already placed is left
+  out, even when their anchors are far apart.
+- Route start: the web app asks the browser for a location and puts the blue "you are here"
+  dot there, measures the distances in search from there, and starts every route from there
+  (the plan says "from you"). A fix of any accuracy is used: a laptop or desktop browser
+  often gives a Wi-Fi fix 100 m or more wide, and a vague fix is still better than none.
+  With a vague fix, small moves (under half the accuracy radius) are ignored so the dot
+  stays still. The browser position becomes the default route start only when it lies
+  inside the mapped roads (Victoria); a fix outside them still shows the dot and the
+  centre-on-my-location button, while the start says "Melbourne CBD". If the browser
+  blocks location, a hint under the chips says so and asks you to allow location and
+  reload; the start then says "Melbourne CBD". The "From: …" chip on the map and the "START FROM" row in
   a drive plan let you choose another start: press "Change" to search for a place, press "My
   location" to go back to the device position, or press "Start from this place instead" on a
   place (for example a waterfall) to make it the start and then search where to go. A chosen
@@ -191,6 +278,34 @@ of the same feed.
   already poll every 15 seconds. When the relay
   cannot be reached, the Account sheet says so and a sign-in or sign-up attempt says to check
   the connection.
+- Your data and delete controls in Account: a plain list shows what Koro Maps keeps on
+  this device (garage, Home and Work, car photos, planned places, settings, saved tracks, SOS
+  code, trail and carried codes, saved guide cards, friend list copy, queued messages, hosted
+  group drives and the saved offline copy) and what goes to the Koro Maps relay when it is used
+  (account, account sync, friends, group drives, SOS, notifications and live public transport
+  times). "Delete all data on this device" asks for one confirmation, then turns off drive
+  notifications, signs out first when signed in (so the account copy cannot come back on the
+  next load), removes every Koro Maps key in localStorage and sessionStorage, car photos in
+  IndexedDB, the `michi-shell-` caches and the service worker, and reloads to a fresh app. It
+  leaves other apps' keys on the same site alone. A signed-in account also gets "Delete my
+  account": `DELETE /api/auth/me` removes the account, all its sessions, garage and places,
+  friend links, friend code and push subscriptions, then this device is cleared too. The saved
+  offline copy is saved again by the service worker when the app next opens. Offline, a
+  signed-in delete asks for the internet first, so the relay sign-out is not skipped.
+- Driver road reports over the relay: during live guidance, "Road closed" and "Hazard"
+  buttons send the kind and your current position to the relay (`POST /api/hazards`). A road
+  closure lasts 60 minutes and a hazard lasts 30 minutes. A second report of the same kind
+  within 150 m and 10 minutes confirms the first: the count goes up and the report lasts
+  longer, up to 3 hours after the first report. Reports stay in the relay's memory only and
+  carry no name or account; the relay rounds the position to about 11 m and takes 5 reports
+  per client and 12 per address per 10 minutes. A relay restart clears them. The drive plan
+  lists reports on the route (for example "Road closed 2.4 km ahead · reported 15 min ago ·
+  2 reports"), and guidance shows a warning with "Find a new way" when a report lies within
+  800 m ahead. "Find a new way" plans a new route from where you are that keeps away from the
+  reported spot (150 m for a closure, 100 m for a hazard); when the saved map has no other
+  way through, the route stays as it is and the banner says so. The hosted copy has no relay,
+  so the buttons are replaced by "Road reports need a Koro Maps relay. This copy has no
+  relay." Reports are warnings from other drivers on the same relay, not official closures.
 - Friends and live pins (Account → Open Friends, or Safety → Emergency contacts): both people
   need a signed-in account on the same relay. Add a friend with their code or invite link; the
   other person accepts or declines. Each friend row shows their live position with battery and
@@ -479,6 +594,9 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 | Victorian main roads, places, trails and addresses | OpenStreetMap, extracted with `scripts/fetch-victoria-*.py` | ODbL 1.0 |
 | Victorian shops, services, parks and peaks | OpenStreetMap, `scripts/fetch-victoria-pois.py` | ODbL 1.0 |
 | Map names: towns, water, rivers, waterfalls, peaks, parks, shopping centres and roads (`scripts/build-victoria-labels.py`) | OpenStreetMap | ODbL 1.0 |
+| Major names for the rest of Australia: capitals, cities, towns, landmarks and national, state and regional parks (`scripts/build-australia-labels.py`) | OpenStreetMap | ODbL 1.0 |
+| Petrol pumps across Australia: petrol stations with a name, brand or operator (`scripts/build-australia-labels.py`) | OpenStreetMap | ODbL 1.0 |
+| Coast, land and state borders outside Victoria (`scripts/build-australia-outline.py`) | Natural Earth 1:50m | Public domain |
 | Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py` | CC BY 4.0 |
 | Fuel prices | Service Victoria Fair Fuel Open Data (snapshot), `scripts/fetch-fuel-prices.py` | CC BY 4.0 |
 | Car list | Australian Government Green Vehicle Guide (2004–2026) and Fuel Consumption Guide (1990–2003), `scripts/fetch-vehicles.py` | CC BY 4.0 |
@@ -600,8 +718,10 @@ full Waze or Google Maps replacement. Limits that matter:
   types are the OSM `tracktype`/`surface` tags, which are missing or out of date on some
   tracks; gates, closures and seasonal rules are a guide only and must be checked with the land
   manager. The car router's road file has no fire trails (`highway=track`), so car routes stay
-  on roads; the route check flags the road sections that match a rough, 4WD-only, seasonal or
-  closed way in the track file, and ignores a short touch where a track crosses a road. The
+  on roads; the route check flags only stretches on local, unclassified or tertiary roads that
+  follow a rough, 4WD-only, seasonal or closed track way in the same direction within 20 m. A
+  track that crosses a road, or runs beside a main road (motorway, freeway or arterial), is left
+  out, so a highway route does not warn about tracks near it. The
   route elevation samples the grid every 50 m and only counts a climb or descent when it
   passes 3 m, so short pinches are smoothed. Contours are 100 m lines drawn from the same
   grid, not surveyed lines.
@@ -645,6 +765,12 @@ full Waze or Google Maps replacement. Limits that matter:
   winding each OpenStreetMap road is, rewards climbing roads when the height grid is loaded,
   penalises straight roads and motorway stretches, and still shows the real time for the roads
   it picks.
+- "Prefer main roads" in the drive plan is a router weighting for car routes: local streets
+  (residential, unclassified and living streets) cost twice their time when the route is
+  chosen and collectors (tertiary roads) a little more, so the drive keeps to motorways and
+  main roads and uses local streets only to reach them. The distance and time shown are the
+  real ones for the roads it picks. Turning it on turns "Scenic / back roads" off, and the
+  other way round. It is not carried in invite links.
 - Group drives need your own relay running. Rooms, positions and stop requests are saved to
   `GROUP_FILE` and reloaded after a restart; members silent for 30 minutes and rooms idle for
   24 hours are dropped.
@@ -687,12 +813,47 @@ full Waze or Google Maps replacement. Limits that matter:
   enter the friend's account email, and the friend with "Drive notifications" turned on in
   Account. On iPhone and iPad, add Koro Maps to the Home Screen first (iOS 16.4 or newer). Push
   delivery was not tested on a physical phone.
-- Reports are not built on the web client; the placeholder button was removed. Accounts have
+- Delete all data on the device was tested in Chromium on the hosted copy; "Delete my
+  account" was tested against a local relay (account, sessions, sync, friends and push removed),
+  not on a third-party relay, and its Account sheet button was checked on the live build with a
+  stubbed account reply because the hosted copy has no relay. The iPhone app does not have
+  these controls. A cleared copy saves its offline copy again on the next open.
+- Spoken prompt bands were checked on the hosted build with a scripted GPS feed and a speech
+  stub that records the text (50 km/h and 90 km/h on the same turn, and the posted-limit
+  fallback when the device gives no speed); the spoken logic has Node tests. Real audio,
+  a real phone, and the iPhone app (which uses its own prompt times) were not checked.
+- Lane guidance uses OpenStreetMap `turn:lanes` tags, which cover only some roads (about 8,000
+  ways in the Victoria road file) and can be out of date or incomplete. It was checked on the
+  hosted build with a scripted GPS feed on one city route (a two-lane and a three-lane approach,
+  a left and a right turn, and no strip on untagged roads); the lane parser and the show/hide
+  rules have Node tests. Real roads and signs, a real phone, and the iPhone app (which has no
+  lane strip) were not checked.
+- Road reports need a self-hosted relay: the hosted copy has none, so it shows the "no relay"
+  note instead of the report buttons. Reports are in the relay's memory only (a restart
+  clears them) and are tested against a local relay and the hosted build with stubbed
+  replies; no third-party relay or real phone was tried. "Find a new way" is checked against
+  the saved road map only: it cannot know about a closure the map has no other way around.
+  There are no official closure feeds, and a driver report can be wrong. Accounts have
   email verification and password reset (single-use codes, hashed at rest, a reset signs out
   other devices), but mail needs `MAIL_WEBHOOK_URL`; without it the code is printed in the
   relay's output. Mail delivery through a real provider was not tested here.
-- Live turn-by-turn guidance and speech on the web map were tested as logic under Node and
-  built, but not opened in a browser or tried with real GPS and sound on a phone.
+- Live turn-by-turn guidance, speech, the posted speed limit, the screen wake lock, the drive
+  plan's "Back to results" control, the "Prefer main roads" choice and the guidance banner's
+  "Keep my route" control on the web map were tested in Chromium with simulated GPS; they were
+  not tried with real GPS, sound or a real dimming screen on a phone, and a phone browser still
+  stops guidance if the screen locks for another reason (for example the battery is low or the
+  person locks the phone). The posted speed limit comes from OpenStreetMap data, which can be
+  wrong or missing and is not checked against the signs on the road. "Keep my route" was tested
+  on one short city route only (no multi-stop route and no long-route worker graph). Stop
+  handling in guidance was checked on the hosted build with a scripted GPS feed on one long
+  route with one stop (the stop is spoken and dropped when reached, and a detour after it
+  plans a new route to the destination instead of back to the stop); two or more stops, real
+  GPS and the iPhone app were not checked.
+- Map taps were checked on the hosted build in Chromium with a mouse: a tap on a shown place
+  name opened the drive sheet and planned a route to that place, a tap on open ground dropped
+  a pin with the double-click hint and started no route, and a double click on that spot
+  planned a route to the pin. They were not checked with a finger on a real phone, with a
+  road name tapped, while adding a stop, or in the iPhone app.
 - The iOS app is behind the web client, has not been compiled here, and has not been tested on
   a phone. Real-phone push, two-device live sync, worker graph prewarm timing and footpath-based
   transit walking legs were not verified here.

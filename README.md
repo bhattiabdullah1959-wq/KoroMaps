@@ -142,7 +142,11 @@ of the same feed.
   On a drive with stops, guidance speaks "You have reached your stop, <name>." when the car
   reaches each stop, and the stop is then dropped from the drive: a later new route goes on to
   the next stop or the destination and does not send the car back to a stop it has passed. A
-  detour before the stop keeps the stop.
+  detour before the stop keeps the stop. When the driver accepted a fuel stop plan, the
+  guidance bar names the next planned fuel stop with the distance along the route to its
+  turn-off, and the banner also shows it from 2 km before that point, with how far the station
+  is off the route. When the car reaches the turn-off the text says "at the turn-off", and the
+  stop is dropped once it is passed.
   While guidance runs,
   the app asks the browser for a screen wake lock so the screen stays on and GPS and speech
   keep working. A "Keep screen on" switch in the guidance bar turns this off and on (on by

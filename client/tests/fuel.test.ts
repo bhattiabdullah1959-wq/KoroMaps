@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  acceptedFuelCodes, carFigureNote, effectiveL100, fuelAlertToOpen, fuelRequirement, fullTankRangeM, isLateNightArrival, isOlderTest, l100IsUser, litresFor, loadPct, OLDER_TEST_LAST_YEAR, planFuel, RESERVE_FRACTION, stationsOnRoute, type Car, type FuelFile, type Station,
+  acceptedFuelCodes, carFigureNote, effectiveL100, fuelAlertToOpen, fuelRequirement, fullTankRangeM, isLateNightArrival, isOlderTest, l100IsUser, litresFor, loadPct, nextFuelStopAhead, OLDER_TEST_LAST_YEAR, planFuel, RESERVE_FRACTION, stationsOnRoute, type Car, type FuelFile, type FuelStop, type Station,
 } from '../src/data/fuel.ts';
 import { buildGraph, route, type RoadFeature } from '../src/data/network.ts';
 import { metresBetween, type LngLat } from '../src/data/geo.ts';
@@ -409,4 +409,19 @@ test('untagged stations reached between 22:00 and 06:00 are listed as late-night
   assert.equal(taggedClosed.stops.length, 0);
   assert.equal(taggedClosed.closed.length, 1);
   assert.deepEqual(taggedClosed.lateUntagged, [], 'a station tagged closed is not untagged');
+});
+
+test('guidance names the next planned fuel stop ahead and skips stops already passed', () => {
+  const stop = (id: string, alongM: number): FuelStop => ({
+    station: { id, name: `Station ${id}`, brand: 'Test', address: 'Road', lng: 144.9, lat: -37.8, prices: { P95: 200 } },
+    price: 200, fuelCode: 'P95', offRouteM: 120, alongM, open: null, arriveMs: null, arriveFuelL: 10, fillL: 30, costAud: 60,
+  });
+  const stops = [stop('a', 50_000), stop('b', 120_000), stop('c', 200_000)];
+  const first = nextFuelStopAhead(stops, 0);
+  assert.deepEqual([first?.number, first?.stop.station.id, first?.aheadM], [1, 'a', 50_000]);
+  const second = nextFuelStopAhead(stops, 60_000);
+  assert.deepEqual([second?.number, second?.stop.station.id, second?.aheadM], [2, 'b', 60_000]);
+  assert.equal(nextFuelStopAhead(stops, 120_000)?.stop.station.id, 'c', 'a stop the car is at is no longer ahead');
+  assert.equal(nextFuelStopAhead(stops, 200_000), null, 'no stop left after the last one');
+  assert.equal(nextFuelStopAhead([], 0), null);
 });

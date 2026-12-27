@@ -27,7 +27,7 @@ import {
   isPastDeparture, loadTransit, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransitVia,
   type LeaveAt, type TransitNetwork, type TransitPlan,
 } from '../data/transit';
-import { fuelAlertToOpen, planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
+import { fuelAlertToOpen, nextFuelStopAhead, planFuel, type FuelFile, type FuelPlan } from '../data/fuel';
 import { buildInviteLink, readInviteFromHash } from '../data/invite';
 import { decodeSos, sosCategory, type SosSignal } from '../data/sos';
 import { readActiveSos } from '../data/sosStore';
@@ -55,7 +55,7 @@ import {
 } from '../data/account';
 import { useGroup } from '../useGroup';
 import {
-  AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, DiceIcon, HazardIcon, HomeIcon, LayersIcon, LocateIcon,
+  AlertIcon, BrandMark, CarIcon, CloseIcon, CompassIcon, DestPinIcon, DiceIcon, FuelIcon, HazardIcon, HomeIcon, LayersIcon, LocateIcon,
   MinusIcon, MoonIcon, PersonIcon, PlusIcon, RecordIcon, StateIcon, StopGlyph, SunIcon, TransitIcon, WorkIcon,
 } from '../components/icons';
 import { loadVisits, luckyDip, luckyPlaces, recordVisit, saveVisits, type LuckyPick, type Visit } from '../data/visits';
@@ -96,6 +96,8 @@ export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne CBD
 /** How much the "Scenic / back roads" switch multiplies motorway time in the router (scenic adds more). */
 const FREEWAY_PENALTY = 4;
+/** How close to the next planned fuel stop the guidance banner names it (the bar always does). */
+const FUEL_STOP_ALERT_AHEAD_M = 2000;
 type Panel = 'none' | 'drive' | 'garage' | 'invite' | 'group' | 'account' | 'layers' | 'tracks' | 'safety' | 'friends';
 
 /** Short m:ss clock for the recording pill. */
@@ -2075,6 +2077,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [alertKey]);
 
   const showStopsOnMap = Boolean(stopsAccepted && fuelPlan && !fuelPlan.failure && fuelPlan.stops.length > 0);
+  /**
+   * The next planned fuel stop still ahead during guidance, when the driver accepted the
+   * stop plan: named in the guidance bar, and in the banner when the car is close to it.
+   */
+  const navFuel = navActive && !(navSnap?.arrived ?? false) && showStopsOnMap && fuelPlan
+    ? nextFuelStopAhead(fuelPlan.stops, navSnap?.alongM ?? 0)
+    : null;
 
   // ---- group stops, friends, stop picker --------------------------------
 
@@ -2939,6 +2948,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
             </button>
           </div>
           {!navSnap.arrived && !navSnap.offRoute && navSnap.nextLanes && <LaneStrip lanes={navSnap.nextLanes} />}
+          {navFuel && navFuel.aheadM <= FUEL_STOP_ALERT_AHEAD_M && (
+            <p className="nav-banner__fuel">
+              <FuelIcon size={16} className="nav-banner__fuelicon" />
+              <span>
+                Fuel stop {navFuel.number}: {navFuel.stop.station.name} ·{' '}
+                {navFuel.aheadM <= 20 ? 'at the turn-off' : `in ${formatDistance(navFuel.aheadM)}`} ·{' '}
+                {formatDistance(navFuel.stop.offRouteM)} off the route
+              </span>
+            </p>
+          )}
           {aheadHazard && (
             <div className="nav-banner__hazard" role="alert">
               <AlertIcon size={20} className="nav-banner__hazardicon" />
@@ -3054,6 +3073,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   ? (offline ? 'Following your position · Offline' : 'Following your position')
                   : (offline ? 'Offline · Waiting for a GPS fix…' : 'Waiting for a GPS fix…')}
             </span>
+            {navFuel && (
+              <span className="nav-bar__fuel">
+                <FuelIcon size={14} className="nav-bar__fuelicon" />
+                Fuel stop {navFuel.number}: {navFuel.stop.station.name} ·{' '}
+                {navFuel.aheadM <= 20 ? 'at the turn-off' : `in ${formatDistance(navFuel.aheadM)}`}
+              </span>
+            )}
           </div>
           <div className="nav-bar__actions">
             <button

@@ -1136,7 +1136,19 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
   padding: 14px 16px;
   background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-float);
 }
-.nav-banner__row { display: flex; align-items: center; gap: 14px; }
+/* Next planned fuel stop during guidance: in the bar always, in the banner when close. */
+.nav-banner__fuel {
+  display: flex; align-items: center; gap: 8px; margin: 0;
+  padding: 8px 10px; border-radius: var(--r-sm); border-left: 3px solid var(--accent);
+  background: var(--surface-2); color: var(--text);
+  font-size: 13px; line-height: 17px;
+}
+.nav-banner__fuelicon { flex: 0 0 auto; color: var(--accent); }
+.nav-bar__fuel {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: 13px; line-height: 16px; font-weight: 600; color: var(--text);
+}
+.nav-bar__fuelicon { flex: 0 0 auto; color: var(--accent); }
 .nav-banner__glyph {
   flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%;
   display: grid; place-items: center;

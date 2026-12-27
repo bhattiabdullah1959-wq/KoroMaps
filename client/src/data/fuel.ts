@@ -520,6 +520,23 @@ export function planFuel(
 }
 
 /**
+ * The next planned fuel stop still ahead of the car during guidance: `alongM` is how far
+ * the car has driven along the route in route metres. A stop the car has reached or passed
+ * is skipped. Returns the stop, its 1-based stop number and the metres still to drive.
+ * Null when no planned stop is left. Pure, so guidance can show the next stop in a test.
+ */
+export function nextFuelStopAhead(
+  stops: FuelStop[],
+  alongM: number,
+): { stop: FuelStop; number: number; aheadM: number } | null {
+  for (let i = 0; i < stops.length; i++) {
+    const stop = stops[i];
+    if (stop.alongM > alongM) return { stop, number: i + 1, aheadM: stop.alongM - alongM };
+  }
+  return null;
+}
+
+/**
  * Which fuel key the "One tank is not enough" popup has been shown for, and whether
  * to open it now. The key is null for a moment while an account check hides the car
  * on reconnect; keeping the remembered key stops an accepted or dismissed popup from

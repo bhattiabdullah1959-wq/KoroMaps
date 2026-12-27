@@ -34,8 +34,7 @@ jobs:
       - name: Commit and push
         run: |
           set -euo pipefail
-          giÔçtadd README.md PROGRESS.md
-          git rm -q -- tools/docs2-go.txt .github/workflows/docs2-push.yml
-          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Docs: record pass 308 (location accuracy) in README and PROGRESS"
+          rm -f tools/docs2-go.txt .github/workflows/docs2-push.yml
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Docs: record pass 308 (location accuracy) in README and PROGRESS"
           git push origin HEAD:main
           echo Applied

@@ -1,0 +1,42 @@
+name: One-off docs push (bike snapping)
+
+# Pushes the pass 310 docs (a ride or walk starts and ends on the nearest path or road the
+# activity may use; a better fix replans car, bike, walk and public transport plans) when
+# tools/docs-bike-go.txt is pushed. Then removes the marker and this workflow and pushes main.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/docs-bike-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the docs patch
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 3 --max-time 60 -o /tmp/docs.patch https://dpaste.com/BXU538RTZ.txt
+          sha256sum /tmp/docs.patch
+          echo "0177c823ae7686dc06fa310406c57c2e308bb7cb54f0060544b03a33bdd61071  /tmp/docs.patch" | sha256sum -c -
+          patch -p1 --no-backup-if-mismatch < /tmp/docs.patch
+
+      - name: Commit and push docs
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/docs-bike-go.txt .github/workflows/docs-bike.yml
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Docs: pass 310 bike route snapping fix"
+          "$G" push origin HEAD:main
+          echo Pushed

@@ -106,8 +106,9 @@ of the same feed.
   Gold Coast G:link tram and buses, plus 17 regional town bus networks) timetables come
   from the official GTFS feeds with
   `scripts/build-state-transit.py --state tas|nt|sa|wa|qld`; live departures and fare caps
-  are Victoria only, and the ACT planner shows a fare note with a link to Transport
-  Canberra instead. Each region with a timetable has its own public holiday list
+  are Victoria only, and every planner outside Victoria shows a fare note card with a
+  link to the operator instead (`faresNote` in `region.ts`). Each region with a
+  timetable has its own public holiday list
   (`TAS_PUBLIC_HOLIDAYS`, `NT_PUBLIC_HOLIDAYS`, `SA_PUBLIC_HOLIDAYS`, `WA_PUBLIC_HOLIDAYS`,
   `QLD_PUBLIC_HOLIDAYS` in `fares.ts`, used by `transit.ts`).
 - Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky

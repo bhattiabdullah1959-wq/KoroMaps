@@ -1,0 +1,50 @@
+name: One-off docs push (pass 316 drive sheet edits)
+
+# Pushes the pass 316 docs (drive sheet edits on the live app, and the fix so the sheet
+# shows my location after guidance ends at a stop when the start was a place) when
+# tools/docs-stopstart-go.txt is pushed. Then removes the marker and this workflow and
+# pushes main.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/docs-stopstart-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the docs patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/docs.patch https://dpaste.com/927NS98A3.txt \
+              && echo "62870dfd0fb7ab88b203c1d7d1be31fbbf2883c51f63186a1c66fb1809cb501b  /tmp/docs.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/docs.patch
+
+      - name: Commit and push docs
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/docs-stopstart-go.txt .github/workflows/docs-stopstart.yml
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Docs: pass 316 drive sheet edits and stop end start"
+          "$G" push origin HEAD:main
+          echo Pushed

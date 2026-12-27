@@ -31,12 +31,12 @@ jobs:
           set -euo pipefail
           curl -fsS --max-time 60 -o /tmp/friends.patch https://dpaste.com/8AS9MLFW7.txt
           echo "64ba16150714ff30bd88240c828aa1b47be318a0f5e7bbf5089fb0d2b1f49c2f  /tmp/friends.patch" | sha256sum -c -
-          giÔçtapply --whitespace=nowarn /tmp/friends.patch
+          patch -p1 --no-backup-if-mismatch < /tmp/friends.patch
 
       - name: Commit and push
         run: |
           set -euo pipefail
           rm -f tools/friends-go.txt .github/workflows/friends-fix.yml
-          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Fix friends: accuracy in pings, stale queue note, arrive shares, SOS banner"
+          giÔçt-c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Fix friends: accuracy in pings, stale queue note, arrive shares, SOS banner"
           git push origin HEAD:main
           echo Applied

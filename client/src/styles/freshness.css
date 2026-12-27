@@ -129,6 +129,11 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+  /* A header notice (offline, no location, loading) reaches down to mid-height on a
+     phone and would sit over this mid-left pill, which is under the header layer. While
+     one is shown the pill steps aside, like it does during live guidance; the notice
+     already says that the saved copy is in use. */
+  .screen:has(header.top > .notice) .data-status { display: none; }
 }
 
 /* Short screens (a phone on its side): open upward and scroll inside the panel. */

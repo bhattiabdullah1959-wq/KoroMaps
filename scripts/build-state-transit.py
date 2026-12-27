@@ -10,9 +10,15 @@ build-pt-fixture.py (Victoria) and build-act-transit.py (ACT):
          and town buses (Metro Tasmania, Tassielink, Merseylink and others).
     nt:  client/public/fixtures/au-nt/nt-transit.json
          Two NT Government feeds joined: Darwin buses and Alice Springs buses.
+    sa:  client/public/fixtures/au-sa/sa-transit.json
+         Adelaide Metro feed (via the Mobility Database and Transitous): trains, the
+         Glenelg tram, city buses and regional town buses.
+    wa:  client/public/fixtures/au-wa/wa-transit.json
+         Transperth feed (via the Mobility Database and Transitous): trains and buses,
+         including the regional town bus networks.
 
-Only buses (GTFS route_type 3) are kept; school-only routes and anything else are left
-out. The fixture keeps one weekday, Saturday and Sunday inside the common feed window:
+The modes kept per state are listed in STATES below; school-only routes and ferries are
+left out. The fixture keeps one weekday, Saturday and Sunday inside the feed window:
 every active trip is grouped by route, direction and stop pattern, its running times
 become stop offsets, and its first-stop departure time is stored per day type. Trips
 that leave after midnight (24:00 or later in the feed) are filed under the next
@@ -22,6 +28,8 @@ morning's table. No live delays are included.
     python3 scripts/build-state-transit.py --state nt
     python3 scripts/build-state-transit.py --state tas --from-zip /tmp/tas_gtfs.zip
     python3 scripts/build-state-transit.py --state nt --from-zip /tmp/darwin.zip --from-zip /tmp/alice.zip
+    python3 scripts/build-state-transit.py --state sa --from-zip /tmp/sa.zip
+    python3 scripts/build-state-transit.py --state wa --from-zip /tmp/wa.zip
 """
 
 from __future__ import annotations
@@ -83,6 +91,48 @@ STATES = {
         "attribution": "Northern Territory Government, Darwin and Alice Springs bus GTFS feeds (CC BY 4.0)",
         "source_url": "https://nt.gov.au/driving/public-transport-cycling/public-transport",
         "out": "client/public/fixtures/au-nt/nt-transit.json",
+    },
+    "sa": {
+        "feeds": [("", "https://api.transitous.org/gtfs/au-sa_Adelaide-Metro.gtfs.zip")],
+        # 0 tram (Glenelg and event trams), 2 train, 3 city buses, 701 regional town buses;
+        # 712 school buses and 4 ferry (Cape Jervis to Kangaroo Island) are left out.
+        "modes": {"0": "tram", "2": "train", "3": "bus", "701": "bus"},
+        # South Australia public holidays in the 23 Dec 2026 to 9 Apr 2027 window and the
+        # wider 2027 list, from WE ARE.SA and SafeWork SA: Christmas Day, Proclamation
+        # Day, the additional Proclamation Day holiday on Mon 28 Dec, New Year's Day,
+        # Australia Day, Adelaide Cup Day, Good Friday, Easter Saturday, Easter Monday,
+        # Anzac Day (Sun 25 Apr 2027) and the King's Birthday.
+        "holidays": {
+            (2026, 12, 25), (2026, 12, 26), (2026, 12, 28),
+            (2027, 1, 1), (2027, 1, 26), (2027, 3, 8),
+            (2027, 3, 26), (2027, 3, 27), (2027, 3, 29),
+            (2027, 4, 25), (2027, 6, 14),
+        },
+        "source": "Adelaide Metro GTFS feed (Government of South Australia), via Transitous",
+        "attribution": "Adelaide Metro / Government of South Australia, GTFS feed (CC BY 4.0), via Transitous",
+        "source_url": "https://www.adelaidemetro.com.au/",
+        "out": "client/public/fixtures/au-sa/sa-transit.json",
+    },
+    "wa": {
+        "feeds": [("", "https://api.transitous.org/gtfs/au-wa_Transperth.gtfs.zip")],
+        # 2 train (Transperth lines, Australind and AvonLink) and 3 bus (Transperth and
+        # regional town buses); 4 ferry is left out.
+        "modes": {"2": "train", "3": "bus"},
+        # Western Australia public holidays in the 21 Dec 2026 to 21 Mar 2027 window and
+        # the wider 2027 list, from wa.gov.au: Christmas Day, Boxing Day, the additional
+        # Boxing Day holiday on Mon 28 Dec, New Year's Day, Australia Day, Labour Day,
+        # Good Friday, Easter Monday, Anzac Day and its additional day on Mon 26 Apr,
+        # and Western Australia Day.
+        "holidays": {
+            (2026, 12, 25), (2026, 12, 26), (2026, 12, 28),
+            (2027, 1, 1), (2027, 1, 26), (2027, 3, 1),
+            (2027, 3, 26), (2027, 3, 29),
+            (2027, 4, 25), (2027, 4, 26), (2027, 6, 7),
+        },
+        "source": "Transperth GTFS feed (Public Transport Authority of Western Australia), via Transitous",
+        "attribution": "Public Transport Authority of Western Australia / Transperth, GTFS feed (CC BY 4.0), via Transitous",
+        "source_url": "https://www.transperth.wa.gov.au/",
+        "out": "client/public/fixtures/au-wa/wa-transit.json",
     },
 }
 

@@ -128,7 +128,7 @@ export const REGIONS: Record<RegionId, Region> = {
     originLabel: 'Adelaide',
     homeBounds: [[129, -38.1], [141.05, -25.9]],
     searchHint: 'This map holds South Australia addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Glenelg, a town like Mount Gambier, a named trail, or a shop like Kmart or Bunnings.',
-    transitCredit: 'No public transport timetable for South Australia yet.',
+    transitCredit: 'Adelaide Metro / Government of South Australia, GTFS feed (CC BY 4.0), via Transitous',
     faresNote: null,
   },
   qld: {
@@ -158,7 +158,7 @@ export const REGIONS: Record<RegionId, Region> = {
     originLabel: 'Perth',
     homeBounds: [[112.9, -35.2], [129, -13.6]],
     searchHint: 'This map holds Western Australia addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Fremantle, a town like Broome, a named trail, or a shop like Kmart or Bunnings.',
-    transitCredit: 'No public transport timetable for Western Australia yet.',
+    transitCredit: 'Public Transport Authority of Western Australia / Transperth, GTFS feed (CC BY 4.0), via Transitous',
     faresNote: null,
   },
 };

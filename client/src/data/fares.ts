@@ -125,6 +125,49 @@ export const NT_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
   '20270802',
 ]);
 
+/**
+ * South Australia public holidays inside the Adelaide Metro timetable window (24 Dec 2026
+ * to 9 Apr 2027) and the wider 2027 list, from WE ARE.SA and SafeWork SA: Christmas Day,
+ * Proclamation Day, the additional Proclamation Day holiday on Mon 28 Dec 2026, New
+ * Year's Day, Australia Day, Adelaide Cup Day, Good Friday, Easter Saturday, Easter
+ * Monday, Anzac Day (Sun 25 Apr 2027) and the King's Birthday. Used for the timetable day
+ * choice only.
+ */
+export const SA_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
+  '20261225',
+  '20261226',
+  '20261228',
+  '20270101',
+  '20270126',
+  '20270308',
+  '20270326',
+  '20270327',
+  '20270329',
+  '20270425',
+  '20270614',
+]);
+
+/**
+ * Western Australia public holidays inside the Transperth timetable window (21 Dec 2026
+ * to 21 Mar 2027) and the wider 2027 list, from wa.gov.au: Christmas Day, Boxing Day,
+ * the additional Boxing Day holiday on Mon 28 Dec 2026, New Year's Day, Australia Day,
+ * Labour Day, Good Friday, Easter Monday, Anzac Day (Sun 25 Apr 2027) with its additional
+ * day on Mon 26 Apr, and Western Australia Day. Used for the timetable day choice only.
+ */
+export const WA_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
+  '20261225',
+  '20261226',
+  '20261228',
+  '20270101',
+  '20270126',
+  '20270301',
+  '20270326',
+  '20270329',
+  '20270425',
+  '20270426',
+  '20270607',
+]);
+
 export type TicketInfo = {
   kind: TicketKind;
   title: string;

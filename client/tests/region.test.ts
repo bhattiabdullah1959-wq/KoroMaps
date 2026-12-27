@@ -53,6 +53,16 @@ test('a position picks the region whose roads hold it', () => {
   assert.equal(regionFor(138.5, -25.5), 'qld', 'Queensland reaches 138°E north of 26°S');
   assert.equal(regionFor(137.98, -25.95), 'nt', 'north of 26°S and west of 138°E');
   assert.equal(regionFor(137.98, -26.05), 'sa', 'south of 26°S and west of 138°E');
+  assert.equal(regionFor(115.8605, -31.9505), 'wa', 'Perth');
+  assert.equal(regionFor(115.747, -32.056), 'wa', 'Fremantle');
+  assert.equal(regionFor(121.4667, -30.75), 'wa', 'Kalgoorlie');
+  assert.equal(regionFor(122.2305, -17.9614), 'wa', 'Broome');
+  assert.equal(regionFor(117.8836, -35.0228), 'wa', 'Albany');
+  assert.equal(regionFor(128.88, -31.68), 'wa', 'Eucla, just west of 129°E');
+  assert.equal(regionFor(128.98, -20), 'wa', 'west of 129°E beside the NT');
+  assert.equal(regionFor(128.98, -31.5), 'wa', 'west of 129°E beside SA');
+  assert.equal(regionFor(129.02, -20), 'nt', 'east of 129°E is the NT');
+  assert.equal(regionFor(129.02, -31.5), 'sa', 'east of 129°E is SA');
   assert.equal(regionFor(147.325, -42.88), 'tas', 'Hobart');
   assert.equal(regionFor(143.95, -39.85), 'tas', 'King Island');
   assert.equal(regionFor(147.33, -42.88), 'tas', 'Hobart again');
@@ -67,6 +77,7 @@ test('another region reads the same fixture names from its own folder', () => {
   assert.equal(regionFile('/fixtures/victoria-basemap.pmtiles', 'nt'), '/fixtures/au-nt/nt-basemap.pmtiles');
   assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'sa'), '/fixtures/au-sa/sa-highways.geojson.gz');
   assert.equal(regionFile('/fixtures/victoria-basemap.pmtiles', 'qld'), '/fixtures/au-qld/qld-basemap.pmtiles');
+  assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'wa'), '/fixtures/au-wa/wa-highways.geojson.gz');
   for (const [id, r] of Object.entries(REGIONS)) {
     assert.ok(r.searchHint.length > 40, `${id} search hint`);
     assert.equal(r.searchHint.includes('Melbourne'), id === 'vic', `${id} hint mentions Melbourne only for Victoria`);

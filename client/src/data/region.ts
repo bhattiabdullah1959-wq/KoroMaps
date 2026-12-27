@@ -7,7 +7,7 @@ import { northOfQldBorder } from './qldBorder.ts';
  * /fixtures/au-<id>/ with its own prefix (for example /fixtures/au-act/act-highways.geojson).
  * The choice is saved on the device and defaults to Victoria.
  */
-export type RegionId = 'vic' | 'act' | 'tas' | 'nsw' | 'nt' | 'sa' | 'qld';
+export type RegionId = 'vic' | 'act' | 'tas' | 'nsw' | 'nt' | 'sa' | 'qld' | 'wa';
 
 export type Region = {
   id: RegionId;
@@ -146,6 +146,21 @@ export const REGIONS: Record<RegionId, Region> = {
     transitCredit: 'No public transport timetable for Queensland yet.',
     faresNote: null,
   },
+  wa: {
+    id: 'wa',
+    name: 'Western Australia',
+    stateLabel: 'Western Australia',
+    allLabel: 'All WA',
+    box: { west: 112.9, south: -35.2, east: 129.05, north: -13.6 },
+    dir: 'au-wa/',
+    prefix: 'wa-',
+    origin: [115.8605, -31.9505],
+    originLabel: 'Perth',
+    homeBounds: [[112.9, -35.2], [129, -13.6]],
+    searchHint: 'This map holds Western Australia addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Fremantle, a town like Broome, a named trail, or a shop like Kmart or Bunnings.',
+    transitCredit: 'No public transport timetable for Western Australia yet.',
+    faresNote: null,
+  },
 };
 
 /**
@@ -187,10 +202,14 @@ function inside(box: Region['box'], lng: number, lat: number): boolean {
  * Queensland's box reaches over the 141°E corner into SA and the NT and over the
  * 138°E line into the NT; its border with NSW is a line with bends (the river and
  * range border, `QLD_NSW_BORDER`), so that polyline decides there.
+ * Western Australia's eastern border is the 129°E line: west of it is WA, east of it
+ * is SA or the NT.
  */
 export function regionFor(lng: number, lat: number): RegionId | null {
   if (inside(REGIONS.act.box, lng, lat)) return 'act';
   if (inside(REGIONS.tas.box, lng, lat)) return 'tas';
+  // 129°E is the border of WA with SA and the NT.
+  if (lng < WA_EAST && inside(REGIONS.wa.box, lng, lat)) return 'wa';
   // 141°E is the border of SA with VIC, NSW and QLD: Victoria and NSW only count east of it.
   const inVic = inside(REGIONS.vic.box, lng, lat) && lng >= SA_EAST;
   const inNsw = inside(REGIONS.nsw.box, lng, lat) && lng >= SA_EAST;
@@ -221,6 +240,8 @@ const SA_EAST = 141;
 const SA_NT_BORDER_LAT = -26;
 /** The straight part of the NT–Queensland border runs along 138°E. */
 const QLD_NT_BORDER_LNG = 138;
+/** The border of Western Australia with South Australia and the NT is the 129°E line. */
+const WA_EAST = 129;
 
 /** The region the app loads: the saved choice, else Victoria. Plain Node tests get Victoria. */
 export const activeRegion: Region = (() => {

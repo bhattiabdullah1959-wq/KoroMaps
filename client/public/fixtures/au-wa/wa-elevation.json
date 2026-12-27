@@ -1,0 +1,23 @@
+{
+  "format": "koro-elevation-1",
+  "licence": "Open data (Mapzen terrain tiles, public domain and open licences)",
+  "attribution": "Terrain: Mapzen terrain tiles (SRTM, ASTER GDEM, GMTED2010 and other open sources), Amazon Open Data",
+  "source": "https://registry.opendata.aws/terrain-tiles/",
+  "retrieved": "2026-12-24",
+  "bbox": [
+    112.9,
+    -35.2,
+    129.0,
+    -13.6
+  ],
+  "cols": 6441,
+  "rows": 8641,
+  "spacing": 0.0025,
+  "encoding": "int16le",
+  "scale": 1,
+  "nodata": -32768,
+  "data": "wa-elevation.bin.gz",
+  "min": -100,
+  "max": 2196,
+  "note": "row 0 is the north edge; value = round(metres)"
+}

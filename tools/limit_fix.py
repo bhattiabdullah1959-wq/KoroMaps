@@ -7,7 +7,7 @@ index 49b552f..f3430a7 100644
 +++ b/client/src/data/fastgraph.ts
 @@ -312,7 +312,7 @@ const OFFROAD_WEIGHT: Record<FastRouteOptions['profile'], number> = {
  /** Shortest-distance route over the compact graph at the profile's stated pace. */
- export function routeFast(graph: FastGraph, from: LngLat, to: LngLat, options: FastRouteOptions): RouteResult | null {
+export function routeFast(graph: FastGraph, from: LngLat, to: LngLat, options: FastRouteOptions): RouteResult | null {
    if (metresBetween(from, to) <= 1) {
 -    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [] };
 +    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [], speedLimitSpans: [] };
@@ -378,7 +378,19 @@ index b230145..8aa1741 100644
  test('the scenic option picks a twisty road over a straight one', () => {
    const a: LngLat = [144.96, -37.8];
    const b: LngLat = [144.99, -37.8];
-@@ -?,7 +?,7 @@ diff --git a/client/tests/stress.test.ts b/client/tests/stress.test.ts
+diff --git a/client/tests/stress.test.ts b/client/tests/stress.test.ts
+index 4b87def..dbff891 100644
+--- a/client/tests/stress.test.ts
++++ b/client/tests/stress.test.ts
+@@ -194,7 +194,7 @@ function straightRoute(km: number): RouteResult {
+   const metres = km * 1000;
+   const perDegree = 111_320 * Math.cos((ORIGIN[1] * Math.PI) / 180);
+   const end: LngLat = [ORIGIN[0] + metres / perDegree, ORIGIN[1]];
+-  return { coordinates: [ORIGIN, end], distanceM: metresBetween(ORIGIN, end), durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [] };
++  return { coordinates: [ORIGIN, end], distanceM: metresBetween(ORIGIN, end), durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [], speedLimitSpans: [] };
+ }
+ 
+ function stationOn(routeKm: number, alongKm: number, price = 180): Station {
 '''
 
 r = subprocess.run(['git', 'apply', '--whitespace=nowarn', '-'], input=PATCH, text=True)

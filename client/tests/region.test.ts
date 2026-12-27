@@ -21,7 +21,20 @@ test('a position picks the region whose roads hold it', () => {
   assert.equal(regionFor(130.8418, -12.4634), 'nt', 'Darwin');
   assert.equal(regionFor(133.8807, -23.698), 'nt', 'Alice Springs');
   assert.equal(regionFor(131.0369, -25.3444), 'nt', 'Uluru');
-  assert.equal(regionFor(138.6, -34.93), null, 'Adelaide: no pack yet');
+  assert.equal(regionFor(138.5999, -34.9285), 'sa', 'Adelaide');
+  assert.equal(regionFor(140.78, -37.83), 'sa', 'Mount Gambier');
+  assert.equal(regionFor(137.77, -32.49), 'sa', 'Port Augusta');
+  assert.equal(regionFor(134.75, -29.01), 'sa', 'Coober Pedy');
+  assert.equal(regionFor(140.75, -34.18), 'sa', 'Renmark, west of the 141°E line');
+  assert.equal(regionFor(140.77, -36.31), 'sa', 'Bordertown, just west of Victoria');
+  assert.equal(regionFor(140.98, -37.5), 'sa', 'west of 141°E beside Victoria');
+  assert.equal(regionFor(141.02, -37.5), 'vic', 'east of 141°E beside SA');
+  assert.equal(regionFor(140.98, -33.5), 'sa', 'west of 141°E beside NSW');
+  assert.equal(regionFor(141.02, -33.5), 'nsw', 'east of 141°E beside SA');
+  assert.equal(regionFor(141.02, -27.5), null, 'east of 141°E there is Queensland: no pack yet');
+  assert.equal(regionFor(130, -26.05), 'sa', 'south of the 26°S line');
+  assert.equal(regionFor(130, -25.95), 'nt', 'north of the 26°S line');
+  assert.equal(regionFor(139, -25.95), 'sa', 'SA reaches 141°E south of 26°S');
   assert.equal(regionFor(153.03, -27.47), null, 'Brisbane: no pack yet');
   assert.equal(regionFor(145.7781, -16.9186), null, 'Cairns: no pack yet');
   assert.equal(regionFor(147.325, -42.88), 'tas', 'Hobart');
@@ -36,6 +49,7 @@ test('another region reads the same fixture names from its own folder', () => {
   assert.equal(regionFile('/fixtures/victoria-basemap.pmtiles', 'tas'), '/fixtures/au-tas/tas-basemap.pmtiles');
   assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'nsw'), '/fixtures/au-nsw/nsw-highways.geojson.gz');
   assert.equal(regionFile('/fixtures/victoria-basemap.pmtiles', 'nt'), '/fixtures/au-nt/nt-basemap.pmtiles');
+  assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'sa'), '/fixtures/au-sa/sa-highways.geojson.gz');
   for (const [id, r] of Object.entries(REGIONS)) {
     assert.ok(r.searchHint.length > 40, `${id} search hint`);
     assert.equal(r.searchHint.includes('Melbourne'), id === 'vic', `${id} hint mentions Melbourne only for Victoria`);

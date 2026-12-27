@@ -5,7 +5,7 @@
  * /fixtures/au-<id>/ with its own prefix (for example /fixtures/au-act/act-highways.geojson).
  * The choice is saved on the device and defaults to Victoria.
  */
-export type RegionId = 'vic' | 'act' | 'tas' | 'nsw' | 'nt';
+export type RegionId = 'vic' | 'act' | 'tas' | 'nsw' | 'nt' | 'sa';
 
 export type Region = {
   id: RegionId;
@@ -114,6 +114,21 @@ export const REGIONS: Record<RegionId, Region> = {
     transitCredit: 'No public transport timetable for the Northern Territory yet.',
     faresNote: null,
   },
+  sa: {
+    id: 'sa',
+    name: 'South Australia',
+    stateLabel: 'South Australia',
+    allLabel: 'All SA',
+    box: { west: 129, south: -38.1, east: 141.05, north: -25.9 },
+    dir: 'au-sa/',
+    prefix: 'sa-',
+    origin: [138.5999, -34.9285],
+    originLabel: 'Adelaide',
+    homeBounds: [[129, -38.1], [141.05, -25.9]],
+    searchHint: 'This map holds South Australia addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Glenelg, a town like Mount Gambier, a named trail, or a shop like Kmart or Bunnings.',
+    transitCredit: 'No public transport timetable for South Australia yet.',
+    faresNote: null,
+  },
 };
 
 /**
@@ -150,18 +165,32 @@ function inside(box: Region['box'], lng: number, lat: number): boolean {
  * inside the Victoria and NSW rectangles and Tasmania's box touches Victoria's in Bass
  * Strait, so those two smallest boxes win first. Where the Victoria and NSW rectangles
  * overlap, the real state border (the Murray River and the line to Cape Howe) decides.
+ * South Australia's box holds the 141°E line (its border with Victoria and NSW) and
+ * the 26°S line (its border with the Northern Territory), so those two lines decide.
  */
 export function regionFor(lng: number, lat: number): RegionId | null {
   if (inside(REGIONS.act.box, lng, lat)) return 'act';
   if (inside(REGIONS.tas.box, lng, lat)) return 'tas';
-  const inVic = inside(REGIONS.vic.box, lng, lat);
-  const inNsw = inside(REGIONS.nsw.box, lng, lat);
+  // Victoria and NSW only count east of 141°E; the strip of SA's box east of it
+  // falls back to the state there or to no pack.
+  const inVic = inside(REGIONS.vic.box, lng, lat) && lng >= SA_EAST;
+  const inNsw = inside(REGIONS.nsw.box, lng, lat) && lng >= SA_EAST;
   if (inVic && inNsw) return lat > borderLatAt(lng) ? 'nsw' : 'vic';
   if (inVic) return 'vic';
   if (inNsw) return 'nsw';
+  if (inside(REGIONS.sa.box, lng, lat)) {
+    // East of 141°E here is Queensland, which has no pack yet.
+    if (lng > SA_EAST) return null;
+    if (lat > SA_NT_BORDER_LAT && inside(REGIONS.nt.box, lng, lat)) return 'nt';
+    return 'sa';
+  }
   if (inside(REGIONS.nt.box, lng, lat)) return 'nt';
   return null;
 }
+
+/** The straight-line borders of South Australia: 141°E to Victoria and NSW, 26°S to the NT. */
+const SA_EAST = 141;
+const SA_NT_BORDER_LAT = -26;
 
 /** The region the app loads: the saved choice, else Victoria. Plain Node tests get Victoria. */
 export const activeRegion: Region = (() => {

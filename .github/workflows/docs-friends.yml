@@ -1,0 +1,42 @@
+name: One-off docs push (friends retest)
+
+# Pushes the pass 309 docs (friend accuracy in rows, arrive share ends, SOS banner,
+# queued warning and queue drop on sign-out) when tools/docs-friends-go.txt is pushed.
+# Then removes the marker and this workflow and pushes main.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/docs-friends-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the docs patch
+        run: |
+          set -euo pipefail
+          U=https://dpaste.com/FW5H7ZW6W
+          curl -fsS --max-time 60 -o /tmp/docs.patch "$U.txt"
+          echo "9c3b083c84489f2bcf34ec7331e4dc7e210dd67c40f959daf685291812c12c73  /tmp/docs.patch" | sha256sum -c -
+          patch -p1 --no-backup-if-mismatch < /tmp/docs.patch
+
+      - name: Commit and push docs
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/docs-friends-go.txt .github/workflows/docs-friends.yml
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Docs: pass 309 friends retest"
+          "$G" push origin HEAD:main
+          echo Pushed

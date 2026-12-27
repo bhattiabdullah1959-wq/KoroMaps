@@ -326,6 +326,22 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
           ),
         )}
       </ol>
+      {activeRegion.id !== 'vic' ? (activeRegion.faresNote && (
+        <section className="pt-ticket" aria-label="Ticket">
+          <div className="pt-ticket__top">
+            <span className="t-micro faint">Ticket</span>
+          </div>
+          <div className="pt-ticket__head">
+            <span className="pt-ticket__title">{activeRegion.faresNote.title}</span>
+          </div>
+          <ul className="pt-ticket__lines">
+            <li>{activeRegion.faresNote.text}</li>
+          </ul>
+          <a className="pt-ticket__src" href={activeRegion.faresNote.url} target="_blank" rel="noreferrer">
+            Fares: {activeRegion.faresNote.label}
+          </a>
+        </section>
+      )) : (
       <section className="pt-ticket" aria-label="Ticket">
         <div className="pt-ticket__top">
           <span className="t-micro faint">Ticket</span>
@@ -363,9 +379,10 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
           Fares: {TICKET_SOURCE.label}
         </a>
       </section>
+      )}
       {!plan.walkOnly && (
         <p className="t-caption">
-          Timetable: Public Transport Victoria / Department of Transport and Planning, GTFS Schedule (CC BY 4.0).
+          Timetable: {activeRegion.transitCredit}.
           {isLive ? ' Live times: PTV Timetable API.' : ''}
         </p>
       )}
@@ -746,7 +763,7 @@ export function DriveSheet({
                   crossings, creeks and rail fences.
                 </p>
                 <p className="t-caption">
-                  Timetable: Public Transport Victoria / Department of Transport and Planning, GTFS Schedule (CC BY 4.0).
+                  Timetable: {activeRegion.transitCredit}.
                   No live delays.
                 </p>
               </>

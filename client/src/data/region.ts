@@ -27,6 +27,10 @@ export type Region = {
   homeBounds: [[number, number], [number, number]];
   /** Words shown when a search finds nothing in this region. */
   searchHint: string;
+  /** Timetable credit for the public transport planner. */
+  transitCredit: string;
+  /** Fare card for regions whose fares the app does not work out; null where it does (Victoria). */
+  faresNote: { title: string; text: string; url: string; label: string } | null;
 };
 
 export const REGIONS: Record<RegionId, Region> = {
@@ -42,6 +46,8 @@ export const REGIONS: Record<RegionId, Region> = {
     originLabel: 'Melbourne CBD',
     homeBounds: [[140.6, -39.35], [150.45, -33.8]],
     searchHint: 'This map holds Melbourne CBD street names, Victorian addresses, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try a street in the CBD, an address with a number like 265 Union Street Brunswick West, a suburb like Werribee, a town like Bendigo, a trail like Main Yarra Trail, or a shop like Kmart or Bunnings.',
+    transitCredit: 'Public Transport Victoria / Department of Transport and Planning, GTFS Schedule (CC BY 4.0)',
+    faresNote: null,
   },
   act: {
     id: 'act',
@@ -55,6 +61,13 @@ export const REGIONS: Record<RegionId, Region> = {
     originLabel: 'Canberra',
     homeBounds: [[148.55, -36.05], [149.65, -34.95]],
     searchHint: 'This map holds Australian Capital Territory addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address like 10 Lonsdale Street Braddon, a suburb like Belconnen, a town like Tharwa, a trail like Canberra Centenary Trail, or a shop like Kmart or Bunnings.',
+    transitCredit: 'ACT Government / Transport Canberra, GTFS static feed (CC BY 4.0)',
+    faresNote: {
+      title: 'MyWay+ card or single ticket',
+      text: 'Tap on and off with a MyWay+ card, phone or bank card. A single paper ticket costs more. Concessions need a MyWay+ concession card. The app does not work out fares here: check current fares with Transport Canberra.',
+      url: 'https://www.transport.act.gov.au/tickets-and-myway/fares',
+      label: 'Transport Canberra',
+    },
   },
   tas: {
     id: 'tas',
@@ -68,6 +81,8 @@ export const REGIONS: Record<RegionId, Region> = {
     originLabel: 'Hobart',
     homeBounds: [[143.8, -43.7], [148.5, -39.2]],
     searchHint: 'This map holds Tasmanian addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address like 1 Salamanca Place Hobart, a suburb like Sandy Bay, a town like Launceston, a trail like Overland Track, or a shop like Kmart or Bunnings.',
+    transitCredit: 'No public transport timetable for Tasmania yet.',
+    faresNote: null,
   },
 };
 

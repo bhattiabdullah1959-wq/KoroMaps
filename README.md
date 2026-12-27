@@ -80,13 +80,15 @@ of the same feed.
   opening view, the coverage check and the "All …" button follow the region, and the saved
   offline copy for Victoria leaves the `au-*` folders out. The ACT pack holds roads, towns,
   elevation, contours, hillshade, basemap, labels, shops, addresses, trails and 4WD tracks,
-  cut with the same scripts and `--state act` (`fetch-victoria-trails.py --origin 149.13,-35.2809`);
-  its public transport timetable is not built yet. The Tasmania pack (`--state tas`, trails origin
-  147.325,-42.8821, files in `client/public/fixtures/au-tas/`) is built the same way and is
-  selected when the position is in Tasmania. New South Wales, Queensland, South Australia,
-  Western Australia and the Northern Territory can be cut with the same scripts
-  (`--state nsw|qld|sa|wa|nt`) but are not built yet; public transport timetables exist for
-  Victoria only.
+  cut with the same scripts and `--state act` (`fetch-victoria-trails.py --origin 149.13,-35.2809`),
+  and includes the Transport Canberra bus and light rail timetable (`scripts/build-act-transit.py`,
+  from the Transport Canberra GTFS feed as republished by Transitous, CC BY 4.0). The Tasmania
+  pack (`--state tas`, trails origin 147.325,-42.8821, files in `client/public/fixtures/au-tas/`) is
+  built the same way and is selected when the position is in Tasmania. New South Wales,
+  Queensland, South Australia, Western Australia and the Northern Territory can be cut with the
+  same scripts (`--state nsw|qld|sa|wa|nt`) but are not built yet. Public transport timetables
+  exist for Victoria and the ACT; live departures and fare caps are Victoria only, and the ACT
+  planner shows a fare note with a link to Transport Canberra instead.
 - Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky
   Dip; there is no home-screen chip. It picks one of the trips you have planned on this
   device at random (not weighted by count or age), then picks a random new place near it

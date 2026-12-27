@@ -1692,7 +1692,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // match them to the ride legs of the plan on screen. The saved timetable gives the
   // plan; live updates only correct a departure time or mark a cancellation.
   useEffect(() => {
-    if (activity !== 'pt' || !transitPlan || !destination || transitPlan.walkOnly || transitPlan.rides === 0) {
+    if (activeRegion.id !== 'vic' || activity !== 'pt' || !transitPlan || !destination || transitPlan.walkOnly || transitPlan.rides === 0) {
+      // Live departures come from the PTV API (Victoria only).
       liveSeqRef.current += 1;
       setLiveCheck((prev) => (prev.status === 'idle' && prev.updates.length === 0 ? prev : { status: 'idle', updates: [] }));
       return;

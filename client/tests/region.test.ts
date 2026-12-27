@@ -22,6 +22,9 @@ test('another region reads the same fixture names from its own folder', () => {
   for (const [id, r] of Object.entries(REGIONS)) {
     assert.ok(r.searchHint.length > 40, `${id} search hint`);
     assert.equal(r.searchHint.includes('Melbourne'), id === 'vic', `${id} hint mentions Melbourne only for Victoria`);
+    assert.ok(r.transitCredit.length > 10, `${id} transit credit`);
+    assert.equal(r.transitCredit.includes('Public Transport Victoria'), id === 'vic', `${id} PTV credit only for Victoria`);
+    assert.equal(r.faresNote !== null, id === 'act', `${id} fare note is the ACT one`);
   }
   assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'tas'), '/fixtures/au-tas/tas-highways.geojson.gz');
   assert.equal(regionFile('/api/hazards', 'act'), '/api/hazards');

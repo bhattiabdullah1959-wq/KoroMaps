@@ -40,6 +40,12 @@ Needs pyosmium (`pip install osmium`).
 
     python3 scripts/fetch-victoria-roads.py
     python3 scripts/fetch-victoria-roads.py --from-pbf /tmp/victoria.osm.pbf
+    python3 scripts/fetch-victoria-roads.py --state act
+
+With `--state` any Australian state or territory is cut the same way. Victoria keeps
+its files in client/public/fixtures/victoria-*.geojson; every other state writes the
+same data under client/public/fixtures/au-<id>/<id>-highways.geojson(.gz) and
+<id>-towns.geojson.
 """
 
 from __future__ import annotations
@@ -58,13 +64,53 @@ try:
 except ImportError:  # pragma: no cover - told to the user below
     osmium = None
 
-# Victoria, south,west,north,east
-BBOX = (-39.2, 140.95, -33.98, 150.1)
+# Australian state and territory extracts, each with bounds around the state
+# (south, west, north, east), the extract file name and the folder for its fixtures.
+# Victoria keeps its long-standing files in client/public/fixtures/victoria-*.geojson.
+STATES = {
+    "vic": {"name": "Victoria", "iso": "AU-VIC", "file": "victoria", "bbox": (-39.2, 140.95, -33.98, 150.1),
+            "out": "client/public/fixtures", "prefix": "victoria-"},
+    "act": {"name": "Australian Capital Territory", "iso": "AU-ACT", "file": "australian_capital_territory",
+            "bbox": (-35.95, 148.75, -35.1, 149.4), "out": "client/public/fixtures/au-act", "prefix": "act-"},
+    "nsw": {"name": "New South Wales", "iso": "AU-NSW", "file": "new_south_wales", "bbox": (-37.6, 140.95, -28.1, 153.7),
+            "out": "client/public/fixtures/au-nsw", "prefix": "nsw-"},
+    "qld": {"name": "Queensland", "iso": "AU-QLD", "file": "queensland", "bbox": (-29.2, 138.0, -9.9, 154.0),
+            "out": "client/public/fixtures/au-qld", "prefix": "qld-"},
+    "sa": {"name": "South Australia", "iso": "AU-SA", "file": "south_australia", "bbox": (-38.1, 129.0, -25.9, 141.05),
+            "out": "client/public/fixtures/au-sa", "prefix": "sa-"},
+    "wa": {"name": "Western Australia", "iso": "AU-WA", "file": "western_australia", "bbox": (-35.2, 112.9, -13.6, 129.0),
+            "out": "client/public/fixtures/au-wa", "prefix": "wa-"},
+    "tas": {"name": "Tasmania", "iso": "AU-TAS", "file": "tasmania", "bbox": (-43.7, 143.8, -39.2, 148.5),
+            "out": "client/public/fixtures/au-tas", "prefix": "tas-"},
+    "nt": {"name": "Northern Territory", "iso": "AU-NT", "file": "northern_territory", "bbox": (-26.1, 128.95, -10.9, 138.1),
+            "out": "client/public/fixtures/au-nt", "prefix": "nt-"},
+}
 
+# Victoria, south,west,north,east (replaced by --state)
+BBOX = STATES["vic"]["bbox"]
 PBF_URLS = (
-    "https://download.openstreetmap.fr/extracts/oceania/australia/victoria-latest.osm.pbf",
+    f"https://download.openstreetmap.fr/extracts/oceania/australia/{STATES['vic']['file']}-latest.osm.pbf",
     "https://download.geofabrik.de/australia-oceania/australia/victoria-latest.osm.pbf",
 )
+STATE_NAME = STATES["vic"]["name"]
+STATE_ISO = STATES["vic"]["iso"]
+
+
+def configure(state_id: str) -> None:
+    """Points the module constants at one state's extract and output files."""
+    global BBOX, PBF_URLS, STATE_NAME, STATE_ISO, HIGHWAYS_OUT, HIGHWAYS_GZ_OUT, TOWNS_OUT
+    st = STATES[state_id]
+    BBOX = st["bbox"]
+    PBF_URLS = (
+        f"https://download.openstreetmap.fr/extracts/oceania/australia/{st['file']}-latest.osm.pbf",
+        f"https://download.geofabrik.de/australia-oceania/australia/{st['file']}-latest.osm.pbf",
+    )
+    STATE_NAME = st["name"]
+    STATE_ISO = st["iso"]
+    out = pathlib.Path(st["out"])
+    HIGHWAYS_OUT = out / f"{st['prefix']}highways.geojson"
+    HIGHWAYS_GZ_OUT = out / f"{st['prefix']}highways.geojson.gz"
+    TOWNS_OUT = out / f"{st['prefix']}towns.geojson"
 
 ROAD_CLASSES = {
     "motorway", "trunk", "primary", "secondary",
@@ -403,18 +449,20 @@ def self_test() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--from-pbf", type=pathlib.Path, help="use an already downloaded .osm.pbf")
+    parser.add_argument("--state", choices=sorted(STATES), default="vic", help="Australian state or territory (default: vic)")
     parser.add_argument("--self-test", action="store_true", help="check the selection rules and exit")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
     if osmium is None:
         raise SystemExit("pyosmium is needed: pip install osmium")
+    configure(args.state)
 
     tmpdir = None
     pbf = args.from_pbf
     if pbf is None:
         tmpdir = tempfile.TemporaryDirectory()
-        pbf = pathlib.Path(tmpdir.name) / "victoria.osm.pbf"
+        pbf = pathlib.Path(tmpdir.name) / f"{args.state}.osm.pbf"
         download_pbf(pbf)
 
     today = datetime.date.today().isoformat()
@@ -449,7 +497,7 @@ def main() -> int:
         "attribution": "© OpenStreetMap contributors",
         "source": "https://www.openstreetmap.org/copyright",
         "retrieved": today,
-        "note": "OSM place=city/town/suburb/village nodes in Victoria (ISO3166-2 AU-VIC) that have a "
+        "note": f"OSM place=city/town/suburb/village nodes in {STATE_NAME} (ISO3166-2 {STATE_ISO}) that have a "
                 "car route on the dev road network. Used as search and long-drive destinations.",
         "features": places,
         "_stats": {"features": len(places)},

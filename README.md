@@ -70,7 +70,11 @@ of the same feed.
   come from `scripts/build-australia-labels.py` (OpenStreetMap, ODbL 1.0) into
   `client/public/fixtures/australia-places.json.gz`, `australia-parks.json.gz`,
   `australia-landmarks.json.gz` and `australia-fuel.json.gz`. Roads, addresses, search,
-  routing and the detailed basemap stay Victoria-only.
+  routing and the detailed basemap stay Victoria-only. Road and town data for any other
+  state or territory at the same detail can be cut with
+  `scripts/fetch-victoria-roads.py --state <id>` (vic, act, nsw, qld, sa, wa, tas, nt);
+  the Australian Capital Territory files are in `client/public/fixtures/au-act/`, not yet
+  loaded by the app.
 - Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky
   Dip; there is no home-screen chip. It picks one of the trips you have planned on this
   device at random (not weighted by count or age), then picks a random new place near it

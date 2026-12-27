@@ -75,7 +75,9 @@ of the same feed.
   `scripts/fetch-victoria-roads.py --state <id>` (vic, act, nsw, qld, sa, wa, tas, nt);
   the Australian Capital Territory files are in `client/public/fixtures/au-act/`. The web app
   loads a region pack on its own: it saves the region of the first position fix (`koro-region`
-  in localStorage) and reloads once, and `appUrl` in `client/src/data/base.ts` points every
+  in localStorage) and reloads once; when two later fixes in a row land in another state or
+  territory, a notice offers to switch the map to that region (`otherRegionFor` in
+  `region.ts`). `appUrl` in `client/src/data/base.ts` points every
   `/fixtures/victoria-…` path at that pack (`/fixtures/au-act/act-…`). The start point, the
   opening view, the coverage check and the "All …" button follow the region, and the saved
   offline copy for Victoria leaves the `au-*` folders out. Another region's pack files are

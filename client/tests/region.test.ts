@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeRegion, regionFile, regionFor, REGIONS } from '../src/data/region.ts';
+import { activeRegion, otherRegionFor, regionFile, regionFor, REGIONS } from '../src/data/region.ts';
 import { appUrl } from '../src/data/base.ts';
 
 test('a position picks the region whose roads hold it', () => {
@@ -91,6 +91,14 @@ test('another region reads the same fixture names from its own folder', () => {
   assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'tas'), '/fixtures/au-tas/tas-highways.geojson.gz');
   assert.equal(regionFile('/api/hazards', 'act'), '/api/hazards');
   assert.equal(regionFile('/fixtures/melbourne.geojson', 'act'), '/fixtures/melbourne.geojson');
+});
+
+test('a fix in another region than the active one is named for the switch offer', () => {
+  assert.equal(otherRegionFor(138.6007, -34.9285), 'sa', 'Adelaide while Victoria is active');
+  assert.equal(otherRegionFor(151.2093, -33.8688), 'nsw', 'Sydney');
+  assert.equal(otherRegionFor(144.9631, -37.8136), null, 'Melbourne is the active region');
+  assert.equal(otherRegionFor(147.3272, -42.8821), 'tas', 'Hobart');
+  assert.equal(otherRegionFor(0, 0), null, 'outside every pack');
 });
 
 test('the default region is Victoria and its paths do not change', () => {

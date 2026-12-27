@@ -221,6 +221,16 @@ function borderLatAt(lng: number): number {
   return last[1];
 }
 
+/**
+ * The region of a position fix when it lies in another region than the active one, else
+ * null. The map screen offers to switch to it, so a trip across a state border does not
+ * leave the old state's map and timetable on screen.
+ */
+export function otherRegionFor(lng: number, lat: number): RegionId | null {
+  const want = regionFor(lng, lat);
+  return want !== null && want !== activeRegion.id ? want : null;
+}
+
 export const REGION_KEY = 'koro-region';
 
 function inside(box: Region['box'], lng: number, lat: number): boolean {

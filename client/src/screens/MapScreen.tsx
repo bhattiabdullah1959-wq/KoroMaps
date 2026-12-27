@@ -14,7 +14,7 @@ import { matchStationHours } from '../data/hours';
 import { loadPoiIndex, type PoiIndex } from '../data/pois';
 import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
 import { insideRoadCoverage, pendingHintPlacement, pinDestination, placeDestination } from '../data/mapPin';
-import { activeRegion, regionFor, saveRegion } from '../data/region';
+import { REGIONS, activeRegion, otherRegionFor, regionFor, saveRegion, type RegionId } from '../data/region';
 import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, OFF_ROUTE_M, reachedStops, type ManeuverKind, type NavFix, type NavSnapshot } from '../data/navigation';
@@ -437,6 +437,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   /** One region check per page load, on the first position fix. */
   const regionCheckedRef = useRef(false);
+  /** Another region the person is now in (two fixes in a row), offered for a switch. */
+  const [elsewhereRegion, setElsewhereRegion] = useState<RegionId | null>(null);
+  const elsewhereRef = useRef<{ id: RegionId | null; count: number }>({ id: null, count: 0 });
 
   // The browser's position: the "you are here" dot, the default route start and the
   // distances in search. A laptop or desktop browser often gives a Wi-Fi fix 100 m or
@@ -452,6 +455,20 @@ export function MapScreen({ state }: { state: ScreenState }) {
         const next: LngLat = [longitude, latitude];
         if (!isUsableLocationFix(latitude, longitude, accuracy)) return;
         setLocError(null);
+        // Runs on every fix, also one the position dot skips because the phone has not
+        // moved: when two fixes in a row fall in the same other region, offer to switch
+        // the map to it. One stray fix near a border does nothing.
+        const other = otherRegionFor(longitude, latitude);
+        const seen = elsewhereRef.current;
+        if (other) {
+          seen.count = seen.id === other ? seen.count + 1 : 1;
+          seen.id = other;
+          if (seen.count >= 2) setElsewhereRegion(other);
+        } else if (seen.id !== null) {
+          seen.id = null;
+          seen.count = 0;
+          setElsewhereRegion(null);
+        }
         const acc = Number.isFinite(accuracy) ? accuracy : null;
         // Keep a precise fix when a vaguer one arrives near it; always take a tighter one.
         if (!shouldUseLocationFix(myLocRef.current, myAccRef.current, next, acc)) return;
@@ -2960,6 +2977,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   <b>Offline</b>
                   <p>Using the map saved on this device. Drives, rides, walks, the saved timetable and speed limits work. Group drives need the internet.</p>
                 </div>
+              </div>
+            )}
+
+            {elsewhereRegion && !sheetOpen && !navActive && (
+              <div className="notice notice--warn" role="status">
+                <HazardIcon className="notice__icon" />
+                <div>
+                  <b>You are in {REGIONS[elsewhereRegion].name}</b>
+                  <p>Koro Maps is showing {activeRegion.name}. Switch the map to {REGIONS[elsewhereRegion].name}?</p>
+                </div>
+                <button
+                  className="btn btn--primary btn--sm"
+                  type="button"
+                  onClick={() => { saveRegion(elsewhereRegion); window.location.reload(); }}
+                >
+                  Switch map
+                </button>
               </div>
             )}
 

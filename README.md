@@ -147,8 +147,9 @@ of the same feed.
   never drops it and the new route goes through the stop. When guidance ends after a stop was
   reached (End, Done or Escape), the drive is planned again from where the car is to the
   destination and the stops still to come, so the drive sheet shows the road ahead and not
-  the old route through the stop. After arrival the plan stays as it was. When the driver
-  accepted a fuel stop plan, the guidance bar names the next planned fuel stop with the
+  the old route through the stop; a chosen start place is dropped then, so the sheet shows
+  my location and the route from the car. After arrival the plan stays as it was. When the
+  driver accepted a fuel stop plan, the guidance bar names the next planned fuel stop with the
   distance along the route to its turn-off, and the banner also shows it from 2 km before
   that point, with how far the station is off the route. When the car reaches the turn-off
   the text says "at the turn-off", and the stop is dropped once it is passed.

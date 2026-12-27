@@ -285,6 +285,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const plannedRouteRef = useRef<RouteResult | null>(null);
   /** The last GPS fix given to the guidance session. */
   const navLastFixRef = useRef<NavFix | null>(null);
+  /** True once a planned stop was reached (and dropped) in the current guidance run. */
+  const navStopReachedRef = useRef(false);
   /** Counts reroute requests; a result from an older request is ignored. */
   const navRerouteSeqRef = useRef(0);
   const navHandlersRef = useRef<{ position: (p: GeolocationPosition) => void; error: (e: GeolocationPositionError) => void }>({
@@ -908,6 +910,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     keepRouteRef.current = false;
     plannedRouteRef.current = null;
     navLastFixRef.current = null;
+    navStopReachedRef.current = false;
     cancelSpeech();
     setNavActive(false);
     setNavSnap(null);
@@ -980,6 +983,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       if (reached.length > 0) {
         viaStopsRef.current = kept;
         setViaStops(kept);
+        navStopReachedRef.current = true;
         spoken.splice(0, 0, ...reached);
       }
     }
@@ -1050,6 +1054,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     navRef.current = session;
     plannedRouteRef.current = route;
     navLastFixRef.current = null;
+    navStopReachedRef.current = false;
     navReroutingRef.current = false;
     navTransientRef.current = false;
     navRerouteSeqRef.current += 1;
@@ -1076,10 +1081,28 @@ export function MapScreen({ state }: { state: ScreenState }) {
     );
   }, [routeResult]);
 
+  // Ending guidance after a stop was reached: the stop has left the drive, so the plan is
+  // worked out again from where the car is now to the destination (and any stops still
+  // to come). Without this the drive sheet showed the old route through the passed stop
+  // and the full distance from the original start. After arrival the plan stays as it is.
   const endNavigation = useCallback(() => {
+    const fix = navLastFixRef.current;
+    const afterStop = navStopReachedRef.current;
+    const arrived = navSnap?.arrived === true;
     stopNavigation();
-    setPanel(destinationRef.current ? 'drive' : 'none');
-  }, [stopNavigation]);
+    const dest = destinationRef.current;
+    if (!dest) {
+      setPanel('none');
+      return;
+    }
+    setPanel('drive');
+    if (!afterStop || !fix || arrived) return;
+    const seq = ++planSeqRef.current;
+    void recalcFrom([fix.lng, fix.lat]).then((result) => {
+      if (seq !== planSeqRef.current || destinationRef.current?.id !== dest.id) return;
+      if (result) setRouteResult(result);
+    });
+  }, [stopNavigation, recalcFrom, navSnap]);
 
   // "Until I arrive" shares end when live guidance ends, however it ends (End or Done,
   // Escape, a refused location, a new destination, closing the plan) and on arrival.

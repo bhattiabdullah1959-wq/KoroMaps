@@ -1,0 +1,117 @@
+name: One-off NSW pack
+
+# Applies the NSW region patch (region table, border rule, tests, docs), rebuilds the
+# whole NSW pack in client/public/fixtures/au-nsw/ from the NSW OpenStreetMap extract,
+# checks the files and the region tests, and pushes main.
+# Triggered by tools/nsw-pack-go.txt.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/nsw-pack-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  nsw-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Install Python packages
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --break-system-packages osmium numpy pillow || python3 -m pip install --quiet osmium numpy pillow
+          python3 -c "import osmium, numpy, PIL; print('osmium, numpy, pillow ready')"
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/x.patch https://dpaste.com/7M2P46DZJ.txt \
+              && echo "7fec37a002a33271f1132161ac6cc8b67890f793f9afbf0088cbd14ad62d428e  /tmp/x.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/x.patch
+
+      - name: Download the NSW extract
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4; do
+            if curl -fsSL --max-time 300 -o /tmp/nsw.osm.pbf https://download.openstreetmap.fr/extracts/oceania/australia/new_south_wales-latest.osm.pbf; then
+              ok=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ok" = "1"
+          ls -l /tmp/nsw.osm.pbf
+          df -h / | tail -1
+
+      - name: Build the NSW pack
+        run: |
+          set -euo pipefail
+          D=client/public/fixtures/au-nsw
+          python3 scripts/fetch-victoria-roads.py --state nsw --from-pbf /tmp/nsw.osm.pbf
+          python3 scripts/build-victoria-elevation.py --state nsw --tiles-dir /tmp/terrarium-nsw
+          python3 scripts/build-victoria-basemap.py --state nsw
+          python3 scripts/fetch-victoria-pois.py --state nsw --from-pbf /tmp/nsw.osm.pbf
+          python3 scripts/build-victoria-labels.py --state nsw --from-pbf /tmp/nsw.osm.pbf
+          python3 scripts/fetch-victoria-addresses.py --state nsw --from-pbf /tmp/nsw.osm.pbf
+          python3 scripts/fetch-victoria-trails.py --from-pbf /tmp/nsw.osm.pbf --out "$D/nsw-trails.json" --origin 151.2093,-33.8688
+          python3 scripts/fetch-victoria-4wd.py --from-pbf /tmp/nsw.osm.pbf --out "$D/nsw-4wd.json"
+          ls -l "$D"
+          python3 - <<'PY'
+          import gzip, json, pathlib
+          d = pathlib.Path("client/public/fixtures/au-nsw")
+          for name in ["nsw-highways.geojson", "nsw-highways.geojson.gz", "nsw-towns.geojson", "nsw-basemap.pmtiles",
+                       "nsw-elevation.json", "nsw-elevation.bin.gz", "nsw-contours.json", "nsw-hillshade.png",
+                       "nsw-labels.json.gz", "nsw-pois.json.gz", "nsw-addresses.bin.gz", "nsw-trails.json",
+                       "nsw-trail-heads.json", "nsw-4wd.json"]:
+              p = d / name
+              assert p.exists() and p.stat().st_size > 500, name
+          raw = (d / "nsw-highways.geojson").stat().st_size
+          assert raw < 100000000, ("roads raw file over the GitHub 100 MB limit", raw)
+          labels = json.loads(gzip.decompress((d / "nsw-labels.json.gz").read_bytes()))
+          names = set(labels["names"])
+          assert "Sydney" in names and "Newcastle" in names and "Melbourne" not in names, "labels are not NSW"
+          pois = json.loads(gzip.decompress((d / "nsw-pois.json.gz").read_bytes()))
+          assert pois["count"] > 5000, pois["count"]
+          meta = json.loads((d / "nsw-elevation.json").read_text())
+          assert meta["bbox"] == [140.95, -37.6, 153.7, -28.1], meta["bbox"]
+          assert meta["data"] == "nsw-elevation.bin.gz", meta["data"]
+          assert (d / "nsw-basemap.pmtiles").stat().st_size > 5000000
+          print("NSW pack checks passed:", len(names), "label names,", pois["count"], "places, roads raw", raw)
+          PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Run the region tests
+        working-directory: client
+        run: node --test tests/region.test.ts tests/mapPin.test.ts
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/nsw-pack-go.txt .github/workflows/nsw-pack.yml
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Add the New South Wales pack and the border rule for the region pick"
+          "$G" push origin HEAD:main
+          echo Applied

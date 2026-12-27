@@ -287,6 +287,21 @@ test('fuel prices come fresh from the network and fall back to the saved copy; a
     const keptRes = await request(transitUrl, { 'X-Michi-Refresh': '1' });
     assert.equal(await keptRes.text(), '{"validTo":"20270630"}', 'a failed refresh still gets the saved copy');
     assert.equal(keptRes.headers.get('X-Michi-Cached'), '1', 'the failed download is marked as a saved copy');
+
+    // "Clear and save a new copy": a saved file is served from the copy without the
+    // network, and the refresh request gets fresh bytes straight from the network.
+    const assetUrl = `${origin}/assets/app.js`;
+    store.set(assetUrl, basic('old script'));
+    network = async () => { throw new Error('should not be fetched'); };
+    assert.equal(await (await request(assetUrl)).text(), 'old script', 'a normal read of a saved file touches no network');
+    network = async () => basic('new script');
+    const freshAsset = await (await request(assetUrl, { 'X-Michi-Refresh': '1' })).text();
+    assert.equal(freshAsset, 'new script', 'the refresh request goes to the network');
+    assert.equal(calls.at(-1).cacheMode, 'no-store');
+    assert.equal(await savedText(assetUrl), 'old script', 'the worker leaves the storing to the page');
+    network = async () => { throw new Error('offline'); };
+    const failedAsset = await request(assetUrl, { 'X-Michi-Refresh': '1' });
+    assert.equal(failedAsset.type, 'error', 'a failed refresh is an error, so the page keeps the old copy');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -5,6 +5,7 @@
  */
 
 import { APP_BASE, appUrl } from './base.ts';
+import { REFRESH_HEADER } from './freshness.ts';
 
 export const SHELL_CACHE_PREFIX = 'michi-shell-';
 
@@ -269,16 +270,32 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
     });
     if ('ok' in list) return list;
 
+    // Whether this build's copy exists must be known before anything opens its cache.
+    let hadCopy = false;
+    try {
+      hadCopy = (await caches.keys()).includes(list.cache);
+    } catch {
+      hadCopy = false;
+    }
+
     // Outside Victoria the region's map pack is part of the copy too: the routing worker's
     // files and the ones the page loaded are downloaded again with the shell, in the same
-    // order the first visit uses.
+    // order the first visit uses. Only files the copy already holds are saved again: a big
+    // layer that is not in the copy (one read in pieces, for example) could push a device
+    // with little free space over its limit.
     let regionFiles: string[] = [];
     try {
       if (typeof location !== 'undefined' && typeof performance !== 'undefined') {
         const origin = location.origin;
         const names = performance.getEntriesByType('resource').map((entry) => entry.name);
         const workerUrls = REGION_WORKER_FIXTURES.map((p) => new URL(appUrl(p), origin).href);
-        regionFiles = savedRegionFiles(list.files, names, origin, APP_BASE, workerUrls);
+        const known = savedRegionFiles(list.files, names, origin, APP_BASE, workerUrls);
+        if (known.length > 0) {
+          const holding = await caches.open(list.cache);
+          for (const url of known) {
+            if (await holding.match(url, { ignoreVary: true })) regionFiles.push(url);
+          }
+        }
       }
     } catch {
       regionFiles = [];
@@ -298,13 +315,13 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
         if (name !== list.cache && name.startsWith(SHELL_CACHE_PREFIX) && !name.endsWith('-new')) await caches.delete(name);
       }
     };
-    let hadCopy = false;
     try {
-      hadCopy = (await caches.keys()).includes(list.cache);
       const cache = await caches.open(list.cache);
       const entries: { path: string; bytes: number }[] = [];
       for (const path of files) {
-        const response = await fetch(path, { cache: 'reload', signal: abort.signal });
+        // The refresh header tells the service worker to go to the network: a plain
+        // request would be answered from the saved copy, which is what is being replaced.
+        const response = await fetch(path, { cache: 'reload', signal: abort.signal, headers: { [REFRESH_HEADER]: '1' } });
         if (!response.ok) throw new Error(`precache ${path}: ${response.status}`);
         const body = await response.arrayBuffer();
         const headers = new Headers();

@@ -138,6 +138,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // "Clear and save a new copy" asks for fresh bytes: this request goes straight to the
+  // network and the page stores the answer itself. A failed download is an error, so the
+  // page keeps the copy it had.
+  if (request.headers.get('X-Michi-Refresh')) {
+    event.respondWith(fetch(new Request(url.href, { cache: 'no-store' })).catch(() => Response.error()));
+    return;
+  }
+
   // Pages: fresh when the network answers with the app page, the saved page
   // when the network is dead or only a proxy error comes back.
   if (request.mode === 'navigate') {

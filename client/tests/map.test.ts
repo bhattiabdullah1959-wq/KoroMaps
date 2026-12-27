@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compassAngle, formatDistance, isUsableLocationFix, scaleBar } from '../src/data/geo.ts';
+import { compassAngle, formatDistance, isUsableLocationFix, scaleBar, shouldUseLocationFix } from '../src/data/geo.ts';
 import { SAVED_PLACES_KEY, loadPlaces, parsePlaces, savePlaces, type SavedPlaces } from '../src/data/savedPlaces.ts';
 import type { Destination } from '../src/data/streets.ts';
 
@@ -37,6 +37,28 @@ test('a browser fix is used as your position at any accuracy', () => {
   assert.equal(isUsableLocationFix(0, 0, 10), false, 'an empty fix is not a place');
   assert.equal(isUsableLocationFix(95, 144.9631, 10), false);
   assert.equal(isUsableLocationFix(-37.8136, 181, 10), false);
+});
+
+test('a tighter fix replaces a vague one and a vague one cannot pull a tight dot', () => {
+  const flinders: [number, number] = [144.9671, -37.8183];
+  const oneKmNorth: [number, number] = [144.9800, -37.8120];
+  assert.equal(shouldUseLocationFix(null, null, flinders, 1200), true, 'the first fix is used');
+  assert.equal(shouldUseLocationFix(oneKmNorth, 1500, flinders, 12), true, 'GPS after a Wi-Fi fix wins');
+  // 15 m shift with a tighter fix is taken, so the dot snaps onto the precise spot.
+  assert.equal(shouldUseLocationFix(flinders, 30, [144.9672, -37.8184], 6), true);
+  // A fix 40 m away that is 80 m wide does not move a dot that is already 12 m tight.
+  assert.equal(shouldUseLocationFix(flinders, 12, [144.9675, -37.8180], 80), false);
+  // The same vague fix far away (the device moved beyond its circle) is taken.
+  assert.equal(shouldUseLocationFix(flinders, 12, [-37.8150, 144.9690].reverse() as [number, number], 80), true);
+  // Same accuracy: small jitter is ignored, a real shift is taken.
+  assert.equal(shouldUseLocationFix(flinders, 10, [144.9672, -37.8183], 10), false);
+  assert.equal(shouldUseLocationFix(flinders, 10, [144.9675, -37.8183], 10), true);
+  // With a vague fix, moves under half its radius are ignored.
+  assert.equal(shouldUseLocationFix(flinders, 400, [144.9690, -37.8183], 400), false);
+  assert.equal(shouldUseLocationFix(flinders, 400, [144.9740, -37.8183], 400), true);
+  // A browser that omits accuracy still moves the dot after 15 m.
+  assert.equal(shouldUseLocationFix(flinders, null, [144.9671, -37.8182], null), false);
+  assert.equal(shouldUseLocationFix(flinders, null, [144.9675, -37.8183], null), true);
 });
 
 test('distance text never drops below a value it has already shown', () => {

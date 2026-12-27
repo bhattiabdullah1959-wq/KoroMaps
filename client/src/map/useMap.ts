@@ -53,6 +53,8 @@ export type MapOverlay = {
   draft?: LngLat | null;
   /** Where the device is in free mode: the "me" dot follows it instead of the city centre. */
   me?: LngLat | null;
+  /** Accuracy radius in metres of the fix behind `me`; sizes the soft halo so a vague fix looks vague. */
+  meAccuracy?: number | null;
   /** Where the route starts when that is not the device position (a chosen place or the fallback). */
   origin?: LngLat | null;
   /**
@@ -68,7 +70,7 @@ export type MapOverlay = {
 };
 
 export const NO_OVERLAY: MapOverlay = {
-  route: null, stops: [], waypoints: [], destination: null, pendingPin: null, bottomPad: 0, topPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, me: null, origin: null,
+  route: null, stops: [], waypoints: [], destination: null, pendingPin: null, bottomPad: 0, topPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, me: null, meAccuracy: null, origin: null,
 };
 
 const CENTRE: [number, number] = [144.969, -37.8165];
@@ -260,7 +262,7 @@ export function useMap(
   const [friends, setFriends] = useState<FriendLabel[]>([]);
   const [groupStops, setGroupStops] = useState<GroupStopLabel[]>([]);
   const [draftPin, setDraftPin] = useState<{ x: number; y: number } | null>(null);
-  const [me, setMe] = useState<{ x: number; y: number } | null>(null);
+  const [me, setMe] = useState<{ x: number; y: number; r: number } | null>(null);
   const [startPin, setStartPin] = useState<{ x: number; y: number } | null>(null);
   const [destPin, setDestPin] = useState<{ x: number; y: number } | null>(null);
   const [pendingPin, setPendingPin] = useState<{ x: number; y: number } | null>(null);
@@ -326,22 +328,34 @@ export function useMap(
     else setGroupStops(EMPTY_GROUP_STOPS);
     const draft = current.draft;
     setDraftPin(draft ? map.project(draft) : null);
+    const centre = map.getCenter();
+    const a = map.project(centre);
+    const b = map.unproject([a.x + 100, a.y]);
+    const metresPerPx = metresBetween([centre.lng, centre.lat], [b.lng, b.lat]) / 100;
     // Live guidance follows the driver; in free mode the dot sits at the device position
-    // (and is hidden when the browser has no location).
+    // (and is hidden when the browser has no location). The soft halo is as wide as the
+    // fix's accuracy on the ground (22 px at least, 240 px at most), so a vague Wi-Fi
+    // fix looks vague and a precise GPS fix looks tight.
     const position: LngLat | null = current.follow
       ? [current.follow.lng, current.follow.lat]
       : current.me ?? null;
-    setMe(position ? map.project(position) : null);
+    let meR = 22;
+    const meAcc = current.follow ? null : current.meAccuracy ?? null;
+    if (meAcc != null && Number.isFinite(meAcc) && meAcc > 0 && metresPerPx > 0) {
+      meR = Math.min(240, Math.max(22, meAcc / metresPerPx));
+    }
+    if (position) {
+      const p = map.project(position);
+      setMe({ x: p.x, y: p.y, r: meR });
+    } else {
+      setMe(null);
+    }
     const origin = current.origin ?? null;
     setStartPin(origin ? map.project(origin) : null);
     const dest = current.destination;
     setDestPin(dest ? map.project(dest) : null);
     const pending = current.pendingPin ?? null;
     setPendingPin(pending ? map.project(pending) : null);
-    const centre = map.getCenter();
-    const a = map.project(centre);
-    const b = map.unproject([a.x + 100, a.y]);
-    const metresPerPx = metresBetween([centre.lng, centre.lat], [b.lng, b.lat]) / 100;
     const bar = scaleBar(metresPerPx, 96);
     const nextScale = bar.width > 0 ? { width: bar.width, label: bar.label } : null;
     setScale((prev) => {
@@ -446,7 +460,11 @@ export function useMap(
       if (pointers.size === 0) scheduleLabels();
     });
     map.on('rotate', () => setBearing(map.getBearing()));
-    map.on('dragstart', () => setPanned(true));
+    map.on('dragstart', () => {
+      setPanned(true);
+      // Dragging away ends the "follow the device" state until the locate button is pressed again.
+      locatedRef.current = null;
+    });
     map.on('dragend', () => {
       if (pointers.size === 0) scheduleLabels();
     });
@@ -501,7 +519,22 @@ export function useMap(
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, mapLabels, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, overlay.pendingPin, overlay.me, overlay.origin, overlay.bottomPad, overlay.topPad, followLng, followLat, loaded, refresh]);
+  }, [features, mapLabels, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, overlay.pendingPin, overlay.me, overlay.meAccuracy, overlay.origin, overlay.bottomPad, overlay.topPad, followLng, followLat, loaded, refresh]);
+
+  // After the locate button centres the map on the device, a better fix glides the map to
+  // the new position, so the dot stays in view instead of sliding off screen.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    const loc = locatedRef.current;
+    if (!loc || !overlay.me || overlay.follow) return;
+    const [lng, lat] = overlay.me;
+    if (metresBetween([loc.lng, loc.lat], [lng, lat]) >= 1) {
+      map.easeTo({ center: [lng, lat], offset: [0, loc.offsetY], duration: 300 });
+    }
+    loc.lng = lng;
+    loc.lat = lat;
+  }, [overlay.me, overlay.follow, loaded]);
 
   // Live guidance camera: centre on the driver and turn so their heading is up.
   // An ease, not a jump, so each GPS fix glides instead of flickering.

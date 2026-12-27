@@ -16,6 +16,36 @@ export function isUsableLocationFix(lat: number, lng: number, accuracyM?: number
   return true;
 }
 
+/**
+ * Decides whether a new browser position fix replaces the one already shown.
+ *
+ * - The first fix is always used.
+ * - A tighter fix (smaller accuracy radius) is always used, so the dot snaps from a
+ *   vague Wi-Fi fix to a precise GPS fix, however small the shift.
+ * - A vaguer fix moves the dot only when the dot lies outside the area that fix
+ *   describes (the device moved); otherwise the tighter position is kept.
+ * - Fixes of the same accuracy move the dot only after a real shift (15 m, or half
+ *   the accuracy radius for a vague fix), so the dot stays still while it jitters.
+ */
+export function shouldUseLocationFix(
+  prev: LngLat | null,
+  prevAccuracyM: number | null | undefined,
+  next: LngLat,
+  accuracyM: number | null | undefined,
+): boolean {
+  if (!prev) return true;
+  const moved = metresBetween(prev, next);
+  const known = (m: number | null | undefined): m is number => typeof m === 'number' && Number.isFinite(m) && m >= 0;
+  const acc = known(accuracyM) ? accuracyM : null;
+  const prevAcc = known(prevAccuracyM) ? prevAccuracyM : null;
+  if (acc != null && prevAcc != null) {
+    if (acc < prevAcc) return true;
+    if (acc > prevAcc) return moved > acc && moved >= 15;
+    return moved >= Math.max(15, acc / 2);
+  }
+  return moved >= Math.max(15, (acc ?? 0) / 2);
+}
+
 /** Great-circle distance in metres. Same formula as the iOS PlaceIndex and the original fixture. */
 export function metresBetween(a: LngLat, b: LngLat): number {
   const toRad = (d: number) => (d * Math.PI) / 180;

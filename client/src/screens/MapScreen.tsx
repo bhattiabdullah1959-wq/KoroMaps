@@ -33,7 +33,7 @@ import { decodeSos, sosCategory, type SosSignal } from '../data/sos';
 import { readActiveSos } from '../data/sosStore';
 import { GARAGE_KEY, loadGarage, saveGarage, type Garage } from '../data/garage';
 import type { VehicleFile } from '../data/cars';
-import { compassAngle, formatDistance, formatDuration, isUsableLocationFix, metresBetween, type LngLat } from '../data/geo';
+import { compassAngle, formatDistance, formatDuration, isUsableLocationFix, metresBetween, shouldUseLocationFix, type LngLat } from '../data/geo';
 import { loadAddressIndex, type AddressIndex } from '../data/addresses';
 import { SAVED_PLACES_KEY, loadPlaces, savePlaces, type SavedPlaces } from '../data/savedPlaces';
 import {
@@ -203,6 +203,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [myLoc, setMyLoc] = useState<LngLat | null>(null);
   const myLocRef = useRef<LngLat | null>(myLoc);
   myLocRef.current = myLoc;
+  /** Accuracy radius in metres of the fix behind myLoc (null when unknown). */
+  const [myAcc, setMyAcc] = useState<number | null>(null);
+  const myAccRef = useRef<number | null>(null);
+  myAccRef.current = myAcc;
+  /** The from point and accuracy of the last planned route, so a better fix can replan it. */
+  const plannedFromRef = useRef<{ from: LngLat; acc: number | null } | null>(null);
   /** Why the browser has not given a position yet: permission blocked, or none available. */
   const [locError, setLocError] = useState<'denied' | 'unavailable' | null>(null);
   /** A chosen start point for routes; null means start from my location (Melbourne CBD when unknown). */
@@ -437,13 +443,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
         const next: LngLat = [longitude, latitude];
         if (!isUsableLocationFix(latitude, longitude, accuracy)) return;
         setLocError(null);
-        const prev = myLocRef.current;
-        // Small shifts should not redraw the map or move the default start; with a vague
-        // fix, ignore moves smaller than half its accuracy radius.
-        const minMove = Math.max(15, (Number.isFinite(accuracy) ? accuracy : 0) / 2);
-        if (prev && metresBetween(prev, next) < minMove) return;
+        const acc = Number.isFinite(accuracy) ? accuracy : null;
+        // Keep a precise fix when a vaguer one arrives near it; always take a tighter one.
+        if (!shouldUseLocationFix(myLocRef.current, myAccRef.current, next, acc)) return;
         myLocRef.current = next;
+        myAccRef.current = acc;
         setMyLoc(next);
+        setMyAcc(acc);
       },
       (e) => {
         if (!alive) return;
@@ -757,6 +763,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const through = stops.length > 0 ? ` through ${stops.map((s) => s.name).join(', ')}` : '';
     try {
       const from = originRef.current;
+      plannedFromRef.current = { from, acc: myAccRef.current };
       if (profile.id === 'pt') {
         const net = await ensureTransit();
         if (!current()) return;
@@ -863,14 +870,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
     }
   }, [carRouteOptions, ensureActiveGraph, ensureCbdGraph, ensureTransit, ensureTrails, routeLongCar]);
 
-  // The first real GPS fix takes over the default start. If a drive was opened in the
-  // moment before it arrived, plan that drive again from the device position.
-  const firstFixDoneRef = useRef(false);
+  // The device position takes over the default start. If a drive is open and was planned
+  // from the fallback centre, or from a vaguer fix than the one now known, plan that drive
+  // again from the better position so the start, distance and route use it.
   useEffect(() => {
-    if (!myLoc || firstFixDoneRef.current) return;
-    firstFixDoneRef.current = true;
+    if (!myLoc || startPlace || navActive || panel !== 'drive') return;
     const dest = destinationRef.current;
-    if (startPlace || !dest || panel !== 'drive') return;
+    const prev = plannedFromRef.current;
+    if (!dest || !prev) return;
+    if (metresBetween(prev.from, originRef.current) < 25) return;
+    if (prev.acc != null && !(myAcc != null && myAcc < prev.acc * 0.75)) return;
+    plannedFromRef.current = { from: originRef.current, acc: myAcc };
     const moved = { ...dest, distance: metresBetween(originRef.current, [dest.lng, dest.lat]) };
     destinationRef.current = moved;
     setDestination(moved);
@@ -879,7 +889,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     alertedKeyRef.current = null;
     setRouteResult(null);
     void plan(moved, avoidBackRef.current, activityRef.current, viaStopsRef.current);
-  }, [myLoc, startPlace, panel, plan]);
+  }, [myLoc, myAcc, startPlace, navActive, panel, plan]);
 
   // ---- live guidance: GPS follow mode, spoken prompts, automatic reroute ---
 
@@ -2150,9 +2160,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
       follow: navActive && driver ? { lng: driver.lng, lat: driver.lat, heading: driver.heading, zoom: 16.2 } : null,
       track: trackLine,
       me: myLoc,
+      meAccuracy: myAcc,
       origin: startPlace || (!myLoc && destination) ? origin : null,
     };
-  }, [routeResult, destination, pendingPin, waypointPins, showStopsOnMap, fuelPlan, sheetH, topH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, myLoc, startPlace, origin]);
+  }, [routeResult, destination, pendingPin, waypointPins, showStopsOnMap, fuelPlan, sheetH, topH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, myLoc, myAcc, startPlace, origin]);
 
   /**
    * A tap on the map. While picking a group stop it moves that stop; during guidance it
@@ -2554,8 +2565,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
       <div ref={mapEl} className="map" />
 
       {(state === 'ready' || state === 'empty' || state === 'offline') && loaded && me && (
-        <div className="me" style={{ left: me.x, top: me.y }} aria-label="Your position">
-          <span className="me__halo" />
+        <div
+          className="me"
+          style={{ left: me.x, top: me.y }}
+          role="img"
+          aria-label={myAcc != null ? `Your position, within about ${formatDistance(myAcc)}` : 'Your position'}
+          title={myAcc != null ? `Your position (accurate to about ${formatDistance(myAcc)})` : 'Your position'}
+        >
+          <span className="me__halo" style={{ left: -me.r, top: -me.r, width: me.r * 2, height: me.r * 2 }} />
           <span className="me__dot" />
         </div>
       )}
@@ -2809,6 +2826,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
                         {locError === 'denied'
                           ? 'Location is blocked for this site. Allow location in your browser, then reload to start from where you are.'
                           : 'Your location is not known yet. Check that location is on in this device, then reload.'}
+                      </p>
+                    )}
+                    {myLoc && myAcc != null && myAcc > 100 && (
+                      <p className="chips-hint" role="status">
+                        Your location is approximate: within about {formatDistance(myAcc)}. For a closer start, turn on Precise Location for your browser, or search for a place to start from.
                       </p>
                     )}
                   </>

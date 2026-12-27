@@ -1148,6 +1148,28 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
   flex: 1 1 150px; min-width: 0; margin: 0;
   font-size: 13px; line-height: 17px; color: var(--text-muted);
 }
+/* A road closed or hazard report ahead on the route (driver reports from the relay). */
+.nav-banner__hazard {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px; border-radius: var(--r-sm); background: var(--warning-bg);
+}
+.nav-banner__hazardicon { flex: 0 0 auto; color: var(--warning); }
+.nav-banner__hazardtext {
+  flex: 1 1 160px; min-width: 0; display: grid; gap: 1px;
+  font-size: 13px; line-height: 17px; color: var(--text-muted);
+}
+.nav-banner__hazardtext b { font: 600 15px/20px var(--font-sans); color: var(--text); }
+.nav-banner__hazardbtn { flex: 0 0 auto; background: var(--surface); color: var(--primary-ink); }
+/* "Road closed" / "Hazard" buttons during guidance, or why reports are off. */
+.nav-banner__report { display: grid; gap: 6px; }
+.nav-banner__reportbtns { display: flex; gap: 8px; }
+.nav-banner__reportbtns .btn { flex: 1 1 0; min-height: 44px; }
+.nav-banner__reportnote { margin: 0; font-size: 13px; line-height: 17px; color: var(--text-muted); }
+.nav-banner__reportmsg {
+  margin: 0; padding: 8px 10px; border-radius: var(--r-sm);
+  background: var(--primary-soft); color: var(--text);
+  font-size: 13px; line-height: 17px;
+}
 
 .nav-bar {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
@@ -1309,6 +1331,16 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
 .layers-swatch--dot { border-top-style: dotted; }
 .layers-swatch--gate { flex: 0 0 auto; width: 12px; height: 12px; border: 2px solid var(--text); border-radius: 50%; }
 .track-warnings { display: grid; gap: 8px; }
+/* Driver road reports on the drive plan (relay hazard reports). */
+.hazard-notice {
+  display: flex; align-items: flex-start; gap: 10px; margin: 0;
+  padding: 12px; background: var(--warning-bg); border-radius: var(--r-sm);
+  font-size: 14px; line-height: 19px; color: var(--text); overflow-wrap: anywhere;
+}
+.hazard-notice__icon { flex: 0 0 auto; color: var(--warning); margin-top: 1px; }
+.hazard-notice__title { display: block; font-size: 15px; font-weight: 700; }
+.hazard-notice__list { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.hazard-notice__note { margin: 4px 0 0; color: var(--text-muted); font-size: 13px; line-height: 17px; }
 .track-warning { margin: 0; }
 .track-warning--danger { border-left: 3px solid var(--danger); }
 .track-warning--warn { border-left: 3px solid var(--warning); }

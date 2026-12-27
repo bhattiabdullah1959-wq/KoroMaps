@@ -84,6 +84,11 @@ import { useWakeLock } from '../useWakeLock';
 import { LayersSheet, type LoadStatus } from '../components/LayersSheet';
 import { TrackSheet } from '../components/TrackSheet';
 import { SafetySheet } from './SafetySheet';
+import {
+  HAZARD_ALERT_AHEAD_M, HAZARD_AVOID_M, HAZARD_POLL_MS, HAZARD_TTL_MIN, HAZARD_LABEL,
+  fetchHazards, hazardAgo, hazardsAlongRoute, postHazard, routeBox, routePassesReport,
+  type HazardKind, type HazardReport,
+} from '../data/hazards';
 
 export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 
@@ -220,6 +225,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
     position: () => {},
     error: () => {},
   });
+  // ---- driver road reports (relay hazard reports) ------------------------
+  /** Live "road closed" / "hazard" reports from the relay for the open route. */
+  const [hazards, setHazards] = useState<HazardReport[]>([]);
+  /** 'ok': a relay answers; 'none': this copy has no relay; 'down': the relay does not answer; 'idle': not asked yet. */
+  const [hazardRelay, setHazardRelay] = useState<'idle' | 'ok' | 'none' | 'down'>('idle');
+  /** Ticks when the reports are refreshed, so an expired report drops off the screen without a relay call. */
+  const [hazardNow, setHazardNow] = useState(() => Date.now());
+  const [reporting, setReporting] = useState<HazardKind | null>(null);
+  const [reportMsg, setReportMsg] = useState<string | null>(null);
+  const [findingWay, setFindingWay] = useState(false);
+  const hazardSeqRef = useRef(0);
   const [invited, setInvited] = useState(false);
   /** True while the open drive came from an invite link; going Back then closes it. */
   const invitedRef = useRef(false);
@@ -823,17 +839,21 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setNavNotice(null);
     setKeepRoute(false);
     setNavDetoured(false);
+    setReportMsg(null);
+    setReporting(null);
+    setFindingWay(false);
   }, []);
 
   // Leaving the screen mid-drive releases the GPS watch and any speech in progress.
   useEffect(() => () => stopNavigation(), [stopNavigation]);
 
-  /** A car route from any point to the open destination, through the same stops. */
-  const recalcFrom = useCallback(async (from: LngLat): Promise<RouteResult | null> => {
+  /** A car route from any point to the open destination, through the same stops. `avoid` keeps the car away from a reported road. */
+  const recalcFrom = useCallback(async (from: LngLat, avoid?: RouteOptions['avoid']): Promise<RouteResult | null> => {
     const dest = destinationRef.current;
     if (!dest) return null;
     const via = viaStopsRef.current.map((s): LngLat => [s.lng, s.lat]);
-    const carOptions = await carRouteOptions(avoidBackRef.current, preferMainRef.current);
+    const base = await carRouteOptions(avoidBackRef.current, preferMainRef.current);
+    const carOptions: RouteOptions = avoid ? { ...base, avoid } : base;
     if (dest.kind === 'street' && via.length === 0) {
       const graph = await ensureCbdGraph();
       return routeVia(graph, from, via, [dest.lng, dest.lat], carOptions);
@@ -945,6 +965,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setNavSnap(session.snapshot());
     setDriver(null);
     setNavNotice(null);
+    setReportMsg(null);
     setNavActive(true);
     setPanel('none');
     setPicking(false);
@@ -1015,6 +1036,134 @@ export function MapScreen({ state }: { state: ScreenState }) {
     }
     setNavSnap(snap);
   }, [navDetoured]);
+
+  // ---- driver road reports on the route ----------------------------------
+
+  /** Reports on the open route, at least a little ahead of the route start or the driver, nearest first. */
+  const routeHazards = useMemo(() => {
+    if (!routeResult || !destination || activity !== 'car') return [];
+    return hazardsAlongRoute(hazards, routeResult.coordinates, {
+      fromM: navActive && navSnap ? navSnap.alongM : 0,
+      now: hazardNow,
+    });
+  }, [hazards, routeResult, destination, activity, navActive, navSnap, hazardNow]);
+  /** The nearest report ahead during guidance, when it is close enough for the banner. */
+  const aheadHazard = navActive && !(navSnap?.arrived ?? false) && routeHazards.length > 0 && routeHazards[0].aheadM <= HAZARD_ALERT_AHEAD_M
+    ? routeHazards[0]
+    : null;
+  // A car route is needed for reports, and only the open plan and live guidance ask for them.
+  const hazardsWanted = !offline && !!routeResult && !!destination && activity === 'car' && (navActive || panel === 'drive');
+
+  // Ask the relay for reports on the open route once, then again every 30 seconds during
+  // guidance (new reports from other drivers) and every minute on the open plan.
+  useEffect(() => {
+    if (!hazardsWanted || !routeResult) return;
+    const box = routeBox(routeResult.coordinates);
+    if (!box) return;
+    let alive = true;
+    const load = () => {
+      const seq = ++hazardSeqRef.current;
+      void fetchHazards(box).then((res) => {
+        if (!alive || seq !== hazardSeqRef.current) return;
+        setHazardNow(Date.now());
+        if (res.ok) {
+          setHazardRelay('ok');
+          setHazards(res.hazards);
+        } else {
+          setHazardRelay(res.reason === 'no-relay' ? 'none' : 'down');
+          setHazards([]);
+        }
+      });
+    };
+    load();
+    const timer = setInterval(load, navActive ? HAZARD_POLL_MS : 60_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [hazardsWanted, routeResult, navActive, offline]);
+
+  // A closed plan or a new destination drops the old reports and report message.
+  useEffect(() => {
+    if (destination && routeResult) return;
+    hazardSeqRef.current += 1;
+    setHazards([]);
+    setHazardRelay('idle');
+    setReportMsg(null);
+  }, [destination, routeResult]);
+
+  /** Sends "Road closed" or "Hazard" for where the driver is now. */
+  const sendReport = useCallback(async (kind: HazardKind) => {
+    if (reporting) return;
+    const fix = navLastFixRef.current;
+    if (!fix) {
+      setReportMsg('Waiting for a GPS fix. A report uses where you are.');
+      return;
+    }
+    setReporting(kind);
+    setReportMsg(null);
+    const res = await postHazard(kind, { lng: fix.lng, lat: fix.lat }, clientId);
+    setReporting(null);
+    if (!res.ok) {
+      setReportMsg(res.error);
+      if (res.error.includes('no relay')) setHazardRelay('none');
+      return;
+    }
+    const label = res.report.kind === 'closure' ? 'road closed' : 'hazard';
+    setReportMsg(
+      res.confirmed
+        ? `Thank you. Another driver already reported this ${label} here, so your report confirms it.`
+        : `Thank you. Other drivers on this relay see the ${label} for ${HAZARD_TTL_MIN[res.report.kind]} minutes.`,
+    );
+    const box = routeResult ? routeBox(routeResult.coordinates) : null;
+    if (!box) return;
+    const fresh = await fetchHazards(box);
+    if (fresh.ok) {
+      setHazardRelay('ok');
+      setHazards(fresh.hazards);
+      setHazardNow(Date.now());
+    }
+  }, [reporting, clientId, routeResult]);
+
+  /** Plans a new way from the driver's position that keeps away from a reported spot, and uses it when there is one. */
+  const findNewWay = useCallback(async (report: HazardReport) => {
+    const session = navRef.current;
+    const fix = navLastFixRef.current;
+    if (!session || !fix || findingWay || navReroutingRef.current) return;
+    setFindingWay(true);
+    navReroutingRef.current = true;
+    const seq = ++navRerouteSeqRef.current;
+    const label = report.kind === 'closure' ? 'road closure' : 'hazard';
+    setNavNotice(`Looking for a way around the ${label}…`);
+    try {
+      const result = await recalcFrom([fix.lng, fix.lat], {
+        points: [{ lng: report.lng, lat: report.lat }],
+        radiusM: HAZARD_AVOID_M[report.kind],
+      });
+      navReroutingRef.current = false;
+      setFindingWay(false);
+      const live = navRef.current;
+      if (!live || seq !== navRerouteSeqRef.current) return;
+      if (!result) {
+        setNavNotice('No new route from here. Koro Maps keeps your route.');
+        return;
+      }
+      // With no other way through, the new route still passes the reported spot: keep the route.
+      if (routePassesReport(report, result.coordinates)) {
+        setNavNotice(`No other way around this ${label} on the saved map. Your route is unchanged.`);
+        return;
+      }
+      live.adopt(result);
+      setRouteResult(result);
+      setNavNotice(null);
+      setNavDetoured(true);
+      setNavSnap(live.snapshot());
+    } catch {
+      navReroutingRef.current = false;
+      setFindingWay(false);
+      if (navRef.current && seq === navRerouteSeqRef.current) setNavNotice('Could not load the map data to find a new way.');
+    }
+  }, [findingWay, recalcFrom]);
 
   // Escape ends guidance, like closing the plan.
   useEffect(() => {
@@ -2612,6 +2761,28 @@ export function MapScreen({ state }: { state: ScreenState }) {
               <AlertIcon size={22} />
             </button>
           </div>
+          {aheadHazard && (
+            <div className="nav-banner__hazard" role="alert">
+              <AlertIcon size={20} className="nav-banner__hazardicon" />
+              <div className="nav-banner__hazardtext">
+                <b>{HAZARD_LABEL[aheadHazard.report.kind]} ahead · {formatDistance(aheadHazard.aheadM)}</b>
+                <span>
+                  Reported {hazardAgo(Math.max(0, hazardNow - aheadHazard.report.at))}
+                  {aheadHazard.report.confirms > 1 ? ` · ${aheadHazard.report.confirms} reports` : ''} by drivers on this relay.
+                  Not an official road notice.
+                </span>
+              </div>
+              <button
+                className="btn btn--secondary btn--sm nav-banner__hazardbtn"
+                type="button"
+                disabled={findingWay || navSnap.offRoute || !driver}
+                title={navSnap.offRoute ? 'Koro Maps is already finding a new way.' : 'Plan a new way from here that keeps away from this spot.'}
+                onClick={() => { void findNewWay(aheadHazard.report); }}
+              >
+                {findingWay ? 'Looking…' : 'Find a new way'}
+              </button>
+            </div>
+          )}
           {!navSnap.arrived && (keepRoute || navDetoured || navSnap.offRoute) && (
             <div className="nav-banner__keep">
               <button
@@ -2632,6 +2803,46 @@ export function MapScreen({ state }: { state: ScreenState }) {
                     ? 'A new way was planned. Go back to your planned route.'
                     : 'Return to your planned route instead of using a new one.'}
               </p>
+            </div>
+          )}
+          {!navSnap.arrived && (
+            <div className="nav-banner__report">
+              {!offline && hazardRelay === 'ok' ? (
+                <>
+                  <span className="t-micro faint">Report for other drivers</span>
+                  <div className="nav-banner__reportbtns" role="group" aria-label="Report a road problem for other drivers">
+                    <button
+                      className="btn btn--secondary btn--sm"
+                      type="button"
+                      disabled={!driver || reporting !== null}
+                      title={driver ? 'Report this spot as a road closed for other drivers on this relay.' : 'Waiting for a GPS fix.'}
+                      onClick={() => { void sendReport('closure'); }}
+                    >
+                      {reporting === 'closure' ? 'Sending…' : 'Road closed'}
+                    </button>
+                    <button
+                      className="btn btn--secondary btn--sm"
+                      type="button"
+                      disabled={!driver || reporting !== null}
+                      title={driver ? 'Report a hazard at this spot for other drivers on this relay.' : 'Waiting for a GPS fix.'}
+                      onClick={() => { void sendReport('hazard'); }}
+                    >
+                      {reporting === 'hazard' ? 'Sending…' : 'Hazard'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="nav-banner__reportnote">
+                  {offline
+                    ? 'You are offline. Road reports need the internet.'
+                    : hazardRelay === 'none'
+                      ? 'Road reports need a Koro Maps relay. This copy has no relay.'
+                      : hazardRelay === 'down'
+                        ? 'Road reports need a Koro Maps relay, and it is not answering now.'
+                        : 'Checking for road reports…'}
+                </p>
+              )}
+              {reportMsg && <p className="nav-banner__reportmsg" role="status">{reportMsg}</p>}
             </div>
           )}
           {navNotice && <p className="nav-banner__notice" role="alert">{navNotice}</p>}
@@ -2827,6 +3038,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onShowStops={() => { setAlertOpen(false); setStopsAccepted(true); }}
           onStart={activity === 'car' && !navActive ? startNavigation : undefined}
           trackWarnings={trackWarningList}
+          hazards={routeHazards}
           elevation={routeElev}
           startName={originLabel}
           startIsMyLocation={startIsMyLocation}

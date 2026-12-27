@@ -19,6 +19,7 @@
  *   POST /api/invites/notify        { to, url, destination }  signed-in host -> friend's devices
  *   … /api/friends/* (see relay/friends.mjs): friend codes, requests, live positions (RAM only), share timers, pause, freeze, emergency contacts
  *   … /api/sos/upload and /api/sos/inbox (see relay/sos.mjs): SOS relay board (RAM only)
+ *   GET  /api/hazards?north=&south=&east=&west= and POST /api/hazards (see relay/hazards.mjs): driver road reports (RAM only)
  *   …and /api/auth/* (see relay/auth.mjs): optional accounts, email + password,
  *   plus Google/Facebook sign-in when their keys are set.
  *
@@ -36,6 +37,7 @@ import { createPushService } from './push.mjs';
 import { createPtvClient, parseLiveQuery, ptvErrorText } from './ptv.mjs';
 import { createFriends } from './friends.mjs';
 import { createSosRelay } from './sos.mjs';
+import { createHazardsRelay } from './hazards.mjs';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROOM_RE = /^[a-z0-9]{6,24}$/;
@@ -123,7 +125,7 @@ function inviteLinkFor(rawUrl, origin) {
   return `${origin}/#drive=${match[1]}`;
 }
 
-export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {}, group = {}, ptv = null, friends = {}, sos = {} } = {}) {
+export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth = {}, push = {}, group = {}, ptv = null, friends = {}, sos = {}, hazards = {} } = {}) {
   /** room id -> { id, members: Map<clientId, member>, requests: Map<requestId, request>, hostId, lastActive } */
   const rooms = new Map();
   /** Where live group drives are saved so a relay restart keeps them. Null = memory only. */
@@ -148,6 +150,8 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
       if (info.via === 'self') void alertEmergencyContacts(info.code, info.req);
     },
   });
+  /** Driver road reports (road closed or hazard): RAM only, see relay/hazards.mjs. */
+  const hazardsRelay = createHazardsRelay({ now: hazards.now });
   /**
    * Live public transport check (relay/ptv.mjs). Reads PTV_DEV_ID and PTV_API_KEY from
    * the environment unless a caller passes its own env / fetch / clock (tests do).
@@ -508,6 +512,7 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
     if (parts.length >= 2 && parts[1] === 'auth') return accounts.handle(req, res, url);
     if (parts.length >= 2 && parts[1] === 'friends') return friendsService.handle(req, res, url);
     if (parts.length >= 2 && parts[1] === 'sos') return sosRelay.handle(req, res, url);
+    if (parts.length >= 2 && parts[1] === 'hazards') return hazardsRelay.handle(req, res, url);
 
     if (parts.length === 3 && parts[1] === 'push' && parts[2] === 'key') {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'method not allowed' });

@@ -92,6 +92,13 @@ export type RouteOptions = {
    */
   preferMain?: boolean;
   /**
+   * Points to keep away from ("Find a new way" around a road report): an edge that
+   * passes within `radiusM` of a point costs much more time in the choice, so the
+   * car goes around when the map has another way through. Car routes only. Not a
+   * hard ban: with no other way the route still uses that road.
+   */
+  avoid?: { points: LngLat[]; radiusM: number };
+  /**
    * Height in metres at a point, for the climbing bonus of scenic routes. Return null
    * where no height is known. Without it, scenic routes still favour winding roads.
    */
@@ -178,6 +185,23 @@ const APPROACH_SPEED_MPS = 50 / 3.6;
 const MIN_SPEED_LIMIT_M = 50;
 /** "Prefer main roads" time multipliers used to choose a route. The time shown stays real. */
 const PREFER_MAIN_WEIGHT: Record<RoadClass, number> = { main: 1, collector: 1.2, minor: 2 };
+/** Time multiplier for an edge that passes a road report the driver asked to avoid. */
+const AVOID_PENALTY = 40;
+
+/** Metres from point p to the straight segment a–b, on the local flat plane. */
+export function pointToSegmentM(p: LngLat, a: LngLat, b: LngLat): number {
+  const perDegLng = 111_320 * Math.cos((p[1] * Math.PI) / 180);
+  const perDegLat = 110_540;
+  const ax = (a[0] - p[0]) * perDegLng;
+  const ay = (a[1] - p[1]) * perDegLat;
+  const bx = (b[0] - p[0]) * perDegLng;
+  const by = (b[1] - p[1]) * perDegLat;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  const t = lenSq === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / lenSq));
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
 
 /** The road group of a way, from its highway tag or, when that is missing, its class. */
 function roadClassOf(props: RoadProps): RoadClass {
@@ -527,6 +551,8 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   const scenic = options.scenic === true && !fixedMps;
   // "Prefer main roads" is for car routes only too, and Scenic / back roads wins when both are set.
   const preferMain = options.preferMain === true && profile === 'car' && !fixedMps && !scenic;
+  // "Find a new way" around a road report: car routes only.
+  const avoid = options.avoid && options.avoid.points.length > 0 && options.avoid.radiusM > 0 && profile === 'car' && !fixedMps ? options.avoid : null;
   const approachSpeed = fixedMps ?? APPROACH_SPEED_MPS;
   const approachCost = (metres: number) => (fixedMps ? metres : metres / APPROACH_SPEED_MPS);
 
@@ -605,6 +631,11 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
       } else if (preferMain) {
         // Local streets cost extra time in the choice, so the car keeps to main roads where it can.
         weight *= PREFER_MAIN_WEIGHT[edge.roadClass ?? 'main'];
+      }
+      if (avoid) {
+        const a = graph.coordinates.get(key);
+        const b = graph.coordinates.get(edge.to);
+        if (a && b && avoid.points.some((p) => pointToSegmentM(p, a, b) <= avoid.radiusM)) weight *= AVOID_PENALTY;
       }
       const next = cost + weight;
       if (next < (best.get(edge.to) ?? Infinity)) {

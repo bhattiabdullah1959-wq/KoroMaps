@@ -4,6 +4,7 @@ import { carFigureNote, carTitle, effectiveL100, fuelLabel, fuelRequirement, loa
 import { formatAud, formatCents, formatDistance, formatDuration, formatSpeedLimits } from '../data/geo';
 import type { RouteResult } from '../data/network';
 import type { TrackWarning } from '../data/tracks4wd';
+import { hazardRouteLine, type HazardOnRoute } from '../data/hazards';
 import { climbPerKm, type RouteElevation } from '../data/elevation';
 import type { StopType } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
@@ -84,6 +85,8 @@ type Props = {
   onBackToResults?: (() => void) | null;
   /** Warnings when the route uses rough 4WD tracks (car only). */
   trackWarnings?: TrackWarning[];
+  /** Driver road reports ("Road closed" / "Hazard") that lie on this route, nearest first. */
+  hazards?: HazardOnRoute[];
   /** Climb, descent and steepness of the route from the elevation grid. */
   elevation?: RouteElevation | null;
   /** Where the route starts: "My location", "Melbourne CBD" or the chosen place name. */
@@ -389,7 +392,7 @@ export function BackToResultsBar({ onBack }: { onBack: () => void }) {
 export function DriveSheet({
   destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, preferMain, onToggleMain, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
-  onOpenGroup, onOpenGarage, onOpenSafety, onInvite, onShowStops, onStart, onClose, onBackToResults = null, trackWarnings = [], elevation = null,
+  onOpenGroup, onOpenGarage, onOpenSafety, onInvite, onShowStops, onStart, onClose, onBackToResults = null, trackWarnings = [], hazards = [], elevation = null,
   startName, startIsMyLocation, hasMyLocation, startIsDefault, onPickStart, onUseMyLocation, onStartFromHere,
 }: Props) {
   const profile = activityProfile(activity);
@@ -565,6 +568,24 @@ export function DriveSheet({
           </p>
         ) : (
           <p className="t-caption">{profile.note}</p>
+        )}
+
+        {isCar && hazards.length > 0 && (
+          <div className="hazard-notice" role="status">
+            <AlertIcon className="hazard-notice__icon" />
+            <div>
+              <b className="hazard-notice__title">Driver reports on this route</b>
+              <ul className="hazard-notice__list">
+                {hazards.slice(0, 3).map((h) => (
+                  <li key={h.report.id}>{hazardRouteLine(h, Date.now())}</li>
+                ))}
+              </ul>
+              {hazards.length > 3 && <p className="hazard-notice__note">And {hazards.length - 3} more further along.</p>}
+              <p className="hazard-notice__note">
+                Reported by other drivers on this Koro Maps relay. These are not official road closures or warnings, and a report can be wrong.
+              </p>
+            </div>
+          </div>
         )}
 
         {!plan && elevation && (

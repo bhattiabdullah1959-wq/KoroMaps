@@ -454,6 +454,7 @@ export function AccountSheet({
           <li><b>Account sync</b>: garage and Home and Work.</li>
           <li><b>Friends</b>: friend code, friend list, share settings, emergency contacts, and your position and battery while you share. Live positions stay in the relay's memory.</li>
           <li><b>Group drives</b>: room, positions, stops and votes.</li>
+          <li><b>Road reports</b>: the kind (road closed or hazard) and where you reported it, with the time. Kept in the relay's memory for up to an hour and not linked to your account.</li>
           <li><b>SOS</b>: the SOS code on the relay board for 48 hours, and a notification to your emergency contacts when you are signed in.</li>
           <li><b>Notifications</b>: this browser's push address when you turn drive notifications on.</li>
           <li><b>Live public transport times</b>: the map centre, sent to your relay for departures.</li>

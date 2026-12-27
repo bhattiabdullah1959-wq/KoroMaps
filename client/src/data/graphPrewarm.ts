@@ -24,7 +24,7 @@ export type PrewarmUrls = {
   trailsUrl: string;
 };
 
-export type WorkerCarOptions = Pick<RouteOptions, 'profile' | 'freewayPenalty' | 'scenic' | 'preferMain'>;
+export type WorkerCarOptions = Pick<RouteOptions, 'profile' | 'freewayPenalty' | 'scenic' | 'preferMain' | 'avoid'>;
 export type WorkerActiveOptions = Pick<FastRouteOptions, 'profile' | 'fixedSpeedKph'>;
 
 export type WorkerRequest =
@@ -96,8 +96,8 @@ export class GraphWorkerClient {
    */
   routeCar(from: LngLat, via: LngLat[], to: LngLat, options: RouteOptions): Promise<RouteResult | null> {
     if (options.elevation) return Promise.reject(new Error('elevation routing stays on the main thread'));
-    const { profile, freewayPenalty, scenic, preferMain } = options;
-    return this.request({ type: 'route-car', from, via, to, options: { profile, freewayPenalty, scenic, preferMain } });
+    const { profile, freewayPenalty, scenic, preferMain, avoid } = options;
+    return this.request({ type: 'route-car', from, via, to, options: { profile, freewayPenalty, scenic, preferMain, avoid } });
   }
 
   /** Routes a bike or walk trip in the worker after the trail graph is ready. */

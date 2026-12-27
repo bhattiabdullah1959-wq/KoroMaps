@@ -176,6 +176,29 @@ test('the timetable is worded by its end date, warns within 14 days and fails af
   assert.equal(unknown.level, 'aging');
   assert.equal(unknown.days, null);
   assert.match(unknown.summary, /not known yet/i);
+
+  const none = timetableRundown(null, NOW, false);
+  assert.equal(none.level, 'fresh', 'a region without a timetable is not a warning');
+  assert.equal(none.days, null);
+  assert.equal(none.summary, 'No public transport timetable for this region yet.');
+  assert.equal(none.detail, '');
+});
+
+test('a region with no timetable asks the server for no timetable file', async () => {
+  const net = fakeNet({
+    [`GET ${FUEL_URL}`]: () => respond(fuel('2026-12-15')),
+  });
+  const storage = fakeStorage({ [STORAGE_KEY]: stored({ timetable: null, timetableTag: null }) });
+  const freshness = new Freshness({
+    fetchImpl: net.fetchImpl, online: () => true, storage, now: () => NOW, timeoutMs: 1000, hasTimetable: false,
+  });
+  assert.equal(freshness.state().timetable.summary, 'No public transport timetable for this region yet.');
+  const outcome = await freshness.check({ manual: true });
+  assert.equal(outcome.status, 'up_to_date');
+  assert.equal(outcome.message, 'You have the latest saved data.');
+  assert.deepEqual(net.calls.map((c) => c.url), [FUEL_URL], 'only the fuel file is requested');
+  assert.equal(outcome.state.timetable.summary, 'No public transport timetable for this region yet.');
+  assert.equal(outcome.state.newerTimetable, false);
 });
 
 test('the overall level is the worst of the two, and the checked-ago line reads plainly', () => {

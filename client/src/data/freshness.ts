@@ -10,6 +10,7 @@
  */
 
 import { appUrl } from './base.ts';
+import { activeRegion } from './region.ts';
 
 export const FUEL_URL = appUrl('/fixtures/fuel-prices.json');
 export const TIMETABLE_URL = appUrl('/fixtures/victoria-transit.json');
@@ -78,6 +79,8 @@ export type FreshnessDeps = {
   storage?: StorageLike | null;
   now?: () => number;
   timeoutMs?: number;
+  /** False in a region with no timetable (New South Wales): no timetable request is made. */
+  hasTimetable?: boolean;
 };
 
 type Stored = {
@@ -197,7 +200,15 @@ export function fuelRundown(meta: FuelMeta | null, nowMs: number): Rundown {
 }
 
 /** When the timetable starts and ends, and whether that is close or past. */
-export function timetableRundown(meta: TimetableMeta | null, nowMs: number): Rundown {
+export function timetableRundown(meta: TimetableMeta | null, nowMs: number, hasTimetable = true): Rundown {
+  if (!hasTimetable) {
+    return {
+      level: 'fresh',
+      days: null,
+      summary: 'No public transport timetable for this region yet.',
+      detail: '',
+    };
+  }
   const end = meta ? parseCompactDay(meta.validTo) ?? parseIsoDay(meta.validTo) : null;
   if (end === null) {
     return {
@@ -300,6 +311,7 @@ export class Freshness {
   private storage: StorageLike | null;
   private nowFn: () => number;
   private timeoutMs: number;
+  private hasTimetable: boolean;
   private record: Stored;
 
   /** One in-flight check at a time: two taps must not download the timetable twice. */
@@ -311,6 +323,7 @@ export class Freshness {
     this.storage = deps.storage === undefined ? defaultStorage() : deps.storage;
     this.nowFn = deps.now ?? (() => Date.now());
     this.timeoutMs = deps.timeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.hasTimetable = deps.hasTimetable ?? activeRegion.hasTimetable;
     this.record = readStored(this.storage);
   }
 
@@ -320,7 +333,7 @@ export class Freshness {
     return {
       online: this.isOnline(),
       fuel: fuelRundown(this.record.fuel, nowMs),
-      timetable: timetableRundown(this.record.timetable, nowMs),
+      timetable: timetableRundown(this.record.timetable, nowMs, this.hasTimetable),
       lastCheckAt: this.record.lastCheckAt,
       newerTimetable: this.record.newerTimetable,
     };
@@ -387,7 +400,6 @@ export class Freshness {
     let reached = false;
     let fuelOk = false;
     let fuelUpdated = false;
-    let timetableOk = false;
     let timetableRefreshed = false;
     const fromNetwork = (res: Response) => res.headers.get(SAVED_COPY_HEADER) !== '1';
 
@@ -418,62 +430,62 @@ export class Freshness {
       }
     }
 
-    // The timetable is 5 MB, so read its dates from the saved copy only when they are not
-    // known yet, and ask the server for a cheap HEAD to see whether its file changed.
-    if (!this.record.timetable || !this.record.timetable.validTo) {
-      const saved = await this.request(TIMETABLE_URL);
-      if (saved && saved.ok) {
-        try {
-          const meta = readTimetableMeta(await saved.json());
-          if (meta) {
-            this.record.timetable = meta;
-            timetableOk = true;
+    // A region with no timetable (New South Wales) asks the server for no timetable file.
+    if (this.hasTimetable) {
+      // The timetable is 5 MB, so read its dates from the saved copy only when they are not
+      // known yet, and ask the server for a cheap HEAD to see whether its file changed.
+      if (!this.record.timetable || !this.record.timetable.validTo) {
+        const saved = await this.request(TIMETABLE_URL);
+        if (saved && saved.ok) {
+          try {
+            const meta = readTimetableMeta(await saved.json());
+            if (meta) {
+              this.record.timetable = meta;
+            }
+          } catch {
+            // The dates stay unknown; the saved copy itself is untouched.
           }
-        } catch {
-          // The dates stay unknown; the saved copy itself is untouched.
         }
+      } else {
       }
-    } else {
-      timetableOk = true;
-    }
 
-    const head = await this.request(TIMETABLE_URL, { method: 'HEAD', cache: 'no-store' });
-    if (head && head.ok) {
-      reached = true;
-      timetableOk = true;
-      const tag = head.headers.get('etag') || head.headers.get('last-modified');
-      if (tag) {
-        if (this.record.timetableTag && tag !== this.record.timetableTag) {
-          this.record.newerTimetable = true;
-        }
-        this.record.timetableTag = tag;
-      }
-    }
-
-    // Download the newer timetable when the driver asked, or by itself when the saved one
-    // is about to end (or has ended), because then the old times are the bigger risk.
-    const due = timetableRundown(this.record.timetable, nowMs).level !== 'fresh';
-    if (this.record.newerTimetable && (manual || due)) {
-      const fresh = await this.request(TIMETABLE_URL, {
-        cache: 'no-store',
-        headers: { [REFRESH_HEADER]: '1' },
-      });
-      if (fresh && fresh.ok && fromNetwork(fresh)) {
+      const head = await this.request(TIMETABLE_URL, { method: 'HEAD', cache: 'no-store' });
+      if (head && head.ok) {
         reached = true;
-        try {
-          const meta = readTimetableMeta(await fresh.json());
-          if (meta) {
-            this.record.timetable = meta;
-            this.record.newerTimetable = false;
-            const tag = fresh.headers.get('etag') || fresh.headers.get('last-modified');
-            if (tag) this.record.timetableTag = tag;
-            timetableRefreshed = true;
-            timetableOk = true;
+        const tag = head.headers.get('etag') || head.headers.get('last-modified');
+        if (tag) {
+          if (this.record.timetableTag && tag !== this.record.timetableTag) {
+            this.record.newerTimetable = true;
           }
-        } catch {
-          // A cut-off download leaves the saved timetable in place.
+          this.record.timetableTag = tag;
         }
       }
+
+      // Download the newer timetable when the driver asked, or by itself when the saved one
+      // is about to end (or has ended), because then the old times are the bigger risk.
+      const due = timetableRundown(this.record.timetable, nowMs).level !== 'fresh';
+      if (this.record.newerTimetable && (manual || due)) {
+        const fresh = await this.request(TIMETABLE_URL, {
+          cache: 'no-store',
+          headers: { [REFRESH_HEADER]: '1' },
+        });
+        if (fresh && fresh.ok && fromNetwork(fresh)) {
+          reached = true;
+          try {
+            const meta = readTimetableMeta(await fresh.json());
+            if (meta) {
+              this.record.timetable = meta;
+              this.record.newerTimetable = false;
+              const tag = fresh.headers.get('etag') || fresh.headers.get('last-modified');
+              if (tag) this.record.timetableTag = tag;
+              timetableRefreshed = true;
+            }
+          } catch {
+            // A cut-off download leaves the saved timetable in place.
+          }
+        }
+      }
+
     }
 
     if (reached) this.record.lastCheckAt = nowMs;

@@ -24,7 +24,16 @@ jobs:
           ref: main
 
       - name: Apply the edit
-        run: python3 tools/limit_fix.py
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          # The uploaded helper lost one leading space on a diff context line; put it back.
+          p = Path('tools/limit_fix.py')
+          s = p.read_text()
+          s = s.replace('\nexport function routeFast(', '\n export function routeFast(', 1)
+          p.write_text(s)
+          PY
+          python3 tools/limit_fix.py
 
       - name: Commit and push
         run: |

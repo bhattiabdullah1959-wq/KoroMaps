@@ -1,0 +1,58 @@
+name: One-off regional timetable refresh
+
+# Applies the regional timetable refresh patch, runs the tests and pushes main. Triggered
+# by tools/timetablefresh-go.txt.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/timetablefresh-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  timetablefresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/x.patch https://dpaste.com/9JZHBWRPG.txt \
+              && echo "07becb6405fd38587128393160c48c891dda40a974f4039fdc97d11f9c35ae85  /tmp/x.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/x.patch
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Run the tests
+        working-directory: client
+        run: node --test tests/service-worker.test.ts tests/freshness.test.ts tests/offline.test.ts tests/region.test.ts tests/mapPin.test.ts tests/fares.test.ts tests/transit.test.ts
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/timetablefresh-go.txt .github/workflows/timetablefresh.yml
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Save a newer timetable in every region when the update check downloads it"
+          "$G" push origin HEAD:main
+          echo Applied

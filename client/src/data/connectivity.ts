@@ -87,6 +87,18 @@ export function outboxCount(): number {
 }
 
 /**
+ * Removes queued messages that match the test (for example friend messages left by an
+ * account that signed out), so they are never sent under another account. Returns how
+ * many were removed.
+ */
+export function dropOutbox(drop: (item: OutboxItem) => boolean): number {
+  const items = readOutbox();
+  const keep = items.filter((it) => !drop(it));
+  if (keep.length !== items.length) writeOutbox(keep);
+  return items.length - keep.length;
+}
+
+/**
  * Sends queued messages in order. Anything that reaches the relay (2xx or 4xx) leaves
  * the queue; network errors and 5xx replies keep the message for the next try.
  */

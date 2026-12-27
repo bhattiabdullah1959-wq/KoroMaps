@@ -8,7 +8,7 @@ import {
   type CachedSpots, type FriendPinView, type FriendsView, type ShareMode,
 } from './data/friends';
 import {
-  enqueueOutbox, flushOutbox, linkQuality, outboxCount, postOrQueue, probeRelay, type LinkState,
+  dropOutbox, enqueueOutbox, flushOutbox, linkQuality, outboxCount, postOrQueue, probeRelay, type LinkState,
 } from './data/connectivity';
 
 const POLL_MS = 15_000;
@@ -37,6 +37,8 @@ type Args = {
   user: AccountUser | null;
   offline: boolean;
   myLoc: LngLat | null;
+  /** Accuracy radius in metres of the fix behind myLoc, sent with each ping. */
+  myAccuracy: number | null;
   sosActive: boolean;
 };
 
@@ -67,7 +69,7 @@ export type FriendsApi = {
  * position (or an SOS is active), and keeps a cached last known spot on this device.
  * Failed messages go into the outgoing queue and are tried again.
  */
-export function useFriends({ user, offline, myLoc, sosActive }: Args): FriendsApi {
+export function useFriends({ user, offline, myLoc, myAccuracy, sosActive }: Args): FriendsApi {
   const userId = user?.id ?? null;
   const [view, setView] = useState<FriendsView | null>(null);
   const [cache, setCache] = useState<CachedSpots>(() => readCachedSpots(userId));
@@ -87,6 +89,15 @@ export function useFriends({ user, offline, myLoc, sosActive }: Args): FriendsAp
     setCache(readCachedSpots(userId));
   }, [userId]);
 
+  // Queued friend messages belong to the account that queued them: after a sign-out or
+  // an account switch they are dropped, so they are never sent under another account.
+  const prevUserIdRef = useRef<string | null>(userId);
+  useEffect(() => {
+    const prev = prevUserIdRef.current;
+    prevUserIdRef.current = userId;
+    if (prev != null && prev !== userId) dropOutbox((it) => it.kind.startsWith('friend-'));
+  }, [userId]);
+
   const refresh = useCallback(async () => {
     if (!userId) return;
     if (offline) {
@@ -104,6 +115,8 @@ export function useFriends({ user, offline, myLoc, sosActive }: Args): FriendsAp
         setView({ ...data });
         setCache(writeCachedSpots(userId, data.friends, Date.now()));
         setError(null);
+        // A queued warning is stale once the queue has been sent and the relay answers.
+        if (outboxCount() === 0) setNotice(null);
       } else {
         setError(data?.error || 'Cannot reach the relay. Check the connection and try again.');
       }
@@ -156,7 +169,7 @@ export function useFriends({ user, offline, myLoc, sosActive }: Args): FriendsAp
       if (!sharing && !sosActive) return;
       const battery = await readBatteryPct();
       const res = await postOrQueue('friend-ping', '/api/friends/location', {
-        lng: myLoc[0], lat: myLoc[1], battery, sos: sosActive,
+        lng: myLoc[0], lat: myLoc[1], battery, acc: myAccuracy, sos: sosActive,
       });
       if (!alive) return;
       if (!res.ok) setLink((l) => ({ ...l, queued: outboxCount() }));
@@ -164,7 +177,7 @@ export function useFriends({ user, offline, myLoc, sosActive }: Args): FriendsAp
     void ping();
     const id = setInterval(() => { void ping(); }, PING_MS);
     return () => { alive = false; clearInterval(id); };
-  }, [userId, offline, myLoc, sosActive, shareSig]);
+  }, [userId, offline, myLoc, myAccuracy, sosActive, shareSig]);
 
   // Tell the relay whether an SOS is active so emergency contacts see the position
   // even when sharing is off, paused or frozen for them. The active SOS position

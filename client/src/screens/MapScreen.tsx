@@ -417,7 +417,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // SOS relay board (RAM only on the relay) and friends' live pins.
   const sosActive = !!storedSos || sosSheetActive;
   const sosRelay = useSosRelay(offline, sosActive);
-  const friends = useFriends({ user: account, offline, myLoc, sosActive });
+  const friends = useFriends({ user: account, offline, myLoc, myAccuracy: myAcc, sosActive });
 
   // Closing or reloading the tab stops web SOS breadcrumbs: ask the browser to confirm.
   useEffect(() => {
@@ -1076,10 +1076,23 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const endNavigation = useCallback(() => {
     stopNavigation();
-    // "Until I arrive" shares end with live guidance.
-    void friends.stopArriveShares();
     setPanel(destinationRef.current ? 'drive' : 'none');
-  }, [stopNavigation, friends.stopArriveShares]);
+  }, [stopNavigation]);
+
+  // "Until I arrive" shares end when live guidance ends, however it ends (End or Done,
+  // Escape, a refused location, a new destination, closing the plan) and on arrival.
+  const navWasActiveRef = useRef(false);
+  const navArrived = navSnap?.arrived === true;
+  useEffect(() => {
+    if (navActive) {
+      navWasActiveRef.current = true;
+      if (navArrived) void friends.stopArriveShares();
+      return;
+    }
+    if (!navWasActiveRef.current) return;
+    navWasActiveRef.current = false;
+    void friends.stopArriveShares();
+  }, [navActive, navArrived, friends.stopArriveShares]);
 
   const toggleNavMute = useCallback(() => {
     setNavMuted((prev) => {
@@ -2528,6 +2541,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     : null;
 
   const sheetOpen = panel !== 'none';
+  /** Friends whose SOS is active right now (they see me only if I am their emergency contact). */
+  const sosFriends = (friends.view?.friends ?? []).filter((f) => f.sos);
 
   // An SOS can start or end inside the Safety sheet; re-read it when the sheet closes and when
   // the app comes back to the screen, so the map banner never offers a finished SOS.
@@ -2842,6 +2857,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
               <button className="sos-resume sos-resume--map" type="button" onClick={() => openSafety('auto')}>
                 <span className="sos-live__dot" aria-hidden="true" />
                 <span>Your {sosCategory(storedSos.category).label} SOS is still active. Open it.</span>
+              </button>
+            )}
+
+            {!searching && !sheetOpen && !navActive && sosFriends.length > 0 && (
+              <button className="sos-resume sos-resume--map" type="button" onClick={() => setPanel('friends')}>
+                <span className="sos-live__dot" aria-hidden="true" />
+                <span>
+                  {sosFriends.map((f) => f.name).join(', ')} {sosFriends.length === 1 ? 'has' : 'have'} an SOS active. Open Friends.
+                </span>
               </button>
             )}
 

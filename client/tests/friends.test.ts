@@ -9,7 +9,7 @@ import {
   buildFriendPins, cleanFriendCode, formatAgo, formatMinutesLeft, pinDetail, shareText, writeCachedSpots,
   type FriendView,
 } from '../src/data/friends.ts';
-import { enqueueOutbox, flushOutbox, linkQuality, outboxCount, postOrQueue, readOutbox, WEAK_MS } from '../src/data/connectivity.ts';
+import { dropOutbox, enqueueOutbox, flushOutbox, linkQuality, outboxCount, postOrQueue, readOutbox, WEAK_MS } from '../src/data/connectivity.ts';
 
 async function startRelay(options: Record<string, unknown> = {}) {
   const server = createRelayServer(options);
@@ -390,6 +390,12 @@ test('connectivity: weak link rule, outgoing queue and retry', async () => {
     assert.equal('queued' in refused && refused.queued, false);
     assert.equal('status' in refused && refused.status, 400);
     assert.equal(outboxCount(), 1);
+
+    // Queued friend messages are dropped for the next account; other queued messages stay.
+    enqueueOutbox({ kind: 'friend-action', path: '/api/friends/pause', body: { paused: true } }, 5000);
+    enqueueOutbox({ kind: 'sos-upload', path: '/api/sos/upload', body: { code: 'K1.y' } }, 5001);
+    assert.equal(dropOutbox((it) => it.kind.startsWith('friend-')), 2);
+    assert.deepEqual(readOutbox().map((it) => it.kind), ['sos-upload']);
   } finally {
     if (origLocal) (globalThis as unknown as { localStorage: Storage }).localStorage = origLocal;
   }

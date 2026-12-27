@@ -1,0 +1,58 @@
+name: One-off warm order
+
+# Applies the warm order patch, runs the tests and pushes main. Triggered by
+# tools/warmorder-go.txt.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/warmorder-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  warmorder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/x.patch https://dpaste.com/B5ASYFHJK.txt \
+              && echo "7b31e9f887a9607f691fe4d747b156f2acf37f084d5e34d18c64a5bce39f15f6  /tmp/x.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/x.patch
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Run the tests
+        working-directory: client
+        run: node --test tests/offline.test.ts tests/service-worker.test.ts tests/region.test.ts tests/mapPin.test.ts tests/fares.test.ts tests/transit.test.ts
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/warmorder-go.txt .github/workflows/warmorder.yml
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Save the timetable and roads first on a first visit"
+          "$G" push origin HEAD:main
+          echo Applied

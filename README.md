@@ -228,8 +228,18 @@ of the same feed.
   dot there, measures the distances in search from there, and starts every route from there
   (the plan says "from you"). A fix of any accuracy is used: a laptop or desktop browser
   often gives a Wi-Fi fix 100 m or more wide, and a vague fix is still better than none.
-  With a vague fix, small moves (under half the accuracy radius) are ignored so the dot
-  stays still. The browser position becomes the default route start only when it lies
+  The dot keeps the tightest fix: a more accurate fix always replaces a vaguer one (so
+  the dot snaps from a Wi-Fi fix to GPS), a vaguer fix moves the dot only when the dot
+  lies outside the area it describes (the device moved), and fixes of the same accuracy
+  move it only after 15 m (half the accuracy radius for a vague fix). The soft halo
+  around the dot is drawn as wide as the fix's accuracy on the ground (22 px at least,
+  240 px at most) and the dot's label gives the radius ("Your position, within about
+  1.5 km"). When the fix is wider than 100 m, a hint under the chips says the location
+  is approximate and tells you to turn on Precise Location for the browser or search
+  for a place to start from. After the centre-on-my-location button, the map follows
+  the dot when a better fix arrives (until you drag the map or press Show all of
+  Victoria); an open drive plan planned from the fallback centre or from a vaguer fix
+  is planned again from the better position. The browser position becomes the default route start only when it lies
   inside the mapped roads (Victoria); a fix outside them still shows the dot and the
   centre-on-my-location button, while the start says "Melbourne CBD". If the browser
   blocks location, a hint under the chips says so and asks you to allow location and

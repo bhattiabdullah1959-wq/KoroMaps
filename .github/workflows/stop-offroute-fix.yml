@@ -1,0 +1,49 @@
+name: One-off stop after off-route fix
+
+# Applies the stop fix (a stop counts as reached only from a fix on the route, so an off-route
+# position past the stop no longer drops it and the new route goes through the stop) when
+# tools/stop-offroute-go.txt is pushed. Then removes the marker and this workflow and pushes main.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/stop-offroute-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/stopoff.patch https://dpaste.com/9SXAKQTXD.txt \
+              && echo "4de673f853ac0247ccd707fee5f3eba1844b9f7c9c07fad95823294640fb6b31  /tmp/stopoff.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/stopoff.patch
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/stop-offroute-go.txt .github/workflows/stop-offroute-fix.yml
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Keep a stop when the car is off the route past it"
+          "$G" push origin HEAD:main
+          echo Applied

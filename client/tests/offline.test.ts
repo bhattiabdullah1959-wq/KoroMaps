@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { REGION_WORKER_FIXTURES, formatBytes, readSavedCopy, refreshSavedCopy, regionPackFiles, savedCopyLabel, warmOrder } from '../src/data/offline.ts';
+import { REGION_WORKER_FIXTURES, formatBytes, readSavedCopy, refreshSavedCopy, regionPackFiles, savedCopyLabel, savedRegionFiles, warmOrder } from '../src/data/offline.ts';
 
 test('the warm-up asks for the routing worker files first, then the page files, once each', () => {
   const worker = ['https://m.test/app/fixtures/au-qld/qld-transit.json', 'https://m.test/app/fixtures/au-qld/qld-highways.geojson.gz'];
@@ -42,6 +42,32 @@ test('only the active region pack files the page loaded are asked for again, onc
     `${origin}/app/fixtures/au-qld/qld-elevation.bin.gz`,
   ], 'only same-origin region pack files count, without repeats or query strings');
   assert.deepEqual(regionPackFiles([`${origin}/fixtures/victoria-trails.json`], origin, '/'), [], 'Victoria files are already in the saved copy');
+});
+
+test('the saved copy of another region adds its pack files and skips what the shell already holds', () => {
+  const origin = 'https://michi.test';
+  const base = '/app/';
+  const names = [
+    `${origin}/app/fixtures/au-qld/qld-towns.geojson`,
+    `${origin}/app/fixtures/au-qld/qld-basemap.pmtiles`,
+    `${origin}/app/fixtures/victoria-towns.geojson`,
+  ];
+  const workerUrls = [
+    `${origin}/app/fixtures/au-qld/qld-highways.geojson.gz`,
+    `${origin}/app/fixtures/au-qld/qld-trails.json`,
+    `${origin}/app/fixtures/au-qld/qld-transit.json`,
+  ];
+  const files = savedRegionFiles(['/app/index.html', '/app/fixtures/victoria-highways.geojson.gz'], names, origin, base, workerUrls);
+  assert.deepEqual(files, [
+    `${origin}/app/fixtures/au-qld/qld-highways.geojson.gz`,
+    `${origin}/app/fixtures/au-qld/qld-trails.json`,
+    `${origin}/app/fixtures/au-qld/qld-transit.json`,
+    `${origin}/app/fixtures/au-qld/qld-towns.geojson`,
+    `${origin}/app/fixtures/au-qld/qld-basemap.pmtiles`,
+  ], 'the routing worker files come first, then the files the page loaded, once each');
+  const vicShell = ['/app/index.html', '/app/fixtures/victoria-highways.geojson.gz', '/app/fixtures/victoria-trails.json', '/app/fixtures/victoria-transit.json'];
+  const vicWorker = ['victoria-highways.geojson.gz', 'victoria-trails.json', 'victoria-transit.json'].map((f) => `${origin}/app/fixtures/${f}`);
+  assert.deepEqual(savedRegionFiles(vicShell, [], origin, base, vicWorker), [], 'Victoria: those files are in the shell already');
 });
 
 test('saved copy size is written in KB and MB', () => {
@@ -149,14 +175,66 @@ test('the saved copy size comes from the worker build sizes without opening the 
   }
 });
 
+test('region pack files kept beside the shell count in the saved copy without listing the cache', async () => {
+  const g = globalThis as Record<string, unknown>;
+  const origin = 'https://michi.test';
+  const beforeCaches = g.caches;
+  const beforeNavigator = Object.getOwnPropertyDescriptor(g, 'navigator');
+  const beforeLocation = Object.getOwnPropertyDescriptor(g, 'location');
+  const beforePerformance = Object.getOwnPropertyDescriptor(g, 'performance');
+  const worker = {
+    postMessage: (message: { type: string }, ports?: MessagePort[]) => {
+      setTimeout(() => ports?.[0]?.postMessage({
+        type: 'saved-copy-info',
+        cache: 'michi-shell-abc123',
+        files: [{ path: '/index.html', bytes: 1000 }, { path: `/fixtures/${REGION_WORKER_FIXTURES[0].replace('/fixtures/', '')}`, bytes: 200 }],
+      }), 0);
+    },
+  };
+  const store = new Map<string, Response>([
+    [`${origin}/index.html`, new Response('<!doctype html>')],
+    [`${origin}${REGION_WORKER_FIXTURES[0]}`, new Response('roads', { headers: { 'content-length': '200' } })],
+    [`${origin}${REGION_WORKER_FIXTURES[1]}`, new Response('t'.repeat(500), { headers: { 'content-length': '500' } })],
+  ]);
+  g.caches = {
+    keys: async () => ['michi-shell-abc123'],
+    open: async () => ({
+      keys: async () => { throw new Error('the saved cache keys must not be listed'); },
+      match: async (req: Request | string) => {
+        const hit = store.get(typeof req === 'string' ? req : req.url);
+        return hit ? hit.clone() : undefined;
+      },
+    }),
+  };
+  Object.defineProperty(g, 'navigator', { value: { serviceWorker: { controller: worker } }, configurable: true });
+  Object.defineProperty(g, 'location', { value: { origin }, configurable: true });
+  Object.defineProperty(g, 'performance', { value: { getEntriesByType: () => [] }, configurable: true });
+  try {
+    const info = await readSavedCopy();
+    assert.deepEqual(info, { files: 3, bytes: 1700 }, 'the shell files plus the region files found by name');
+  } finally {
+    if (beforeCaches === undefined) delete g.caches; else g.caches = beforeCaches;
+    if (beforeNavigator) Object.defineProperty(g, 'navigator', beforeNavigator); else delete g.navigator;
+    if (beforeLocation) Object.defineProperty(g, 'location', beforeLocation); else delete g.location;
+    if (beforePerformance) Object.defineProperty(g, 'performance', beforePerformance); else delete g.performance;
+  }
+});
+
 // A fake Cache Storage, page navigator and fetch for the "Clear and save a new copy" flow.
-function resaveHarness(options: { failPath?: string; oldCopy?: boolean } = {}) {
+function resaveHarness(options: { failPath?: string; oldCopy?: boolean; alreadySaved?: boolean } = {}) {
   const g = globalThis as Record<string, unknown>;
   const origin = 'https://michi.test';
   const keyOf = (req: Request | string) => (typeof req === 'string' ? new URL(req, origin).href : req.url);
   const stores = new Map<string, Map<string, Response>>();
+  const presentBeforePut: boolean[] = [];
   if (options.oldCopy) {
     stores.set('michi-shell-old', new Map([[`${origin}/app/index.html`, new Response('old')]]));
+  }
+  if (options.alreadySaved) {
+    stores.set('michi-shell-new', new Map([
+      [`${origin}/app/index.html`, new Response('old index page saved before this save')],
+      [`${origin}/app/assets/a.js`, new Response('old script saved before this save')],
+    ]));
   }
   stores.set('other-app-cache', new Map([[`${origin}/other.bin`, new Response('keep')]]));
   const caches = {
@@ -171,7 +249,9 @@ function resaveHarness(options: { failPath?: string; oldCopy?: boolean } = {}) {
           const hit = store.get(keyOf(req));
           return hit ? hit.clone() : undefined;
         },
+        delete: async (req: Request | string) => store.delete(keyOf(req)),
         put: async (req: Request | string, res: Response) => {
+          presentBeforePut.push(store.has(keyOf(req)));
           store.set(keyOf(req), res.clone());
         },
       };
@@ -211,7 +291,7 @@ function resaveHarness(options: { failPath?: string; oldCopy?: boolean } = {}) {
   };
   Object.defineProperty(g, 'navigator', { value: navigator, configurable: true });
   return {
-    stores, asked, origin,
+    stores, asked, origin, presentBeforePut,
     restore: () => {
       if (beforeCaches === undefined) delete g.caches; else g.caches = beforeCaches;
       if (beforeFetch === undefined) delete g.fetch; else g.fetch = beforeFetch;
@@ -239,6 +319,21 @@ test('refreshSavedCopy asks the worker for the list, saves every file in place a
     assert.equal(manifest.files[0].bytes, '<!doctype html>new'.length);
     assert.ok(!manifest.files.some((f) => f.path.endsWith('.saved-copy.json')), 'the size list leaves itself out');
     assert.ok(h.stores.has('other-app-cache'), 'unrelated caches are left alone');
+  } finally {
+    h.restore();
+  }
+});
+
+test('refreshSavedCopy drops each old file before it stores the new one, so the copy never needs double room', async () => {
+  const h = resaveHarness({ alreadySaved: true });
+  try {
+    const outcome = await refreshSavedCopy(5000);
+    assert.equal(outcome.ok, true);
+    assert.equal(h.presentBeforePut.length, 3, 'two files and the size list are stored');
+    assert.deepEqual(h.presentBeforePut.slice(0, 2), [false, false], 'the old copy of each file is removed before the new bytes are stored');
+    const saved = h.stores.get('michi-shell-new')!;
+    assert.equal(await saved.get(`${h.origin}/app/index.html`)?.text(), '<!doctype html>new');
+    assert.equal(await saved.get(`${h.origin}/app/assets/a.js`)?.text(), 'console.log(2)');
   } finally {
     h.restore();
   }

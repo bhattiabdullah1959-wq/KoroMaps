@@ -4,6 +4,8 @@
  * to save a fresh copy, and keeps the browser's install offer for the Data panel.
  */
 
+import { APP_BASE, appUrl } from './base.ts';
+
 export const SHELL_CACHE_PREFIX = 'michi-shell-';
 
 /**
@@ -68,6 +70,24 @@ export function regionPackFiles(names: Iterable<string>, origin: string, base: s
   return out;
 }
 
+/**
+ * Region pack files that are part of the saved copy outside Victoria: the routing
+ * worker's files and the files the page loaded, in warm order. Files already in the shell
+ * list (Victoria's pack is in the build) are left out. `shellPaths` are app paths with
+ * the base folder, as the worker lists them ("/app/index.html"); the result holds URLs.
+ */
+export function savedRegionFiles(
+  shellPaths: Iterable<string>,
+  names: Iterable<string>,
+  origin: string,
+  base: string,
+  workerUrls: Iterable<string>,
+): string[] {
+  const shell = new Set<string>();
+  for (const path of shellPaths) shell.add(origin + (path.startsWith('/') ? path : `/${path}`));
+  return warmOrder(workerUrls, regionPackFiles(names, origin, base)).filter((url) => !shell.has(url));
+}
+
 export type SavedCopyInfo = { files: number; bytes: number };
 
 /** "820 KB", "5.4 MB": a size a person can read at a glance. */
@@ -89,7 +109,7 @@ export function savedCopyLabel(info: SavedCopyInfo | null | undefined): string {
  * worker answers from constants written into it at build time, so this never opens the
  * saved cache.
  */
-async function copyInfoFromWorker(timeoutMs = 1500): Promise<{ cache: string; bytes: number[] } | null> {
+async function copyInfoFromWorker(timeoutMs = 1500): Promise<{ cache: string; files: { path: string; bytes: number }[] } | null> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
   const worker = navigator.serviceWorker.controller;
   if (!worker) return null;
@@ -108,10 +128,10 @@ async function copyInfoFromWorker(timeoutMs = 1500): Promise<{ cache: string; by
         resolve(null);
         return;
       }
-      const bytes = data.files
+      const files = data.files
         .filter((item) => item && typeof item.path === 'string' && typeof item.bytes === 'number' && Number.isFinite(item.bytes) && item.bytes >= 0)
-        .map((item) => item.bytes as number);
-      resolve({ cache: data.cache, bytes });
+        .map((item) => ({ path: item.path as string, bytes: item.bytes as number }));
+      resolve({ cache: data.cache, files });
     };
     worker.postMessage({ type: 'saved-copy-info' }, [channel.port2]);
   });
@@ -133,7 +153,14 @@ export async function readSavedCopy(): Promise<SavedCopyInfo | null> {
   if (fromWorker) {
     const names = await caches.keys();
     if (!names.includes(fromWorker.cache)) return null;
-    return { files: fromWorker.bytes.length, bytes: fromWorker.bytes.reduce((sum, n) => sum + n, 0) };
+    const info: SavedCopyInfo = {
+      files: fromWorker.files.length,
+      bytes: fromWorker.files.reduce((sum, f) => sum + f.bytes, 0),
+    };
+    // Region pack files cached beside the shell (outside Victoria) are part of the copy.
+    const shellPaths = fromWorker.files.map((f) => `${APP_BASE}${f.path.replace(/^\/+/, '')}`);
+    const extra = await regionCopyInfo(fromWorker.cache, shellPaths);
+    return { files: info.files + extra.files, bytes: info.bytes + extra.bytes };
   }
   let files = 0;
   let bytes = 0;
@@ -149,6 +176,44 @@ export async function readSavedCopy(): Promise<SavedCopyInfo | null> {
     }
   }
   return found ? { files, bytes } : null;
+}
+
+/**
+ * Counts the region pack files of the saved copy that the page knows about: the routing
+ * worker's files and the ones it loaded. Each one is looked up by name in the saved cache
+ * (its keys are never listed) and its size comes from the stored headers, else its body.
+ */
+async function regionCopyInfo(cacheName: string, shellPaths: string[]): Promise<SavedCopyInfo> {
+  const none = { files: 0, bytes: 0 };
+  if (typeof location === 'undefined' || typeof performance === 'undefined' || typeof caches === 'undefined') return none;
+  try {
+    const origin = location.origin;
+    const names = performance.getEntriesByType('resource').map((entry) => entry.name);
+    const workerUrls = REGION_WORKER_FIXTURES.map((p) => new URL(appUrl(p), origin).href);
+    const urls = savedRegionFiles(shellPaths, names, origin, APP_BASE, workerUrls);
+    if (urls.length === 0) return none;
+    const cache = await caches.open(cacheName);
+    let files = 0;
+    let bytes = 0;
+    for (const url of urls) {
+      const hit = await cache.match(url, { ignoreVary: true });
+      if (!hit) continue;
+      files += 1;
+      const len = Number(hit.headers.get('content-length'));
+      if (Number.isFinite(len) && len > 0) {
+        bytes += len;
+      } else {
+        try {
+          bytes += (await hit.blob()).size;
+        } catch {
+          // The file is counted; its size stays out when the body cannot be read.
+        }
+      }
+    }
+    return { files, bytes };
+  } catch {
+    return none;
+  }
 }
 
 export type ResaveOutcome = { ok: true; info: SavedCopyInfo } | { ok: false; message: string };
@@ -204,6 +269,22 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
     });
     if ('ok' in list) return list;
 
+    // Outside Victoria the region's map pack is part of the copy too: the routing worker's
+    // files and the ones the page loaded are downloaded again with the shell, in the same
+    // order the first visit uses.
+    let regionFiles: string[] = [];
+    try {
+      if (typeof location !== 'undefined' && typeof performance !== 'undefined') {
+        const origin = location.origin;
+        const names = performance.getEntriesByType('resource').map((entry) => entry.name);
+        const workerUrls = REGION_WORKER_FIXTURES.map((p) => new URL(appUrl(p), origin).href);
+        regionFiles = savedRegionFiles(list.files, names, origin, APP_BASE, workerUrls);
+      }
+    } catch {
+      regionFiles = [];
+    }
+    const files = [...list.files, ...regionFiles];
+
     const abort = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -222,13 +303,18 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
       hadCopy = (await caches.keys()).includes(list.cache);
       const cache = await caches.open(list.cache);
       const entries: { path: string; bytes: number }[] = [];
-      for (const path of list.files) {
+      for (const path of files) {
         const response = await fetch(path, { cache: 'reload', signal: abort.signal });
         if (!response.ok) throw new Error(`precache ${path}: ${response.status}`);
         const body = await response.arrayBuffer();
         const headers = new Headers();
         const type = response.headers.get('content-type');
         if (type) headers.set('Content-Type', type);
+        headers.set('Content-Length', String(body.byteLength));
+        // Drop the old copy of this file before storing the new one. While a file is
+        // replaced the browser counts both, and on a device with little free space the
+        // region's map pack on top of the shell made the save run out of room.
+        if (await cache.match(path, { ignoreVary: true })) await cache.delete(path);
         await cache.put(path, new Response(body, { status: 200, headers }));
         entries.push({ path, bytes: body.byteLength });
       }
@@ -247,7 +333,9 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
         info = null;
       }
       const bytes = entries.reduce((sum, item) => sum + item.bytes, 0);
-      return { ok: true as const, info: info ?? { files: entries.length, bytes } };
+      // The list just saved is the full copy; the worker's view is used only when it agrees.
+      const saved = info && info.files >= entries.length ? info : { files: entries.length, bytes };
+      return { ok: true as const, info: saved };
     } catch {
       clearTimeout(timer);
       // With no copy before, remove the partial one so the panel does not call it

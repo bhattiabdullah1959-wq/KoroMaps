@@ -5,7 +5,7 @@
  * /fixtures/au-<id>/ with its own prefix (for example /fixtures/au-act/act-highways.geojson).
  * The choice is saved on the device and defaults to Victoria.
  */
-export type RegionId = 'vic' | 'act' | 'tas';
+export type RegionId = 'vic' | 'act' | 'tas' | 'nsw';
 
 export type Region = {
   id: RegionId;
@@ -84,7 +84,45 @@ export const REGIONS: Record<RegionId, Region> = {
     transitCredit: 'No public transport timetable for Tasmania yet.',
     faresNote: null,
   },
+  nsw: {
+    id: 'nsw',
+    name: 'New South Wales',
+    stateLabel: 'New South Wales',
+    allLabel: 'All NSW',
+    box: { west: 140.95, south: -37.6, east: 153.7, north: -28.1 },
+    dir: 'au-nsw/',
+    prefix: 'nsw-',
+    origin: [151.2093, -33.8688],
+    originLabel: 'Sydney',
+    homeBounds: [[140.95, -37.6], [153.7, -28.1]],
+    searchHint: 'This map holds New South Wales addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Parramatta, a town like Wagga Wagga, a named trail, or a shop like Kmart or Bunnings.',
+    transitCredit: 'No public transport timetable for New South Wales yet.',
+    faresNote: null,
+  },
 };
+
+/**
+ * The New South Wales–Victoria border from the OpenStreetMap state boundary: the Murray
+ * River from the South Australian border at 141°E (sampled with the NSW boundary ways),
+ * then the straight line from the river's headwaters at 148.02°E to Cape Howe at 149.98°E.
+ * [lng, lat] pairs. Only the rectangle overlap of the two regions needs it: the Victoria
+ * box is loose and reaches into southern New South Wales.
+ */
+const VIC_NSW_BORDER: [number, number][] = [[141.0,-34.03], [141.05,-34.053], [141.1,-34.063], [141.2,-34.074], [141.3,-34.117], [141.4,-34.134], [141.45,-34.159], [141.5,-34.186], [141.55,-34.199], [141.6,-34.165], [141.65,-34.126], [141.7,-34.103], [141.8,-34.114], [141.85,-34.13], [142.0,-34.117], [142.1,-34.161], [142.2,-34.186], [142.25,-34.25], [142.3,-34.316], [142.35,-34.427], [142.4,-34.464], [142.45,-34.608], [142.5,-34.689], [142.55,-34.765], [142.65,-34.741], [142.7,-34.664], [142.75,-34.585], [142.85,-34.637], [142.9,-34.666], [143.0,-34.679], [143.05,-34.692], [143.15,-34.706], [143.2,-34.731], [143.25,-34.762], [143.3,-34.907], [143.35,-34.976], [143.4,-35.169], [143.45,-35.2], [143.5,-35.217], [143.55,-35.268], [143.6,-35.309], [143.65,-35.386], [143.75,-35.401], [143.8,-35.435], [143.85,-35.469], [143.9,-35.494], [143.95,-35.507], [144.0,-35.546], [144.05,-35.563], [144.1,-35.602], [144.15,-35.651], [144.2,-35.687], [144.25,-35.731], [144.3,-35.752], [144.35,-35.796], [144.4,-35.859], [144.45,-35.93], [144.5,-35.964], [144.55,-36.008], [144.6,-36.046], [144.65,-36.064], [144.7,-36.087], [144.75,-36.113], [144.85,-36.08], [144.9,-36.036], [144.95,-35.974], [145.0,-35.922], [145.05,-35.838], [145.1,-35.827], [145.2,-35.838], [145.3,-35.854], [145.4,-35.843], [145.45,-35.822], [145.5,-35.812], [145.6,-35.864], [145.65,-35.896], [145.7,-35.934], [145.75,-35.957], [145.8,-35.978], [145.9,-35.962], [145.95,-35.987], [146.0,-36.009], [146.15,-36.018], [146.2,-36.034], [146.25,-36.023], [146.3,-36.032], [146.4,-36.0], [146.45,-35.973], [146.6,-35.983], [146.65,-36.014], [146.7,-36.031], [146.75,-36.047], [146.8,-36.067], [146.85,-36.08], [146.9,-36.096], [147.1,-36.026], [147.2,-36.043], [147.3,-36.051], [147.35,-36.015], [147.4,-35.959], [147.55,-35.978], [147.65,-35.953], [147.7,-35.939], [147.75,-35.959], [147.8,-35.97], [147.85,-35.986], [147.9,-36.011], [147.95,-36.042], [148.02,-36.2], [148.3,-36.387], [148.6,-36.588], [148.9,-36.788], [149.2,-36.989], [149.5,-37.189], [149.8,-37.39], [149.98,-37.51]];
+
+/** Latitude of the NSW–Victoria border at a longitude (141°E to 149.98°E). */
+function borderLatAt(lng: number): number {
+  const first = VIC_NSW_BORDER[0];
+  const last = VIC_NSW_BORDER[VIC_NSW_BORDER.length - 1];
+  if (lng <= first[0]) return first[1];
+  if (lng >= last[0]) return last[1];
+  for (let i = 1; i < VIC_NSW_BORDER.length; i++) {
+    const [x0, y0] = VIC_NSW_BORDER[i - 1];
+    const [x1, y1] = VIC_NSW_BORDER[i];
+    if (lng <= x1) return y0 + ((y1 - y0) * (lng - x0)) / (x1 - x0);
+  }
+  return last[1];
+}
 
 export const REGION_KEY = 'koro-region';
 
@@ -93,21 +131,20 @@ function inside(box: Region['box'], lng: number, lat: number): boolean {
 }
 
 /**
- * Region whose roads hold this point, or null when it is outside them all. The smallest
- * box wins: the ACT sits inside Victoria's loose rectangular box on the map.
+ * Region whose roads hold this point, or null when it is outside them all. The ACT sits
+ * inside the Victoria and NSW rectangles and Tasmania's box touches Victoria's in Bass
+ * Strait, so those two smallest boxes win first. Where the Victoria and NSW rectangles
+ * overlap, the real state border (the Murray River and the line to Cape Howe) decides.
  */
 export function regionFor(lng: number, lat: number): RegionId | null {
-  let best: RegionId | null = null;
-  let bestArea = Infinity;
-  for (const r of Object.values(REGIONS)) {
-    if (!inside(r.box, lng, lat)) continue;
-    const area = (r.box.east - r.box.west) * (r.box.north - r.box.south);
-    if (area < bestArea) {
-      best = r.id;
-      bestArea = area;
-    }
-  }
-  return best;
+  if (inside(REGIONS.act.box, lng, lat)) return 'act';
+  if (inside(REGIONS.tas.box, lng, lat)) return 'tas';
+  const inVic = inside(REGIONS.vic.box, lng, lat);
+  const inNsw = inside(REGIONS.nsw.box, lng, lat);
+  if (inVic && inNsw) return lat > borderLatAt(lng) ? 'nsw' : 'vic';
+  if (inVic) return 'vic';
+  if (inNsw) return 'nsw';
+  return null;
 }
 
 /** The region the app loads: the saved choice, else Victoria. Plain Node tests get Victoria. */

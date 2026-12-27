@@ -1,0 +1,43 @@
+name: One-off location accuracy fix
+
+# Applies the location accuracy patch (tighter fixes win, a vague fix cannot pull a
+# tight dot, the halo shows the accuracy, the map follows a better fix after locate,
+# and an open drive replans from a better fix) when tools/locacc-go.txt is pushed.
+# Then removes the marker and this workflow and pushes main.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/locacc-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 60 -o /tmp/locacc.patch https://dpaste.com/HXQPLUQMR.txt
+          echo "436006bdec32b220cfc70b840cd8998b0f2202b6c3939d929ea5555db31b4eab  /tmp/locacc.patch" | sha256sum -c -
+          git apply --whitespace=nowarn /tmp/locacc.patch
+          giÔçtiff --stat
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git add -A client
+          git rm -q -- tools/locacc-go.txt .github/workflows/locacc-fix.yml
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Keep the tightest location fix, show its accuracy and follow a better fix"
+          git push origin HEAD:main
+          echo "Applied."

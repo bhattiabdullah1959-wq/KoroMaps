@@ -318,17 +318,24 @@ of the same feed.
   relay." Reports are warnings from other drivers on the same relay, not official closures.
 - Friends and live pins (Account → Open Friends, or Safety → Emergency contacts): both people
   need a signed-in account on the same relay. Add a friend with their code or invite link; the
-  other person accepts or declines. Each friend row shows their live position with battery and
-  last-updated time (or "Last known spot" from the copy kept on this device, or "SOS active"),
+  other person accepts or declines. Each friend row shows their live position with battery,
+  last-updated time and the accuracy of their fix when the relay has it (for example
+  "(±12 m)") (or "Last known spot" from the copy kept on this device, or "SOS active"),
   the coordinates, and a pin on the map. Sharing starts off for every friend; choose Off, 1 hour,
-  or Until I arrive (turned off when live guidance ends and capped at 24 hours by the relay).
+  or Until I arrive (turned off when live guidance ends, including End, a new destination and
+  arrival, and capped at 24 hours by the relay).
   "Pause my location" (ghost mode) stops sharing and forgets the stored position at once.
   "Freeze pin" hides one friend from your map and list. Positions and pings stay in the relay's
   memory only and are never written to its disk; the friend list, codes, share modes, pause and
   freeze settings are saved. An emergency contact marked by a friend sees that friend's live
   position and SOS pin while their SOS is active, even if they paused, stopped sharing or the
   pin is frozen, and gets a Web Push alert when the emergency contact starts an SOS while signed
-  in. Each friend row knows if it is an emergency contact; Safety shows how many are set and
+  in. While a friend's SOS is active, the map shows a banner with their name that opens Friends.
+  A message that waits in the outgoing queue (for example a share change made while offline)
+  is sent when the connection returns, and its warning clears once the queue is empty and the
+  relay answers. Queued friend messages are dropped when you sign out or switch account, so
+  they are never sent under another account. Each friend row knows if it is an emergency
+  contact; Safety shows how many are set and
   whether the SOS code reached the relay. Because iOS Safari does not expose the Battery Status
   API, the Safety sheet has quick battery presets (Auto, Low under 20%, 20%, 50%, 100%); a picked
   preset is kept on the device and used for friend pings and the SOS display instead of the

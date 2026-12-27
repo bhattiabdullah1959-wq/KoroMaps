@@ -81,6 +81,50 @@ export const ACT_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
   '20270614',
 ]);
 
+/**
+ * State-wide public holidays in Tasmania inside the Tasmania timetable window
+ * (Dec 2026 to Apr 2027 and the wider 2027 list), from WorkSafe Tasmania and the
+ * Transport Services public holiday timetable page: Christmas Day, the Boxing Day
+ * holiday on Mon 28 Dec 2026, New Year's Day, Australia Day, Eight Hours Day, Good
+ * Friday, Easter Monday, Anzac Day (Sun 25 Apr 2027) and the King's Birthday. Regional
+ * days (Royal Hobart Regatta, the cup days, show days) are not in this list. Used for
+ * the timetable day choice only.
+ */
+export const TAS_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
+  '20261225',
+  '20261228',
+  '20270101',
+  '20270126',
+  '20270308',
+  '20270326',
+  '20270329',
+  '20270425',
+  '20270614',
+]);
+
+/**
+ * Northern Territory public holidays inside the 2026-27 bus timetable window, from
+ * nt.gov.au/nt-public-holidays: Christmas Day, Boxing Day, the additional Christmas
+ * holiday on Mon 28 Dec 2026, New Year's Day, Australia Day, Good Friday, Easter
+ * Saturday, Easter Monday, Anzac Day (moved to Mon 26 Apr 2027), May Day, the King's
+ * Birthday and Picnic Day. Regional show days are not in this list. Used for the
+ * timetable day choice only.
+ */
+export const NT_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
+  '20261225',
+  '20261226',
+  '20261228',
+  '20270101',
+  '20270126',
+  '20270326',
+  '20270327',
+  '20270329',
+  '20270426',
+  '20270503',
+  '20270614',
+  '20270802',
+]);
+
 export type TicketInfo = {
   kind: TicketKind;
   title: string;

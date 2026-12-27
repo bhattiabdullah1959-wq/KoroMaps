@@ -10,7 +10,7 @@
  * footpath route. There are no live delays.
  */
 import { appUrl } from './base.ts';
-import { ACT_PUBLIC_HOLIDAYS, isPublicHoliday } from './fares.ts';
+import { ACT_PUBLIC_HOLIDAYS, NT_PUBLIC_HOLIDAYS, TAS_PUBLIC_HOLIDAYS, isPublicHoliday } from './fares.ts';
 import { activeRegion } from './region.ts';
 import { metresBetween, type LngLat } from './geo.ts';
 import type { RouteResult } from './network.ts';
@@ -189,7 +189,10 @@ export function transitServiceDay(when: Pick<MelbourneTime, 'weekday' | 'dayInde
 
 /** True for a public holiday on the active region's timetable list (Victoria by default). */
 function isTransitHoliday(ymd: string): boolean {
-  return activeRegion.id === 'act' ? ACT_PUBLIC_HOLIDAYS.has(ymd) : isPublicHoliday(ymd);
+  if (activeRegion.id === 'act') return ACT_PUBLIC_HOLIDAYS.has(ymd);
+  if (activeRegion.id === 'tas') return TAS_PUBLIC_HOLIDAYS.has(ymd);
+  if (activeRegion.id === 'nt') return NT_PUBLIC_HOLIDAYS.has(ymd);
+  return isPublicHoliday(ymd);
 }
 
 /** True for a public holiday of the active region that falls Monday to Friday. */

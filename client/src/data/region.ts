@@ -83,7 +83,7 @@ export const REGIONS: Record<RegionId, Region> = {
     originLabel: 'Hobart',
     homeBounds: [[143.8, -43.7], [148.5, -39.2]],
     searchHint: 'This map holds Tasmanian addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address like 1 Salamanca Place Hobart, a suburb like Sandy Bay, a town like Launceston, a trail like Overland Track, or a shop like Kmart or Bunnings.',
-    transitCredit: 'No public transport timetable for Tasmania yet.',
+    transitCredit: 'Public Transport Tasmania / Tasmanian Department of State Growth, GTFS feed (CC BY 4.0)',
     faresNote: null,
   },
   nsw: {
@@ -113,7 +113,7 @@ export const REGIONS: Record<RegionId, Region> = {
     originLabel: 'Darwin',
     homeBounds: [[128.95, -26.1], [138.1, -10.9]],
     searchHint: 'This map holds Northern Territory addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Palmerston, a town like Alice Springs, a named trail, or a shop like Kmart or Bunnings.',
-    transitCredit: 'No public transport timetable for the Northern Territory yet.',
+    transitCredit: 'Northern Territory Government, Darwin and Alice Springs bus GTFS feeds (CC BY 4.0)',
     faresNote: null,
   },
   sa: {

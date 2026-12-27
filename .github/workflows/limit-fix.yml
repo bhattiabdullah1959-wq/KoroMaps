@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           git diff --stat
           git add -A client
-          git rm -q -- tools/limit_fix.py tools/limit-go.txt .github/workflows/limit-fix.yml
+          git rm -q -f -- tools/limit_fix.py tools/limit-go.txt .github/workflows/limit-fix.yml
           git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Show the posted speed limit in the live guidance bar"
           git push origin HEAD:main
           echo "Applied."

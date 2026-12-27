@@ -1096,12 +1096,21 @@ export function MapScreen({ state }: { state: ScreenState }) {
     }
     setPanel('drive');
     if (!afterStop || !fix || arrived) return;
+    // The trip goes on from where the car is, so a chosen start place is dropped: the start
+    // is my location again and the distance to the destination is measured from the car.
+    if (startPlace) {
+      setStartPlace(null);
+      const moved = { ...dest, distance: metresBetween([fix.lng, fix.lat], [dest.lng, dest.lat]) };
+      destinationRef.current = moved;
+      setDestination(moved);
+      plannedFromRef.current = { from: [fix.lng, fix.lat], acc: myAccRef.current };
+    }
     const seq = ++planSeqRef.current;
     void recalcFrom([fix.lng, fix.lat]).then((result) => {
       if (seq !== planSeqRef.current || destinationRef.current?.id !== dest.id) return;
       if (result) setRouteResult(result);
     });
-  }, [stopNavigation, recalcFrom, navSnap]);
+  }, [stopNavigation, recalcFrom, navSnap, startPlace]);
 
   // "Until I arrive" shares end when live guidance ends, however it ends (End or Done,
   // Escape, a refused location, a new destination, closing the plan) and on arrival.

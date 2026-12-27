@@ -1,3 +1,5 @@
+import { northOfQldBorder } from './qldBorder.ts';
+
 /**
  * Which state or territory map is loaded. Each region is a pack of fixtures with the
  * same file names as Victoria: Victoria keeps its long-standing files under
@@ -5,7 +7,7 @@
  * /fixtures/au-<id>/ with its own prefix (for example /fixtures/au-act/act-highways.geojson).
  * The choice is saved on the device and defaults to Victoria.
  */
-export type RegionId = 'vic' | 'act' | 'tas' | 'nsw' | 'nt' | 'sa';
+export type RegionId = 'vic' | 'act' | 'tas' | 'nsw' | 'nt' | 'sa' | 'qld';
 
 export type Region = {
   id: RegionId;
@@ -129,6 +131,21 @@ export const REGIONS: Record<RegionId, Region> = {
     transitCredit: 'No public transport timetable for South Australia yet.',
     faresNote: null,
   },
+  qld: {
+    id: 'qld',
+    name: 'Queensland',
+    stateLabel: 'Queensland',
+    allLabel: 'All QLD',
+    box: { west: 138, south: -29.2, east: 154, north: -9.9 },
+    dir: 'au-qld/',
+    prefix: 'qld-',
+    origin: [153.0251, -27.4698],
+    originLabel: 'Brisbane',
+    homeBounds: [[138, -29.2], [154, -9.9]],
+    searchHint: 'This map holds Queensland addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Surfers Paradise, a town like Cairns, a named trail, or a shop like Kmart or Bunnings.',
+    transitCredit: 'No public transport timetable for Queensland yet.',
+    faresNote: null,
+  },
 };
 
 /**
@@ -167,22 +184,33 @@ function inside(box: Region['box'], lng: number, lat: number): boolean {
  * overlap, the real state border (the Murray River and the line to Cape Howe) decides.
  * South Australia's box holds the 141°E line (its border with Victoria and NSW) and
  * the 26°S line (its border with the Northern Territory), so those two lines decide.
+ * Queensland's box reaches over the 141°E corner into SA and the NT and over the
+ * 138°E line into the NT; its border with NSW is a line with bends (the river and
+ * range border, `QLD_NSW_BORDER`), so that polyline decides there.
  */
 export function regionFor(lng: number, lat: number): RegionId | null {
   if (inside(REGIONS.act.box, lng, lat)) return 'act';
   if (inside(REGIONS.tas.box, lng, lat)) return 'tas';
-  // Victoria and NSW only count east of 141°E; the strip of SA's box east of it
-  // falls back to the state there or to no pack.
+  // 141°E is the border of SA with VIC, NSW and QLD: Victoria and NSW only count east of it.
   const inVic = inside(REGIONS.vic.box, lng, lat) && lng >= SA_EAST;
   const inNsw = inside(REGIONS.nsw.box, lng, lat) && lng >= SA_EAST;
   if (inVic && inNsw) return lat > borderLatAt(lng) ? 'nsw' : 'vic';
   if (inVic) return 'vic';
-  if (inNsw) return 'nsw';
+  const inQld = inside(REGIONS.qld.box, lng, lat);
+  if (inNsw) return inQld && northOfQldBorder(lng, lat) ? 'qld' : 'nsw';
   if (inside(REGIONS.sa.box, lng, lat)) {
-    // East of 141°E here is Queensland, which has no pack yet.
-    if (lng > SA_EAST) return null;
+    if (lng > SA_EAST) {
+      // East of 141°E: Queensland north of its border with NSW, else no pack yet.
+      return inQld && northOfQldBorder(lng, lat) ? 'qld' : null;
+    }
+    // 26°S is the SA–NT border; the NT reaches 138°E, where Queensland starts.
     if (lat > SA_NT_BORDER_LAT && inside(REGIONS.nt.box, lng, lat)) return 'nt';
     return 'sa';
+  }
+  if (inQld) {
+    // West of 138°E here is the NT; east of it is Queensland.
+    if (lng < QLD_NT_BORDER_LNG && inside(REGIONS.nt.box, lng, lat)) return 'nt';
+    return 'qld';
   }
   if (inside(REGIONS.nt.box, lng, lat)) return 'nt';
   return null;
@@ -191,6 +219,8 @@ export function regionFor(lng: number, lat: number): RegionId | null {
 /** The straight-line borders of South Australia: 141°E to Victoria and NSW, 26°S to the NT. */
 const SA_EAST = 141;
 const SA_NT_BORDER_LAT = -26;
+/** The straight part of the NT–Queensland border runs along 138°E. */
+const QLD_NT_BORDER_LNG = 138;
 
 /** The region the app loads: the saved choice, else Victoria. Plain Node tests get Victoria. */
 export const activeRegion: Region = (() => {

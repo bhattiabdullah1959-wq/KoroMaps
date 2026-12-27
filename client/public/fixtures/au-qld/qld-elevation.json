@@ -1,0 +1,23 @@
+{
+  "format": "koro-elevation-1",
+  "licence": "Open data (Mapzen terrain tiles, public domain and open licences)",
+  "attribution": "Terrain: Mapzen terrain tiles (SRTM, ASTER GDEM, GMTED2010 and other open sources), Amazon Open Data",
+  "source": "https://registry.opendata.aws/terrain-tiles/",
+  "retrieved": "2026-12-24",
+  "bbox": [
+    138.0,
+    -29.2,
+    154.0,
+    -9.9
+  ],
+  "cols": 6401,
+  "rows": 7721,
+  "spacing": 0.0025,
+  "encoding": "int16le",
+  "scale": 1,
+  "nodata": -32768,
+  "data": "qld-elevation.bin.gz",
+  "min": -100,
+  "max": 2793,
+  "note": "row 0 is the north edge; value = round(metres)"
+}

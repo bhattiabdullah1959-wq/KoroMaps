@@ -92,8 +92,10 @@ of the same feed.
   trails origin 130.8418,-12.4634, files in `client/public/fixtures/au-nt/`) and the South
   Australia pack (`--state sa`, trails origin 138.5999,-34.9285, files in
   `client/public/fixtures/au-sa/`, with the 141°E and 26°S straight borders in `regionFor`)
-  are built the same way. Queensland and Western Australia can be cut with the same scripts
-  (`--state qld|wa`) but are not built yet. Public transport timetables exist for Victoria
+  and the Queensland pack (`--state qld`, trails origin 153.0251,-27.4698, files in
+  `client/public/fixtures/au-qld/`, with the 141°E and 138°E lines and the bent QLD–NSW
+  border polyline in `client/src/data/qldBorder.ts`) are built the same way. Western
+  Australia can be cut with the same scripts (`--state wa`) but is not built yet. Public transport timetables exist for Victoria
   and the ACT; live departures and fare caps are Victoria only, and the ACT planner shows a
   fare note with a link to Transport Canberra instead.
 - Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky

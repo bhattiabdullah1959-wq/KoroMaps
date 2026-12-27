@@ -82,7 +82,10 @@ export type NavOptions = {
   arriveM?: number;
   /** Minimum time between reroute requests while still off route. Default 5000 ms. */
   rerouteCooldownMs?: number;
-  /** Distance bands in metres, largest first. Default [500, 150, 40]. */
+  /**
+   * Fixed distance bands in metres, largest first. When left out, the bands scale with
+   * the driver's speed (see `bandsForSpeed`). Default: speed-scaled.
+   */
   bands?: number[];
   /** 0..1 heading smoothing: how far the shown heading moves toward each new fix. Default 0.35. */
   smooth?: number;
@@ -100,6 +103,26 @@ const DEFAULTS = {
   bands: [500, 150, 40],
   smooth: 0.35,
 };
+
+/** Spoken distance bands in metres, largest first, for town speeds and when the speed is unknown. */
+export const TOWN_BANDS: readonly number[] = [500, 150, 40];
+/** Spoken distance bands for 60 to 79 km/h. */
+export const MID_BANDS: readonly number[] = [600, 200, 60];
+/** Spoken distance bands for 80 km/h and above: about 36 s, 13 s and 3.6 s before the turn. */
+export const FAST_BANDS: readonly number[] = [800, 300, 80];
+
+/**
+ * The spoken distance bands for a speed in km/h. Bands scale with speed, so the same
+ * prompt comes at about the same time, in seconds, on a highway and in town:
+ * 800/300/80 m from 80 km/h up, 600/200/60 m from 60 km/h, and 500/150/40 m below
+ * that or when the speed is unknown (null, NaN or below zero).
+ */
+export function bandsForSpeed(speedKph: number | null | undefined): number[] {
+  if (speedKph == null || !Number.isFinite(speedKph) || speedKph < 0) return [...TOWN_BANDS];
+  if (speedKph >= 80) return [...FAST_BANDS];
+  if (speedKph >= 60) return [...MID_BANDS];
+  return [...TOWN_BANDS];
+}
 
 const SAMPLE_STEP_M = 6;
 const HALF_WINDOW_M = 16;
@@ -290,11 +313,15 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** The sentence to speak for a maneuver `d` metres ahead, crossing `band`. */
-export function promptText(step: NavStep, distanceM: number, band: number): string {
+/**
+ * The sentence to speak for a maneuver `d` metres ahead, crossing `band`. `nearBandM`
+ * is the nearest band of the set in use: at or below it the prompt is the bare
+ * instruction ("Turn left"), never "In 40 metres…". Default 40.
+ */
+export function promptText(step: NavStep, distanceM: number, band: number, nearBandM: number = NOW_BAND_M): string {
   const metres = roundSpokenMetres(distanceM);
   if (step.kind === 'arrive') return `Your destination is in ${metres} metres.`;
-  if (band <= NOW_BAND_M) return `${capitalize(step.spoken)}.`;
+  if (band <= nearBandM) return `${capitalize(step.spoken)}.`;
   return `In ${metres} metres, ${step.spoken}.`;
 }
 
@@ -303,6 +330,8 @@ export class NavigationSession {
   private geo: Geometry;
   private steps: NavStep[];
   private opts: typeof DEFAULTS;
+  /** Bands given by the caller, or null to scale the bands with the driver's speed. */
+  private fixedBands: number[] | null;
   private announced = new Set<string>();
   private offCount = 0;
   private lastRerouteAt = -Infinity;
@@ -320,6 +349,7 @@ export class NavigationSession {
   constructor(route: RouteResult, options: NavOptions = {}) {
     this.route = route;
     this.opts = { ...DEFAULTS, ...options };
+    this.fixedBands = options.bands && options.bands.length > 0 ? options.bands : null;
     this.geo = measure(route.coordinates, route.distanceM);
     this.steps = buildSteps(route);
     this.limitSpans = route.speedLimitSpans ?? [];
@@ -461,28 +491,39 @@ export class NavigationSession {
   }
 
   /**
+   * The spoken bands for this fix: the caller's fixed bands, or bands scaled to the
+   * speed the device reports for this fix, or to the posted limit of the road under
+   * the driver when the device gives no speed, or the town bands when neither is known.
+   */
+  private bands(snap: NavSnapshot): number[] {
+    if (this.fixedBands) return this.fixedBands;
+    return bandsForSpeed(this.lastSpeedKph ?? snap.speedLimitKph);
+  }
+
+  /**
    * The prompt due for the next maneuver at this distance, once per band, or null.
    * Only the most urgent band crossed is spoken, so a late first fix next to a
-   * turn says "Turn left", not the 500, 150 and 40 metre lines at once.
+   * turn says "Turn left", not every band line at once. Bands are counted by their
+   * place in the set (far, middle, near), so a speed change that moves the bands
+   * never repeats a prompt that was already spoken for this maneuver.
    */
   private promptForNext(snap: NavSnapshot, distanceM: number): string | null {
     const next = snap.next;
     if (!next) return null;
     const currentIdx = Math.max(0, this.steps.indexOf(snap.current));
     const nextIdx = currentIdx + 1;
-    const bands = next.kind === 'arrive'
-      ? this.opts.bands.filter((b) => b > NOW_BAND_M)
-      : this.opts.bands;
+    const all = this.bands(snap);
+    const nearBandM = all[all.length - 1];
+    // The arrival prompt is never the bare instruction: the near band is left out.
+    const bands = next.kind === 'arrive' ? all.filter((b) => b > nearBandM) : all;
     // Bands are largest first: pick the smallest band the distance has reached.
-    let chosen: number | null = null;
-    for (const band of bands) {
-      if (distanceM <= band) chosen = band;
+    let chosen = -1;
+    for (let i = 0; i < bands.length; i++) {
+      if (distanceM <= bands[i]) chosen = i;
     }
-    if (chosen == null) return null;
+    if (chosen < 0) return null;
     if (this.announced.has(`${nextIdx}:${chosen}`)) return null;
-    for (const band of bands) {
-      if (band >= chosen) this.announced.add(`${nextIdx}:${band}`);
-    }
-    return promptText(next, distanceM, chosen);
+    for (let i = 0; i <= chosen; i++) this.announced.add(`${nextIdx}:${i}`);
+    return promptText(next, distanceM, bands[chosen], nearBandM);
   }
 }

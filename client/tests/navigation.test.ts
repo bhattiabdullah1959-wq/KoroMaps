@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   NavigationSession,
   angleDelta,
+  bandsForSpeed,
   bearingBetween,
   buildSteps,
   compassWord,
@@ -321,6 +322,125 @@ test('prompt text rounds the distance the way a driver hears it', () => {
   assert.equal(promptText(turn, 12, 40), 'Turn left.');
   const arrive = { kind: 'arrive' as const, alongM: 0, instruction: 'Arrive at your destination', spoken: 'arrive at your destination' };
   assert.equal(promptText(arrive, 130, 150), 'Your destination is in 150 metres.');
+});
+
+/** East 1000 m, then north 100 m: one left turn about 1000 m out. */
+function longLeftRoute(): RouteResult {
+  return routeOf([at(0, 0), at(1000, 0), at(1000, 100)]);
+}
+
+/** A fix `beforeM` metres before the long left turn, driving east at `speedMps`. */
+function fixBeforeTurn(turnM: number, beforeM: number, atMs: number, speedMps?: number | null): NavFix {
+  return fixAt(turnM - beforeM, 0, { heading: 90, at: atMs, speedMps });
+}
+
+test('spoken bands scale with speed and stay 500/150/40 m when the speed is unknown', () => {
+  assert.deepEqual(bandsForSpeed(null), [500, 150, 40]);
+  assert.deepEqual(bandsForSpeed(undefined), [500, 150, 40]);
+  assert.deepEqual(bandsForSpeed(Number.NaN), [500, 150, 40]);
+  assert.deepEqual(bandsForSpeed(-5), [500, 150, 40]);
+  assert.deepEqual(bandsForSpeed(0), [500, 150, 40]);
+  assert.deepEqual(bandsForSpeed(50), [500, 150, 40]);
+  assert.deepEqual(bandsForSpeed(59), [500, 150, 40]);
+  assert.deepEqual(bandsForSpeed(60), [600, 200, 60]);
+  assert.deepEqual(bandsForSpeed(79), [600, 200, 60]);
+  assert.deepEqual(bandsForSpeed(80), [800, 300, 80]);
+  assert.deepEqual(bandsForSpeed(110), [800, 300, 80]);
+
+  // The near band of the set in use is the bare instruction: never "In 80 metres, turn left".
+  const turn = { kind: 'left' as const, alongM: 0, instruction: 'Turn left', spoken: 'turn left' };
+  assert.equal(promptText(turn, 470, 500, 40), 'In 450 metres, turn left.');
+  assert.equal(promptText(turn, 280, 300, 80), 'In 300 metres, turn left.');
+  assert.equal(promptText(turn, 70, 80, 80), 'Turn left.');
+});
+
+test('at 90 km/h the same turn is announced at 800, 300 and 80 metres, once per band', () => {
+  const route = longLeftRoute();
+  const turnM = buildSteps(route)[1].alongM;
+  const session = new NavigationSession(route);
+  const fast = 25; // 90 km/h
+  const said: string[] = [];
+  const speak = (u: { announce: string[] }) => said.push(...u.announce);
+
+  speak(session.update(fixBeforeTurn(turnM, 880, 1000, fast)));
+  assert.deepEqual(said, [], '880 m before the turn is outside the 800 m band');
+  speak(session.update(fixBeforeTurn(turnM, 770, 2000, fast)));
+  assert.deepEqual(said, ['In 750 metres, turn left.']);
+  speak(session.update(fixBeforeTurn(turnM, 500, 3000, fast)));
+  assert.deepEqual(said, ['In 750 metres, turn left.'], 'the 800 m band is spoken once');
+  speak(session.update(fixBeforeTurn(turnM, 270, 4000, fast)));
+  assert.deepEqual(said, ['In 750 metres, turn left.', 'In 250 metres, turn left.']);
+  speak(session.update(fixBeforeTurn(turnM, 200, 4500, fast)));
+  assert.equal(said.length, 2, 'the 300 m band is spoken once');
+  speak(session.update(fixBeforeTurn(turnM, 65, 5000, fast)));
+  assert.deepEqual(said, ['In 750 metres, turn left.', 'In 250 metres, turn left.', 'Turn left.']);
+  speak(session.update(fixBeforeTurn(turnM, 20, 5500, fast)));
+  assert.equal(said.length, 3, 'the 80 m band is spoken once');
+});
+
+test('at 50 km/h the same turn keeps the town bands: 500, 150 and 40 metres', () => {
+  const route = longLeftRoute();
+  const turnM = buildSteps(route)[1].alongM;
+  const session = new NavigationSession(route);
+  const town = 14; // 50.4 km/h
+  const said: string[] = [];
+  const speak = (u: { announce: string[] }) => said.push(...u.announce);
+
+  speak(session.update(fixBeforeTurn(turnM, 880, 1000, town)));
+  speak(session.update(fixBeforeTurn(turnM, 770, 2000, town)));
+  assert.deepEqual(said, [], '770 m before the turn is outside the town bands');
+  speak(session.update(fixBeforeTurn(turnM, 480, 3000, town)));
+  assert.deepEqual(said, ['In 500 metres, turn left.']);
+  speak(session.update(fixBeforeTurn(turnM, 140, 4000, town)));
+  assert.deepEqual(said, ['In 500 metres, turn left.', 'In 150 metres, turn left.']);
+  speak(session.update(fixBeforeTurn(turnM, 30, 5000, town)));
+  assert.deepEqual(said, ['In 500 metres, turn left.', 'In 150 metres, turn left.', 'Turn left.']);
+  speak(session.update(fixBeforeTurn(turnM, 12, 5500, town)));
+  assert.equal(said.length, 3, 'the 40 m band is spoken once');
+});
+
+test('a speed change mid-approach moves the bands without repeating a spoken band', () => {
+  const route = longLeftRoute();
+  const turnM = buildSteps(route)[1].alongM;
+  const session = new NavigationSession(route);
+  const said: string[] = [];
+  const speak = (u: { announce: string[] }) => said.push(...u.announce);
+
+  // In town at 50 km/h: the far band (500 m) is spoken.
+  speak(session.update(fixBeforeTurn(turnM, 480, 1000, 14)));
+  assert.deepEqual(said, ['In 500 metres, turn left.']);
+  // The car speeds up to 90 km/h at 420 m out: the 800 m band is the far band again and
+  // counts as already spoken, so nothing is said until the band in the middle of the set.
+  speak(session.update(fixBeforeTurn(turnM, 420, 2000, 25)));
+  assert.equal(said.length, 1, 'no second far-band prompt after speeding up');
+  speak(session.update(fixBeforeTurn(turnM, 265, 3000, 25)));
+  assert.deepEqual(said, ['In 500 metres, turn left.', 'In 250 metres, turn left.']);
+  speak(session.update(fixBeforeTurn(turnM, 60, 4000, 25)));
+  assert.deepEqual(said, ['In 500 metres, turn left.', 'In 250 metres, turn left.', 'Turn left.']);
+});
+
+test('when the device gives no speed, the posted limit of the road sets the bands', () => {
+  const route = longLeftRoute();
+  const turnM = buildSteps(route)[1].alongM;
+  // 100 km/h posted all the way: like 90 km/h, the far band is 800 m.
+  const limited: RouteResult = { ...route, speedLimitSpans: [{ fromM: 0, toM: route.distanceM, kph: 100 }] };
+  const session = new NavigationSession(limited);
+  assert.deepEqual(session.update(fixBeforeTurn(turnM, 770, 1000)).announce, ['In 750 metres, turn left.']);
+  // No speed and no posted limit: the town bands, so 770 m out stays quiet.
+  const plain = new NavigationSession(longLeftRoute());
+  assert.deepEqual(plain.update(fixBeforeTurn(turnM, 770, 1000)).announce, []);
+});
+
+test('at highway speed the arrival keeps its last prompt at the band before the near band', () => {
+  const route = routeOf([at(0, 0), at(1200, 0)]);
+  const session = new NavigationSession(route);
+  const said: string[] = [];
+  const speak = (u: { announce: string[] }) => said.push(...u.announce);
+  const fast = 25; // 90 km/h: arrivals at 800 and 300 m, never at 80 m
+  for (const [x, atMs] of [[100, 1000], [450, 2000], [700, 3000], [950, 4000], [1150, 5000]] as const) {
+    speak(session.update(fixAt(x, 0, { heading: 90, at: atMs, speedMps: fast })));
+  }
+  assert.deepEqual(said, ['Your destination is in 750 metres.', 'Your destination is in 250 metres.']);
 });
 
 test('the guidance snapshot shows the device speed in km/h when known and never guesses', () => {

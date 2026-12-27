@@ -256,9 +256,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--from-pbf", type=pathlib.Path, help="use an already downloaded .osm.pbf")
     parser.add_argument("--out", type=pathlib.Path, default=OUT)
+    parser.add_argument("--origin", default=None,
+                        help="lng,lat the trailhead points are measured from (default Melbourne CBD; use 149.13,-35.2809 for the ACT)")
     args = parser.parse_args()
     if osmium is None:
         raise SystemExit("pyosmium is needed: pip install osmium")
+    if args.origin:
+        _lng, _lat = args.origin.split(",")
+        ORIGIN = (float(_lng), float(_lat))
 
     tmpdir = None
     pbf = args.from_pbf
@@ -400,7 +405,7 @@ def main() -> int:
             for i, (ni, lng, lat, k, length) in enumerate(trails_dest)
         ],
     }
-    heads_out = args.out.with_name(HEADS_OUT.name)
+    heads_out = args.out.with_name(args.out.name.replace("trails.json", "trail-heads.json"))
     heads_out.write_text(json.dumps(heads, separators=(",", ":"), ensure_ascii=False))
     print(f"wrote {heads_out} — {len(trails_dest)} trails, {heads_out.stat().st_size / 1024:.0f} KB")
     kb = args.out.stat().st_size / 1024

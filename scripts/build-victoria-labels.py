@@ -50,10 +50,45 @@ except ImportError:  # pragma: no cover - told to the user below
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "client" / "public" / "fixtures"
-OUT = FIXTURES / "victoria-labels.json.gz"
-TOWNS = FIXTURES / "victoria-towns.geojson"
-POIS = FIXTURES / "victoria-pois.json.gz"
-ROADS = [FIXTURES / "melbourne.geojson", FIXTURES / "victoria-highways.geojson"]
+# Each state or territory: output labels file, its town list, its shops file, the road
+# files it takes road names from and its default OSM extract. Victoria keeps its
+# long-standing files in fixtures/ named victoria-*.
+STATES = {
+    "vic": {
+        "name": "Victoria",
+        "out": FIXTURES / "victoria-labels.json.gz",
+        "towns": FIXTURES / "victoria-towns.geojson",
+        "pois": FIXTURES / "victoria-pois.json.gz",
+        "roads": [FIXTURES / "melbourne.geojson", FIXTURES / "victoria-highways.geojson"],
+        "pbf": "/tmp/victoria-4wd.osm.pbf",
+    },
+    "act": {
+        "name": "the Australian Capital Territory",
+        "out": FIXTURES / "au-act" / "act-labels.json.gz",
+        "towns": FIXTURES / "au-act" / "act-towns.geojson",
+        "pois": FIXTURES / "au-act" / "act-pois.json.gz",
+        "roads": [FIXTURES / "au-act" / "act-highways.geojson"],
+        "pbf": "/tmp/act.osm.pbf",
+    },
+}
+OUT = STATES["vic"]["out"]
+TOWNS = STATES["vic"]["towns"]
+POIS = STATES["vic"]["pois"]
+ROADS = STATES["vic"]["roads"]
+DEFAULT_PBF = STATES["vic"]["pbf"]
+STATE_NAME = STATES["vic"]["name"]
+
+
+def configure(state_id: str) -> None:
+    """Points the module constants at one state's inputs and output file."""
+    global OUT, TOWNS, POIS, ROADS, DEFAULT_PBF, STATE_NAME
+    st = STATES[state_id]
+    STATE_NAME = st["name"]
+    OUT = st["out"]
+    TOWNS = st["towns"]
+    POIS = st["pois"]
+    ROADS = st["roads"]
+    DEFAULT_PBF = st["pbf"]
 
 # Keep this order in step with client/src/data/mapLabels.ts.
 TYPES = [
@@ -403,13 +438,16 @@ def merge_fallback_peaks(c: Collector) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--from-pbf", default="/tmp/victoria-4wd.osm.pbf",
-                    help="Victoria OSM extract (default /tmp/victoria-4wd.osm.pbf or KORO_OSM_PBF)")
-    ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--from-pbf", default=None,
+                    help="OSM extract (default /tmp/victoria-4wd.osm.pbf for vic, /tmp/act.osm.pbf for act)")
+    ap.add_argument("--state", choices=sorted(STATES), default="vic", help="Australian state or territory (default: vic)")
+    ap.add_argument("--out", default=None)
     ap.add_argument("--loc-cache", default=None,
                     help="optional pyosmium sparse_file_array location cache path")
     args = ap.parse_args()
-    pbf = pathlib.Path(args.from_pbf)
+    configure(args.state)
+    out = pathlib.Path(args.out) if args.out else OUT
+    pbf = pathlib.Path(args.from_pbf) if args.from_pbf else pathlib.Path(DEFAULT_PBF)
 
     c = Collector()
     add_towns(c)
@@ -435,14 +473,13 @@ def main() -> None:
         "attribution": "© OpenStreetMap contributors",
         "source": "https://www.openstreetmap.org/copyright",
         "retrieved": datetime.date.today().isoformat(),
-        "note": "Map label anchors in Victoria: type index, name index, longitude, latitude, "
+        "note": f"Map label anchors in {STATE_NAME}: type index, name index, longitude, latitude, "
                 "and (for roads) the label angle in degrees. Names are sorted in `names`.",
         "types": TYPES,
         "names": names,
         "labels": rows,
     }
     raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    out = pathlib.Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "wb") as f:
         with gzip.GzipFile(filename="", mode="wb", fileobj=f, compresslevel=9, mtime=0) as gz:

@@ -83,12 +83,36 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURES = os.path.join(ROOT, "client", "public", "fixtures")
-PBF = os.environ.get("KORO_OSM_PBF", "/tmp/victoria-4wd.osm.pbf")
-WORK = os.environ.get("KORO_BASEMAP_WORK", "/tmp/basemap-work")
-OUT = os.path.join(FIXTURES, "victoria-basemap.pmtiles")
 
-# Map bbox of Victoria (same as the elevation grid).
-BBOX = (140.95, -39.2, 150.1, -33.98)
+# Each state or territory: bounding box, fixture folder and file prefix (for the elevation
+# grid, the roads source and the basemap output), default OSM extract and working folder.
+# Victoria keeps its long-standing files in fixtures/ named victoria-*.
+STATES = {
+    "vic": {"bbox": (140.95, -39.2, 150.1, -33.98), "dir": FIXTURES, "prefix": "victoria-",
+            "pbf": "/tmp/victoria-4wd.osm.pbf", "work": "/tmp/basemap-work"},
+    "act": {"bbox": (148.55, -36.05, 149.65, -34.95), "dir": os.path.join(FIXTURES, "au-act"), "prefix": "act-",
+            "pbf": "/tmp/act.osm.pbf", "work": "/tmp/basemap-work-act"},
+}
+DATA_DIR = STATES["vic"]["dir"]
+PREFIX = STATES["vic"]["prefix"]
+PBF = os.environ.get("KORO_OSM_PBF", STATES["vic"]["pbf"])
+WORK = os.environ.get("KORO_BASEMAP_WORK", STATES["vic"]["work"])
+OUT = os.path.join(DATA_DIR, PREFIX + "basemap.pmtiles")
+
+# Map bbox of Victoria (same as the elevation grid); set by --state.
+BBOX = STATES["vic"]["bbox"]
+
+
+def configure(state_id):
+    """Points the module constants at one state's box, fixture files and work folder."""
+    global DATA_DIR, PREFIX, PBF, WORK, OUT, BBOX
+    st = STATES[state_id]
+    DATA_DIR = st["dir"]
+    PREFIX = st["prefix"]
+    PBF = os.environ.get("KORO_OSM_PBF", st["pbf"])
+    WORK = os.environ.get("KORO_BASEMAP_WORK", st["work"])
+    OUT = os.path.join(DATA_DIR, PREFIX + "basemap.pmtiles")
+    BBOX = st["bbox"]
 MIN_ZOOM = 0
 MAX_ZOOM = 12
 BASE_MAX_ZOOM = 10  # water, parks, urban, rivers live in zooms 0..10 only; MapLibre overzooms above that
@@ -707,8 +731,8 @@ def write_pmtiles(out_path, tiles_sorted, meta, tile_type=1):
         int(round(BBOX[2] * 1e7)),
         int(round(BBOX[3] * 1e7)),
         7,
-        int(round(145.5 * 1e7)),
-        int(round(-37.0 * 1e7)),
+        int(round(((BBOX[0] + BBOX[2]) / 2) * 1e7)),
+        int(round(((BBOX[1] + BBOX[3]) / 2) * 1e7)),
     )
     assert len(header) == header_len, len(header)
     tmp = out_path + ".tmp"
@@ -942,7 +966,7 @@ def collect_roads(work):
         with open(path, "rb") as f:
             return pickle.load(f)
     t0 = time.time()
-    src = os.path.join(FIXTURES, "victoria-highways.geojson")
+    src = os.path.join(DATA_DIR, PREFIX + "highways.geojson")
     log("reading", src)
     with open(src, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -998,10 +1022,10 @@ def build_sea(work):
         with open(path, "rb") as f:
             return pickle.load(f)
     t0 = time.time()
-    meta = json.load(open(os.path.join(FIXTURES, "victoria-elevation.json"), "r", encoding="utf-8"))
+    meta = json.load(open(os.path.join(DATA_DIR, PREFIX + "elevation.json"), "r", encoding="utf-8"))
     cols, rows, sp = meta["cols"], meta["rows"], meta["spacing"]
     west, south, east, north = meta["bbox"]
-    with gzip.open(os.path.join(FIXTURES, "victoria-elevation.bin.gz"), "rb") as f:
+    with gzip.open(os.path.join(DATA_DIR, PREFIX + "elevation.bin.gz"), "rb") as f:
         raw = f.read()
     grid = np.frombuffer(raw, dtype="<i2").reshape(rows, cols)
     sea = grid < 0
@@ -1126,10 +1150,10 @@ def drop_marine_parks(parks):
     sample points fall on sea cells (elevation below 0 m) of the terrain grid. Small
     parks are dropped when 60% of their vertices and centroid are sea cells.
     """
-    meta = json.load(open(os.path.join(FIXTURES, "victoria-elevation.json"), "r", encoding="utf-8"))
+    meta = json.load(open(os.path.join(DATA_DIR, PREFIX + "elevation.json"), "r", encoding="utf-8"))
     rows, cols, sp = meta["rows"], meta["cols"], meta["spacing"]
     west, south, east, north = meta["bbox"]
-    with gzip.open(os.path.join(FIXTURES, "victoria-elevation.bin.gz"), "rb") as f:
+    with gzip.open(os.path.join(DATA_DIR, PREFIX + "elevation.bin.gz"), "rb") as f:
         raw = f.read()
     grid = np.frombuffer(raw, dtype="<i2").reshape(rows, cols)
 
@@ -1375,10 +1399,13 @@ def write_archive(results, out_path):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--state", choices=sorted(STATES), default="vic", help="Australian state or territory (default: vic)")
     ap.add_argument("--stage", choices=["all", "prep", "tiles"], default="all")
     ap.add_argument("--zooms", help="comma separated zoom list for the tiles stage (debug)")
-    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
+    configure(args.state)
+    out = args.out if args.out is not None else OUT
     os.makedirs(WORK, exist_ok=True)
     t0 = time.time()
     if args.stage in ("all", "prep"):
@@ -1398,7 +1425,7 @@ def main(argv=None):
         if args.zooms:
             only = {int(v) for v in args.zooms.split(",")}
         results = build_tiles(roads, osm["polys"], osm["rivers"], sea, only_zooms=only)
-        write_archive(results, args.out)
+        write_archive(results, out)
     log(f"total {time.time() - t0:.1f} s")
 
 

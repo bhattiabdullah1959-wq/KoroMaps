@@ -60,14 +60,39 @@ try:
 except ImportError:  # pragma: no cover - told to the user below
     osmium = None
 
-# Victoria, south,west,north,east
-BBOX = (-39.2, 140.95, -33.98, 150.1)
+# Australian state and territory extracts, each with bounds around the state
+# (south, west, north, east), the extract file name and the fixture files. Victoria keeps
+# its long-standing files in client/public/fixtures/victoria-*.geojson.
+STATES = {
+    "vic": {"name": "Victoria", "file": "victoria", "bbox": (-39.2, 140.95, -33.98, 150.1),
+            "towns": "client/public/fixtures/victoria-towns.geojson", "out": "client/public/fixtures/victoria-pois.json.gz"},
+    "act": {"name": "the Australian Capital Territory", "file": "australian_capital_territory", "bbox": (-36.05, 148.55, -34.95, 149.65),
+            "towns": "client/public/fixtures/au-act/act-towns.geojson", "out": "client/public/fixtures/au-act/act-pois.json.gz"},
+}
+
+# Victoria, south,west,north,east (replaced by --state)
+BBOX = STATES["vic"]["bbox"]
 PBF_URLS = (
-    "https://download.openstreetmap.fr/extracts/oceania/australia/victoria-latest.osm.pbf",
-    "https://download.geofabrik.de/australia-oceania/australia/victoria-latest.osm.pbf",
+    f"https://download.openstreetmap.fr/extracts/oceania/australia/{STATES['vic']['file']}-latest.osm.pbf",
+    f"https://download.geofabrik.de/australia-oceania/australia/{STATES['vic']['file']}-latest.osm.pbf",
 )
-TOWNS_IN = pathlib.Path("client/public/fixtures/victoria-towns.geojson")
-OUT = pathlib.Path("client/public/fixtures/victoria-pois.json.gz")
+STATE_NAME = STATES["vic"]["name"]
+TOWNS_IN = pathlib.Path(STATES["vic"]["towns"])
+OUT = pathlib.Path(STATES["vic"]["out"])
+
+
+def configure(state_id: str) -> None:
+    """Points the module constants at one state's extract, town list and output file."""
+    global BBOX, PBF_URLS, STATE_NAME, TOWNS_IN, OUT
+    st = STATES[state_id]
+    BBOX = st["bbox"]
+    PBF_URLS = (
+        f"https://download.openstreetmap.fr/extracts/oceania/australia/{st['file']}-latest.osm.pbf",
+        f"https://download.geofabrik.de/australia-oceania/australia/{st['file']}-latest.osm.pbf",
+    )
+    STATE_NAME = st["name"]
+    TOWNS_IN = pathlib.Path(st["towns"])
+    OUT = pathlib.Path(st["out"])
 MAX_NAME = 70
 MAX_LOC = 36
 MERGE_M = 150
@@ -486,18 +511,21 @@ def protected_relations(pbf: pathlib.Path) -> list[dict]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--from-pbf", type=pathlib.Path, help="use an already downloaded .osm.pbf")
-    parser.add_argument("--out", type=pathlib.Path, default=OUT)
+    parser.add_argument("--state", choices=sorted(STATES), default="vic", help="Australian state or territory (default: vic)")
+    parser.add_argument("--out", type=pathlib.Path, default=None)
     args = parser.parse_args()
     if osmium is None:
         raise SystemExit("pyosmium is needed: pip install osmium")
+    configure(args.state)
+    out = args.out if args.out is not None else OUT
 
     if args.from_pbf is not None:
         pbf = args.from_pbf
         tmp = None
     else:
         tmp = tempfile.TemporaryDirectory()
-        pbf = pathlib.Path(tmp.name) / "victoria.osm.pbf"
-        warn("downloading the Victoria extract …")
+        pbf = pathlib.Path(tmp.name) / f"{args.state}.osm.pbf"
+        warn(f"downloading the {STATE_NAME} extract …")
         download_pbf(pbf)
 
     nearest_town = nearest_town_fn(TOWNS_IN)
@@ -511,7 +539,8 @@ def main() -> int:
 
     def ingest(name: str, brand: str, cat: str, tags: dict, lat: float, lng: float) -> None:
         nonlocal skipped_outside, seen_id
-        if not (-39.2 <= lat <= -33.9 and 140.9 <= lng <= 150.2):
+        south, west, north, east = BBOX
+        if not (south <= lat <= north and west <= lng <= east):
             skipped_outside += 1
             return
         lat5, lng5 = round(lat, 5), round(lng, 5)
@@ -591,20 +620,20 @@ def main() -> int:
         "attribution": "© OpenStreetMap contributors",
         "source": "https://www.openstreetmap.org/copyright",
         "retrieved": datetime.date.today().isoformat(),
-        "note": "Named shops and services in Victoria from OpenStreetMap, one row per place: name, brand (when it differs), category index, locality, latitude, longitude.",
+        "note": f"Named shops and services in {STATE_NAME} from OpenStreetMap, one row per place: name, brand (when it differs), category index, locality, latitude, longitude.",
         "count": len(rows),
         "cats": cats,
         "pois": rows,
     }
     raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("wb") as fh:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("wb") as fh:
         with gzip.GzipFile(fileobj=fh, mode="wb", mtime=0) as gz:
             gz.write(raw)
-    size = args.out.stat().st_size
+    size = out.stat().st_size
     counts = collections.Counter(p["cat"] for p in kept)
-    print(f"wrote {args.out}: {len(rows)} places, {len(raw) / 1e6:.2f} MB raw, {size / 1e6:.2f} MB gzipped")
-    print("skipped: no name", skipped_no_name, "outside Victoria", skipped_outside)
+    print(f"wrote {out}: {len(rows)} places, {len(raw) / 1e6:.2f} MB raw, {size / 1e6:.2f} MB gzipped")
+    print("skipped: no name", skipped_no_name, "outside the state", skipped_outside)
     print("top categories:", ", ".join(f"{k} {v}" for k, v in counts.most_common(12)))
     kms = [p for p in kept if "kmart" in fold(p["name"]) or "kmart" in fold(p["brand"])]
     print(f"Kmart rows: {len(kms)}; by name:", dict(collections.Counter(p["name"] for p in kms)))

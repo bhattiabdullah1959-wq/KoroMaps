@@ -67,11 +67,45 @@ import numpy as np
 from PIL import Image
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
-OUT_DIR = REPO / "client" / "public" / "fixtures"
 
+# Each state or territory: bounding box (west, south, east, north), output folder and
+# file prefix. Victoria keeps its long-standing victoria-* files in fixtures/.
+STATES = {
+    "vic": {"bbox": (140.95, -39.2, 150.1, -33.98), "out": "client/public/fixtures", "prefix": "victoria-"},
+    "act": {"bbox": (148.55, -36.05, 149.65, -34.95), "out": "client/public/fixtures/au-act", "prefix": "act-"},
+}
+
+OUT_DIR = REPO / STATES["vic"]["out"]
+PREFIX = STATES["vic"]["prefix"]
 # Same bounding box as the other Victoria fixtures: west, south, east, north.
-WEST, SOUTH, EAST, NORTH = 140.95, -39.2, 150.1, -33.98
+WEST, SOUTH, EAST, NORTH = STATES["vic"]["bbox"]
 BBOX = [WEST, SOUTH, EAST, NORTH]
+
+# Sample points printed at the end, per state (label, lng, lat).
+SAMPLES = {
+    "vic": (
+        ("Melbourne CBD", 144.9631, -37.8136),
+        ("Mount Bogong", 147.311, -36.732),
+        ("Portland coast", 141.6, -38.35),
+        ("Mount Hotham", 147.1356, -36.9756),
+    ),
+    "act": (
+        ("Canberra CBD", 149.13, -35.2809),
+        ("Mount Ainslie", 149.162, -35.269),
+        ("Black Mountain", 149.098, -35.274),
+        ("Brindabella", 148.78, -35.42),
+    ),
+}
+
+
+def configure(state_id: str) -> None:
+    """Points the module constants at one state's box, output folder and file prefix."""
+    global OUT_DIR, PREFIX, WEST, SOUTH, EAST, NORTH, BBOX
+    st = STATES[state_id]
+    OUT_DIR = REPO / st["out"]
+    PREFIX = st["prefix"]
+    WEST, SOUTH, EAST, NORTH = st["bbox"]
+    BBOX = [WEST, SOUTH, EAST, NORTH]
 ZOOM = 10
 TILE_SIZE = 256
 TILE_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
@@ -220,7 +254,7 @@ def write_dem(
     arr = np.clip(np.rint(grid), -100, 9000).astype("<i2")
     raw = arr.tobytes()
     gz = gzip.compress(raw, compresslevel=9)
-    (out_dir / "victoria-elevation.bin.gz").write_bytes(gz)
+    (out_dir / f"{PREFIX}elevation.bin.gz").write_bytes(gz)
     meta = {
         "format": "koro-elevation-1",
         "licence": LICENCE,
@@ -234,12 +268,12 @@ def write_dem(
         "encoding": "int16le",
         "scale": 1,
         "nodata": -32768,
-        "data": "victoria-elevation.bin.gz",
+        "data": f"{PREFIX}elevation.bin.gz",
         "min": int(arr.min()),
         "max": int(arr.max()),
         "note": "row 0 is the north edge; value = round(metres)",
     }
-    (out_dir / "victoria-elevation.json").write_text(
+    (out_dir / f"{PREFIX}elevation.json").write_text(
         json.dumps(meta, indent=2) + "\n", encoding="utf-8"
     )
     return {"rows": rows, "cols": cols, "raw": len(raw), "gz": len(gz), "min": int(arr.min()), "max": int(arr.max())}
@@ -682,11 +716,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--spacing", default=DEFAULT_SPACING, type=float)
     parser.add_argument("--interval", default=DEFAULT_INTERVAL, type=int)
     parser.add_argument("--index", default=DEFAULT_INDEX, type=int)
-    parser.add_argument("--out-dir", default=OUT_DIR, type=pathlib.Path)
+    parser.add_argument("--state", choices=sorted(STATES), default="vic", help="Australian state or territory (default: vic)")
+    parser.add_argument("--out-dir", default=None, type=pathlib.Path)
     parser.add_argument("--only", choices=["dem", "contours", "hillshade"], default=None)
     args = parser.parse_args(argv)
+    configure(args.state)
 
-    out_dir: pathlib.Path = args.out_dir
+    out_dir: pathlib.Path = args.out_dir if args.out_dir is not None else OUT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
     cache: pathlib.Path = args.tiles_dir
     cache.mkdir(parents=True, exist_ok=True)
@@ -715,7 +751,7 @@ def main(argv: list[str]) -> int:
             grid, args.spacing, args.interval, args.index
         )
         text = json.dumps(file, separators=(",", ":"), ensure_ascii=False)
-        (out_dir / "victoria-contours.json").write_text(text, encoding="utf-8")
+        (out_dir / f"{PREFIX}contours.json").write_text(text, encoding="utf-8")
         # Self check: the first and last way decode to the same range.
         sample = decode_polyline(ways[0][0])
         ok = len(sample) >= 2 and all(
@@ -733,7 +769,7 @@ def main(argv: list[str]) -> int:
 
     if args.only in (None, "hillshade"):
         png, desc = build_hillshade(grid, args.spacing)
-        (out_dir / "victoria-hillshade.png").write_bytes(png)
+        (out_dir / f"{PREFIX}hillshade.png").write_bytes(png)
         print(f"hillshade: {len(png) / 1e6:.2f} MB, {desc}", flush=True)
 
     # Sample elevations for the record (bilinear lookup on the grid).
@@ -750,12 +786,7 @@ def main(argv: list[str]) -> int:
         bot = grid[y0 + 1, x0] * (1 - fx) + grid[y0 + 1, x0 + 1] * fx
         return float(top * (1 - fy) + bot * fy)
 
-    for label, lng, lat in (
-        ("Melbourne CBD", 144.9631, -37.8136),
-        ("Mount Bogong", 147.311, -36.732),
-        ("Portland coast", 141.6, -38.35),
-        ("Mount Hotham", 147.1356, -36.9756),
-    ):
+    for label, lng, lat in SAMPLES[args.state]:
         print(f"  {label} ({lng}, {lat}): {at(lng, lat):.0f} m" if at(lng, lat) is not None else f"  {label}: outside grid")
     return 0
 

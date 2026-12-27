@@ -56,14 +56,39 @@ try:
 except ImportError:  # pragma: no cover - told to the user below
     osmium = None
 
-# Victoria, south,west,north,east
-BBOX = (-39.2, 140.95, -33.98, 150.1)
+# Australian state and territory extracts, each with bounds around the state
+# (south, west, north, east), the extract file name and the fixture files. Victoria keeps
+# its long-standing files in client/public/fixtures/victoria-*.
+STATES = {
+    "vic": {"name": "Victoria", "file": "victoria", "bbox": (-39.2, 140.95, -33.98, 150.1),
+            "towns": "client/public/fixtures/victoria-towns.geojson", "out": "client/public/fixtures/victoria-addresses.bin.gz"},
+    "act": {"name": "the Australian Capital Territory", "file": "australian_capital_territory", "bbox": (-36.05, 148.55, -34.95, 149.65),
+            "towns": "client/public/fixtures/au-act/act-towns.geojson", "out": "client/public/fixtures/au-act/act-addresses.bin.gz"},
+}
+
+# Victoria, south,west,north,east (replaced by --state)
+BBOX = STATES["vic"]["bbox"]
 PBF_URLS = (
-    "https://download.openstreetmap.fr/extracts/oceania/australia/victoria-latest.osm.pbf",
-    "https://download.geofabrik.de/australia-oceania/australia/victoria-latest.osm.pbf",
+    f"https://download.openstreetmap.fr/extracts/oceania/australia/{STATES['vic']['file']}-latest.osm.pbf",
+    f"https://download.geofabrik.de/australia-oceania/australia/{STATES['vic']['file']}-latest.osm.pbf",
 )
-TOWNS_IN = pathlib.Path("client/public/fixtures/victoria-towns.geojson")
-OUT = pathlib.Path("client/public/fixtures/victoria-addresses.bin.gz")
+STATE_NAME = STATES["vic"]["name"]
+TOWNS_IN = pathlib.Path(STATES["vic"]["towns"])
+OUT = pathlib.Path(STATES["vic"]["out"])
+
+
+def configure(state_id: str) -> None:
+    """Points the module constants at one state's extract, town list and output file."""
+    global BBOX, PBF_URLS, STATE_NAME, TOWNS_IN, OUT
+    st = STATES[state_id]
+    BBOX = st["bbox"]
+    PBF_URLS = (
+        f"https://download.openstreetmap.fr/extracts/oceania/australia/{st['file']}-latest.osm.pbf",
+        f"https://download.geofabrik.de/australia-oceania/australia/{st['file']}-latest.osm.pbf",
+    )
+    STATE_NAME = st["name"]
+    TOWNS_IN = pathlib.Path(st["towns"])
+    OUT = pathlib.Path(st["out"])
 MAX_HOUSE = 16
 COORD_SCALE = 10_000  # 4 decimals: about 11 m
 
@@ -281,7 +306,7 @@ def encode(rows: list[tuple[str, str, str, str, int, int]], today: str) -> tuple
         "source": "https://www.openstreetmap.org/copyright",
         "retrieved": today,
         "count": len(rows),
-        "note": "OSM addresses in Victoria (addr:housenumber + addr:street) from nodes and "
+        "note": f"OSM addresses in {STATE_NAME} (addr:housenumber + addr:street) from nodes and "
                 "closed ways (buildings and other addressed areas, at the polygon centroid), "
                 "locality from addr:suburb/city/town or the nearest listed place, "
                 "point rounded to 4 decimals (about 11 m).",
@@ -371,30 +396,33 @@ def self_test() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--from-pbf", type=pathlib.Path, help="use an already downloaded .osm.pbf")
+    parser.add_argument("--state", choices=sorted(STATES), default="vic", help="Australian state or territory (default: vic)")
     parser.add_argument("--self-test", action="store_true", help="check the parsing rules and exit")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
     if osmium is None:
         raise SystemExit("pyosmium is needed: pip install osmium")
+    configure(args.state)
+    out = OUT
 
     tmpdir = None
     pbf = args.from_pbf
     if pbf is None:
         tmpdir = tempfile.TemporaryDirectory()
-        pbf = pathlib.Path(tmpdir.name) / "victoria.osm.pbf"
+        pbf = pathlib.Path(tmpdir.name) / f"{args.state}.osm.pbf"
         download_pbf(pbf)
 
     today = datetime.date.today().isoformat()
     rows = read_addresses(pbf, nearest_town_fn(TOWNS_IN))
     print(f"addresses: {len(rows)} unique rows read", file=sys.stderr)
     raw, meta = encode(rows, today)
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(OUT, "wb", compresslevel=9) as g:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(out, "wb", compresslevel=9) as g:
         g.write(raw)
     print(
-        f"wrote {OUT} — {meta['count']} addresses, {len(meta['streets'])} streets, "
-        f"{len(meta['locs'])} localities, {OUT.stat().st_size / 1e6:.1f} MB gz"
+        f"wrote {out} — {meta['count']} addresses, {len(meta['streets'])} streets, "
+        f"{len(meta['locs'])} localities, {out.stat().st_size / 1e6:.1f} MB gz"
     )
     if tmpdir is not None:
         tmpdir.cleanup()

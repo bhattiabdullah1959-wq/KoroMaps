@@ -35,7 +35,7 @@ jobs:
           set -euo pipefail
           git diff --stat
           git add -A client scripts
-          git rm -q -- tools/tapplace_a_fix.py tools/tapplace_b_fix.py tools/tapplace_fixb.py tools/tapplace-go.txt .github/workflows/tapplace-fix.yml
+          git rm -q -f -- tools/tapplace_a_fix.py tools/tapplace_b_fix.py tools/tapplace_fixb.py tools/tapplace-go.txt .github/workflows/tapplace-fix.yml
           git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Map taps: tap a place name to plan at once; an unnamed spot drops a pin and a double click plans there"
           git push origin HEAD:main
           echo "Applied."

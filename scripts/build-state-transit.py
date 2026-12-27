@@ -16,6 +16,10 @@ build-pt-fixture.py (Victoria) and build-act-transit.py (ACT):
     wa:  client/public/fixtures/au-wa/wa-transit.json
          Transperth feed (via the Mobility Database and Transitous): trains and buses,
          including the regional town bus networks.
+    qld: client/public/fixtures/au-qld/qld-transit.json
+         Eighteen Translink feeds joined (South East Queensland and 17 regional feeds):
+         trains, the Gold Coast light rail (G:link), Brisbane city buses and regional
+         town buses.
 
 The modes kept per state are listed in STATES below; school-only routes and ferries are
 left out. The fixture keeps one weekday, Saturday and Sunday inside the feed window:
@@ -30,6 +34,7 @@ morning's table. No live delays are included.
     python3 scripts/build-state-transit.py --state nt --from-zip /tmp/darwin.zip --from-zip /tmp/alice.zip
     python3 scripts/build-state-transit.py --state sa --from-zip /tmp/sa.zip
     python3 scripts/build-state-transit.py --state wa --from-zip /tmp/wa.zip
+    python3 scripts/build-state-transit.py --state qld  # downloads all 18 Translink feeds
 """
 
 from __future__ import annotations
@@ -133,6 +138,49 @@ STATES = {
         "attribution": "Public Transport Authority of Western Australia / Transperth, GTFS feed (CC BY 4.0), via Transitous",
         "source_url": "https://www.transperth.wa.gov.au/",
         "out": "client/public/fixtures/au-wa/wa-transit.json",
+    },
+    "qld": {
+        # South East Queensland first, then the 17 regional town feeds (the codes are
+        # the short names of the Translink regional feeds). Each feed gets a prefix.
+        "feeds": [
+            ("SEQ", "https://api.transitous.org/gtfs/au-qld_Translink-SEQ.gtfs.zip"),
+            ("BOW", "https://api.transitous.org/gtfs/au-qld_Translink-BOW.gtfs.zip"),
+            ("BUN", "https://api.transitous.org/gtfs/au-qld_Translink-BUN.gtfs.zip"),
+            ("CNS", "https://api.transitous.org/gtfs/au-qld_Translink-CNS.gtfs.zip"),
+            ("GLT", "https://api.transitous.org/gtfs/au-qld_Translink-GLT.gtfs.zip"),
+            ("GYM", "https://api.transitous.org/gtfs/au-qld_Translink-GYM.gtfs.zip"),
+            ("INN", "https://api.transitous.org/gtfs/au-qld_Translink-INN.gtfs.zip"),
+            ("KIL", "https://api.transitous.org/gtfs/au-qld_Translink-KIL.gtfs.zip"),
+            ("MAG", "https://api.transitous.org/gtfs/au-qld_Translink-MAG.gtfs.zip"),
+            ("MAL", "https://api.transitous.org/gtfs/au-qld_Translink-MAL.gtfs.zip"),
+            ("MHB", "https://api.transitous.org/gtfs/au-qld_Translink-MHB.gtfs.zip"),
+            ("MIF", "https://api.transitous.org/gtfs/au-qld_Translink-MIF.gtfs.zip"),
+            ("MKY", "https://api.transitous.org/gtfs/au-qld_Translink-MKY.gtfs.zip"),
+            ("NSI", "https://api.transitous.org/gtfs/au-qld_Translink-NSI.gtfs.zip"),
+            ("RKY", "https://api.transitous.org/gtfs/au-qld_Translink-RKY.gtfs.zip"),
+            ("TWB", "https://api.transitous.org/gtfs/au-qld_Translink-TWB.gtfs.zip"),
+            ("WAR", "https://api.transitous.org/gtfs/au-qld_Translink-WAR.gtfs.zip"),
+            ("WHT", "https://api.transitous.org/gtfs/au-qld_Translink-WHT.gtfs.zip"),
+        ],
+        # 0 tram (Gold Coast G:link), 2 train (Queensland Rail city and regional lines),
+        # 3 bus (Translink city and regional buses); 4 ferries are left out.
+        "modes": {"0": "tram", "2": "train", "3": "bus"},
+        # Queensland public holidays inside the 27 Dec 2026 to 25 Feb 2027 window and the
+        # wider 2027 list, from qld.gov.au: Christmas Day, Boxing Day, the additional
+        # Boxing Day holiday on Mon 28 Dec, New Year's Day, Australia Day, Good Friday,
+        # the day after Good Friday, Easter Monday, Anzac Day (moved to Mon 26 Apr 2027),
+        # Labour Day and the King's Birthday. The Royal Queensland Show day (Brisbane
+        # area only) and other regional show days are not in this list.
+        "holidays": {
+            (2026, 12, 25), (2026, 12, 26), (2026, 12, 28),
+            (2027, 1, 1), (2027, 1, 26),
+            (2027, 3, 26), (2027, 3, 27), (2027, 3, 29),
+            (2027, 4, 26), (2027, 5, 3), (2027, 10, 4),
+        },
+        "source": "Translink GTFS feeds (Queensland Department of Transport and Main Roads), via Transitous",
+        "attribution": "Translink / Queensland Department of Transport and Main Roads, GTFS feeds (CC BY 4.0), via Transitous",
+        "source_url": "https://translink.com.au/",
+        "out": "client/public/fixtures/au-qld/qld-transit.json",
     },
 }
 

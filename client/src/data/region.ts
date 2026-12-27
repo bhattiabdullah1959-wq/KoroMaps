@@ -143,7 +143,7 @@ export const REGIONS: Record<RegionId, Region> = {
     originLabel: 'Brisbane',
     homeBounds: [[138, -29.2], [154, -9.9]],
     searchHint: 'This map holds Queensland addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Surfers Paradise, a town like Cairns, a named trail, or a shop like Kmart or Bunnings.',
-    transitCredit: 'No public transport timetable for Queensland yet.',
+    transitCredit: 'Translink / Queensland Department of Transport and Main Roads, GTFS feeds (CC BY 4.0), via Transitous',
     faresNote: null,
   },
   wa: {

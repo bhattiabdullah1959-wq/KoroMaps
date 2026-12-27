@@ -168,6 +168,28 @@ export const WA_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
   '20270607',
 ]);
 
+/**
+ * Queensland public holidays inside the Translink timetable window (27 Dec 2026 to 25 Feb
+ * 2027) and the wider 2027 list, from qld.gov.au: Christmas Day, Boxing Day, the additional
+ * Boxing Day holiday on Mon 28 Dec 2026, New Year's Day, Australia Day, Good Friday, the
+ * day after Good Friday, Easter Monday, Anzac Day (moved to Mon 26 Apr 2027), Labour Day
+ * and the King's Birthday. The Royal Queensland Show day (Brisbane area only) and other
+ * regional show days are not in this list. Used for the timetable day choice only.
+ */
+export const QLD_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
+  '20261225',
+  '20261226',
+  '20261228',
+  '20270101',
+  '20270126',
+  '20270326',
+  '20270327',
+  '20270329',
+  '20270426',
+  '20270503',
+  '20271004',
+]);
+
 export type TicketInfo = {
   kind: TicketKind;
   title: string;

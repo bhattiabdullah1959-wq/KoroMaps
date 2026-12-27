@@ -10,7 +10,7 @@
  * footpath route. There are no live delays.
  */
 import { appUrl } from './base.ts';
-import { ACT_PUBLIC_HOLIDAYS, NT_PUBLIC_HOLIDAYS, SA_PUBLIC_HOLIDAYS, TAS_PUBLIC_HOLIDAYS, WA_PUBLIC_HOLIDAYS, isPublicHoliday } from './fares.ts';
+import { ACT_PUBLIC_HOLIDAYS, NT_PUBLIC_HOLIDAYS, QLD_PUBLIC_HOLIDAYS, SA_PUBLIC_HOLIDAYS, TAS_PUBLIC_HOLIDAYS, WA_PUBLIC_HOLIDAYS, isPublicHoliday } from './fares.ts';
 import { activeRegion } from './region.ts';
 import { metresBetween, type LngLat } from './geo.ts';
 import type { RouteResult } from './network.ts';
@@ -194,6 +194,7 @@ function isTransitHoliday(ymd: string): boolean {
   if (activeRegion.id === 'nt') return NT_PUBLIC_HOLIDAYS.has(ymd);
   if (activeRegion.id === 'sa') return SA_PUBLIC_HOLIDAYS.has(ymd);
   if (activeRegion.id === 'wa') return WA_PUBLIC_HOLIDAYS.has(ymd);
+  if (activeRegion.id === 'qld') return QLD_PUBLIC_HOLIDAYS.has(ymd);
   return isPublicHoliday(ymd);
 }
 

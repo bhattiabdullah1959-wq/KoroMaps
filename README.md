@@ -97,17 +97,19 @@ of the same feed.
   border polyline in `client/src/data/qldBorder.ts`) and the Western Australia pack
   (`--state wa`, trails origin 115.8605,-31.9505, files in `client/public/fixtures/au-wa/`,
   with the 129°E border in `regionFor`) are built the same way. Every Australian state and
-  the Northern Territory now has a pack. Public transport timetables exist for Victoria,
-  the ACT, Tasmania, the Northern Territory, South Australia and Western Australia. The
-  Tasmania (`tas-transit.json`), Northern Territory (`nt-transit.json`, Darwin and Alice
-  Springs buses), South Australia (`sa-transit.json`: Adelaide Metro trains, the Glenelg
-  tram, city and regional town buses) and Western Australia (`wa-transit.json`: Transperth
-  trains and buses) timetables come from the official GTFS feeds with
-  `scripts/build-state-transit.py --state tas|nt|sa|wa`; live departures and fare caps are
-  Victoria only, and the ACT planner shows a fare note with a link to Transport Canberra
-  instead. Each region with a timetable has its own public holiday list
-  (`TAS_PUBLIC_HOLIDAYS`, `NT_PUBLIC_HOLIDAYS`, `SA_PUBLIC_HOLIDAYS`, `WA_PUBLIC_HOLIDAYS`
-  in `fares.ts`, used by `transit.ts`).
+  the Northern Territory now has a pack. Public transport timetables exist for every
+  state and territory except New South Wales. The Tasmania (`tas-transit.json`),
+  Northern Territory (`nt-transit.json`, Darwin and Alice Springs buses), South Australia
+  (`sa-transit.json`: Adelaide Metro trains, the Glenelg tram, city and regional town
+  buses), Western Australia (`wa-transit.json`: Transperth trains and buses) and
+  Queensland (`qld-transit.json`: 18 Translink feeds — South East Queensland trains, the
+  Gold Coast G:link tram and buses, plus 17 regional town bus networks) timetables come
+  from the official GTFS feeds with
+  `scripts/build-state-transit.py --state tas|nt|sa|wa|qld`; live departures and fare caps
+  are Victoria only, and the ACT planner shows a fare note with a link to Transport
+  Canberra instead. Each region with a timetable has its own public holiday list
+  (`TAS_PUBLIC_HOLIDAYS`, `NT_PUBLIC_HOLIDAYS`, `SA_PUBLIC_HOLIDAYS`, `WA_PUBLIC_HOLIDAYS`,
+  `QLD_PUBLIC_HOLIDAYS` in `fares.ts`, used by `transit.ts`).
 - Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky
   Dip; there is no home-screen chip. It picks one of the trips you have planned on this
   device at random (not weighted by count or age), then picks a random new place near it

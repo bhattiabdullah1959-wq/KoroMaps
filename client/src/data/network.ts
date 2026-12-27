@@ -175,7 +175,12 @@ export type RouteResult = {
   speedLimitSpans: SpeedLimitSpan[];
   /** Turn lanes in route order, in route metres from the start. Roads with OpenStreetMap `turn:lanes` only. */
   laneSpans: LaneSpan[];
+  /** Road groups in route order, in route metres from the start. Main roads (motorways and arterials) never match a 4WD track way. */
+  roadClassSpans: RoadClassSpan[];
 };
+
+/** Road group over a stretch of the route, in route metres from the start. */
+export type RoadClassSpan = { fromM: number; toM: number; roadClass: RoadClass };
 
 /** Most intermediate stops a route or an invite link can carry. */
 export const MAX_ROUTE_STOPS = 20;
@@ -610,7 +615,7 @@ function rideNodes(graph: Graph, point: LngLat, limit: number, maxMetres: number
  */
 export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOptions = {}): RouteResult | null {
   if (metresBetween(from, to) <= 1) {
-    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [], speedLimitSpans: [], laneSpans: [] };
+    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [], speedLimitSpans: [], laneSpans: [], roadClassSpans: [] };
   }
   const profile: TravelProfile = options.profile ?? 'car';
   const fixedMps = options.fixedSpeedKph && options.fixedSpeedKph > 0 ? options.fixedSpeedKph / 3.6 : null;
@@ -731,6 +736,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   const speedMetres = new Map<number, number>();
   const speedLimitSpans: SpeedLimitSpan[] = [];
   const laneSpans: LaneSpan[] = [];
+  const roadClassSpans: RoadClassSpan[] = [];
 
   const first = graph.coordinates.get(keys[0]);
   if (first) {
@@ -763,6 +769,10 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
         if (lastLane && lastLane.toM === spanStart && sameTurnLanes(lastLane.lanes, edge.lanes)) lastLane.toM = distanceM;
         else laneSpans.push({ fromM: spanStart, toM: distanceM, lanes: edge.lanes });
       }
+      const roadClass = edge.roadClass ?? 'minor';
+      const lastClass = roadClassSpans[roadClassSpans.length - 1];
+      if (lastClass && lastClass.toM === spanStart && lastClass.roadClass === roadClass) lastClass.toM = distanceM;
+      else roadClassSpans.push({ fromM: spanStart, toM: distanceM, roadClass });
     }
   }
   const last = coordinates[coordinates.length - 1];
@@ -782,7 +792,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
         .filter(([, metres]) => metres >= MIN_SPEED_LIMIT_M)
         .map(([kph, metres]) => ({ kph, metres }))
         .sort((a, b) => a.kph - b.kph);
-  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans, laneSpans };
+  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans, laneSpans, roadClassSpans };
 }
 
 /** Joins routes end to end into one route, without duplicating the shared point. */
@@ -791,6 +801,7 @@ export function combineRoutes(parts: RouteResult[]): RouteResult {
   const limits = new Map<number, number>();
   const speedLimitSpans: SpeedLimitSpan[] = [];
   const laneSpans: LaneSpan[] = [];
+  const roadClassSpans: RoadClassSpan[] = [];
   let distanceM = 0;
   let durationS = 0;
   let freewayM = 0;
@@ -820,11 +831,18 @@ export function combineRoutes(parts: RouteResult[]): RouteResult {
       if (lastLane && Math.abs(lastLane.toM - fromM) < 0.01 && sameTurnLanes(lastLane.lanes, span.lanes)) lastLane.toM = toM;
       else laneSpans.push({ fromM, toM, lanes: span.lanes });
     }
+    for (const span of part.roadClassSpans ?? []) {
+      const fromM = span.fromM + offsetM;
+      const toM = span.toM + offsetM;
+      const lastClass = roadClassSpans[roadClassSpans.length - 1];
+      if (lastClass && Math.abs(lastClass.toM - fromM) < 0.01 && lastClass.roadClass === span.roadClass) lastClass.toM = toM;
+      else roadClassSpans.push({ fromM, toM, roadClass: span.roadClass });
+    }
   }
   const speedLimits: SpeedLimitUse[] = [...limits.entries()]
     .map(([kph, metres]) => ({ kph, metres }))
     .sort((a, b) => a.kph - b.kph);
-  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans, laneSpans };
+  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans, laneSpans, roadClassSpans };
 }
 
 /**

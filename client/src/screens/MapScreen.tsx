@@ -2092,7 +2092,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // 4WD track check and elevation profile for the planned route.
   const trackCheck = useMemo(() => {
     if (!routeResult || !tracksData || activity !== 'car') return null;
-    return assessRouteTracks(tracksData.index, routeResult.coordinates);
+    return assessRouteTracks(tracksData.index, routeResult.coordinates, routeResult.roadClassSpans);
   }, [routeResult, tracksData, activity]);
   const trackWarningList = useMemo(() => (trackCheck ? trackWarnings(trackCheck) : []), [trackCheck]);
   const routeElev = useMemo(() => {

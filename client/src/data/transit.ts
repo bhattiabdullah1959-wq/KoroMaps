@@ -977,6 +977,7 @@ export function planToRoute(plan: TransitPlan): RouteResult {
     speedLimits: [],
     speedLimitSpans: [],
     laneSpans: [],
+    roadClassSpans: [],
     offroadM: 0,
   };
 }

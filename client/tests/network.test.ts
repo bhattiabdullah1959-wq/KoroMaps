@@ -59,6 +59,35 @@ test('a route reports the speed limits it uses, lowest first, with the metres un
   assert.equal(formatSpeedLimits([]), 'Not known');
 });
 
+test('a route reports the road group of every stretch in order, and combined routes move them along', () => {
+  const a: LngLat = [144.96, -37.8];
+  const b: LngLat = [144.96, -37.79];
+  const c: LngLat = [144.99, -37.79];
+  const d: LngLat = [144.99, -37.78];
+  const graph = buildGraph([
+    way(40, [a, b], { highway: 'residential', class: 'residential' }),
+    way(41, [b, c], { highway: 'primary', class: 'primary' }),
+    way(42, [c, d], { highway: 'tertiary', class: 'tertiary' }),
+  ]);
+  const r = route(graph, a, d);
+  assert.ok(r);
+  assert.deepEqual(r.roadClassSpans.map((s) => s.roadClass), ['minor', 'main', 'collector']);
+  const total = r.roadClassSpans[r.roadClassSpans.length - 1].toM;
+  assert.ok(Math.abs(total - r.distanceM) < 1, `spans cover the whole route: ${total} vs ${r.distanceM}`);
+  for (let i = 0; i < r.roadClassSpans.length; i++) {
+    assert.equal(r.roadClassSpans[i].fromM, i === 0 ? 0 : r.roadClassSpans[i - 1].toM, 'each span starts where the last one ends');
+  }
+  const leg = route(graph, c, d);
+  assert.ok(leg);
+  const joined = routeVia(graph, a, [c], d, {});
+  assert.ok(joined);
+  const legStart = joined.roadClassSpans.find((s) => s.roadClass === 'collector');
+  const legSpan = leg.roadClassSpans[0];
+  assert.ok(legStart && legSpan);
+  assert.ok(Math.abs(legStart.toM - legSpan.toM - legStart.fromM + legSpan.fromM) < 1, 'the last leg keeps its own length');
+  assert.ok(joined.roadClassSpans.length <= 4, 'neighbouring spans of the same group are merged');
+});
+
 test('a oneway road cannot be driven backwards', () => {
   const start: LngLat = [144.96, -37.8];
   const end: LngLat = [144.98, -37.8];

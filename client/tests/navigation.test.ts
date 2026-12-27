@@ -35,6 +35,7 @@ function routeOf(points: LngLat[], speedMps = 10): RouteResult {
     speedLimits: [],
     speedLimitSpans: [],
     laneSpans: [],
+    roadClassSpans: [],
   };
 }
 

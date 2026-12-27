@@ -14,6 +14,7 @@ import type { Feature, LineString, Point } from 'geojson';
 import { appUrl } from './base.ts';
 import { metresBetween, type LngLat } from './geo.ts';
 import { decodePolyline } from './trails.ts';
+import type { RoadClassSpan } from './network.ts';
 
 export type Track4wdFile = {
   format: 'koro-4wd-1';
@@ -92,6 +93,8 @@ export function isSoftSurface(surface: string): boolean {
 const CELL_DEG = 0.05;
 const MATCH_TOLERANCE_M = 20;
 const SUBSTEP_M = 25;
+/** A track counts only when it runs within this many degrees of the road direction. */
+const MAX_ALIGN_DEG = 30;
 /** A drive with less than this on a hazard is not counted (junction touches). */
 const MIN_HAZARD_M = 25;
 
@@ -166,9 +169,9 @@ export function decodeTracks4wd(file: Track4wdFile): Tracks4wd {
 }
 
 export type TrackAssessment = {
-  /** Metres of the route that lie on tracks of each grade (index 0..5). */
+  /** Metres of the route that run along tracks of each grade (index 0..5). */
   byGrade: number[];
-  /** Metres on 4WD-only tracks. */
+  /** Metres that run along 4WD-only tracks. */
   fourWdM: number;
   /** Metres on seasonally closed tracks. */
   seasonalM: number;
@@ -220,11 +223,13 @@ export function pointSegmentMetres(p: LngLat, a: LngLat, b: LngLat): number {
 }
 
 /** Nearest track on the grid to a point, within the match tolerance. */
-function nearestTrack(index: TrackIndex, point: LngLat): { way: number; dist: number } | null {
+function nearestTrack(index: TrackIndex, point: LngLat): { way: number; dist: number; a: LngLat; b: LngLat } | null {
   const cx = Math.floor(point[0] / index.cell);
   const cy = Math.floor(point[1] / index.cell);
   let bestWay = -1;
   let best = MATCH_TOLERANCE_M;
+  let bestA: LngLat = [0, 0];
+  let bestB: LngLat = [0, 0];
   for (let ox = -1; ox <= 1; ox++) {
     for (let oy = -1; oy <= 1; oy++) {
       const list = index.cells.get(cellKey(cx + ox, cy + oy));
@@ -243,20 +248,47 @@ function nearestTrack(index: TrackIndex, point: LngLat): { way: number; dist: nu
           if (d <= best) {
             best = d;
             bestWay = way;
+            bestA = pts[i];
+            bestB = pts[i + 1];
           }
         }
       }
     }
   }
-  return bestWay >= 0 ? { way: bestWay, dist: best } : null;
+  return bestWay >= 0 ? { way: bestWay, dist: best, a: bestA, b: bestB } : null;
+}
+
+/** Angle in degrees (0 to 90) between the road direction a-b and the track direction c-d. */
+function alignGapDeg(a: LngLat, b: LngLat, c: LngLat, d: LngLat): number {
+  const kx = Math.cos((((a[1] + c[1]) / 2) * Math.PI) / 180) * 111_320;
+  const ky = 110_540;
+  const road = Math.atan2((b[0] - a[0]) * kx, (b[1] - a[1]) * ky);
+  const track = Math.atan2((d[0] - c[0]) * kx, (d[1] - c[1]) * ky);
+  let diff = Math.abs(road - track) % Math.PI;
+  if (diff > Math.PI / 2) diff = Math.PI - diff;
+  return (diff * 180) / Math.PI;
+}
+
+/** True when the route metre lies on a road that is not a main road. Routes with no road spans count every metre. */
+function onLocalRoad(spans: RoadClassSpan[] | undefined, m: number): boolean {
+  if (!spans || spans.length === 0) return true;
+  for (const span of spans) {
+    if (m >= span.fromM && m < span.toM) return span.roadClass !== 'main';
+  }
+  return false;
 }
 
 /**
  * Checks a planned drive against the 4WD track fixture. Each piece of the route is
- * matched to the nearest track within 20 m; the route length is counted once, under
- * the track it lies on.
+ * matched to the nearest track within 20 m that runs in the same direction as the
+ * road (within 30 degrees); the route length is counted once, under the track it
+ * lies on. A track that crosses the road or passes it at a steep angle is left out,
+ * so a freeway crossing a fire track is not reported as using it. Pieces on main
+ * roads (motorways and arterials) are left out too: a 4WD track way is never the
+ * same road as a highway, so only a stretch on a local or unclassified road can
+ * match a track way.
  */
-export function assessRouteTracks(index: TrackIndex, route: LngLat[]): TrackAssessment {
+export function assessRouteTracks(index: TrackIndex, route: LngLat[], roadClassSpans?: RoadClassSpan[]): TrackAssessment {
   const byGrade = [0, 0, 0, 0, 0, 0];
   const share = new Map<number, number>();
   let fourWdM = 0;
@@ -267,6 +299,7 @@ export function assessRouteTracks(index: TrackIndex, route: LngLat[]): TrackAsse
   let roughM = 0;
   let trackM = 0;
   let worstGrade = 0;
+  let atM = 0;
   for (let i = 0; i + 1 < route.length; i++) {
     const a = route[i];
     const b = route[i + 1];
@@ -276,9 +309,10 @@ export function assessRouteTracks(index: TrackIndex, route: LngLat[]): TrackAsse
     const pieceLen = len / pieces;
     for (let k = 0; k < pieces; k++) {
       const t = (k + 0.5) / pieces;
+      if (!onLocalRoad(roadClassSpans, atM + k * pieceLen + pieceLen / 2)) continue;
       const mid: LngLat = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
       const hit = nearestTrack(index, mid);
-      if (!hit) continue;
+      if (!hit || alignGapDeg(a, b, hit.a, hit.b) > MAX_ALIGN_DEG) continue;
       const info = index.info[hit.way];
       trackM += pieceLen;
       share.set(hit.way, (share.get(hit.way) ?? 0) + pieceLen);
@@ -292,6 +326,7 @@ export function assessRouteTracks(index: TrackIndex, route: LngLat[]): TrackAsse
       if (isSoftSurface(info.surface)) softM += pieceLen;
       if (grade === 0 || grade >= 3 || info.fourWd || info.closed) roughM += pieceLen;
     }
+    atM += len;
   }
   const tracks = [...share.entries()]
     .map(([way, metres]) => {

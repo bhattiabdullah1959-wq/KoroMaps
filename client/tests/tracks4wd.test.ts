@@ -148,6 +148,50 @@ test('a short touch where a track crosses a road is not counted as a hazard', ()
   assert.equal(check.verdict, 'clear');
 });
 
+test('tracks that cross a road at right angles or at 45 degrees are not counted', () => {
+  const north1 = encode([[144.905, -37.805], [144.905, -37.795]]);
+  const north2 = encode([[144.91, -37.805], [144.91, -37.795]]);
+  const north3 = encode([[144.915, -37.805], [144.915, -37.795]]);
+  const diagonal = encode([[144.92, -37.802], [144.923, -37.798]]);
+  const data = decodeTracks4wd(fixture([
+    [north1, 4, 2, CLOSED, 0],
+    [north2, 5, 7, CLOSED | FOUR_WD_ONLY, 0],
+    [north3, 0, 0, CLOSED, 0],
+    [diagonal, 4, 2, CLOSED, 0],
+  ]));
+  const check = assessRouteTracks(data.index, [[144.9, -37.8], [144.93, -37.8]]);
+  assert.ok(check.trackM < 25, `track metres ${check.trackM}`);
+  assert.equal(check.verdict, 'clear');
+  assert.deepEqual(trackWarnings(check), []);
+});
+
+test('a route that follows a track through a bend is still counted', () => {
+  const bend = encode([[144.9, -37.8], [144.92, -37.8], [144.92, -37.79]]);
+  const data = decodeTracks4wd(fixture([[bend, 4, 2, FOUR_WD_ONLY, 1]]));
+  const check = assessRouteTracks(data.index, [[144.9, -37.8], [144.91, -37.8], [144.92, -37.8], [144.92, -37.79]]);
+  assert.equal(check.verdict, 'unsuitable');
+  assert.ok(check.byGrade[4] > 2500, `grade 4 metres ${check.byGrade[4]}`);
+  assert.equal(check.tracks[0].name, 'Test Track');
+});
+
+test('a track beside a main road is not counted; the same stretch on a local road is counted', () => {
+  // The road runs east along the track, 5 m south of it. The track is closed and grade 4.
+  const track = encode([[144.9, -37.79995], [144.92, -37.79995]]);
+  const data = decodeTracks4wd(fixture([[track, 4, 2, CLOSED, 1]]));
+  const route: Pt[] = [[144.9, -37.8], [144.92, -37.8]];
+  const spans = (roadClass: 'main' | 'minor') => [{ fromM: 0, toM: 2000, roadClass }];
+  const onMain = assessRouteTracks(data.index, route, spans('main'));
+  assert.equal(onMain.trackM, 0);
+  assert.equal(onMain.verdict, 'clear');
+  assert.deepEqual(trackWarnings(onMain), []);
+  const onMinor = assessRouteTracks(data.index, route, spans('minor'));
+  assert.ok(onMinor.closedM > 1500, `closed metres ${onMinor.closedM}`);
+  assert.equal(onMinor.verdict, 'unsuitable');
+  // A piece outside every span (the approach leg) is never counted.
+  const outside = assessRouteTracks(data.index, route, [{ fromM: 500, toM: 1000, roadClass: 'minor' }]);
+  assert.ok(outside.trackM < 600, `track metres ${outside.trackM}`);
+});
+
 test('point to segment distance is in metres on the ground', () => {
   const d = pointSegmentMetres([144.905, -37.8], [144.9, -37.8], [144.91, -37.8]);
   assert.ok(d < 1, `on the line: ${d}`);

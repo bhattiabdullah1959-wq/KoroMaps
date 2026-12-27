@@ -18,6 +18,7 @@ import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
 import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voiceAvailable } from '../data/voice';
+import { loadWakePref, saveWakePref, wakeSupported } from '../data/wake';
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
 import { buildFastGraph, releaseFeatures, routeFastVia, type FastGraph } from '../data/fastgraph';
 import { GraphWorkerClient } from '../data/graphPrewarm';
@@ -79,6 +80,7 @@ import {
 } from '../data/elevation';
 import { loadLayerPrefs, saveLayerPrefs, type LayerPrefs } from '../data/layers';
 import { useTrackRecording } from '../useTrackRecording';
+import { useWakeLock } from '../useWakeLock';
 import { LayersSheet, type LoadStatus } from '../components/LayersSheet';
 import { TrackSheet } from '../components/TrackSheet';
 import { SafetySheet } from './SafetySheet';
@@ -181,6 +183,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [navMuted, setNavMuted] = useState(() => loadVoiceMuted());
   const navMutedRef = useRef(navMuted);
   navMutedRef.current = navMuted;
+  /** "Keep screen on": the screen stays awake during guidance so GPS and speech keep running. */
+  const [keepAwake, setKeepAwake] = useState(() => loadWakePref());
+  const wakeOk = wakeSupported();
+  /** True while the browser holds a screen wake lock: dropped on End, arrival or a hidden tab. */
+  const wakeHeld = useWakeLock(navActive && keepAwake && !(navSnap?.arrived ?? false));
   /** Where the driver is, while guidance is running; null before the first fix. */
   const [driver, setDriver] = useState<{ lng: number; lat: number; heading: number | null } | null>(null);
   const navRef = useRef<NavigationSession | null>(null);
@@ -917,6 +924,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
       const next = !prev;
       saveVoiceMuted(next);
       if (next) cancelSpeech();
+      return next;
+    });
+  }, []);
+
+  const toggleKeepAwake = useCallback(() => {
+    setKeepAwake((prev) => {
+      const next = !prev;
+      saveWakePref(next);
       return next;
     });
   }, []);
@@ -2488,6 +2503,22 @@ export function MapScreen({ state }: { state: ScreenState }) {
             </span>
           </div>
           <div className="nav-bar__actions">
+            <button
+              className="btn btn--secondary btn--sm"
+              type="button"
+              aria-pressed={keepAwake}
+              disabled={!wakeOk}
+              title={
+                !wakeOk
+                  ? 'This browser cannot keep the screen on. Keep the screen on yourself while you drive.'
+                  : keepAwake
+                    ? (wakeHeld ? 'The screen stays on while guidance runs.' : 'The browser has not kept the screen on yet.')
+                    : 'The screen may dim, and guidance stops when it does.'
+              }
+              onClick={toggleKeepAwake}
+            >
+              {!wakeOk ? 'No screen lock' : keepAwake ? 'Keep screen on' : 'Keep screen on: off'}
+            </button>
             <button
               className="btn btn--secondary btn--sm"
               type="button"

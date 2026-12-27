@@ -61,7 +61,7 @@ export function SearchResults({ query, results, notice, capped = false, onPick, 
           <p className="t-caption">
             {tooShort
               ? 'Search needs at least two letters.'
-              : 'This map holds Melbourne CBD street names, Victorian addresses, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try a street in the CBD, an address with a number like 265 Union Street Brunswick West, a suburb like Werribee, a town like Bendigo, a trail like Main Yarra Trail, or a shop like Kmart or Bunnings.'}
+              : activeRegion.searchHint}
           </p>
         </div>
       ) : (

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeRegion, regionFile, regionFor } from '../src/data/region.ts';
+import { activeRegion, regionFile, regionFor, REGIONS } from '../src/data/region.ts';
 import { appUrl } from '../src/data/base.ts';
 
 test('a position picks the region whose roads hold it', () => {
@@ -19,6 +19,10 @@ test('another region reads the same fixture names from its own folder', () => {
   assert.equal(regionFile('/fixtures/victoria-towns.geojson', 'act'), '/fixtures/au-act/act-towns.geojson');
   assert.equal(regionFile('/fixtures/victoria-basemap.pmtiles', 'vic'), '/fixtures/victoria-basemap.pmtiles');
   assert.equal(regionFile('/fixtures/victoria-basemap.pmtiles', 'tas'), '/fixtures/au-tas/tas-basemap.pmtiles');
+  for (const [id, r] of Object.entries(REGIONS)) {
+    assert.ok(r.searchHint.length > 40, `${id} search hint`);
+    assert.equal(r.searchHint.includes('Melbourne'), id === 'vic', `${id} hint mentions Melbourne only for Victoria`);
+  }
   assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'tas'), '/fixtures/au-tas/tas-highways.geojson.gz');
   assert.equal(regionFile('/api/hazards', 'act'), '/api/hazards');
   assert.equal(regionFile('/fixtures/melbourne.geojson', 'act'), '/fixtures/melbourne.geojson');

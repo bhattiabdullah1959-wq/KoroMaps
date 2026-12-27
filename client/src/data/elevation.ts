@@ -15,6 +15,7 @@
  */
 import type { Feature, LineString } from 'geojson';
 import { appUrl } from './base.ts';
+import { activeRegion } from './region.ts';
 import { metresBetween, type LngLat } from './geo.ts';
 import { decodePolyline } from './trails.ts';
 
@@ -255,7 +256,10 @@ export function loadElevationGrid(): Promise<ElevationGrid> {
       return r.json() as Promise<ElevationMeta>;
     })
     .then(async (meta) => {
-      const r = await fetch(appUrl(`/fixtures/${meta.data}`));
+      // The header names the grid file with the region's own prefix (victoria-elevation.bin.gz,
+      // act-elevation.bin.gz, tas-elevation.bin.gz); each pack keeps it in its own folder.
+      const name = meta.data.startsWith(activeRegion.prefix) ? meta.data : `${activeRegion.prefix}${meta.data.replace(/^victoria-/, '')}`;
+      const r = await fetch(appUrl(`/fixtures/${activeRegion.dir}${name}`));
       if (!r.ok || !r.body) throw new Error(`elevation grid ${r.status}`);
       const stream = r.body.pipeThrough(new DecompressionStream('gzip'));
       const raw = await new Response(stream).arrayBuffer();

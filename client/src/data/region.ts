@@ -25,6 +25,8 @@ export type Region = {
   originLabel: string;
   /** Whole-region opening view: [[west, south], [east, north]]. */
   homeBounds: [[number, number], [number, number]];
+  /** Words shown when a search finds nothing in this region. */
+  searchHint: string;
 };
 
 export const REGIONS: Record<RegionId, Region> = {
@@ -39,6 +41,7 @@ export const REGIONS: Record<RegionId, Region> = {
     origin: [144.969, -37.8165],
     originLabel: 'Melbourne CBD',
     homeBounds: [[140.6, -39.35], [150.45, -33.8]],
+    searchHint: 'This map holds Melbourne CBD street names, Victorian addresses, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try a street in the CBD, an address with a number like 265 Union Street Brunswick West, a suburb like Werribee, a town like Bendigo, a trail like Main Yarra Trail, or a shop like Kmart or Bunnings.',
   },
   act: {
     id: 'act',
@@ -51,6 +54,7 @@ export const REGIONS: Record<RegionId, Region> = {
     origin: [149.13, -35.2809],
     originLabel: 'Canberra',
     homeBounds: [[148.55, -36.05], [149.65, -34.95]],
+    searchHint: 'This map holds Australian Capital Territory addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address like 10 Lonsdale Street Braddon, a suburb like Belconnen, a town like Tharwa, a trail like Canberra Centenary Trail, or a shop like Kmart or Bunnings.',
   },
   tas: {
     id: 'tas',
@@ -63,6 +67,7 @@ export const REGIONS: Record<RegionId, Region> = {
     origin: [147.325, -42.8821],
     originLabel: 'Hobart',
     homeBounds: [[143.8, -43.7], [148.5, -39.2]],
+    searchHint: 'This map holds Tasmanian addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address like 1 Salamanca Place Hobart, a suburb like Sandy Bay, a town like Launceston, a trail like Overland Track, or a shop like Kmart or Bunnings.',
   },
 };
 

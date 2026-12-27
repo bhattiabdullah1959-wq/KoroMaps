@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildGraph, buildGraphChunked, carReachability, nearestNode, projectOntoRoute, route, type RoadFeature, type RoadProps,
+  buildGraph, buildGraphChunked, carReachability, nearestNode, projectOntoRoute, route, routeVia, type RoadFeature, type RoadProps,
 } from '../src/data/network.ts';
-import { formatSpeedLimits, type LngLat } from '../src/data/geo.ts';
+import { formatSpeedLimits, metresBetween, type LngLat } from '../src/data/geo.ts';
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`../public/fixtures/${name}`, import.meta.url), 'utf8'));
@@ -277,6 +277,41 @@ test('a residential street with no highway tag still gets the 50 km/h default, a
   const signed = route(buildGraph([way(71, [p, q], { highway: 'residential', class: 'residential', maxspeed: '40' })]), p, q);
   assert.ok(signed);
   assert.deepEqual(signed.speedLimits.map((l) => l.kph), [40], 'a signed 40 km/h limit is kept over the default');
+});
+
+test('the route keeps posted speed-limit stretches for guidance and leaves unsigned roads out', () => {
+  const p: LngLat = [144.96, -37.8];
+  const q: LngLat = [144.965, -37.8];
+  const r: LngLat = [144.97, -37.8];
+  const pq = metresBetween(p, q);
+  const qr = metresBetween(q, r);
+  // Signed 40 km/h from p to q, signed 60 km/h from q to r.
+  const both = buildGraph([
+    way(72, [p, q], { highway: 'residential', class: 'residential', maxspeed: '40' }),
+    way(73, [q, r], { highway: 'residential', class: 'residential', maxspeed: '60' }),
+  ]);
+  const res = route(both, p, r);
+  assert.ok(res);
+  assert.deepEqual(res.speedLimitSpans.map((s) => s.kph), [40, 60], 'one stretch per signed road, in route order');
+  assert.ok(Math.abs(res.speedLimitSpans[0].fromM) < 3, `the first stretch starts at the start, got ${res.speedLimitSpans[0].fromM}`);
+  assert.ok(Math.abs(res.speedLimitSpans[0].toM - pq) < 3, `the 40 km/h stretch ends at q, got ${res.speedLimitSpans[0].toM} vs ${pq}`);
+  assert.ok(Math.abs(res.speedLimitSpans[1].fromM - pq) < 3, 'the 60 km/h stretch starts at q');
+  assert.ok(Math.abs(res.speedLimitSpans[1].toM - (pq + qr)) < 3, 'the 60 km/h stretch ends at the destination');
+  // A multi-stop route moves the second leg's stretches along by the first leg's distance.
+  const via = routeVia(both, p, [q], r);
+  assert.ok(via);
+  assert.deepEqual(via.speedLimitSpans.map((s) => s.kph), [40, 60]);
+  assert.ok(Math.abs(via.speedLimitSpans[1].fromM - pq) < 6, 'the second leg starts where the first ended');
+  // An unsigned road (class default only) adds no stretch: guidance shows nothing there.
+  const mixedGraph = buildGraph([
+    way(74, [p, q], { highway: 'residential', class: 'residential', maxspeed: '40' }),
+    way(75, [q, r], { highway: 'residential', class: 'residential' }),
+  ]);
+  const mixed = route(mixedGraph, p, r);
+  assert.ok(mixed);
+  assert.deepEqual(mixed.speedLimits.map((l) => l.kph), [40, 50], 'the drive summary still lists both limits');
+  assert.equal(mixed.speedLimitSpans.length, 1, 'only the tagged maxspeed road gets a stretch');
+  assert.equal(mixed.speedLimitSpans[0].kph, 40);
 });
 
 test('the scenic option picks a twisty road over a straight one', () => {

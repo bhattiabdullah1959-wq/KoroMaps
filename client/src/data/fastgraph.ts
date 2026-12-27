@@ -312,7 +312,7 @@ const OFFROAD_WEIGHT: Record<FastRouteOptions['profile'], number> = {
 /** Shortest-distance route over the compact graph at the profile's stated pace. */
 export function routeFast(graph: FastGraph, from: LngLat, to: LngLat, options: FastRouteOptions): RouteResult | null {
   if (metresBetween(from, to) <= 1) {
-    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [] };
+    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [], speedLimitSpans: [] };
   }
   const fixedMps = Math.max(1, options.fixedSpeedKph) / 3.6;
   const offroadWeight = OFFROAD_WEIGHT[options.profile];
@@ -419,6 +419,7 @@ export function routeFast(graph: FastGraph, from: LngLat, to: LngLat, options: F
     freewayM: 0,
     offroadM,
     speedLimits: [],
+    speedLimitSpans: [],
   };
 }
 

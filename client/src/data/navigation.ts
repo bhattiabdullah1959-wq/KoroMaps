@@ -8,7 +8,7 @@
  * line is "keep going". Everything here is pure so it can be tested in Node.
  */
 import { metresBetween, type LngLat } from './geo.ts';
-import { projectOntoRoute, type RouteResult } from './network.ts';
+import { projectOntoRoute, type RouteResult, type SpeedLimitSpan } from './network.ts';
 
 export type ManeuverKind =
   | 'depart' | 'left' | 'right' | 'slightLeft' | 'slightRight'
@@ -57,6 +57,8 @@ export type NavSnapshot = {
   arrived: boolean;
   /** Current speed from the device in km/h, or null when the device does not report speed. Never guessed. */
   speedKph: number | null;
+  /** Posted speed limit from map data at the current position in km/h, or null when the road has no signed limit. Never guessed. */
+  speedLimitKph: number | null;
 };
 
 export type NavUpdate = {
@@ -307,12 +309,15 @@ export class NavigationSession {
   private alongM = 0;
   private offRouteM = 0;
   private lastSpeedKph: number | null = null;
+  /** Posted-limit stretches of the current route, in route metres. */
+  private limitSpans: SpeedLimitSpan[] = [];
 
   constructor(route: RouteResult, options: NavOptions = {}) {
     this.route = route;
     this.opts = { ...DEFAULTS, ...options };
     this.geo = measure(route.coordinates, route.distanceM);
     this.steps = buildSteps(route);
+    this.limitSpans = route.speedLimitSpans ?? [];
   }
 
   get stepsList(): NavStep[] {
@@ -324,6 +329,7 @@ export class NavigationSession {
     this.route = route;
     this.geo = measure(route.coordinates, route.distanceM);
     this.steps = buildSteps(route);
+    this.limitSpans = route.speedLimitSpans ?? [];
     this.announced.clear();
     this.offCount = 0;
     this.arrived = false;
@@ -348,6 +354,7 @@ export class NavigationSession {
     }
     const current = this.steps[currentIdx];
     const next = this.steps[currentIdx + 1] ?? null;
+    const limit = this.limitSpans.find((s) => alongM >= s.fromM && alongM <= s.toM);
     return {
       status: this.arrived ? 'arrived' : 'navigating',
       alongM,
@@ -362,6 +369,7 @@ export class NavigationSession {
       distanceToNextM: next ? Math.max(0, next.alongM - alongM) : null,
       arrived: this.arrived,
       speedKph: this.lastSpeedKph,
+      speedLimitKph: limit ? limit.kph : null,
     };
   }
 

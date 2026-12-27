@@ -194,7 +194,7 @@ function straightRoute(km: number): RouteResult {
   const metres = km * 1000;
   const perDegree = 111_320 * Math.cos((ORIGIN[1] * Math.PI) / 180);
   const end: LngLat = [ORIGIN[0] + metres / perDegree, ORIGIN[1]];
-  return { coordinates: [ORIGIN, end], distanceM: metresBetween(ORIGIN, end), durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [] };
+  return { coordinates: [ORIGIN, end], distanceM: metresBetween(ORIGIN, end), durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [], speedLimitSpans: [] };
 }
 
 function stationOn(routeKm: number, alongKm: number, price = 180): Station {

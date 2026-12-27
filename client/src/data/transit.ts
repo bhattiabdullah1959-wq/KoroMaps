@@ -975,6 +975,7 @@ export function planToRoute(plan: TransitPlan): RouteResult {
     durationS: plan.totalS,
     freewayM: 0,
     speedLimits: [],
+    speedLimitSpans: [],
     offroadM: 0,
   };
 }

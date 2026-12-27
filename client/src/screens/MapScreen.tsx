@@ -2493,8 +2493,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 ? 'Arrived'
                 : `${formatDistance(navSnap.remainingM)} · ${formatDuration(navSnap.remainingS)}`}
             </span>
-            <span className="nav-bar__sub">
+            <span
+              className="nav-bar__sub"
+              title={navSnap.speedLimitKph != null && !navSnap.arrived ? 'Speed limit from OpenStreetMap map data.' : undefined}
+            >
               {navSnap.speedKph != null && !navSnap.arrived ? `${navSnap.speedKph} km/h · ` : ''}
+              {navSnap.speedLimitKph != null && !navSnap.arrived ? `limit ${navSnap.speedLimitKph} km/h · ` : ''}
               {navSnap.arrived
                 ? 'Trip complete'
                 : driver

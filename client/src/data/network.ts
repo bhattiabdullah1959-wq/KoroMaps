@@ -39,6 +39,8 @@ export type Edge = {
   freeway: boolean;
   /** Posted or class-default speed limit in km/h. */
   speedKph: number;
+  /** Posted limit in km/h from an OpenStreetMap maxspeed tag; undefined when the speed is only a class default. */
+  postedKph?: number;
   /** This edge goes against a one-way street (only built with { twoWay: true }). */
   against?: boolean;
   /** Rough surface: road bikes skip it. */
@@ -105,6 +107,20 @@ export type SpeedLimitUse = {
   metres: number;
 };
 
+/**
+ * A stretch of the route with a posted limit from OpenStreetMap `maxspeed`.
+ * Stretches with only a road-class default have no span: a default is not a
+ * posted sign, so guidance shows nothing there rather than a guessed number.
+ */
+export type SpeedLimitSpan = {
+  /** Start of the stretch, in route metres from the start. */
+  fromM: number;
+  /** End of the stretch, in route metres from the start. */
+  toM: number;
+  /** Posted limit in km/h. */
+  kph: number;
+};
+
 export type RouteResult = {
   coordinates: LngLat[];
   distanceM: number;
@@ -114,6 +130,8 @@ export type RouteResult = {
   offroadM: number;
   /** Speed limits used by the chosen roads, lowest first. */
   speedLimits: SpeedLimitUse[];
+  /** Posted limits in route order, in route metres from the start. Signed roads only. */
+  speedLimitSpans: SpeedLimitSpan[];
 };
 
 /** Most intermediate stops a route or an invite link can carry. */
@@ -147,7 +165,8 @@ const APPROACH_SPEED_MPS = 50 / 3.6;
 /** Limits used for less than this (junction links, a few metres) are left out of the drive summary. */
 const MIN_SPEED_LIMIT_M = 50;
 
-function speedMps(props: RoadProps): number {
+/** The posted limit in km/h from OpenStreetMap maxspeed, or null when the road has no usable tag. */
+function postedSpeedKph(props: RoadProps): number | null {
   const raw = props.maxspeed;
   if (raw != null && raw !== '') {
     const match = String(raw).trim().match(/^(\d+(?:\.\d+)?)(?:\s*(km\/h|kph|mph))?$/i);
@@ -155,9 +174,15 @@ function speedMps(props: RoadProps): number {
       const value = parseFloat(match[1]);
       const unit = (match[2] ?? '').toLowerCase();
       const kph = unit === 'mph' ? value * 1.60934 : value;
-      if (kph > 0 && kph < 160) return kph / 3.6;
+      if (kph > 0 && kph < 160) return kph;
     }
   }
+  return null;
+}
+
+function speedMps(props: RoadProps): number {
+  const posted = postedSpeedKph(props);
+  if (posted != null) return posted / 3.6;
   const highway = props.highway ?? '';
   if (highway && CLASS_SPEEDS[highway]) return CLASS_SPEEDS[highway] / 3.6;
   return (CLASS_SPEEDS[props.class ?? ''] ?? 40) / 3.6;
@@ -205,6 +230,8 @@ function graphBuilder(options: { twoWay?: boolean }): GraphBuilder {
     if (props.reversed) coords = [...coords].reverse();
     const speed = speedMps(props);
     const speedKph = Math.round(speed * 3.6);
+    const posted = postedSpeedKph(props);
+    const postedPart = posted == null ? {} : { postedKph: Math.round(posted) };
     const freeway = String(props.highway ?? props.class ?? '').startsWith('motorway');
     // Sinuosity of the whole road feature: winding roads score near 1, straight ones 0.
     // Measured on the whole feature, because each graph edge is only one short step.
@@ -232,9 +259,9 @@ function graphBuilder(options: { twoWay?: boolean }): GraphBuilder {
       const metres = metresBetween(a, b);
       const seconds = metres / speed;
       const windingPart = winding > 0 ? { winding } : {};
-      add(ka, { to: kb, metres, seconds, freeway, speedKph, ...windingPart, ...flags });
-      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, ...windingPart, ...flags });
-      else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, against: true, ...windingPart, ...flags });
+      add(ka, { to: kb, metres, seconds, freeway, speedKph, ...postedPart, ...windingPart, ...flags });
+      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, ...postedPart, ...windingPart, ...flags });
+      else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, ...postedPart, against: true, ...windingPart, ...flags });
     }
   };
 
@@ -466,7 +493,7 @@ function rideNodes(graph: Graph, point: LngLat, limit: number, maxMetres: number
  */
 export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOptions = {}): RouteResult | null {
   if (metresBetween(from, to) <= 1) {
-    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [] };
+    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [], speedLimitSpans: [] };
   }
   const profile: TravelProfile = options.profile ?? 'car';
   const fixedMps = options.fixedSpeedKph && options.fixedSpeedKph > 0 ? options.fixedSpeedKph / 3.6 : null;
@@ -573,6 +600,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   let freewayM = 0;
   let offroadM = 0;
   const speedMetres = new Map<number, number>();
+  const speedLimitSpans: SpeedLimitSpan[] = [];
 
   const first = graph.coordinates.get(keys[0]);
   if (first) {
@@ -590,11 +618,15 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
     coordinates.push(point);
     const edge = viaEdge.get(keys[i]);
     if (edge) {
+      const spanStart = distanceM;
       distanceM += edge.metres;
       if (!fixedMps) durationS += edge.seconds;
       if (edge.freeway) freewayM += edge.metres;
       if (edge.offroad) offroadM += edge.metres;
       if (!fixedMps) speedMetres.set(edge.speedKph, (speedMetres.get(edge.speedKph) ?? 0) + edge.metres);
+      if (!fixedMps && edge.postedKph != null) {
+        speedLimitSpans.push({ fromM: spanStart, toM: distanceM, kph: edge.postedKph });
+      }
     }
   }
   const last = coordinates[coordinates.length - 1];
@@ -614,13 +646,14 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
         .filter(([, metres]) => metres >= MIN_SPEED_LIMIT_M)
         .map(([kph, metres]) => ({ kph, metres }))
         .sort((a, b) => a.kph - b.kph);
-  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits };
+  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans };
 }
 
 /** Joins routes end to end into one route, without duplicating the shared point. */
 export function combineRoutes(parts: RouteResult[]): RouteResult {
   const coordinates: LngLat[] = [];
   const limits = new Map<number, number>();
+  const speedLimitSpans: SpeedLimitSpan[] = [];
   let distanceM = 0;
   let durationS = 0;
   let freewayM = 0;
@@ -638,11 +671,16 @@ export function combineRoutes(parts: RouteResult[]): RouteResult {
     for (const limit of part.speedLimits) {
       limits.set(limit.kph, (limits.get(limit.kph) ?? 0) + limit.metres);
     }
+    // Each leg's signed stretches move along by the distance of the legs before it.
+    const offsetM = distanceM - part.distanceM;
+    for (const span of part.speedLimitSpans ?? []) {
+      speedLimitSpans.push({ fromM: span.fromM + offsetM, toM: span.toM + offsetM, kph: span.kph });
+    }
   }
   const speedLimits: SpeedLimitUse[] = [...limits.entries()]
     .map(([kph, metres]) => ({ kph, metres }))
     .sort((a, b) => a.kph - b.kph);
-  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits };
+  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans };
 }
 
 /**

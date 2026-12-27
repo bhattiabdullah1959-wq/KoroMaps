@@ -32,6 +32,7 @@ function routeOf(points: LngLat[], speedMps = 10): RouteResult {
     freewayM: 0,
     offroadM: 0,
     speedLimits: [],
+    speedLimitSpans: [],
   };
 }
 
@@ -287,4 +288,22 @@ test('the guidance snapshot shows the device speed in km/h when known and never 
   assert.equal(session.update(fixAt(50, 0, { speedMps: -3 })).snapshot.speedKph, null);
   assert.equal(session.update(fixAt(60, 0, { speedMps: 200 })).snapshot.speedKph, null, 'an impossible speed is not shown');
   assert.equal(session.update(fixAt(70, 0, { speedMps: 10 })).snapshot.speedKph, 36);
+});
+
+test('the guidance snapshot shows the posted speed limit of the road under the driver, and nothing when unknown', () => {
+  const base = routeOf([at(0, 0), at(100, 0), at(200, 0), at(300, 0)]);
+  // 100 m at a posted 50 km/h, then an unsigned stretch, then 100 m at a posted 80 km/h.
+  const withLimits: RouteResult = {
+    ...base,
+    speedLimitSpans: [{ fromM: 0, toM: 100, kph: 50 }, { fromM: 200, toM: 300, kph: 80 }],
+  };
+  const session = new NavigationSession(withLimits);
+  assert.equal(session.snapshot().speedLimitKph, 50, 'at the start: the first posted limit');
+  assert.equal(session.update(fixAt(50, 0)).snapshot.speedLimitKph, 50);
+  assert.equal(session.update(fixAt(150, 0)).snapshot.speedLimitKph, null, 'an unsigned stretch shows nothing, never a default');
+  assert.equal(session.update(fixAt(250, 0)).snapshot.speedLimitKph, 80);
+  assert.equal(new NavigationSession(routeOf([at(0, 0), at(100, 0)])).snapshot().speedLimitKph, null, 'a route with no posted limits shows nothing');
+  // After a reroute the limit comes from the new route.
+  const next: RouteResult = { ...base, speedLimitSpans: [{ fromM: 0, toM: 300, kph: 60 }] };
+  assert.equal(session.adopt(next, fixAt(10, 0)).speedLimitKph, 60);
 });

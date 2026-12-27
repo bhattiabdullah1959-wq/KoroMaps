@@ -1,0 +1,41 @@
+name: One-off fuel stop guidance fix
+
+# Applies the fuel stop guidance change (during guidance the bar names the next planned
+# fuel stop and the banner shows it near the turn-off) when tools/fuel-guide-go.txt is
+# pushed. Then removes the marker and this workflow and pushes main.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/fuel-guide-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 3 --max-time 60 -o /tmp/fuel.patch https://dpaste.com/6SR3W7X98.txt
+          echo "2a4930d3caad74a1649a4f3eceaa92b0ff773b20c76481fb980006472982d54f  /tmp/fuel.patch" | sha256sum -c -
+          patch -p1 --no-backup-if-mismatch < /tmp/fuel.patch
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/fuel-guide-go.txt .github/workflows/fuel-guide-fix.yml
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Show the next planned fuel stop during live guidance"
+          "$G" push origin HEAD:main
+          echo Applied

@@ -1,0 +1,116 @@
+name: One-off QLD pack
+
+# Applies the QLD region patch (region table, QLD-NSW border polyline, tests, docs), rebuilds
+# the whole QLD pack in client/public/fixtures/au-qld/ from the Queensland OpenStreetMap
+# extract, checks the files and the region tests, and pushes main. Triggered by tools/qld-pack-go.txt.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/qld-pack-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  qld-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Install Python packages
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --break-system-packages osmium numpy pillow || python3 -m pip install --quiet osmium numpy pillow
+          python3 -c "import osmium, numpy, PIL; print('osmium, numpy, pillow ready')"
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/x.patch https://dpaste.com/5VQJR3WHQ.txt \
+              && echo "418b2f185853386076ba9a62dad2f2e479b51faa9d49caaed5dba95beffab28c  /tmp/x.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/x.patch
+
+      - name: Download the QLD extract
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3; do
+            if curl -fsSL --max-time 420 -o /tmp/qld.osm.pbf https://download.openstreetmap.fr/extracts/oceania/australia/queensland-latest.osm.pbf; then
+              ok=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ok" = "1"
+          ls -l /tmp/qld.osm.pbf
+          df -h / | tail -1
+
+      - name: Build the QLD pack
+        run: |
+          set -euo pipefail
+          D=client/public/fixtures/au-qld
+          python3 scripts/fetch-victoria-roads.py --state qld --from-pbf /tmp/qld.osm.pbf
+          python3 scripts/build-victoria-elevation.py --state qld --tiles-dir /tmp/terrarium-qld
+          python3 scripts/build-victoria-basemap.py --state qld
+          python3 scripts/fetch-victoria-pois.py --state qld --from-pbf /tmp/qld.osm.pbf
+          python3 scripts/build-victoria-labels.py --state qld --from-pbf /tmp/qld.osm.pbf
+          python3 scripts/fetch-victoria-addresses.py --state qld --from-pbf /tmp/qld.osm.pbf
+          python3 scripts/fetch-victoria-trails.py --from-pbf /tmp/qld.osm.pbf --out "$D/qld-trails.json" --origin 153.0251,-27.4698
+          python3 scripts/fetch-victoria-4wd.py --from-pbf /tmp/qld.osm.pbf --out "$D/qld-4wd.json"
+          ls -l "$D"
+          python3 - <<'PY'
+          import gzip, json, pathlib
+          d = pathlib.Path("client/public/fixtures/au-qld")
+          for name in ["qld-highways.geojson", "qld-highways.geojson.gz", "qld-towns.geojson", "qld-basemap.pmtiles",
+                       "qld-elevation.json", "qld-elevation.bin.gz", "qld-contours.json", "qld-hillshade.png",
+                       "qld-labels.json.gz", "qld-pois.json.gz", "qld-addresses.bin.gz", "qld-trails.json",
+                       "qld-trail-heads.json", "qld-4wd.json"]:
+              p = d / name
+              assert p.exists() and p.stat().st_size > 500, name
+          raw = (d / "qld-highways.geojson").stat().st_size
+          assert raw < 100000000, ("roads raw file over the GitHub 100 MB limit", raw)
+          labels = json.loads(gzip.decompress((d / "qld-labels.json.gz").read_bytes()))
+          names = set(labels["names"])
+          assert "Brisbane" in names and "Cairns" in names and "Melbourne" not in names, "labels are not QLD"
+          pois = json.loads(gzip.decompress((d / "qld-pois.json.gz").read_bytes()))
+          assert pois["count"] > 5000, pois["count"]
+          meta = json.loads((d / "qld-elevation.json").read_text())
+          assert meta["bbox"] == [138, -29.2, 154, -9.9], meta["bbox"]
+          assert meta["data"] == "qld-elevation.bin.gz", meta["data"]
+          assert (d / "qld-basemap.pmtiles").stat().st_size > 1000000
+          print("QLD pack checks passed:", len(names), "label names,", pois["count"], "places, roads raw", raw)
+          PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Run the region tests
+        working-directory: client
+        run: node --test tests/region.test.ts tests/mapPin.test.ts
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/qld-pack-go.txt .github/workflows/qld-pack.yml
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Add the Queensland pack and its border with NSW"
+          "$G" push origin HEAD:main
+          echo Applied

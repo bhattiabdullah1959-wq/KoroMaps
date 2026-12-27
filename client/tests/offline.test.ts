@@ -209,7 +209,7 @@ function resaveHarness(options: { failPath?: string; oldCopy?: boolean } = {}) {
   };
 }
 
-test('refreshSavedCopy asks the worker for the list, clears the old copy and saves every file in the new cache', async () => {
+test('refreshSavedCopy asks the worker for the list, saves every file in place and drops older copies', async () => {
   const h = resaveHarness({ oldCopy: true });
   try {
     const outcome = await refreshSavedCopy(5000);
@@ -219,7 +219,7 @@ test('refreshSavedCopy asks the worker for the list, clears the old copy and sav
       assert.equal(outcome.info.bytes, '<!doctype html>new'.length + 'console.log(2)'.length);
     }
     assert.deepEqual(h.asked, ['recache-list', 'saved-copy-info'], 'the page asks the worker for the list, then for the saved-copy size');
-    assert.ok(!h.stores.has('michi-shell-old'), 'the old saved copy is cleared first');
+    assert.ok(!h.stores.has('michi-shell-old'), 'older builds are removed after the new copy is complete');
     const saved = h.stores.get('michi-shell-new')!;
     assert.equal(await saved.get(`${h.origin}/app/index.html`)?.text(), '<!doctype html>new');
     assert.equal(await saved.get(`${h.origin}/app/assets/a.js`)?.text(), 'console.log(2)');
@@ -233,16 +233,30 @@ test('refreshSavedCopy asks the worker for the list, clears the old copy and sav
   }
 });
 
-test('refreshSavedCopy removes a partial copy when a file fails and says so', async () => {
-  const h = resaveHarness({ oldCopy: true, failPath: '/app/assets/a.js' });
+test('refreshSavedCopy removes a partial copy when a file fails and there was no copy before', async () => {
+  const h = resaveHarness({ failPath: '/app/assets/a.js' });
   try {
     const outcome = await refreshSavedCopy(5000);
     assert.equal(outcome.ok, false);
     if (!outcome.ok) assert.equal(outcome.message, 'Could not save a new copy. Check your connection and try again.');
-    assert.ok(!h.stores.has('michi-shell-old'), 'the old copy was cleared before saving');
     assert.ok(!h.stores.has('michi-shell-new'), 'the partial copy is removed so it is not called complete');
     assert.ok(h.stores.has('other-app-cache'), 'unrelated caches are left alone');
     assert.equal(await readSavedCopy(), null, 'the panel will show that there is no saved copy now');
+  } finally {
+    h.restore();
+  }
+});
+
+test('refreshSavedCopy keeps an existing copy when a file fails part way', async () => {
+  const h = resaveHarness({ oldCopy: true, failPath: '/app/assets/a.js' });
+  try {
+    // An older build's copy stays as it was, and the partly written copy of this build is
+    // removed: the device is never left without a saved copy.
+    const outcome = await refreshSavedCopy(5000);
+    assert.equal(outcome.ok, false);
+    assert.ok(h.stores.has('michi-shell-old'), 'the older copy is still there');
+    assert.ok(!h.stores.has('michi-shell-new'), 'the partial copy is removed');
+    assert.equal(await readSavedCopy(), null, 'no copy for this build is reported');
   } finally {
     h.restore();
   }

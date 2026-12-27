@@ -133,15 +133,16 @@ export type ResaveOutcome = { ok: true; info: SavedCopyInfo } | { ok: false; mes
 
 /**
  * Downloads a fresh saved copy ("Clear and save a new copy"). The page asks the service
- * worker for the current cache name and file list, clears the old copy, then downloads and
- * saves every file itself. Clearing first keeps one copy on the device: browsers count a
- * second full copy (and overwritten entries) against the cache space before old space is
- * reclaimed, which made the same refresh fail with QuotaExceededError when it ran inside
- * the worker. If a download fails, the partial copy is removed so the app never calls a
- * half copy complete; the caller should read the saved-copy state again to show that there
- * is no copy now. Offline or without a worker it says why and does nothing. The saved copy
- * is large (about 80 MB, mostly the road map and the state basemap), so the wait is up to
- * five minutes.
+ * worker for the current cache name and file list, then downloads and saves every file
+ * itself, one at a time, replacing each file in the build's own cache. The device holds
+ * one copy at a time and an existing copy is never cleared first: a live test found that
+ * clearing the copy freed no cache space at once, so the new downloads ran out of quota
+ * and the device was left with no saved copy. If a download fails and there was no copy
+ * before, the partial copy is removed so the app never calls a half copy complete; an
+ * existing copy stays in place. Copies from older builds are removed only after the new
+ * copy is complete. Offline or without a worker it says why and does nothing. The saved
+ * copy is large (about 80 MB, mostly the road map and the state basemap), so the wait is
+ * up to five minutes.
  */
 export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
@@ -187,15 +188,16 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
       timedOut = true;
       abort.abort();
     }, timeoutMs);
-    // Clear old copies and the target cache. A legacy holding cache (ending -new) is only
-    // cleared when it is the target.
-    const clearShell = async () => {
+    // Copies from older builds go only after the new copy is complete. A legacy holding
+    // cache (ending -new) is left alone unless it is the target.
+    const clearOthers = async () => {
       for (const name of await caches.keys()) {
-        if (name === list.cache || (name.startsWith(SHELL_CACHE_PREFIX) && !name.endsWith('-new'))) await caches.delete(name);
+        if (name !== list.cache && name.startsWith(SHELL_CACHE_PREFIX) && !name.endsWith('-new')) await caches.delete(name);
       }
     };
+    let hadCopy = false;
     try {
-      await clearShell();
+      hadCopy = (await caches.keys()).includes(list.cache);
       const cache = await caches.open(list.cache);
       const entries: { path: string; bytes: number }[] = [];
       for (const path of list.files) {
@@ -215,6 +217,7 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
         headers: { 'Content-Type': 'application/json' },
       }));
       clearTimeout(timer);
+      await clearOthers();
       let info: SavedCopyInfo | null = null;
       try {
         info = await readSavedCopy();
@@ -225,11 +228,15 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
       return { ok: true as const, info: info ?? { files: entries.length, bytes } };
     } catch {
       clearTimeout(timer);
-      // Remove a partial copy so the panel does not call it complete.
-      try {
-        await clearShell();
-      } catch {
-        // Nothing left to clean up.
+      // With no copy before, remove the partial one so the panel does not call it
+      // complete. An existing copy stays in place (some files may already be replaced by
+      // the same build's files).
+      if (!hadCopy) {
+        try {
+          await caches.delete(list.cache);
+        } catch {
+          // Nothing left to clean up.
+        }
       }
       return {
         ok: false as const,

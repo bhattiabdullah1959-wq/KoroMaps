@@ -26,6 +26,28 @@ export const REGION_WORKER_FIXTURES: readonly string[] = [
   '/fixtures/victoria-transit.json',
 ];
 
+/**
+ * The order files are asked for again after the worker takes control: the routing
+ * worker's files first (roads, trails and the timetable, which offline routing and the
+ * transport planner need), then the files the page loaded. Each URL appears once. The
+ * big map files come last, so a slow download never holds back routing or the timetable.
+ */
+export function warmOrder(workerUrls: Iterable<string>, packFiles: Iterable<string>): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const url of workerUrls) {
+    if (seen.has(url)) continue;
+    seen.add(url);
+    out.push(url);
+  }
+  for (const url of packFiles) {
+    if (seen.has(url)) continue;
+    seen.add(url);
+    out.push(url);
+  }
+  return out;
+}
+
 export function regionPackFiles(names: Iterable<string>, origin: string, base: string): string[] {
   const out: string[] = [];
   const seen = new Set<string>();

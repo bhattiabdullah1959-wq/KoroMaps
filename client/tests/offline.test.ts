@@ -2,7 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { REGION_WORKER_FIXTURES, formatBytes, readSavedCopy, refreshSavedCopy, regionPackFiles, savedCopyLabel } from '../src/data/offline.ts';
+import { REGION_WORKER_FIXTURES, formatBytes, readSavedCopy, refreshSavedCopy, regionPackFiles, savedCopyLabel, warmOrder } from '../src/data/offline.ts';
+
+test('the warm-up asks for the routing worker files first, then the page files, once each', () => {
+  const worker = ['https://m.test/app/fixtures/au-qld/qld-transit.json', 'https://m.test/app/fixtures/au-qld/qld-highways.geojson.gz'];
+  const page = ['https://m.test/app/fixtures/au-qld/qld-basemap.pmtiles', 'https://m.test/app/fixtures/au-qld/qld-transit.json'];
+  assert.deepEqual(warmOrder(worker, page), [
+    'https://m.test/app/fixtures/au-qld/qld-transit.json',
+    'https://m.test/app/fixtures/au-qld/qld-highways.geojson.gz',
+    'https://m.test/app/fixtures/au-qld/qld-basemap.pmtiles',
+  ], 'timetable and roads before the large map files, no repeats');
+  assert.deepEqual(warmOrder([], page), page);
+});
 
 test('the worker fixtures asked for by name are region pack paths, so appUrl rewrites them', () => {
   assert.deepEqual([...REGION_WORKER_FIXTURES], [

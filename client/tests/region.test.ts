@@ -9,12 +9,17 @@ test('a position picks the region whose roads hold it', () => {
   assert.equal(regionFor(144.96, -37.81), 'vic', 'Melbourne');
   assert.equal(regionFor(146.91, -36.08), 'vic', 'Albury, on the Victorian border');
   assert.equal(regionFor(151.21, -33.87), null, 'Sydney: no pack yet');
+  assert.equal(regionFor(147.325, -42.88), 'tas', 'Hobart');
+  assert.equal(regionFor(143.95, -39.85), 'tas', 'King Island');
+  assert.equal(regionFor(147.33, -42.88), 'tas', 'Hobart again');
 });
 
 test('another region reads the same fixture names from its own folder', () => {
   assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'act'), '/fixtures/au-act/act-highways.geojson.gz');
   assert.equal(regionFile('/fixtures/victoria-towns.geojson', 'act'), '/fixtures/au-act/act-towns.geojson');
   assert.equal(regionFile('/fixtures/victoria-basemap.pmtiles', 'vic'), '/fixtures/victoria-basemap.pmtiles');
+  assert.equal(regionFile('/fixtures/victoria-basemap.pmtiles', 'tas'), '/fixtures/au-tas/tas-basemap.pmtiles');
+  assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'tas'), '/fixtures/au-tas/tas-highways.geojson.gz');
   assert.equal(regionFile('/api/hazards', 'act'), '/api/hazards');
   assert.equal(regionFile('/fixtures/melbourne.geojson', 'act'), '/fixtures/melbourne.geojson');
 });

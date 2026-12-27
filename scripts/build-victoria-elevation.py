@@ -73,6 +73,12 @@ REPO = pathlib.Path(__file__).resolve().parents[1]
 STATES = {
     "vic": {"bbox": (140.95, -39.2, 150.1, -33.98), "out": "client/public/fixtures", "prefix": "victoria-"},
     "act": {"bbox": (148.55, -36.05, 149.65, -34.95), "out": "client/public/fixtures/au-act", "prefix": "act-"},
+    "nsw": {"bbox": (140.95, -37.6, 153.7, -28.1), "out": "client/public/fixtures/au-nsw", "prefix": "nsw-"},
+    "qld": {"bbox": (138.0, -29.2, 154.0, -9.9), "out": "client/public/fixtures/au-qld", "prefix": "qld-"},
+    "sa": {"bbox": (129.0, -38.1, 141.05, -25.9), "out": "client/public/fixtures/au-sa", "prefix": "sa-"},
+    "wa": {"bbox": (112.9, -35.2, 129.0, -13.6), "out": "client/public/fixtures/au-wa", "prefix": "wa-"},
+    "tas": {"bbox": (143.8, -43.7, 148.5, -39.2), "out": "client/public/fixtures/au-tas", "prefix": "tas-"},
+    "nt": {"bbox": (128.95, -26.1, 138.1, -10.9), "out": "client/public/fixtures/au-nt", "prefix": "nt-"},
 }
 
 OUT_DIR = REPO / STATES["vic"]["out"]
@@ -94,6 +100,42 @@ SAMPLES = {
         ("Mount Ainslie", 149.162, -35.269),
         ("Black Mountain", 149.098, -35.274),
         ("Brindabella", 148.78, -35.42),
+    ),
+    "tas": (
+        ("Hobart", 147.325, -42.8821),
+        ("Launceston", 147.144, -41.4332),
+        ("Mount Ossa", 146.033, -41.871),
+        ("Cradle Mountain", 145.944, -41.686),
+    ),
+    "nsw": (
+        ("Sydney", 151.2093, -33.8688),
+        ("Mount Kosciuszko", 148.264, -36.456),
+        ("Broken Hill", 141.465, -31.955),
+        ("Moree", 149.845, -29.465),
+    ),
+    "qld": (
+        ("Brisbane", 153.0251, -27.4698),
+        ("Cairns", 145.7781, -16.9186),
+        ("Mount Isa", 139.4927, -20.7256),
+        ("Toowoomba", 151.9507, -27.5598),
+    ),
+    "sa": (
+        ("Adelaide", 138.6007, -34.9285),
+        ("Mount Remarkable", 138.16, -32.8),
+        ("Ceduna", 133.68, -32.13),
+        ("Mount Gambier", 140.78, -37.83),
+    ),
+    "wa": (
+        ("Perth", 115.8605, -31.9505),
+        ("Kalgoorlie", 121.47, -30.75),
+        ("Karijini", 118.5, -22.5),
+        ("Broome", 122.24, -17.96),
+    ),
+    "nt": (
+        ("Darwin", 130.8418, -12.4634),
+        ("Alice Springs", 133.8807, -23.698),
+        ("Uluru", 131.0369, -25.3444),
+        ("Katherine", 132.26, -14.47),
     ),
 }
 

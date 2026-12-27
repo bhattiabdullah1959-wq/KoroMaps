@@ -92,6 +92,18 @@ STATES = {
             "pbf": "/tmp/victoria-4wd.osm.pbf", "work": "/tmp/basemap-work"},
     "act": {"bbox": (148.55, -36.05, 149.65, -34.95), "dir": os.path.join(FIXTURES, "au-act"), "prefix": "act-",
             "pbf": "/tmp/act.osm.pbf", "work": "/tmp/basemap-work-act"},
+    "nsw": {"bbox": (140.95, -37.6, 153.7, -28.1), "dir": os.path.join(FIXTURES, "au-nsw"), "prefix": "nsw-",
+            "pbf": "/tmp/nsw.osm.pbf", "work": "/tmp/basemap-work-nsw"},
+    "qld": {"bbox": (138.0, -29.2, 154.0, -9.9), "dir": os.path.join(FIXTURES, "au-qld"), "prefix": "qld-",
+            "pbf": "/tmp/qld.osm.pbf", "work": "/tmp/basemap-work-qld"},
+    "sa": {"bbox": (129.0, -38.1, 141.05, -25.9), "dir": os.path.join(FIXTURES, "au-sa"), "prefix": "sa-",
+            "pbf": "/tmp/sa.osm.pbf", "work": "/tmp/basemap-work-sa"},
+    "wa": {"bbox": (112.9, -35.2, 129.0, -13.6), "dir": os.path.join(FIXTURES, "au-wa"), "prefix": "wa-",
+            "pbf": "/tmp/wa.osm.pbf", "work": "/tmp/basemap-work-wa"},
+    "tas": {"bbox": (143.8, -43.7, 148.5, -39.2), "dir": os.path.join(FIXTURES, "au-tas"), "prefix": "tas-",
+            "pbf": "/tmp/tas.osm.pbf", "work": "/tmp/basemap-work-tas"},
+    "nt": {"bbox": (128.95, -26.1, 138.1, -10.9), "dir": os.path.join(FIXTURES, "au-nt"), "prefix": "nt-",
+            "pbf": "/tmp/nt.osm.pbf", "work": "/tmp/basemap-work-nt"},
 }
 DATA_DIR = STATES["vic"]["dir"]
 PREFIX = STATES["vic"]["prefix"]

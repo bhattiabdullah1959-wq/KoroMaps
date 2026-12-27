@@ -64,6 +64,18 @@ STATES = {
             "towns": "client/public/fixtures/victoria-towns.geojson", "out": "client/public/fixtures/victoria-addresses.bin.gz"},
     "act": {"name": "the Australian Capital Territory", "file": "australian_capital_territory", "bbox": (-36.05, 148.55, -34.95, 149.65),
             "towns": "client/public/fixtures/au-act/act-towns.geojson", "out": "client/public/fixtures/au-act/act-addresses.bin.gz"},
+    "nsw": {"name": "New South Wales", "file": "new_south_wales", "bbox": (-37.6, 140.95, -28.1, 153.7),
+            "towns": "client/public/fixtures/au-nsw/nsw-towns.geojson", "out": "client/public/fixtures/au-nsw/nsw-addresses.bin.gz"},
+    "qld": {"name": "Queensland", "file": "queensland", "bbox": (-29.2, 138.0, -9.9, 154.0),
+            "towns": "client/public/fixtures/au-qld/qld-towns.geojson", "out": "client/public/fixtures/au-qld/qld-addresses.bin.gz"},
+    "sa": {"name": "South Australia", "file": "south_australia", "bbox": (-38.1, 129.0, -25.9, 141.05),
+            "towns": "client/public/fixtures/au-sa/sa-towns.geojson", "out": "client/public/fixtures/au-sa/sa-addresses.bin.gz"},
+    "wa": {"name": "Western Australia", "file": "western_australia", "bbox": (-35.2, 112.9, -13.6, 129.0),
+            "towns": "client/public/fixtures/au-wa/wa-towns.geojson", "out": "client/public/fixtures/au-wa/wa-addresses.bin.gz"},
+    "tas": {"name": "Tasmania", "file": "tasmania", "bbox": (-43.7, 143.8, -39.2, 148.5),
+            "towns": "client/public/fixtures/au-tas/tas-towns.geojson", "out": "client/public/fixtures/au-tas/tas-addresses.bin.gz"},
+    "nt": {"name": "the Northern Territory", "file": "northern_territory", "bbox": (-26.1, 128.95, -10.9, 138.1),
+            "towns": "client/public/fixtures/au-nt/nt-towns.geojson", "out": "client/public/fixtures/au-nt/nt-addresses.bin.gz"},
 }
 
 # Victoria, south,west,north,east (replaced by --state)

@@ -5,7 +5,7 @@
  * /fixtures/au-<id>/ with its own prefix (for example /fixtures/au-act/act-highways.geojson).
  * The choice is saved on the device and defaults to Victoria.
  */
-export type RegionId = 'vic' | 'act';
+export type RegionId = 'vic' | 'act' | 'tas';
 
 export type Region = {
   id: RegionId;
@@ -51,6 +51,18 @@ export const REGIONS: Record<RegionId, Region> = {
     origin: [149.13, -35.2809],
     originLabel: 'Canberra',
     homeBounds: [[148.55, -36.05], [149.65, -34.95]],
+  },
+  tas: {
+    id: 'tas',
+    name: 'Tasmania',
+    stateLabel: 'Tasmania',
+    allLabel: 'All Tasmania',
+    box: { west: 143.7, south: -43.75, east: 148.6, north: -39.15 },
+    dir: 'au-tas/',
+    prefix: 'tas-',
+    origin: [147.325, -42.8821],
+    originLabel: 'Hobart',
+    homeBounds: [[143.8, -43.7], [148.5, -39.2]],
   },
 };
 

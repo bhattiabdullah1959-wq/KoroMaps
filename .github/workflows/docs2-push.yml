@@ -1,0 +1,41 @@
+name: One-off docs push 308
+
+# Commits the pass 308 README and PROGRESS notes to main when tools/docs2-go.txt is
+# pushed: downloads the docs patch, checks its SHA-256, applies it, commits as Koro Maps
+# Builder, then removes the marker and this workflow.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/docs2-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the docs patch
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 60 -o /tmp/docs2.patch https://dpaste.com/89797WWR5.txt
+          echo "af7d3dcbb63ca797fbcedac49b80126e3fddf56864ef75d21422c297858e1cc2  /tmp/docs2.patch" | sha256sum -c -
+          git apply --whitespace=nowarn /tmp/docs2.patch
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          giÔçtadd README.md PROGRESS.md
+          git rm -q -- tools/docs2-go.txt .github/workflows/docs2-push.yml
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Docs: record pass 308 (location accuracy) in README and PROGRESS"
+          git push origin HEAD:main
+          echo Applied

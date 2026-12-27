@@ -63,10 +63,12 @@ export type MapOverlay = {
   follow?: { lng: number; lat: number; heading?: number | null; zoom?: number } | null;
   /** A GPS track being recorded, or a saved track shown from the list. */
   track?: LngLat[] | null;
+  /** A pin dropped by one click on an unnamed spot that waits for a double click to plan a route there. */
+  pendingPin?: LngLat | null;
 };
 
 export const NO_OVERLAY: MapOverlay = {
-  route: null, stops: [], waypoints: [], destination: null, bottomPad: 0, topPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, me: null, origin: null,
+  route: null, stops: [], waypoints: [], destination: null, pendingPin: null, bottomPad: 0, topPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, me: null, origin: null,
 };
 
 const CENTRE: [number, number] = [144.969, -37.8165];
@@ -233,7 +235,7 @@ export function useMap(
   container: React.RefObject<HTMLDivElement | null>,
   features: RoadFeature[],
   overlay: MapOverlay = NO_OVERLAY,
-  onMapClick?: (lngLat: LngLat) => void,
+  onMapClick?: (lngLat: LngLat, at?: { x: number; y: number }) => void,
   theme: MapTheme = 'light',
   mapLabels: MapLabelIndex | null = null,
   labelsLayerRef?: React.RefObject<HTMLDivElement | null>,
@@ -261,6 +263,7 @@ export function useMap(
   const [me, setMe] = useState<{ x: number; y: number } | null>(null);
   const [startPin, setStartPin] = useState<{ x: number; y: number } | null>(null);
   const [destPin, setDestPin] = useState<{ x: number; y: number } | null>(null);
+  const [pendingPin, setPendingPin] = useState<{ x: number; y: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [panned, setPanned] = useState(false);
   const [bearing, setBearing] = useState(0);
@@ -333,6 +336,8 @@ export function useMap(
     setStartPin(origin ? map.project(origin) : null);
     const dest = current.destination;
     setDestPin(dest ? map.project(dest) : null);
+    const pending = current.pendingPin ?? null;
+    setPendingPin(pending ? map.project(pending) : null);
     const centre = map.getCenter();
     const a = map.project(centre);
     const b = map.unproject([a.x + 100, a.y]);
@@ -370,6 +375,8 @@ export function useMap(
       dragRotate: true,
       touchPitch: false,
       pitchWithRotate: false,
+      // A double click (or double tap) on an unnamed spot plans a route there, so it must not zoom.
+      doubleClickZoom: false,
     });
     mapRef.current = map;
     // Open on the whole of Victoria, north-up; the map fits the window, so phones and desktops both see the state.
@@ -444,7 +451,15 @@ export function useMap(
       if (pointers.size === 0) scheduleLabels();
     });
     map.on('resize', () => refresh());
-    map.on('click', (e) => clickRef.current?.([e.lngLat.lng, e.lngLat.lat]));
+    map.on('click', (e) => {
+      // The click position in window pixels, so a tap on a shown place name can be told from a tap on open ground.
+      const ev = e.originalEvent as { clientX?: number; clientY?: number } | undefined;
+      const rect = container.current?.getBoundingClientRect();
+      const at = typeof ev?.clientX === 'number' && typeof ev?.clientY === 'number'
+        ? { x: ev.clientX, y: ev.clientY }
+        : rect ? { x: rect.left + e.point.x, y: rect.top + e.point.y } : undefined;
+      clickRef.current?.([e.lngLat.lng, e.lngLat.lat], at);
+    });
 
     // Sheets, search results and the quick suggestions appear and disappear as children
     // of the map screen without a camera move or an overlay change. Watch for those
@@ -486,7 +501,7 @@ export function useMap(
 
   useEffect(() => {
     if (loaded) refresh();
-  }, [features, mapLabels, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, overlay.me, overlay.origin, overlay.bottomPad, overlay.topPad, followLng, followLat, loaded, refresh]);
+  }, [features, mapLabels, overlay.stops, overlay.waypoints, overlay.friends, overlay.groupStops, overlay.draft, overlay.destination, overlay.pendingPin, overlay.me, overlay.origin, overlay.bottomPad, overlay.topPad, followLng, followLat, loaded, refresh]);
 
   // Live guidance camera: centre on the driver and turn so their heading is up.
   // An ease, not a jump, so each GPS fix glides instead of flickering.
@@ -654,7 +669,7 @@ export function useMap(
   const zoomOut = useCallback(() => zoomStep(-1), [zoomStep]);
 
   return {
-    labels, stops, waypoints, friends, groupStops, draftPin, me, startPin, destPin, loaded, panned, bearing, scale,
+    labels, stops, waypoints, friends, groupStops, draftPin, me, startPin, destPin, pendingPin, loaded, panned, bearing, scale,
     recentre, locateMe, resetNorth, zoomIn, zoomOut, mapRef,
   };
 }

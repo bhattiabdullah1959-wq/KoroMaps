@@ -33,6 +33,19 @@ body { overflow: hidden; }
   color: var(--danger);
   filter: drop-shadow(0 2px 3px rgba(20, 33, 46, 0.35));
 }
+/* A pin dropped by one click on an unnamed spot: a double click or double tap goes there. */
+.pending-pin__hint {
+  position: absolute; left: 0; bottom: 52px; transform: translateX(-50%);
+  padding: 4px 9px; border-radius: var(--r-pill);
+  background: var(--surface); color: var(--text);
+  font: 600 11px/1.2 var(--font-sans); white-space: nowrap;
+  box-shadow: var(--shadow-float);
+}
+.pending-pin__hint-tap { display: none; }
+@media (hover: none), (pointer: coarse) {
+  .pending-pin__hint-click { display: none; }
+  .pending-pin__hint-tap { display: inline; }
+}
 /* The route start when it is a chosen place or the fallback start, not the device dot. */
 .start-pin {
   position: absolute; z-index: 3; pointer-events: none;

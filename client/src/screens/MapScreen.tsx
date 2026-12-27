@@ -5,7 +5,7 @@ import {
   type MapOverlay, type RoadFeature,
 } from '../map/useMap';
 import { CONTOUR_LAYER_IDS, HILLSHADE_LAYER_ID, TRACKS4WD_LAYER_IDS } from '../map/style';
-import { labelTransform } from '../map/labels';
+import { labelTransform, type StreetLabel } from '../map/labels';
 import {
   MAX_POI_RESULTS, alreadyOnDriveText, findOnDrive, isDestinationSearch, loadFixture, loadTrailHeads, loadTowns,
   rankDestinations, toStreets, type Destination, type Street, type Town, type TrailHead,
@@ -13,7 +13,7 @@ import {
 import { matchStationHours } from '../data/hours';
 import { loadPoiIndex, type PoiIndex } from '../data/pois';
 import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
-import { insideRoadCoverage, pinDestination } from '../data/mapPin';
+import { insideRoadCoverage, pinDestination, placeDestination } from '../data/mapPin';
 import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, OFF_ROUTE_M, type ManeuverKind, type NavFix, type NavSnapshot } from '../data/navigation';
@@ -179,6 +179,8 @@ function LaneStrip({ lanes }: { lanes: TurnLane[] }) {
 export function MapScreen({ state }: { state: ScreenState }) {
   const mapEl = useRef<HTMLDivElement>(null);
   const labelsElRef = useRef<HTMLDivElement>(null);
+  /** Names shown on the map, readable in the map click handler. */
+  const shownLabelsRef = useRef<StreetLabel[]>([]);
   const [features, setFeatures] = useState<RoadFeature[]>([]);
   const [mapLabels, setMapLabels] = useState<MapLabelIndex | null>(null);
   const [streets, setStreets] = useState<Street[]>([]);
@@ -322,6 +324,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   /** Ordered stops between the start and the destination. */
   const [viaStops, setViaStops] = useState<Destination[]>([]);
   const viaStopsRef = useRef<Destination[]>([]);
+  /** A pin dropped by one click on an unnamed spot: a double click plans a route to it. */
+  const [pendingPin, setPendingPin] = useState<Destination | null>(null);
+  const pendingPinRef = useRef<Destination | null>(null);
+  pendingPinRef.current = pendingPin;
+  /** The last single click on the map (time and window pixels), to spot a double click. */
+  const lastMapTapRef = useRef<{ t: number; x: number; y: number } | null>(null);
   const [addingStop, setAddingStop] = useState(false);
   /** Short message when the picked place is already the destination or a stop. */
   const [stopNotice, setStopNotice] = useState<string | null>(null);
@@ -1314,6 +1322,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     }
     viaStopsRef.current = [];
     setViaStops([]);
+    setPendingPin(null);
     destinationRef.current = null;
     setDestination(null);
     setPlanSearch(null);
@@ -1338,6 +1347,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [leaveGroup, stopNavigation]);
 
   const chooseDestination = useCallback((dest: Destination, byInvite = false, avoid = avoidBack, act = activity) => {
+    setPendingPin(null);
+    lastMapTapRef.current = null;
     if (pickingStart) {
       applyStart(dest);
       return;
@@ -1683,6 +1694,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     alertedKeyRef.current = null;
     viaStopsRef.current = [];
     setViaStops([]);
+    setPendingPin(null);
     setAddingStop(false);
     setStopNotice(null);
     setFocused(false);
@@ -2119,11 +2131,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [routeResult, elevationGrid, activity]);
 
   const overlay = useMemo<MapOverlay>(() => {
-    if (!routeResult && !destination && !trackLine && !myLoc && !startPlace && friendPins.length === 0) return NO_OVERLAY;
+    if (!routeResult && !destination && !trackLine && !myLoc && !startPlace && friendPins.length === 0 && !pendingPin) return NO_OVERLAY;
     return {
       route: routeResult ? routeResult.coordinates : null,
       waypoints: waypointPins,
       destination: destination ? [destination.lng, destination.lat] : null,
+      pendingPin: pendingPin ? [pendingPin.lng, pendingPin.lat] : null,
       stops: activity === 'pt'
         ? transitStops
         : showStopsOnMap && fuelPlan
@@ -2139,23 +2152,55 @@ export function MapScreen({ state }: { state: ScreenState }) {
       me: myLoc,
       origin: startPlace || (!myLoc && destination) ? origin : null,
     };
-  }, [routeResult, destination, waypointPins, showStopsOnMap, fuelPlan, sheetH, topH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, myLoc, startPlace, origin]);
+  }, [routeResult, destination, pendingPin, waypointPins, showStopsOnMap, fuelPlan, sheetH, topH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, myLoc, startPlace, origin]);
 
   /**
-   * A tap on the map: while picking a group stop it moves that stop; during guidance it
-   * does nothing; otherwise it drops a pin at the tapped point (named after the closest
-   * map name, e.g. "Sydney" or "Near Dubbo") and opens the drive sheet to plan a route to
-   * it. While choosing a start point the pin becomes the start instead.
+   * A tap on the map. While picking a group stop it moves that stop; during guidance it
+   * does nothing; while choosing a start point it sets the start. Otherwise a tap on a
+   * shown place name (a town, park, lake and so on, not a road) opens the drive sheet and
+   * plans a route to that place at once. A tap on an unnamed spot only drops a pin there
+   * (named after the closest map name: within 1.5 km the name itself, within 25 km "Near
+   * <name>", else "Pinned location"); a double click or double tap on that spot plans a
+   * route to the pin.
    */
-  const onMapClick = useCallback((lngLat: LngLat) => {
+  const onMapClick = useCallback((lngLat: LngLat, at?: { x: number; y: number }) => {
     if (picking) { setPickPoint(lngLat); return; }
     if (navActive) return;
-    const pin = pinDestination(mapLabels, lngLat);
-    if (pickingStart) { applyStart(pin); return; }
-    // Work out the distance from the current start point, so the plan header reads
-    // "Pin on the map · 12 km from you" instead of "0 m from you".
-    chooseDestination({ ...pin, distance: metresBetween(originRef.current, lngLat) });
-  }, [picking, navActive, mapLabels, pickingStart, applyStart, chooseDestination]);
+    if (pickingStart) { applyStart(pinDestination(mapLabels, lngLat)); return; }
+    // The shown place name under the tap, if any. Its on-screen box is exact even while
+    // the map is moving; road names are left out and count as unnamed ground.
+    let place: Destination | null = null;
+    const layer = labelsElRef.current;
+    if (at && layer) {
+      for (const el of Array.from(layer.querySelectorAll<HTMLElement>('.street-label'))) {
+        const r = el.getBoundingClientRect();
+        if (at.x < r.left - 4 || at.x > r.right + 4 || at.y < r.top - 4 || at.y > r.bottom + 4) continue;
+        const label = shownLabelsRef.current.find((l) => String(l.id) === el.dataset.labelId);
+        place = label ? placeDestination(label) : null;
+        if (place) break;
+      }
+    }
+    if (place) {
+      lastMapTapRef.current = null;
+      setPendingPin(null);
+      if (panel === 'drive' && destinationRef.current?.id === place.id) return;
+      chooseDestination({ ...place, distance: metresBetween(originRef.current, [place.lng, place.lat]) });
+      return;
+    }
+    const now = Date.now();
+    const last = lastMapTapRef.current;
+    const double = !!at && !!last && now - last.t <= 450 && Math.hypot(at.x - last.x, at.y - last.y) <= 24;
+    lastMapTapRef.current = double || !at ? null : { t: now, x: at.x, y: at.y };
+    if (double) {
+      const pin = pendingPinRef.current ?? pinDestination(mapLabels, lngLat);
+      setPendingPin(null);
+      if (panel === 'drive' && destinationRef.current?.id === pin.id) return;
+      chooseDestination({ ...pin, distance: metresBetween(originRef.current, [pin.lng, pin.lat]) });
+      return;
+    }
+    // One click on an unnamed spot drops a pin and waits for a second click: no route yet.
+    setPendingPin(pinDestination(mapLabels, lngLat));
+  }, [picking, navActive, mapLabels, pickingStart, applyStart, chooseDestination, panel]);
 
   // Measure the top controls so map names stay in the clear map area below them.
   useEffect(() => {
@@ -2189,8 +2234,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const {
     labels, stops: stopLabels, waypoints: waypointLabels, friends: friendLabels, groupStops: groupStopPins, draftPin, me, startPin, destPin,
+    pendingPin: pendingScreenPin,
     loaded, panned, bearing, scale, recentre, locateMe, resetNorth, zoomIn, zoomOut, mapRef,
   } = useMap(mapEl, features, overlay, onMapClick, mapTheme, mapLabels, labelsElRef);
+  shownLabelsRef.current = labels;
 
   // Pre-warm the state-wide road and trail graphs in a background worker once the map
   // is up. The 12 MB gzip road file and both graph builds then happen off the main
@@ -2561,6 +2608,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
       {destPin && (
         <div className="dest-pin" style={{ left: destPin.x, top: destPin.y }} aria-hidden="true">
           <DestPinIcon size={38} />
+        </div>
+      )}
+
+      {pendingScreenPin && (
+        <div className="dest-pin pending-pin" style={{ left: pendingScreenPin.x, top: pendingScreenPin.y }} aria-hidden="true">
+          <DestPinIcon size={38} />
+          <span className="pending-pin__hint">
+            <span className="pending-pin__hint-click">{addingStop ? 'Double-click to add this stop' : 'Double-click to go here'}</span>
+            <span className="pending-pin__hint-tap">{addingStop ? 'Double-tap to add this stop' : 'Double-tap to go here'}</span>
+          </span>
         </div>
       )}
 

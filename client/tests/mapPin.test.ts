@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseMapLabelIndex } from '../src/data/mapLabels.ts';
-import { insideRoadCoverage, nearestMapLabel, pinDestination } from '../src/data/mapPin.ts';
+import { insideRoadCoverage, nearestMapLabel, pinDestination, placeDestination } from '../src/data/mapPin.ts';
 
 const doc = {
   v: 1,
@@ -47,6 +47,20 @@ test('nearestMapLabel finds the closest name inside the radius only', () => {
   assert.equal(nearestMapLabel(idx, 148.6, -32.257, 5000)?.typeId, 'au_capital');
   assert.equal(nearestMapLabel(idx, 148.6, -32.257, 10), null);
   assert.equal(nearestMapLabel(idx, 0, 0, 100_000), null, 'open ocean has no name');
+});
+
+test('a tapped place name is a place destination; a road name or an empty name is not', () => {
+  const town = placeDestination({ name: 'Ballarat', kind: 'town', lng: 143.86, lat: -37.56 });
+  assert.deepEqual(town && { name: town.name, kind: town.kind, klass: town.klass, lng: town.lng, lat: town.lat }, { name: 'Ballarat', kind: 'town', klass: 'town', lng: 143.86, lat: -37.56 });
+  assert.equal(placeDestination({ name: 'Melbourne', kind: 'city', lng: 144.96, lat: -37.81 })?.klass, 'city');
+  assert.equal(placeDestination({ name: 'Werribee', kind: 'suburb', lng: 144.66, lat: -37.9 })?.kind, 'town');
+  const park = placeDestination({ name: 'Grampians National Park', kind: 'park', lng: 142.4, lat: -37.2 });
+  assert.equal(park?.kind, 'poi');
+  assert.equal(park?.klass, 'Park, Victoria');
+  assert.equal(placeDestination({ name: 'Lake Eildon', kind: 'water', lng: 145.9, lat: -37.2 })?.klass, 'Water, Victoria');
+  // A road name never plans a route by itself; a tap there drops a pin instead.
+  assert.equal(placeDestination({ name: 'Sturt Street', kind: 'road', lng: 143.85, lat: -37.56 }), null);
+  assert.equal(placeDestination({ name: '', kind: 'town', lng: 143.86, lat: -37.56 }), null);
 });
 
 test('routes are planned only inside the Victorian road coverage box', () => {

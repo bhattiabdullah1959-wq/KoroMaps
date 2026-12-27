@@ -4,7 +4,7 @@
  * the tap is within 1.5 km, "Near <name>" within 25 km, else "Pinned location".
  */
 import { metresBetween, type LngLat } from './geo.ts';
-import type { MapLabelIndex } from './mapLabels.ts';
+import type { MapLabelIndex, MapLabelKind } from './mapLabels.ts';
 import type { Destination } from './streets.ts';
 
 /**
@@ -61,5 +61,41 @@ export function pinDestination(index: MapLabelIndex | null, point: LngLat): Dest
     lng,
     lat,
     klass: 'Pin on the map',
+  };
+}
+
+/**
+ * The place name kinds a tap plans a route to at once: towns and places, not roads.
+ * Cities, towns and suburbs become town destinations; parks, water, peaks and the rest
+ * become places ("poi") with the kind named before the state.
+ */
+const PLACE_PIN_KINDS: Partial<Record<MapLabelKind, { kind: 'town' | 'poi'; klass: string }>> = {
+  city: { kind: 'town', klass: 'city' },
+  town: { kind: 'town', klass: 'town' },
+  suburb: { kind: 'town', klass: 'suburb' },
+  park: { kind: 'poi', klass: 'Park, Victoria' },
+  water: { kind: 'poi', klass: 'Water, Victoria' },
+  river: { kind: 'poi', klass: 'River, Victoria' },
+  waterfall: { kind: 'poi', klass: 'Waterfall, Victoria' },
+  peak: { kind: 'poi', klass: 'Peak, Victoria' },
+  shopping: { kind: 'poi', klass: 'Shopping centre, Victoria' },
+  poi: { kind: 'poi', klass: 'Place, Victoria' },
+  fuel: { kind: 'poi', klass: 'Fuel, Victoria' },
+};
+
+/**
+ * The destination for a named place tapped on the map, at the place's own map anchor.
+ * Null for a road name or any other kind: a tap there drops a pin instead of planning.
+ */
+export function placeDestination(label: { name: string; kind: MapLabelKind; lng: number; lat: number }): Destination | null {
+  const def = PLACE_PIN_KINDS[label.kind];
+  if (!def || !label.name) return null;
+  return {
+    id: `place-${label.lng.toFixed(5)},${label.lat.toFixed(5)}`,
+    name: label.name,
+    kind: def.kind,
+    lng: label.lng,
+    lat: label.lat,
+    klass: def.klass,
   };
 }

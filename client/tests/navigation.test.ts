@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NavigationSession,
+  OFF_ROUTE_M,
   angleDelta,
   bandsForSpeed,
   bearingBetween,
@@ -9,6 +10,7 @@ import {
   compassWord,
   normalizeDeg,
   promptText,
+  reachedStops,
   smoothHeading,
   type NavFix,
 } from '../src/data/navigation.ts';
@@ -61,6 +63,27 @@ test('alongMOf places a stop on the route, so a stop behind the driver is not co
   assert.ok(session.alongMOf(stop) > before.snapshot.alongM + 30, 'the stop is still ahead 50 m before it');
   const after = new NavigationSession(route, { bands: [500, 150, 40] }).update(fixAt(350, 0));
   assert.ok(session.alongMOf(stop) <= after.snapshot.alongM + 1, 'the stop is behind 50 m after it');
+});
+
+test('a stop is reached only from a fix on the route, not from an off-route fix that projects past it', () => {
+  // East 300 m (the stop), then north 200 m (the destination).
+  const route = routeOf([at(0, 0), at(300, 0), at(300, 200)]);
+  const [lng, lat] = at(300, 0);
+  const stop = { lng, lat, name: 'Stop 1' };
+  const session = new NavigationSession(route, { bands: [500, 150, 40] });
+  // On the route, 50 m before the stop: not reached.
+  const before = session.update(fixAt(250, 0));
+  assert.deepEqual(reachedStops([stop], session, before.snapshot), []);
+  // Off the route, 60 m beside the road 80 m past the stop (an early off-route fix: not off
+  // route yet): its projection is past the stop, but the car never went to the stop.
+  const off = session.update(fixAt(360, 80));
+  assert.ok(off.snapshot.offRouteM > OFF_ROUTE_M, `off route distance ${off.snapshot.offRouteM}`);
+  assert.equal(off.snapshot.offRoute, false, 'one off-route fix is not off route yet');
+  assert.ok(session.alongMOf([stop.lng, stop.lat]) <= off.snapshot.alongM + 1, 'the off-route projection is past the stop');
+  assert.deepEqual(reachedStops([stop], session, off.snapshot), []);
+  // Back on the route 50 m past the stop: reached.
+  const after = session.update(fixAt(300, 50));
+  assert.deepEqual(reachedStops([stop], session, after.snapshot), [stop]);
 });
 
 test('a left turn route becomes depart, left, arrive', () => {

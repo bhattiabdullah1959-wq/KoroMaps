@@ -100,6 +100,19 @@ export type NavOptions = {
 
 /** A fix farther than this from the route counts as off route. */
 export const OFF_ROUTE_M = 45;
+/**
+ * The stops a fix has reached: the driver is on the route (within OFF_ROUTE_M of it) and the
+ * route is at or past the stop. An off-route fix still projects onto the route wherever is
+ * nearest, which can be past a stop the car never went to; it does not count as reached.
+ */
+export function reachedStops<T extends { lng: number; lat: number }>(
+  stops: T[],
+  session: { alongMOf(point: LngLat): number },
+  snap: { alongM: number; offRouteM: number },
+): T[] {
+  if (stops.length === 0 || snap.offRouteM > OFF_ROUTE_M) return [];
+  return stops.filter((stop) => session.alongMOf([stop.lng, stop.lat]) <= snap.alongM + 1);
+}
 /** The lane strip shows only this far before the turn: farther out the driver has not reached the lanes. */
 export const LANE_GUIDE_M = 500;
 /** The tagged road's end and the next maneuver must agree this closely for the strip to belong to that turn. */

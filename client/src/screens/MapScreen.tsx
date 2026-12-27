@@ -16,7 +16,7 @@ import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
 import { insideRoadCoverage, pendingHintPlacement, pinDestination, placeDestination } from '../data/mapPin';
 import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
-import { NavigationSession, OFF_ROUTE_M, type ManeuverKind, type NavFix, type NavSnapshot } from '../data/navigation';
+import { NavigationSession, OFF_ROUTE_M, reachedStops, type ManeuverKind, type NavFix, type NavSnapshot } from '../data/navigation';
 import type { TurnLane } from '../data/network';
 import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voiceAvailable } from '../data/voice';
 import { loadWakePref, saveWakePref, wakeSupported } from '../data/wake';
@@ -970,21 +970,20 @@ export function MapScreen({ state }: { state: ScreenState }) {
       session.setKeepRoute(false);
     }
     // A stop the driver has reached is dropped from the drive, so a new route later does not
-    // send the driver back to it. The stop is spoken once, before any turn prompt.
+    // send the driver back to it. The stop is spoken once, before any turn prompt. Only a fix
+    // on the route counts (see reachedStops): an off-route position projects onto the route
+    // wherever is nearest, which can be past a stop the car never went to. Off-route fixes
+    // are handled by the reroute, which keeps that stop.
     const spoken = [...update.announce];
     const stops = viaStopsRef.current;
-    if (stops.length > 0 && !snap.arrived && !snap.offRoute) {
-      const kept: Destination[] = [];
-      const reached: string[] = [];
-      for (const stop of stops) {
-        if (session.alongMOf([stop.lng, stop.lat]) <= snap.alongM + 1) reached.push(`You have reached your stop, ${stop.name}.`);
-        else kept.push(stop);
-      }
-      if (reached.length > 0) {
+    if (stops.length > 0 && !snap.arrived) {
+      const hit = reachedStops(stops, session, snap);
+      if (hit.length > 0) {
+        const kept = stops.filter((s) => !hit.includes(s));
         viaStopsRef.current = kept;
         setViaStops(kept);
         navStopReachedRef.current = true;
-        spoken.splice(0, 0, ...reached);
+        spoken.splice(0, 0, ...hit.map((s) => `You have reached your stop, ${s.name}.`));
       }
     }
     if (spoken.length > 0) speak(spoken.join(' '), { muted: navMutedRef.current });

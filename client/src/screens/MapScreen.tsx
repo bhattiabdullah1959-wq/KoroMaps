@@ -1137,7 +1137,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setNavNotice(`Looking for a way around the ${label}…`);
     try {
       const result = await recalcFrom([fix.lng, fix.lat], {
-        points: [{ lng: report.lng, lat: report.lat }],
+        points: [[report.lng, report.lat]],
         radiusM: HAZARD_AVOID_M[report.kind],
       });
       navReroutingRef.current = false;

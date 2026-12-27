@@ -221,7 +221,7 @@ test('region pack files kept beside the shell count in the saved copy without li
 });
 
 // A fake Cache Storage, page navigator and fetch for the "Clear and save a new copy" flow.
-function resaveHarness(options: { failPath?: string; oldCopy?: boolean; alreadySaved?: boolean } = {}) {
+function resaveHarness(options: { failPath?: string; quotaPath?: string; oldCopy?: boolean; alreadySaved?: boolean } = {}) {
   const g = globalThis as Record<string, unknown>;
   const origin = 'https://michi.test';
   const keyOf = (req: Request | string) => (typeof req === 'string' ? new URL(req, origin).href : req.url);
@@ -285,6 +285,11 @@ function resaveHarness(options: { failPath?: string; oldCopy?: boolean; alreadyS
   g.fetch = async (input: string | Request) => {
     const path = new URL(typeof input === 'string' ? input : input.url, origin).pathname;
     if (options.failPath === path) throw new Error('offline');
+    if (options.quotaPath === path) {
+      const err = new Error('Quota exceeded');
+      err.name = 'QuotaExceededError';
+      throw err;
+    }
     const body = bodies[path];
     if (body === undefined) return new Response('missing', { status: 404 });
     return new Response(body, { status: 200, headers: { 'content-type': 'text/html' } });
@@ -324,16 +329,29 @@ test('refreshSavedCopy asks the worker for the list, saves every file in place a
   }
 });
 
-test('refreshSavedCopy drops each old file before it stores the new one, so the copy never needs double room', async () => {
+test('refreshSavedCopy stores each new file over the old copy in place', async () => {
   const h = resaveHarness({ alreadySaved: true });
   try {
     const outcome = await refreshSavedCopy(5000);
     assert.equal(outcome.ok, true);
+    assert.equal(outcome.ok && outcome.info.files, 2);
     assert.equal(h.presentBeforePut.length, 3, 'two files and the size list are stored');
-    assert.deepEqual(h.presentBeforePut.slice(0, 2), [false, false], 'the old copy of each file is removed before the new bytes are stored');
+    assert.deepEqual(h.presentBeforePut.slice(0, 2), [true, true], 'the old copy stays until the new file replaces it');
     const saved = h.stores.get('michi-shell-new')!;
     assert.equal(await saved.get(`${h.origin}/app/index.html`)?.text(), '<!doctype html>new');
     assert.equal(await saved.get(`${h.origin}/app/assets/a.js`)?.text(), 'console.log(2)');
+  } finally {
+    h.restore();
+  }
+});
+
+test('refreshSavedCopy says there is not enough free space when the device storage is full', async () => {
+  const h = resaveHarness({ oldCopy: true, quotaPath: '/app/assets/a.js' });
+  try {
+    const outcome = await refreshSavedCopy(5000);
+    assert.equal(outcome.ok, false);
+    if (!outcome.ok) assert.equal(outcome.message, 'Not enough free space to save a new copy. Free some space on this device and try again.');
+    assert.ok(h.stores.has('michi-shell-old'), 'the older copy is still there');
   } finally {
     h.restore();
   }

@@ -277,6 +277,7 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
     } catch {
       hadCopy = false;
     }
+    let noSpace = false;
 
     // Outside Victoria the region's map pack is part of the copy too: the routing worker's
     // files and the ones the page loaded are downloaded again with the shell, in the same
@@ -328,10 +329,8 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
         const type = response.headers.get('content-type');
         if (type) headers.set('Content-Type', type);
         headers.set('Content-Length', String(body.byteLength));
-        // Drop the old copy of this file before storing the new one. While a file is
-        // replaced the browser counts both, and on a device with little free space the
-        // region's map pack on top of the shell made the save run out of room.
-        if (await cache.match(path, { ignoreVary: true })) await cache.delete(path);
+        // Store the new file over the old copy in place. Deleting the old copy first
+        // makes the browser keep its space charged, so the save then runs out of room.
         await cache.put(path, new Response(body, { status: 200, headers }));
         entries.push({ path, bytes: body.byteLength });
       }
@@ -353,7 +352,7 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
       // The list just saved is the full copy; the worker's view is used only when it agrees.
       const saved = info && info.files >= entries.length ? info : { files: entries.length, bytes };
       return { ok: true as const, info: saved };
-    } catch {
+    } catch (err) {
       clearTimeout(timer);
       // With no copy before, remove the partial one so the panel does not call it
       // complete. An existing copy stays in place (some files may already be replaced by
@@ -365,11 +364,14 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
           // Nothing left to clean up.
         }
       }
+      noSpace = Boolean(err && typeof err === 'object' && (err as { name?: unknown }).name === 'QuotaExceededError');
       return {
         ok: false as const,
-        message: timedOut
-          ? 'The new copy took too long. Try again when the connection is better.'
-          : 'Could not save a new copy. Check your connection and try again.',
+        message: noSpace
+          ? 'Not enough free space to save a new copy. Free some space on this device and try again.'
+          : timedOut
+            ? 'The new copy took too long. Try again when the connection is better.'
+            : 'Could not save a new copy. Check your connection and try again.',
       };
     }
   });

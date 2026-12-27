@@ -27,8 +27,8 @@ jobs:
       - name: Apply the docs patch
         run: |
           set -euo pipefail
-          U=https://dpaste.com/FW5H7ZW6W
-          curl -fsS --max-time 60 -o /tmp/docs.patch "$U.txt"
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 3 --max-time 60 -o /tmp/docs.patch https://dpaste.com/EWRYCTYZU.txt
+          sha256sum /tmp/docs.patch
           echo "9c3b083c84489f2bcf34ec7331e4dc7e210dd67c40f959daf685291812c12c73  /tmp/docs.patch" | sha256sum -c -
           patch -p1 --no-backup-if-mismatch < /tmp/docs.patch
 

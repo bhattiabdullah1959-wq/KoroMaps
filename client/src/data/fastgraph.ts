@@ -58,7 +58,15 @@ export type FastGraph = {
   edges: ChainEdge[];
   grid: Map<number, number[]>;
   edgeCount: number;
+  /**
+   * Per node, the profiles that can reach it along an allowed way: bit 1 mountain bike,
+   * bit 2 road bike, bit 4 walk. A start needs a way out, a goal a way in.
+   */
+  inMask: Uint8Array;
 };
+
+/** Bit in `FastGraph.inMask` for each profile. */
+const PROFILE_BIT: Record<FastRouteOptions['profile'], number> = { mtb: 1, roadbike: 2, walk: 4 };
 
 function coordKey(c: LngLat): number {
   return Math.round(c[0] * 1e5 + 18_000_000) * 40_000_000 + Math.round(c[1] * 1e5 + 9_000_000);
@@ -178,6 +186,19 @@ export function buildFastGraph(features: RoadFeature[], options: { twoWay?: bool
     }
   }
 
+  // Which profiles can arrive at each node: the slot at the way's start goes into b,
+  // and the reverse slot (when there is one) goes into a.
+  const inMask = new Uint8Array(n);
+  for (const e of edges) {
+    const intoB = e.flags;
+    const intoA = e.reverseAllowed ? e.flags | (e.oneway ? D_AGAINST : 0) : -1;
+    for (const profile of ['mtb', 'roadbike', 'walk'] as const) {
+      const bit = PROFILE_BIT[profile];
+      if (allowed(intoB, profile)) inMask[e.b] |= bit;
+      if (intoA >= 0 && allowed(intoA, profile)) inMask[e.a] |= bit;
+    }
+  }
+
   // Spatial grid over nodes for nearest-node searches.
   const grid = new Map<number, number[]>();
   for (let id = 0; id < n; id++) {
@@ -187,11 +208,15 @@ export function buildFastGraph(features: RoadFeature[], options: { twoWay?: bool
     else grid.set(key, [id]);
   }
 
-  return { nodes, offsets, edgeOf, flagsOf, edges, grid, edgeCount: edges.length };
+  return { nodes, offsets, edgeOf, flagsOf, edges, grid, edgeCount: edges.length, inMask };
 }
 
-/** Nearest node ids to a point, up to `limit`, all within `maxMetres` straight line. */
-export function nearestNodesFast(graph: FastGraph, point: LngLat, limit: number, maxMetres: number): { id: number; metres: number }[] {
+/**
+ * Nearest node ids to a point, up to `limit`, all within `maxMetres` straight line.
+ * With `accept`, nodes the test rejects are skipped, so the result can reach past a
+ * cluster of ways the profile may not use.
+ */
+export function nearestNodesFast(graph: FastGraph, point: LngLat, limit: number, maxMetres: number, accept?: (id: number) => boolean): { id: number; metres: number }[] {
   const spanLat = Math.ceil(maxMetres / (CELL * 110_540)) + 1;
   const spanLng = Math.ceil(maxMetres / (CELL * 111_320 * 0.75)) + 1;
   const cx = Math.floor(point[0] / CELL);
@@ -204,6 +229,7 @@ export function nearestNodesFast(graph: FastGraph, point: LngLat, limit: number,
       const list = graph.grid.get(ix * 20_000 + (iy + 5_000));
       if (!list) continue;
       for (const id of list) {
+        if (accept && !accept(id)) continue;
         const c = graph.nodes[id];
         const dx = (c[0] - point[0]) * cos;
         const dy = c[1] - point[1];
@@ -290,9 +316,33 @@ function allowed(flags: number, profile: FastRouteOptions['profile']): boolean {
   return (flags & D_NO_WALK) === 0;
 }
 
-/** Closest nodes to a ride or walk end, limited to those near the closest one. */
-function routeNodesFast(graph: FastGraph, point: LngLat, limit: number, maxMetres: number): { id: number; metres: number }[] {
-  const found = nearestNodesFast(graph, point, limit, maxMetres);
+/** True when the profile may leave this node along at least one way. */
+function hasAllowedOut(graph: FastGraph, id: number, profile: FastRouteOptions['profile']): boolean {
+  for (let slot = graph.offsets[id]; slot < graph.offsets[id + 1]; slot++) {
+    if (allowed(graph.flagsOf[slot], profile)) return true;
+  }
+  return false;
+}
+
+/**
+ * Closest nodes to a ride or walk end, limited to those near the closest one. Only
+ * nodes the profile can use count: a start needs a way out and a goal a way in. Without
+ * this, a start or goal inside a footway-only cluster (a park, a mall, a station) would
+ * offer only footway nodes to a bike, and the ride would fail as "no route".
+ */
+function routeNodesFast(
+  graph: FastGraph,
+  point: LngLat,
+  limit: number,
+  maxMetres: number,
+  profile: FastRouteOptions['profile'],
+  asGoal: boolean,
+): { id: number; metres: number }[] {
+  const bit = PROFILE_BIT[profile];
+  const accept = asGoal
+    ? (id: number) => (graph.inMask[id] & bit) !== 0
+    : (id: number) => hasAllowedOut(graph, id, profile);
+  const found = nearestNodesFast(graph, point, limit, maxMetres, accept);
   if (found.length === 0) return found;
   const margin = found[0].metres + CANDIDATE_MARGIN_M;
   return found.filter((f) => f.metres <= margin);
@@ -316,9 +366,9 @@ export function routeFast(graph: FastGraph, from: LngLat, to: LngLat, options: F
   }
   const fixedMps = Math.max(1, options.fixedSpeedKph) / 3.6;
   const offroadWeight = OFFROAD_WEIGHT[options.profile];
-  const starts = routeNodesFast(graph, from, START_CANDIDATES, options.startMaxM ?? START_MAX_M);
+  const starts = routeNodesFast(graph, from, START_CANDIDATES, options.startMaxM ?? START_MAX_M, options.profile, false);
   if (starts.length === 0) return null;
-  const goals = routeNodesFast(graph, to, GOAL_CANDIDATES, options.goalMaxM ?? GOAL_MAX_M);
+  const goals = routeNodesFast(graph, to, GOAL_CANDIDATES, options.goalMaxM ?? GOAL_MAX_M, options.profile, true);
   if (goals.length === 0) return null;
   const goalMetres = new Map<number, number>();
   for (const g of goals) goalMetres.set(g.id, g.metres);

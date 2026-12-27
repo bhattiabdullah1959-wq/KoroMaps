@@ -166,6 +166,40 @@ test('compact graph: an isolated stub near the start does not block a ride', () 
   assert.ok(Math.abs(r.distanceM - 880) < 20);
 });
 
+test('compact graph: a ride starts on a road when the start sits in a footway-only cluster', () => {
+  const S: Pt = [144.9, -37.8];
+  const footEnd: Pt = [144.901, -37.8]; // 88 m east, joined only to more footway
+  const road: Pt = [144.9, -37.7982]; // 200 m north on a cycleway
+  const far: Pt = [144.91, -37.7982]; // the cycleway runs 880 m east
+  const g = buildFastGraph([
+    way([S, footEnd], { highway: 'footway', noBike: true, offroad: true }),
+    way([road, far], { highway: 'cycleway', offroad: true }),
+  ]);
+  // Every node within 250 m of the start is footway that bikes may not use.
+  const mtb = routeFast(g, S, far, { profile: 'mtb', fixedSpeedKph: 16 });
+  assert.ok(mtb, 'the mountain bike starts on the nearest road instead of failing');
+  assert.ok(Math.abs(mtb.distanceM - 1080) < 30, `about 200 m to the road plus 880 m along it, got ${Math.round(mtb.distanceM)} m`);
+  assert.ok(mtb.coordinates.some((c) => c[0] === road[0] && c[1] === road[1]), 'the ride joins the cycleway');
+  const roadBike = routeFast(g, S, far, { profile: 'roadbike', fixedSpeedKph: 22 });
+  assert.ok(roadBike, 'the road bike also starts on the nearest road');
+});
+
+test('compact graph: a ride ends at a road when the goal sits in a footway-only cluster', () => {
+  const A: Pt = [144.9, -37.8];
+  const B: Pt = [144.91, -37.8];
+  const gate: Pt = [144.905, -37.7982]; // 200 m north of the cycleway, on a footway only
+  const g = buildFastGraph([
+    way([A, B], { highway: 'cycleway', offroad: true }),
+    way([gate, B], { highway: 'footway', noBike: true, offroad: true }),
+  ]);
+  const mtb = routeFast(g, A, gate, { profile: 'mtb', fixedSpeedKph: 16 });
+  assert.ok(mtb, 'the mountain bike reaches the nearest road and walks the short way to the goal');
+  const last = mtb.coordinates[mtb.coordinates.length - 1];
+  assert.deepEqual(last, gate, 'the route finishes at the goal');
+  const walk = routeFast(g, B, gate, { profile: 'walk', fixedSpeedKph: 5, ...near });
+  assert.ok(walk, 'a walker still uses the footway as a goal');
+});
+
 test('the real fixture holds statewide trails and gives a real ride to Warburton', () => {
   const fixtures = '../public/fixtures/';
   const raw = JSON.parse(readFileSync(new URL(`${fixtures}victoria-trails.json`, import.meta.url), 'utf8')) as TrailFile;

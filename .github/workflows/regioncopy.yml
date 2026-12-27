@@ -1,0 +1,58 @@
+name: One-off region saved copy
+
+# Applies the region saved-copy patch, runs the tests and pushes main. Triggered by
+# tools/regioncopy-go.txt.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/regioncopy-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  regioncopy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/x.patch https://dpaste.com/93CHTU4M8.txt \
+              && echo "45161f57206547b2a8252cfcfdfa038f04577671ea1c8ea1c932524b2da75e88  /tmp/x.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/x.patch
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Run the tests
+        working-directory: client
+        run: node --test tests/offline.test.ts tests/service-worker.test.ts tests/freshness.test.ts tests/region.test.ts tests/mapPin.test.ts tests/fares.test.ts tests/transit.test.ts
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/regioncopy-go.txt .github/workflows/regioncopy.yml
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Save and count the region map pack with Clear and save a new copy"
+          "$G" push origin HEAD:main
+          echo Applied

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  buildGraph, buildGraphChunked, carReachability, nearestNode, projectOntoRoute, route, routeVia, type RoadFeature, type RoadProps,
+  buildGraph, buildGraphChunked, carReachability, nearestNode, parseTurnLanes, projectOntoRoute, route, routeVia, type RoadFeature, type RoadProps,
 } from '../src/data/network.ts';
 import { formatSpeedLimits, metresBetween, type LngLat } from '../src/data/geo.ts';
 
@@ -411,4 +411,72 @@ test('the chunked graph build gives the same graph and routes as the single-step
   assert.equal(b.distanceM, a.distanceM);
   assert.equal(b.durationS, a.durationS);
   assert.equal(b.coordinates.length, a.coordinates.length);
+});
+
+test('turn lanes come from OpenStreetMap turn:lanes, left to right, only where tagged', () => {
+  const p: LngLat = [144.96, -37.8];
+  const q: LngLat = [144.965, -37.8];
+  const r: LngLat = [144.97, -37.8];
+  const pq = metresBetween(p, q);
+  // A three-lane road east: left lane turns left, middle goes straight, right lane goes straight or right.
+  const graph = buildGraph([
+    way(90, [p, q], { highway: 'primary', class: 'primary', turnLanes: 'left|through|through;right' }),
+    way(91, [q, r], { highway: 'primary', class: 'primary' }),
+  ]);
+  const lanes = route(graph, p, r);
+  assert.ok(lanes);
+  assert.equal(lanes.laneSpans.length, 1, 'only the tagged road has lanes; the untagged road after it does not');
+  assert.deepEqual(lanes.laneSpans[0].lanes, [['left'], ['through'], ['through', 'right']]);
+  assert.ok(Math.abs(lanes.laneSpans[0].fromM) < 3 && Math.abs(lanes.laneSpans[0].toM - pq) < 3, `the lanes cover the tagged road up to its end, got ${lanes.laneSpans[0].fromM} to ${lanes.laneSpans[0].toM} vs ${pq}`);
+  // A road split over two edges with the same tag is one span.
+  const mid: LngLat = [144.9625, -37.8];
+  const split = buildGraph([way(92, [p, mid, q], { highway: 'primary', class: 'primary', turnLanes: 'left|right' })]);
+  const one = route(split, p, q);
+  assert.ok(one);
+  assert.equal(one.laneSpans.length, 1, 'neighbouring edges of one road make one span');
+  assert.ok(Math.abs(one.laneSpans[0].toM - one.distanceM) < 3);
+  // A route with no turn:lanes anywhere reports no lane spans.
+  const plain = route(buildGraph([way(93, [p, q])]), p, q);
+  assert.ok(plain);
+  assert.deepEqual(plain.laneSpans, []);
+});
+
+test('turn lanes follow the direction of travel and ignore unknown words', () => {
+  const p: LngLat = [144.96, -37.8];
+  const m: LngLat = [144.965, -37.8];
+  const q: LngLat = [144.97, -37.8];
+  // Two-way road: forward lanes are turn:lanes, reverse lanes are turn:lanes:backward.
+  const both = buildGraph([
+    way(94, [p, q], { highway: 'primary', class: 'primary', turnLanes: 'left|through', turnLanesBackward: 'through|right', maxspeed: '50' }),
+  ]);
+  const fwd = route(both, p, q);
+  assert.ok(fwd);
+  assert.deepEqual(fwd.laneSpans.map((s) => s.lanes), [[['left'], ['through']]]);
+  const back = route(both, q, p);
+  assert.ok(back);
+  assert.deepEqual(back.laneSpans.map((s) => s.lanes), [[['through'], ['right']]]);
+  // A oneway=-1 road keeps its travel lanes on the backward side; the car driving that way sees them.
+  const reversed = buildGraph([
+    way(95, [p, q], { highway: 'primary', class: 'primary', oneway: true, reversed: true, turnLanesBackward: 'left;through|right' }),
+  ]);
+  const rev = route(reversed, q, p);
+  assert.ok(rev);
+  assert.deepEqual(rev.laneSpans.map((s) => s.lanes), [[['left', 'through'], ['right']]]);
+  assert.equal(route(reversed, p, q), null, 'a one-way road has no car route the other way');
+  // Unknown words are dropped; an empty or none lane stays a plain lane.
+  assert.deepEqual(parseTurnLanes('left|none|banana;through;right'), [['left'], [], ['through', 'right']]);
+  assert.equal(parseTurnLanes('through'), null, 'one lane is not a strip');
+  assert.equal(parseTurnLanes('banana|sauce'), null, 'no known turn word: no strip');
+  assert.equal(parseTurnLanes(null), null);
+  assert.equal(parseTurnLanes('left|right|left|right|left|right|left|right|left'), null, 'more than eight lanes is not a strip');
+  // A multi-stop route moves the second leg's lanes along by the first leg's distance.
+  const pm = metresBetween(p, m);
+  const legs = buildGraph([
+    way(96, [p, m], { highway: 'primary', class: 'primary', turnLanes: 'left|right' }),
+    way(97, [m, q], { highway: 'primary', class: 'primary', turnLanes: 'through|through' }),
+  ]);
+  const via = routeVia(legs, p, [m], q);
+  assert.ok(via);
+  assert.deepEqual(via.laneSpans.map((s) => s.lanes), [[['left'], ['right']], [['through'], ['through']]]);
+  assert.ok(Math.abs(via.laneSpans[1].fromM - pm) < 6, 'the second leg starts where the first ended');
 });

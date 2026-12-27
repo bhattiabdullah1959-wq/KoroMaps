@@ -23,6 +23,10 @@ export type RoadProps = {
   noWalk?: boolean;
   /** Off-road trail, shared path or track: counted in the route's off-road metres. */
   offroad?: boolean;
+  /** OpenStreetMap `turn:lanes` for travel along the way as drawn, left to right from the driver's view. */
+  turnLanes?: string | null;
+  /** OpenStreetMap `turn:lanes:backward` for travel against the way as drawn. */
+  turnLanesBackward?: string | null;
 };
 
 export type RoadFeature = {
@@ -30,6 +34,9 @@ export type RoadFeature = {
   geometry: { type: 'LineString'; coordinates: LngLat[] };
   properties: RoadProps;
 };
+
+/** One lane of a turn-lane strip: OpenStreetMap turn words ("left", "through", "through;right"), or empty for a lane with no arrow. */
+export type TurnLane = string[];
 
 export type Edge = {
   to: string;
@@ -55,6 +62,8 @@ export type Edge = {
   winding?: number;
   /** Road group used by the "Prefer main roads" choice: motorway and arterial, collector, or local street. */
   roadClass?: RoadClass;
+  /** Turn lanes at the far end of this edge from OpenStreetMap `turn:lanes`, left to right from the driver's view; undefined when the road is not tagged. */
+  lanes?: TurnLane[];
 };
 
 /** Road group for the "Prefer main roads" choice. */
@@ -140,6 +149,19 @@ export type SpeedLimitSpan = {
   kph: number;
 };
 
+/**
+ * Turn lanes of a tagged road, in route metres from the start of the route. The lanes sit
+ * at the end of the road, for the junction the road leads to.
+ */
+export type LaneSpan = {
+  /** Start of the tagged road, in route metres from the start. */
+  fromM: number;
+  /** End of the tagged road, in route metres from the start. */
+  toM: number;
+  /** Lanes left to right from the driver's view. */
+  lanes: TurnLane[];
+};
+
 export type RouteResult = {
   coordinates: LngLat[];
   distanceM: number;
@@ -151,6 +173,8 @@ export type RouteResult = {
   speedLimits: SpeedLimitUse[];
   /** Posted limits in route order, in route metres from the start. Signed roads only. */
   speedLimitSpans: SpeedLimitSpan[];
+  /** Turn lanes in route order, in route metres from the start. Roads with OpenStreetMap `turn:lanes` only. */
+  laneSpans: LaneSpan[];
 };
 
 /** Most intermediate stops a route or an invite link can carry. */
@@ -182,8 +206,7 @@ const CLASS_SPEEDS: Record<string, number> = {
 
 const APPROACH_SPEED_MPS = 50 / 3.6;
 /** Limits used for less than this (junction links, a few metres) are left out of the drive summary. */
-const MIN_SPEED_LIMIT_M = 50;
-/** "Prefer main roads" time multipliers used to choose a route. The time shown stays real. */
+const MIN_SPEED_LIMIT_M = 50;/** "Prefer main roads" time multipliers used to choose a route. The time shown stays real. */
 const PREFER_MAIN_WEIGHT: Record<RoadClass, number> = { main: 1, collector: 1.2, minor: 2 };
 /** Time multiplier for an edge that passes a road report the driver asked to avoid. */
 const AVOID_PENALTY = 40;
@@ -224,6 +247,40 @@ function postedSpeedKph(props: RoadProps): number | null {
     }
   }
   return null;
+}
+
+/** Turn-lane words kept from OpenStreetMap `turn:lanes`; words outside this list are dropped, never guessed. */
+const TURN_LANE_WORDS = new Set([
+  'left', 'slight_left', 'sharp_left', 'through', 'right', 'slight_right',
+  'sharp_right', 'reverse', 'merge_to_left', 'merge_to_right',
+]);
+/** Most lanes a strip shows; more than this is not a lane strip. */
+const MAX_LANE_COUNT = 8;
+
+/**
+ * Reads an OpenStreetMap `turn:lanes` value: lanes from left to right in the driver's
+ * view, separated by `|`, each lane listing its turn words with `;`. Unknown words are
+ * dropped, and an empty lane (or `none`) is a lane with no arrow. Returns null when the
+ * value is not a lane strip: fewer than two lanes, more than eight, or no known word.
+ */
+export function parseTurnLanes(value: string | null | undefined): TurnLane[] | null {
+  if (!value) return null;
+  const parts = String(value).split('|');
+  if (parts.length < 2 || parts.length > MAX_LANE_COUNT) return null;
+  const lanes = parts.map((part) => {
+    const words: string[] = [];
+    for (const raw of part.split(';')) {
+      const word = raw.trim().toLowerCase();
+      if (TURN_LANE_WORDS.has(word) && !words.includes(word)) words.push(word);
+    }
+    return words;
+  });
+  return lanes.some((lane) => lane.length > 0) ? lanes : null;
+}
+
+/** Whether two lane strips hold the same words, so neighbouring edges of one road merge. */
+function sameTurnLanes(a: TurnLane[], b: TurnLane[]): boolean {
+  return a.length === b.length && a.every((lane, i) => lane.length === b[i].length && lane.every((word, j) => word === b[i][j]));
 }
 
 function speedMps(props: RoadProps): number {
@@ -288,6 +345,18 @@ function graphBuilder(options: { twoWay?: boolean }): GraphBuilder {
     const sinuosity = endToEnd > 30 ? featureLen / endToEnd : 1;
     const winding = Math.min(1, Math.max(0, (sinuosity - 1.03) / 0.45));
     const oneway = props.oneway === true;
+    // Turn lanes for travel along the way and against it. A one-way road tagged
+    // oneway=-1 has its travel lanes stored on the backward side; the reversal above
+    // puts them on the edge the car drives.
+    let lanesFwd = parseTurnLanes(props.turnLanes);
+    let lanesBack = parseTurnLanes(props.turnLanesBackward);
+    if (props.reversed) {
+      const swap = lanesFwd;
+      lanesFwd = lanesBack;
+      lanesBack = swap;
+    }
+    const lanesFwdPart = lanesFwd ? { lanes: lanesFwd } : {};
+    const lanesBackPart = lanesBack ? { lanes: lanesBack } : {};
     const flags = {
       ...(props.rough === true ? { rough: true } : {}),
       ...(props.noBike === true ? { noBike: true } : {}),
@@ -306,9 +375,9 @@ function graphBuilder(options: { twoWay?: boolean }): GraphBuilder {
       const metres = metresBetween(a, b);
       const seconds = metres / speed;
       const windingPart = winding > 0 ? { winding } : {};
-      add(ka, { to: kb, metres, seconds, freeway, speedKph, roadClass, ...postedPart, ...windingPart, ...flags });
-      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, roadClass, ...postedPart, ...windingPart, ...flags });
-      else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, roadClass, ...postedPart, against: true, ...windingPart, ...flags });
+      add(ka, { to: kb, metres, seconds, freeway, speedKph, roadClass, ...postedPart, ...windingPart, ...flags, ...lanesFwdPart });
+      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, roadClass, ...postedPart, ...windingPart, ...flags, ...lanesBackPart });
+      else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, roadClass, ...postedPart, against: true, ...windingPart, ...flags, ...lanesBackPart });
     }
   };
 
@@ -541,7 +610,7 @@ function rideNodes(graph: Graph, point: LngLat, limit: number, maxMetres: number
  */
 export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOptions = {}): RouteResult | null {
   if (metresBetween(from, to) <= 1) {
-    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [], speedLimitSpans: [] };
+    return { coordinates: [from], distanceM: 0, durationS: 0, freewayM: 0, offroadM: 0, speedLimits: [], speedLimitSpans: [], laneSpans: [] };
   }
   const profile: TravelProfile = options.profile ?? 'car';
   const fixedMps = options.fixedSpeedKph && options.fixedSpeedKph > 0 ? options.fixedSpeedKph / 3.6 : null;
@@ -661,6 +730,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   let offroadM = 0;
   const speedMetres = new Map<number, number>();
   const speedLimitSpans: SpeedLimitSpan[] = [];
+  const laneSpans: LaneSpan[] = [];
 
   const first = graph.coordinates.get(keys[0]);
   if (first) {
@@ -687,6 +757,12 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
       if (!fixedMps && edge.postedKph != null) {
         speedLimitSpans.push({ fromM: spanStart, toM: distanceM, kph: edge.postedKph });
       }
+      if (!fixedMps && edge.lanes) {
+        // One road can be many edges: neighbouring edges with the same lanes make one span.
+        const lastLane = laneSpans[laneSpans.length - 1];
+        if (lastLane && lastLane.toM === spanStart && sameTurnLanes(lastLane.lanes, edge.lanes)) lastLane.toM = distanceM;
+        else laneSpans.push({ fromM: spanStart, toM: distanceM, lanes: edge.lanes });
+      }
     }
   }
   const last = coordinates[coordinates.length - 1];
@@ -706,7 +782,7 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
         .filter(([, metres]) => metres >= MIN_SPEED_LIMIT_M)
         .map(([kph, metres]) => ({ kph, metres }))
         .sort((a, b) => a.kph - b.kph);
-  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans };
+  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans, laneSpans };
 }
 
 /** Joins routes end to end into one route, without duplicating the shared point. */
@@ -714,6 +790,7 @@ export function combineRoutes(parts: RouteResult[]): RouteResult {
   const coordinates: LngLat[] = [];
   const limits = new Map<number, number>();
   const speedLimitSpans: SpeedLimitSpan[] = [];
+  const laneSpans: LaneSpan[] = [];
   let distanceM = 0;
   let durationS = 0;
   let freewayM = 0;
@@ -736,11 +813,18 @@ export function combineRoutes(parts: RouteResult[]): RouteResult {
     for (const span of part.speedLimitSpans ?? []) {
       speedLimitSpans.push({ fromM: span.fromM + offsetM, toM: span.toM + offsetM, kph: span.kph });
     }
+    for (const span of part.laneSpans ?? []) {
+      const fromM = span.fromM + offsetM;
+      const toM = span.toM + offsetM;
+      const lastLane = laneSpans[laneSpans.length - 1];
+      if (lastLane && Math.abs(lastLane.toM - fromM) < 0.01 && sameTurnLanes(lastLane.lanes, span.lanes)) lastLane.toM = toM;
+      else laneSpans.push({ fromM, toM, lanes: span.lanes });
+    }
   }
   const speedLimits: SpeedLimitUse[] = [...limits.entries()]
     .map(([kph, metres]) => ({ kph, metres }))
     .sort((a, b) => a.kph - b.kph);
-  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans };
+  return { coordinates, distanceM, durationS, freewayM, offroadM, speedLimits, speedLimitSpans, laneSpans };
 }
 
 /**

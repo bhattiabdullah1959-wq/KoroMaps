@@ -8,7 +8,7 @@
  * line is "keep going". Everything here is pure so it can be tested in Node.
  */
 import { metresBetween, type LngLat } from './geo.ts';
-import { projectOntoRoute, type RouteResult, type SpeedLimitSpan } from './network.ts';
+import { projectOntoRoute, type LaneSpan, type RouteResult, type SpeedLimitSpan, type TurnLane } from './network.ts';
 
 export type ManeuverKind =
   | 'depart' | 'left' | 'right' | 'slightLeft' | 'slightRight'
@@ -59,6 +59,13 @@ export type NavSnapshot = {
   speedKph: number | null;
   /** Posted speed limit from map data at the current position in km/h, or null when the road has no signed limit. Never guessed. */
   speedLimitKph: number | null;
+  /**
+   * Turn lanes for the next maneuver from OpenStreetMap `turn:lanes`, left to right from
+   * the driver's view, when the road under the driver is tagged, it ends at the next
+   * maneuver, the maneuver is a turn, and it is at most `LANE_GUIDE_M` ahead. Null when the
+   * road has no lane tag or the strip does not apply: the app shows nothing rather than a guess.
+   */
+  nextLanes: TurnLane[] | null;
 };
 
 export type NavUpdate = {
@@ -93,6 +100,10 @@ export type NavOptions = {
 
 /** A fix farther than this from the route counts as off route. */
 export const OFF_ROUTE_M = 45;
+/** The lane strip shows only this far before the turn: farther out the driver has not reached the lanes. */
+export const LANE_GUIDE_M = 500;
+/** The tagged road's end and the next maneuver must agree this closely for the strip to belong to that turn. */
+const LANE_JOIN_M = 40;
 
 const DEFAULTS = {
   offRouteM: OFF_ROUTE_M,
@@ -343,6 +354,8 @@ export class NavigationSession {
   private lastSpeedKph: number | null = null;
   /** Posted-limit stretches of the current route, in route metres. */
   private limitSpans: SpeedLimitSpan[] = [];
+  /** Turn-lane stretches of the current route, in route metres. */
+  private laneSpans: LaneSpan[] = [];
   /** "Keep my route": while on, the session never asks for a new route, even off the route. */
   private keepRoute = false;
 
@@ -353,6 +366,7 @@ export class NavigationSession {
     this.geo = measure(route.coordinates, route.distanceM);
     this.steps = buildSteps(route);
     this.limitSpans = route.speedLimitSpans ?? [];
+    this.laneSpans = route.laneSpans ?? [];
   }
 
   get stepsList(): NavStep[] {
@@ -373,6 +387,7 @@ export class NavigationSession {
     this.geo = measure(route.coordinates, route.distanceM);
     this.steps = buildSteps(route);
     this.limitSpans = route.speedLimitSpans ?? [];
+    this.laneSpans = route.laneSpans ?? [];
     this.announced.clear();
     this.offCount = 0;
     this.arrived = false;
@@ -398,6 +413,7 @@ export class NavigationSession {
     const current = this.steps[currentIdx];
     const next = this.steps[currentIdx + 1] ?? null;
     const limit = this.limitSpans.find((s) => alongM >= s.fromM && alongM <= s.toM);
+    const distanceToNextM = next ? Math.max(0, next.alongM - alongM) : null;
     return {
       status: this.arrived ? 'arrived' : 'navigating',
       alongM,
@@ -409,11 +425,26 @@ export class NavigationSession {
       heading: this.lastHeading,
       current,
       next,
-      distanceToNextM: next ? Math.max(0, next.alongM - alongM) : null,
+      distanceToNextM,
       arrived: this.arrived,
       speedKph: this.lastSpeedKph,
       speedLimitKph: limit ? limit.kph : null,
+      nextLanes: this.lanesFor(alongM, next, distanceToNextM),
     };
+  }
+
+  /**
+   * The lane strip for the next maneuver: the OpenStreetMap `turn:lanes` of the road the
+   * driver is on, when that road is tagged, it ends at the next maneuver, the maneuver is
+   * a turn, and it is within `LANE_GUIDE_M`. Null everywhere else, and while off the route.
+   */
+  private lanesFor(alongM: number, next: NavStep | null, distanceM: number | null): TurnLane[] | null {
+    if (!next || distanceM == null || distanceM <= 0 || distanceM > LANE_GUIDE_M) return null;
+    if (next.kind === 'arrive' || next.kind === 'depart') return null;
+    if (this.offCount >= this.opts.offRouteFixes) return null;
+    const span = this.laneSpans.find((s) =>
+      alongM >= s.fromM - 1 && alongM <= s.toM + 1 && Math.abs(s.toM - next.alongM) <= LANE_JOIN_M);
+    return span ? span.lanes : null;
   }
 
   update(fix: NavFix): NavUpdate {

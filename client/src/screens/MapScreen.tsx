@@ -17,6 +17,7 @@ import { insideRoadCoverage, pinDestination } from '../data/mapPin';
 import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, OFF_ROUTE_M, type ManeuverKind, type NavFix, type NavSnapshot } from '../data/navigation';
+import type { TurnLane } from '../data/network';
 import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voiceAvailable } from '../data/voice';
 import { loadWakePref, saveWakePref, wakeSupported } from '../data/wake';
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
@@ -118,6 +119,61 @@ function turnGlyph(kind: ManeuverKind | 'straight'): string {
     case 'straight':
     default: return '↑';
   }
+}
+
+/** SVG path for one lane arrow of the lane strip, from an OpenStreetMap turn word. */
+function laneArrowPath(word: string): string | null {
+  switch (word) {
+    case 'left': return 'M12 21V13q0-2-2-2H4M8 7l-4 4 4 4';
+    case 'slight_left': return 'M13 21V10L6 3M11 3H6v5';
+    case 'sharp_left': return 'M12 21V8H6M9 5L6 8l3 3';
+    case 'right': return 'M12 21V13q0-2 2-2h6M16 7l4 4-4 4';
+    case 'slight_right': return 'M11 21V10l7-7M13 3h5v5';
+    case 'sharp_right': return 'M12 21V8h6M15 5l3 3-3 3';
+    case 'through': return 'M12 21V3M7 8l5-5 5 5';
+    case 'reverse': return 'M8 21V10a4 4 0 0 1 8 0v9M12 15l4 4 4-4';
+    case 'merge_to_left': return 'M17 21L7 11M12 11H7v5';
+    case 'merge_to_right': return 'M7 21l10-10M12 11h5v5';
+    default: return null;
+  }
+}
+
+/** Words for a lane's turns, for the screen reader. */
+const LANE_WORD_LABEL: Record<string, string> = {
+  left: 'left', slight_left: 'bear left', sharp_left: 'sharp left', through: 'straight',
+  right: 'right', slight_right: 'bear right', sharp_right: 'sharp right', reverse: 'U-turn',
+  merge_to_left: 'merge left', merge_to_right: 'merge right',
+};
+
+/**
+ * Lane guidance strip: the turn lanes of the road under the driver for the next turn,
+ * from OpenStreetMap `turn:lanes`. Shown only where the road is tagged.
+ */
+function LaneStrip({ lanes }: { lanes: TurnLane[] }) {
+  const described = lanes
+    .map((lane, i) => `lane ${i + 1} ${lane.length > 0 ? lane.map((w) => LANE_WORD_LABEL[w] ?? w.replace(/_/g, ' ')).join(' and ') : 'no arrow'}`)
+    .join(', ');
+  return (
+    <div className="nav-banner__lanes">
+      <div className="lane-strip" role="img" aria-label={`Lane guidance from map data: ${described}`}>
+        {lanes.map((lane, i) => (
+          <span key={i} className="lane-strip__lane">
+            {lane.length === 0
+              ? <span className="lane-strip__plain" aria-hidden="true" />
+              : lane.map((word) => {
+                const d = laneArrowPath(word);
+                return d ? (
+                  <svg key={word} viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={d} />
+                  </svg>
+                ) : null;
+              })}
+          </span>
+        ))}
+      </div>
+      <span className="lane-strip__note">Lanes from map data · OpenStreetMap</span>
+    </div>
+  );
 }
 
 export function MapScreen({ state }: { state: ScreenState }) {
@@ -2761,6 +2817,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
               <AlertIcon size={22} />
             </button>
           </div>
+          {!navSnap.arrived && !navSnap.offRoute && navSnap.nextLanes && <LaneStrip lanes={navSnap.nextLanes} />}
           {aheadHazard && (
             <div className="nav-banner__hazard" role="alert">
               <AlertIcon size={20} className="nav-banner__hazardicon" />

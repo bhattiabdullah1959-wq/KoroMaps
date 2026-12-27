@@ -1136,6 +1136,17 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
   font-variant-numeric: tabular-nums;
 }
 .nav-banner__instr { font: 500 15px/20px var(--font-sans); color: var(--text-muted); }
+/* Lane guidance strip: the turn lanes of the road under the driver, only where OSM tags turn:lanes. */
+.nav-banner__lanes { display: grid; gap: 4px; }
+.lane-strip { display: flex; align-items: stretch; gap: 6px; }
+.lane-strip__lane {
+  flex: 0 0 auto; min-width: 34px; height: 40px; padding: 0 4px;
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+  border: 1.5px solid var(--border); border-bottom: 0;
+  border-radius: 8px 8px 0 0; background: var(--surface-2); color: var(--text);
+}
+.lane-strip__plain { width: 14px; height: 2px; border-radius: 1px; background: var(--border); }
+.lane-strip__note { font-size: 11px; line-height: 14px; color: var(--text-faint); }
 .nav-banner__notice {
   margin: 0; padding: 8px 10px; border-radius: var(--r-sm);
   background: var(--warning-bg); color: var(--warning);

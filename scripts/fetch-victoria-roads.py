@@ -21,7 +21,10 @@ What goes into the roads:
 Geometry is simplified to 25 m on main roads and to 50 m on suburban streets
 while every shared junction node is kept, so ways stay connected after
 rounding and the fixture stays a workable size. Names, route numbers, speed
-limits and one-way tags are kept. This is a dev fixture, not the production tile
+limits, one-way tags and turn lane tags (`turn:lanes`, `turn:lanes:forward`,
+`turn:lanes:backward`) are kept. Turn lanes are kept only where a way has a
+usable tag; `lanes` alone is not kept because a lane count gives no arrows.
+This is a dev fixture, not the production tile
 pipeline (tippecanoe over a Geofabrik extract, Valhalla for routing).
 
 Run with `--self-test` to check the selection and class rules without pyosmium
@@ -75,6 +78,14 @@ PLACE_CLASSES = {"city", "town", "suburb", "village"}
 # Access tags that mean a road is not for public through driving.
 PRIVATE_ACCESS = {"private", "no"}
 
+# Turn-lane words kept from OpenStreetMap `turn:lanes*` tags, and the most lanes
+# a lane strip carries. Words outside this list are dropped, never guessed.
+TURN_LANE_WORDS = {
+    "left", "slight_left", "sharp_left", "through", "right", "slight_right",
+    "sharp_right", "reverse", "merge_to_left", "merge_to_right",
+}
+MAX_LANES = 8
+
 # Douglas-Peucker tolerance in metres. The routing graph is built from the same
 # geometry, so 25 m keeps junctions exact and still cuts about two thirds of
 # the points along long, nearly straight rural roads.
@@ -115,6 +126,61 @@ def road_class(highway: str) -> str:
 def tolerance_for(highway: str) -> float:
     """Main roads keep 25 m detail; suburban streets are simplified more."""
     return SIMPLIFY_TOLERANCE_M if highway in ROAD_CLASSES else LOCAL_TOLERANCE_M
+
+
+def clean_turn_lanes(value) -> str | None:
+    """A usable `turn:lanes` value: lanes from left to right (driver's view), `|` between
+    lanes. Each lane keeps its known turn words with `;` (an empty lane has no arrow).
+    Words outside TURN_LANE_WORDS are dropped. Returns None when the value is not a
+    lane strip: fewer than two lanes, more than MAX_LANES lanes, or no known word."""
+    if not value:
+        return None
+    parts = str(value).split("|")
+    if len(parts) < 2 or len(parts) > MAX_LANES:
+        return None
+    lanes = []
+    for part in parts:
+        words = []
+        for word in part.split(";"):
+            w = word.strip().lower()
+            if w in TURN_LANE_WORDS and w not in words:
+                words.append(w)
+        lanes.append(";".join(words))
+    if not any(lanes):
+        return None
+    return "|".join(lanes)
+
+
+def lane_tags(tags) -> dict:
+    """Fixture properties for the turn lanes of a way, keyed by travel relative to the
+    way as drawn: `turnLanes` along the way, `turnLanesBackward` against it.
+
+    A one-way road has one direction of traffic, and `turn:lanes` on it is written from
+    the driver's view, so only that direction is kept. With `oneway=-1` the traffic goes
+    against the drawn way; the router reverses the way, so the travel lanes are stored as
+    `turnLanesBackward`. A road with no usable tag gets no property, so lane guidance
+    shows only where OpenStreetMap has lane markings."""
+    oneway = tags.get("oneway")
+    raw = tags.get("turn:lanes")
+    fwd = tags.get("turn:lanes:forward")
+    bwd = tags.get("turn:lanes:backward")
+    out: dict = {}
+    if oneway in ("yes", "true", "1"):
+        travel = clean_turn_lanes(raw) or clean_turn_lanes(fwd) or clean_turn_lanes(bwd)
+        if travel:
+            out["turnLanes"] = travel
+    elif oneway == "-1":
+        travel = clean_turn_lanes(raw) or clean_turn_lanes(bwd) or clean_turn_lanes(fwd)
+        if travel:
+            out["turnLanesBackward"] = travel
+    else:
+        f = clean_turn_lanes(raw) or clean_turn_lanes(fwd)
+        b = clean_turn_lanes(bwd)
+        if f:
+            out["turnLanes"] = f
+        if b:
+            out["turnLanesBackward"] = b
+    return out
 
 
 def simplify(points: list, pinned: set[int], tolerance_m: float) -> list:
@@ -228,6 +294,7 @@ def fetch_roads(pbf: pathlib.Path) -> list[dict]:
             for key in ("name", "ref", "maxspeed"):
                 if tags.get(key):
                     props[key] = tags[key]
+            props.update(lane_tags(tags))
             features.append({
                 "type": "Feature",
                 "id": w.id,
@@ -307,6 +374,24 @@ def self_test() -> int:
     kept = simplify(points, {2}, SIMPLIFY_TOLERANCE_M)
     check("simplify keeps the first, the last and the pinned junction", kept == [points[0], points[2], points[-1]])
     check("a two-point way is unchanged", simplify(points[:2], set(), LOCAL_TOLERANCE_M) == points[:2])
+
+    # Turn lanes: lane words kept, unknown words dropped, empty lanes stay plain, one-way
+    # roads keep only their travel direction.
+    check("turn:lanes is cleaned left to right", clean_turn_lanes("left|through|through;right") == "left|through|through;right")
+    check("an unmarked lane (empty or none) stays a plain lane", clean_turn_lanes("left|") == "left|" and clean_turn_lanes("left|none") == "left|")
+    check("unknown lane words are dropped, not guessed", clean_turn_lanes("left|banana;right") == "left|right")
+    check("one lane or no known turn word is not a lane strip", clean_turn_lanes("through") is None and clean_turn_lanes("banana|sauce") is None)
+    check("too many lanes is not a lane strip", clean_turn_lanes("|".join(["through"] * (MAX_LANES + 1))) is None)
+    check("a two-way way keeps forward and backward turn lanes",
+          lane_tags({"highway": "primary", "turn:lanes": "left|through", "turn:lanes:backward": "through|right"})
+          == {"turnLanes": "left|through", "turnLanesBackward": "through|right"})
+    check("a one-way way keeps only its travel direction",
+          lane_tags({"highway": "primary", "oneway": "yes", "turn:lanes:forward": "left|right", "turn:lanes:backward": "through|through"})
+          == {"turnLanes": "left|right"})
+    check("a reversed one-way way puts its travel lanes on the backward side",
+          lane_tags({"highway": "primary", "oneway": "-1", "turn:lanes": "left|right"})
+          == {"turnLanesBackward": "left|right"})
+    check("a way without turn:lanes gets no lane property", lane_tags({"highway": "residential", "lanes": "4"}) == {})
 
     if failures:
         print(f"FAILED: {len(failures)} check(s) failed")

@@ -43,6 +43,54 @@ ENDPOINTS = (
 
 OUT = pathlib.Path("client/public/fixtures/melbourne.geojson")
 
+# Turn-lane words kept from OpenStreetMap `turn:lanes*` tags; see fetch-victoria-roads.py.
+TURN_LANE_WORDS = {
+    "left", "slight_left", "sharp_left", "through", "right", "slight_right",
+    "sharp_right", "reverse", "merge_to_left", "merge_to_right",
+}
+MAX_LANES = 8
+
+
+def clean_turn_lanes(value) -> str | None:
+    """A usable `turn:lanes` value, or None when it is not a lane strip."""
+    if not value:
+        return None
+    parts = str(value).split("|")
+    if len(parts) < 2 or len(parts) > MAX_LANES:
+        return None
+    lanes = []
+    for part in parts:
+        words = []
+        for word in part.split(";"):
+            w = word.strip().lower()
+            if w in TURN_LANE_WORDS and w not in words:
+                words.append(w)
+        lanes.append(";".join(words))
+    if not any(lanes):
+        return None
+    return "|".join(lanes)
+
+
+def lane_props(tags: dict) -> dict:
+    """turnLanes / turnLanesBackward fixture properties, same rules as fetch-victoria-roads.py."""
+    oneway = tags.get("oneway")
+    raw = tags.get("turn:lanes")
+    fwd = tags.get("turn:lanes:forward")
+    bwd = tags.get("turn:lanes:backward")
+    out: dict = {}
+    if oneway == "yes":
+        travel = clean_turn_lanes(raw) or clean_turn_lanes(fwd) or clean_turn_lanes(bwd)
+        if travel:
+            out["turnLanes"] = travel
+    else:
+        f = clean_turn_lanes(raw) or clean_turn_lanes(fwd)
+        b = clean_turn_lanes(bwd)
+        if f:
+            out["turnLanes"] = f
+        if b:
+            out["turnLanesBackward"] = b
+    return out
+
 # Width class drives the line width per highway type, so motorways read as
 # motorways and residential streets stay thin. Also used for filtering.
 CLASS_OF = {
@@ -106,6 +154,7 @@ def to_geojson(osm: dict) -> dict:
                 "lanes": tags.get("lanes"),
                 "bridge": tags.get("bridge"),
                 "tunnel": tags.get("tunnel"),
+                **lane_props(tags),
             },
         })
     return {

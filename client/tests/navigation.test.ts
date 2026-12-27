@@ -34,6 +34,7 @@ function routeOf(points: LngLat[], speedMps = 10): RouteResult {
     offroadM: 0,
     speedLimits: [],
     speedLimitSpans: [],
+    laneSpans: [],
   };
 }
 
@@ -471,4 +472,34 @@ test('the guidance snapshot shows the posted speed limit of the road under the d
   // After a reroute the limit comes from the new route.
   const next: RouteResult = { ...base, speedLimitSpans: [{ fromM: 0, toM: 300, kph: 60 }] };
   assert.equal(session.adopt(next, fixAt(10, 0)).speedLimitKph, 60);
+});
+
+test('lane guidance shows the tagged lanes near a turn, and nothing where the road is untagged', () => {
+  const base = longLeftRoute(); // east 1000 m, then north 100 m: one left turn
+  const turnM = buildSteps(base)[1].alongM;
+  const lanes = [['left'], ['through'], ['through', 'right']];
+  const tagged: RouteResult = { ...base, laneSpans: [{ fromM: 0, toM: turnM, lanes }] };
+  const session = new NavigationSession(tagged);
+  // 600 m out: the lane strip has not started.
+  assert.equal(session.update(fixBeforeTurn(turnM, 600, 1000)).snapshot.nextLanes, null);
+  // 450 m out: the lanes of the road under the driver show for the turn, and stay to the turn.
+  assert.deepEqual(session.update(fixBeforeTurn(turnM, 450, 2000)).snapshot.nextLanes, lanes);
+  assert.deepEqual(session.update(fixBeforeTurn(turnM, 60, 3000)).snapshot.nextLanes, lanes);
+  // Past the turn the next maneuver is the arrival: no lane strip.
+  assert.equal(session.update(fixAt(turnM, 30, { heading: 0, at: 4000 })).snapshot.nextLanes, null);
+  // An untagged route never shows a lane strip.
+  const plain = new NavigationSession(base);
+  assert.equal(plain.update(fixBeforeTurn(turnM, 450, 1000)).snapshot.nextLanes, null);
+  // Lanes of a road that does not end at the next turn are not used for that turn.
+  const other: RouteResult = { ...base, laneSpans: [{ fromM: 0, toM: turnM - 120, lanes }] };
+  assert.equal(new NavigationSession(other).update(fixBeforeTurn(turnM, 450, 1000)).snapshot.nextLanes, null);
+  // Off the route, no lane strip is shown.
+  const off = new NavigationSession(tagged);
+  let snap = off.snapshot();
+  for (let i = 0; i < 4; i++) snap = off.update(fixAt(200, 120, { heading: 90, at: 5000 + i * 1000 })).snapshot;
+  assert.equal(snap.offRoute, true);
+  assert.equal(snap.nextLanes, null);
+  // After a reroute the lanes come from the new route.
+  const swapped: RouteResult = { ...base, laneSpans: [{ fromM: 0, toM: turnM, lanes: [['through'], ['right']] }] };
+  assert.deepEqual(session.adopt(swapped, fixBeforeTurn(turnM, 450, 9000)).nextLanes, [['through'], ['right']]);
 });

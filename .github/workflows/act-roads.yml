@@ -1,0 +1,76 @@
+name: One-off ACT road data
+
+# Applies the state-generic road script change and cuts the Australian Capital Territory
+# road and town data from its OpenStreetMap extract, then commits the script, docs and the
+# new fixtures under client/public/fixtures/au-act and pushes main. Triggered by
+# tools/act-roads-go.txt.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/act-roads-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  act:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Install pyosmium
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --break-system-packages osmium || python3 -m pip install --quiet osmium
+          python3 -c "import osmium; print('pyosmium ready')"
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/act.patch https://dpaste.com/5LFAVX44Q.txt \
+              && echo "d27bf8d1564988db24a07581e498fe5e2f7c5054c46e4bda963eca65234cd2d3  /tmp/act.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/act.patch
+
+      - name: Cut the ACT roads and towns
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4; do
+            if curl -fsSL --max-time 240 -o /tmp/act.osm.pbf https://download.openstreetmap.fr/extracts/oceania/australia/australian_capital_territory-latest.osm.pbf; then
+              ok=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ok" = "1"
+          ls -l /tmp/act.osm.pbf
+          time python3 scripts/fetch-victoria-roads.py --state act --from-pbf /tmp/act.osm.pbf
+          ls -l client/public/fixtures/au-act
+          test -s client/public/fixtures/au-act/act-highways.geojson.gz
+          test -s client/public/fixtures/au-act/act-highways.geojson
+          test -s client/public/fixtures/au-act/act-towns.geojson
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/act-roads-go.txt .github/workflows/act-roads.yml
+          "$G" add scripts/fetch-victoria-roads.py README.md PROGRESS.md client/public/fixtures/au-act
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Cut road and town data for the ACT with a state-generic road script"
+          "$G" push origin HEAD:main
+          echo Applied

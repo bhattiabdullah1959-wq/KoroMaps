@@ -5,7 +5,7 @@
  * /fixtures/au-<id>/ with its own prefix (for example /fixtures/au-act/act-highways.geojson).
  * The choice is saved on the device and defaults to Victoria.
  */
-export type RegionId = 'vic' | 'act' | 'tas' | 'nsw';
+export type RegionId = 'vic' | 'act' | 'tas' | 'nsw' | 'nt';
 
 export type Region = {
   id: RegionId;
@@ -99,6 +99,21 @@ export const REGIONS: Record<RegionId, Region> = {
     transitCredit: 'No public transport timetable for New South Wales yet.',
     faresNote: null,
   },
+  nt: {
+    id: 'nt',
+    name: 'the Northern Territory',
+    stateLabel: 'Northern Territory',
+    allLabel: 'All NT',
+    box: { west: 128.95, south: -26.1, east: 138.1, north: -10.9 },
+    dir: 'au-nt/',
+    prefix: 'nt-',
+    origin: [130.8418, -12.4634],
+    originLabel: 'Darwin',
+    homeBounds: [[128.95, -26.1], [138.1, -10.9]],
+    searchHint: 'This map holds Northern Territory addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Palmerston, a town like Alice Springs, a named trail, or a shop like Kmart or Bunnings.',
+    transitCredit: 'No public transport timetable for the Northern Territory yet.',
+    faresNote: null,
+  },
 };
 
 /**
@@ -144,6 +159,7 @@ export function regionFor(lng: number, lat: number): RegionId | null {
   if (inVic && inNsw) return lat > borderLatAt(lng) ? 'nsw' : 'vic';
   if (inVic) return 'vic';
   if (inNsw) return 'nsw';
+  if (inside(REGIONS.nt.box, lng, lat)) return 'nt';
   return null;
 }
 

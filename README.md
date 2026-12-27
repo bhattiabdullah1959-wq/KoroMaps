@@ -88,11 +88,12 @@ of the same feed.
   (`--state nsw`, trails origin 151.2093,-33.8688, files in `client/public/fixtures/au-nsw/`) is
   built the same way. Victoria's loose rectangle reaches into southern NSW, so inside the
   overlap the app picks between the two by the real border (the Murray River and the line to
-  Cape Howe, `VIC_NSW_BORDER` in `region.ts`). Queensland, South Australia, Western Australia
-  and the Northern Territory can be cut with the same scripts (`--state qld|sa|wa|nt`) but are
-  not built yet. Public transport timetables exist for Victoria and the ACT; live departures
-  and fare caps are Victoria only, and the ACT planner shows a fare note with a link to
-  Transport Canberra instead.
+  Cape Howe, `VIC_NSW_BORDER` in `region.ts`). The Northern Territory pack (`--state nt`,
+  trails origin 130.8418,-12.4634, files in `client/public/fixtures/au-nt/`) is built the same
+  way. Queensland, South Australia and Western Australia can be cut with the same scripts
+  (`--state qld|sa|wa`) but are not built yet. Public transport timetables exist for Victoria
+  and the ACT; live departures and fare caps are Victoria only, and the ACT planner shows a
+  fare note with a link to Transport Canberra instead.
 - Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky
   Dip; there is no home-screen chip. It picks one of the trips you have planned on this
   device at random (not weighted by count or age), then picks a random new place near it

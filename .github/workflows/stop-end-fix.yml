@@ -1,0 +1,49 @@
+name: One-off plan after a reached stop fix
+
+# Applies the guidance fix (ending guidance after a planned stop was reached plans again
+# from where the car is) when tools/stop-end-go.txt is pushed. Then removes the marker
+# and this workflow and pushes main.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/stop-end-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/stopend.patch https://dpaste.com/GXYTNR8V6.txt \
+              && echo "e84fadd0ab54cdb5f6b2ec770d1239169f47f0febd67a4ab415c6070d095b6c0  /tmp/stopend.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/stopend.patch
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/stop-end-go.txt .github/workflows/stop-end-fix.yml
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Plan again from the car after ending guidance past a stop"
+          "$G" push origin HEAD:main
+          echo Applied

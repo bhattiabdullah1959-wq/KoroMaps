@@ -10,7 +10,8 @@
  * footpath route. There are no live delays.
  */
 import { appUrl } from './base.ts';
-import { isPublicHoliday } from './fares.ts';
+import { ACT_PUBLIC_HOLIDAYS, isPublicHoliday } from './fares.ts';
+import { activeRegion } from './region.ts';
 import { metresBetween, type LngLat } from './geo.ts';
 import type { RouteResult } from './network.ts';
 
@@ -183,12 +184,17 @@ const WEEKDAY_INDEX: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, 
 export function transitServiceDay(when: Pick<MelbourneTime, 'weekday' | 'dayIndex' | 'ymd'>): 0 | 1 | 2 {
   if (when.weekday === 5) return 1;
   if (when.weekday === 6) return 2;
-  return isPublicHoliday(when.ymd) ? 2 : 0;
+  return isTransitHoliday(when.ymd) ? 2 : 0;
 }
 
-/** True for a Victorian public holiday that falls Monday to Friday. */
+/** True for a public holiday on the active region's timetable list (Victoria by default). */
+function isTransitHoliday(ymd: string): boolean {
+  return activeRegion.id === 'act' ? ACT_PUBLIC_HOLIDAYS.has(ymd) : isPublicHoliday(ymd);
+}
+
+/** True for a public holiday of the active region that falls Monday to Friday. */
 function isWeekdayHoliday(ymd: string): boolean {
-  return melbourneTimeOn(ymd, 0).weekday < 5 && isPublicHoliday(ymd);
+  return melbourneTimeOn(ymd, 0).weekday < 5 && isTransitHoliday(ymd);
 }
 
 /** Timetable tables to try in order: Sunday then Saturday on a weekday holiday. */
@@ -434,7 +440,9 @@ export function planTransit(
       ? `The saved timetable covers ${formatYmd(net.meta.validFrom)} to ${formatYmd(net.meta.validTo)}. This date is outside that window, so check times before you travel.`
       : null;
     const holiday = isWeekdayHoliday(ymd)
-      ? `${formatYmd(ymd)} is a Victorian public holiday: this plan uses the ${d === 1 ? 'Saturday' : 'Sunday'} timetable.`
+      ? activeRegion.id === 'vic'
+        ? `${formatYmd(ymd)} is a Victorian public holiday: this plan uses the ${d === 1 ? 'Saturday' : 'Sunday'} timetable.`
+        : `${formatYmd(ymd)} is a public holiday in ${activeRegion.name}: this plan uses the ${d === 1 ? 'Saturday' : 'Sunday'} timetable.`
       : null;
     return [outside, holiday].filter(Boolean).join(' ') || null;
   };

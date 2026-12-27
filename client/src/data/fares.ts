@@ -58,6 +58,29 @@ export function isPublicHoliday(ymd: string): boolean {
   return VIC_PUBLIC_HOLIDAYS.has(ymd);
 }
 
+/**
+ * Public holidays in the Australian Capital Territory inside the ACT timetable window
+ * (31 Jul 2026 to 29 Jul 2027), from the ACT Government holiday list: the same national
+ * days as Victoria, Easter 26-29 Mar 2027, Anzac Day, Reconciliation Day on Mon 31 May
+ * 2027 and the King's Birthday on Mon 14 Jun 2027. Used for the timetable day choice
+ * only; it does not change the Victorian fare caps.
+ */
+export const ACT_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
+  '20261225',
+  '20261226',
+  '20261228',
+  '20270101',
+  '20270126',
+  '20270308',
+  '20270326',
+  '20270327',
+  '20270328',
+  '20270329',
+  '20270425',
+  '20270531',
+  '20270614',
+]);
+
 export type TicketInfo = {
   kind: TicketKind;
   title: string;

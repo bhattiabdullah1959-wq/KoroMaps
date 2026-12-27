@@ -88,8 +88,11 @@ export type NavOptions = {
   smooth?: number;
 };
 
+/** A fix farther than this from the route counts as off route. */
+export const OFF_ROUTE_M = 45;
+
 const DEFAULTS = {
-  offRouteM: 45,
+  offRouteM: OFF_ROUTE_M,
   offRouteFixes: 4,
   accuracyMaxM: 80,
   arriveM: 25,
@@ -311,6 +314,8 @@ export class NavigationSession {
   private lastSpeedKph: number | null = null;
   /** Posted-limit stretches of the current route, in route metres. */
   private limitSpans: SpeedLimitSpan[] = [];
+  /** "Keep my route": while on, the session never asks for a new route, even off the route. */
+  private keepRoute = false;
 
   constructor(route: RouteResult, options: NavOptions = {}) {
     this.route = route;
@@ -322,6 +327,14 @@ export class NavigationSession {
 
   get stepsList(): NavStep[] {
     return this.steps;
+  }
+
+  /**
+   * "Keep my route": the planned route is held and no new route is asked for while
+   * the driver is off it. Call `adopt` with the planned route to guide back to it.
+   */
+  setKeepRoute(on: boolean): void {
+    this.keepRoute = on;
   }
 
   /** Replaces the route after a recalculation, keeping heading and the reroute cooldown. */
@@ -431,7 +444,7 @@ export class NavigationSession {
     const off = this.offRouteM > this.opts.offRouteM;
     if (off) {
       this.offCount += 1;
-      if (this.offCount >= this.opts.offRouteFixes && now - this.lastRerouteAt >= this.opts.rerouteCooldownMs) {
+      if (!this.keepRoute && this.offCount >= this.opts.offRouteFixes && now - this.lastRerouteAt >= this.opts.rerouteCooldownMs) {
         reroute = true;
         this.lastRerouteAt = now;
       }

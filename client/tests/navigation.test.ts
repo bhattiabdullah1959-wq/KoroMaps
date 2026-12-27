@@ -191,6 +191,51 @@ test('off route needs four fixes in a row, and reroutes wait for the cooldown', 
   assert.equal(off(15500).reroute, true);
 });
 
+test('"Keep my route" stops reroute requests, and adopting the planned route guides the driver back to it', () => {
+  const planned = routeOf([at(0, 0), at(300, 0)]);
+  const detour = routeOf([at(10, 20), at(10, 100), at(300, 100)]);
+  const offAt = (session: NavigationSession, atMs: number) => session.update(fixAt(10, 100, { heading: 0, at: atMs }));
+
+  // With Keep my route on, six off-route fixes mark the driver off route but ask for no new route.
+  const kept = new NavigationSession(planned);
+  kept.setKeepRoute(true);
+  let last = offAt(kept, 1000);
+  for (const t of [2000, 3000, 4000, 5000, 9000]) last = offAt(kept, t);
+  assert.equal(last.snapshot.offRoute, true);
+  assert.equal(last.reroute, false, 'no reroute while Keep my route is on');
+
+  // Without Keep my route the same drive asks for a new route after four off-route fixes.
+  const auto = new NavigationSession(planned);
+  let asked = false;
+  for (const t of [1000, 2000, 3000, 4000]) asked = offAt(auto, t).reroute || asked;
+  assert.equal(asked, true);
+
+  // A new route was adopted, then the driver picks Keep my route: the planned route is adopted
+  // again from where the driver is. The first fix is not off route yet, and four off-route
+  // fixes later the session still asks for nothing.
+  kept.adopt(detour, fixAt(10, 40, { heading: 0, at: 10000 }));
+  const back = kept.adopt(planned, fixAt(10, 100, { heading: 0, at: 11000 }));
+  assert.equal(back.offRoute, false, 'one off-route fix does not call it off route');
+  assert.equal(back.next?.kind, 'arrive', 'guided along the planned route again');
+  assert.ok(back.remainingM > 250 && back.remainingM < 300, `remaining is measured on the planned route, got ${back.remainingM}`);
+  assert.equal(offAt(kept, 12000).reroute, false);
+  assert.equal(offAt(kept, 13000).reroute, false);
+  const held = offAt(kept, 14000);
+  assert.equal(held.snapshot.offRoute, true);
+  assert.equal(held.reroute, false, 'still no reroute while the route is kept');
+
+  // Back on the planned route: guided normally again.
+  const joined = kept.update(fixAt(150, 0, { heading: 90, at: 15000 }));
+  assert.equal(joined.snapshot.offRoute, false);
+  assert.ok(Math.abs(joined.snapshot.alongM - 150) < 10, `back at 150 m along the route, got ${joined.snapshot.alongM}`);
+
+  // Turning Keep my route off while off the route asks for a new route again.
+  kept.setKeepRoute(false);
+  let again = false;
+  for (const t of [20000, 21000, 22000, 23000]) again = offAt(kept, t).reroute || again;
+  assert.equal(again, true);
+});
+
 test('one good fix between bad ones clears the off-route count', () => {
   const session = new NavigationSession(routeOf([at(0, 0), at(300, 0)]));
   for (const t of [1000, 2000, 3000]) session.update(fixAt(10, 100, { heading: 90, at: t }));

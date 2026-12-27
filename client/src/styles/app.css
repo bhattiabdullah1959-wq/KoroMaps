@@ -1128,6 +1128,13 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
   background: var(--warning-bg); color: var(--warning);
   font-size: 13px; line-height: 17px;
 }
+/* Keep my route: go back to the planned route after leaving it, or hold it until back on it. */
+.nav-banner__keep { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nav-banner__keepbtn { flex: 0 0 auto; }
+.nav-banner__keepnote {
+  flex: 1 1 150px; min-width: 0; margin: 0;
+  font-size: 13px; line-height: 17px; color: var(--text-muted);
+}
 
 .nav-bar {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;

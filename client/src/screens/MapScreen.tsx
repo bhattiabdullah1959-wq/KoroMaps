@@ -16,7 +16,7 @@ import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
 import { insideRoadCoverage, pinDestination } from '../data/mapPin';
 import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
-import { NavigationSession, type ManeuverKind, type NavSnapshot } from '../data/navigation';
+import { NavigationSession, OFF_ROUTE_M, type ManeuverKind, type NavFix, type NavSnapshot } from '../data/navigation';
 import { cancelSpeech, loadVoiceMuted, primeVoices, saveVoiceMuted, speak, voiceAvailable } from '../data/voice';
 import { loadWakePref, saveWakePref, wakeSupported } from '../data/wake';
 import { loadTrails, type Trails, type TrailLine } from '../data/trails';
@@ -205,6 +205,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const navWatchRef = useRef<number | null>(null);
   const navReroutingRef = useRef(false);
   const navTransientRef = useRef(false);
+  /** "Keep my route": the planned route is held and no new route is planned while off it. */
+  const [keepRoute, setKeepRoute] = useState(false);
+  const keepRouteRef = useRef(false);
+  /** True while the route in use is a new one planned after the driver left the planned route. */
+  const [navDetoured, setNavDetoured] = useState(false);
+  /** The route guidance started with, so "Keep my route" can go back to it. */
+  const plannedRouteRef = useRef<RouteResult | null>(null);
+  /** The last GPS fix given to the guidance session. */
+  const navLastFixRef = useRef<NavFix | null>(null);
+  /** Counts reroute requests; a result from an older request is ignored. */
+  const navRerouteSeqRef = useRef(0);
   const navHandlersRef = useRef<{ position: (p: GeolocationPosition) => void; error: (e: GeolocationPositionError) => void }>({
     position: () => {},
     error: () => {},
@@ -801,11 +812,17 @@ export function MapScreen({ state }: { state: ScreenState }) {
     navRef.current = null;
     navReroutingRef.current = false;
     navTransientRef.current = false;
+    navRerouteSeqRef.current += 1;
+    keepRouteRef.current = false;
+    plannedRouteRef.current = null;
+    navLastFixRef.current = null;
     cancelSpeech();
     setNavActive(false);
     setNavSnap(null);
     setDriver(null);
     setNavNotice(null);
+    setKeepRoute(false);
+    setNavDetoured(false);
   }, []);
 
   // Leaving the screen mid-drive releases the GPS watch and any speech in progress.
@@ -834,16 +851,24 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const c = pos.coords;
     const heading = typeof c.heading === 'number' && Number.isFinite(c.heading) ? c.heading : null;
     const speed = typeof c.speed === 'number' && Number.isFinite(c.speed) ? c.speed : null;
-    const update = session.update({
+    const fix: NavFix = {
       lng: c.longitude,
       lat: c.latitude,
       heading,
       speedMps: speed,
       accuracyM: Number.isFinite(c.accuracy) ? c.accuracy : null,
       at: pos.timestamp > 0 ? pos.timestamp : Date.now(),
-    });
+    };
+    navLastFixRef.current = fix;
+    const update = session.update(fix);
     setDriver({ lng: c.longitude, lat: c.latitude, heading: update.heading ?? heading });
     setNavSnap(update.snapshot);
+    // "Keep my route" lasts until the driver is back on the planned route.
+    if (keepRouteRef.current && !update.arrived && update.snapshot.offRouteM <= OFF_ROUTE_M) {
+      keepRouteRef.current = false;
+      setKeepRoute(false);
+      session.setKeepRoute(false);
+    }
     if (update.announce.length > 0) speak(update.announce.join(' '), { muted: navMutedRef.current });
     if (update.arrived) {
       if (navWatchRef.current != null && navigator.geolocation) {
@@ -854,17 +879,19 @@ export function MapScreen({ state }: { state: ScreenState }) {
     }
     if (update.reroute && !navReroutingRef.current) {
       navReroutingRef.current = true;
+      const seq = ++navRerouteSeqRef.current;
       setNavNotice('You are off the route. Finding a new way…');
       const from: LngLat = [c.longitude, c.latitude];
       recalcFrom(from)
         .then((result) => {
           navReroutingRef.current = false;
           const live = navRef.current;
-          if (!live) return;
+          if (!live || seq !== navRerouteSeqRef.current) return;
           if (result) {
             live.adopt(result);
             setRouteResult(result);
             setNavNotice(null);
+            setNavDetoured(true);
             setNavSnap(live.snapshot());
           } else {
             setNavNotice('No new route from here. Koro Maps keeps trying while you drive.');
@@ -872,7 +899,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         })
         .catch(() => {
           navReroutingRef.current = false;
-          if (navRef.current) setNavNotice('Could not load the map data to find a new route. Koro Maps keeps trying while you drive.');
+          if (navRef.current && seq === navRerouteSeqRef.current) setNavNotice('Could not load the map data to find a new route. Koro Maps keeps trying while you drive.');
         });
     }
   }, [recalcFrom]);
@@ -907,8 +934,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (navWatchRef.current != null) navigator.geolocation.clearWatch(navWatchRef.current);
     const session = new NavigationSession(route);
     navRef.current = session;
+    plannedRouteRef.current = route;
+    navLastFixRef.current = null;
     navReroutingRef.current = false;
     navTransientRef.current = false;
+    navRerouteSeqRef.current += 1;
+    keepRouteRef.current = false;
+    setKeepRoute(false);
+    setNavDetoured(false);
     setNavSnap(session.snapshot());
     setDriver(null);
     setNavNotice(null);
@@ -951,6 +984,37 @@ export function MapScreen({ state }: { state: ScreenState }) {
       return next;
     });
   }, []);
+
+  /**
+   * "Keep my route": goes back to the planned route when the app has planned a new one,
+   * and holds the planned route (no new route is planned) until the driver is back on it.
+   * Pressing it again while held allows a new route.
+   */
+  const toggleKeepRoute = useCallback(() => {
+    const session = navRef.current;
+    if (!session) return;
+    const next = !keepRouteRef.current;
+    // A reroute still loading belongs to the old choice.
+    navRerouteSeqRef.current += 1;
+    navReroutingRef.current = false;
+    keepRouteRef.current = next;
+    setKeepRoute(next);
+    session.setKeepRoute(next);
+    if (!next) return;
+    const planned = plannedRouteRef.current;
+    if (!navDetoured || !planned) return;
+    setNavNotice(null);
+    setNavDetoured(false);
+    setRouteResult(planned);
+    const snap = session.adopt(planned, navLastFixRef.current ?? undefined);
+    if (snap.offRouteM <= OFF_ROUTE_M) {
+      // Already on the planned route: nothing to hold.
+      keepRouteRef.current = false;
+      setKeepRoute(false);
+      session.setKeepRoute(false);
+    }
+    setNavSnap(snap);
+  }, [navDetoured]);
 
   // Escape ends guidance, like closing the plan.
   useEffect(() => {
@@ -2517,19 +2581,25 @@ export function MapScreen({ state }: { state: ScreenState }) {
       {navActive && navSnap && (
         <section className="nav-banner" aria-label="Live guidance">
           <div className="nav-banner__row">
-            <span className="nav-banner__glyph" aria-hidden="true">{turnGlyph(navSnap.arrived ? 'arrive' : navSnap.next?.kind ?? 'straight')}</span>
+            <span className="nav-banner__glyph" aria-hidden="true">{turnGlyph(navSnap.arrived ? 'arrive' : navSnap.offRoute ? 'uturn' : navSnap.next?.kind ?? 'straight')}</span>
             <div className="nav-banner__text">
               <span className="nav-banner__dist">
                 {navSnap.arrived
                   ? 'Arrived'
-                  : navSnap.next
-                    ? navSnap.next.kind === 'arrive'
-                      ? `${formatDistance(navSnap.distanceToNextM ?? 0)} to go`
-                      : formatDistance(navSnap.distanceToNextM ?? 0)
-                    : ''}
+                  : navSnap.offRoute
+                    ? `${formatDistance(navSnap.offRouteM)} off your route`
+                    : navSnap.next
+                      ? navSnap.next.kind === 'arrive'
+                        ? `${formatDistance(navSnap.distanceToNextM ?? 0)} to go`
+                        : formatDistance(navSnap.distanceToNextM ?? 0)
+                      : ''}
               </span>
               <span className="nav-banner__instr">
-                {navSnap.arrived ? 'You have arrived at your destination.' : navSnap.next?.instruction ?? ''}
+                {navSnap.arrived
+                  ? 'You have arrived at your destination.'
+                  : navSnap.offRoute
+                    ? 'Return to your route.'
+                    : navSnap.next?.instruction ?? ''}
               </span>
             </div>
             <button
@@ -2542,9 +2612,35 @@ export function MapScreen({ state }: { state: ScreenState }) {
               <AlertIcon size={22} />
             </button>
           </div>
+          {!navSnap.arrived && (keepRoute || navDetoured || navSnap.offRoute) && (
+            <div className="nav-banner__keep">
+              <button
+                className={`btn btn--sm nav-banner__keepbtn ${keepRoute ? 'btn--primary' : 'btn--secondary'}`}
+                type="button"
+                aria-pressed={keepRoute}
+                title={keepRoute
+                  ? 'Koro Maps keeps your planned route and plans no new one. Press again to allow a new route.'
+                  : 'Go back to your planned route. Koro Maps keeps it until you are back on it.'}
+                onClick={toggleKeepRoute}
+              >
+                Keep my route
+              </button>
+              <p className="nav-banner__keepnote">
+                {keepRoute
+                  ? 'Return to your planned route. Press again to allow a new route.'
+                  : navDetoured
+                    ? 'A new way was planned. Go back to your planned route.'
+                    : 'Return to your planned route instead of using a new one.'}
+              </p>
+            </div>
+          )}
           {navNotice && <p className="nav-banner__notice" role="alert">{navNotice}</p>}
           <span className="sr-only" aria-live="polite">
-            {navSnap.arrived ? 'You have arrived at your destination.' : navSnap.next?.instruction ?? ''}
+            {navSnap.arrived
+              ? 'You have arrived at your destination.'
+              : navSnap.offRoute
+                ? 'You are off your route. Return to your route.'
+                : navSnap.next?.instruction ?? ''}
           </span>
         </section>
       )}

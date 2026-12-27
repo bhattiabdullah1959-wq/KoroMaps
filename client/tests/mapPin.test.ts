@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseMapLabelIndex } from '../src/data/mapLabels.ts';
-import { insideRoadCoverage, nearestMapLabel, pinDestination, placeDestination } from '../src/data/mapPin.ts';
+import { insideRoadCoverage, nearestMapLabel, pendingHintPlacement, pinDestination, placeDestination } from '../src/data/mapPin.ts';
 
 const doc = {
   v: 1,
@@ -61,6 +61,19 @@ test('a tapped place name is a place destination; a road name or an empty name i
   // A road name never plans a route by itself; a tap there drops a pin instead.
   assert.equal(placeDestination({ name: 'Sturt Street', kind: 'road', lng: 143.85, lat: -37.56 }), null);
   assert.equal(placeDestination({ name: '', kind: 'town', lng: 143.86, lat: -37.56 }), null);
+});
+
+test('the pending pin hint stays clear of the header and the screen edges', () => {
+  // Centred above the pin in the open middle of the map.
+  assert.deepEqual(pendingHintPlacement({ x: 195, y: 420 }, { width: 390, headerBottom: 68 }), { left: 0, below: false });
+  // Near the top the header would cover the pill, so it moves below the pin tip.
+  assert.deepEqual(pendingHintPlacement({ x: 120, y: 104 }, { width: 390, headerBottom: 68 }), { left: 0, below: true });
+  // A tall header (no sheet open) moves it below from further down; just under that it stays above.
+  assert.equal(pendingHintPlacement({ x: 195, y: 360 }, { width: 390, headerBottom: 302 }).below, true);
+  assert.equal(pendingHintPlacement({ x: 195, y: 400 }, { width: 390, headerBottom: 302 }).below, false);
+  // Near the left and right edges the pill moves in from the edge.
+  assert.deepEqual(pendingHintPlacement({ x: 60, y: 200 }, { width: 390, headerBottom: 68 }), { left: 40, below: false });
+  assert.deepEqual(pendingHintPlacement({ x: 350, y: 200 }, { width: 390, headerBottom: 68 }), { left: -60, below: false });
 });
 
 test('routes are planned only inside the Victorian road coverage box', () => {

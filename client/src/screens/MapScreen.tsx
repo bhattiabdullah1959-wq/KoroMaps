@@ -13,7 +13,7 @@ import {
 import { matchStationHours } from '../data/hours';
 import { loadPoiIndex, type PoiIndex } from '../data/pois';
 import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
-import { insideRoadCoverage, pinDestination, placeDestination } from '../data/mapPin';
+import { insideRoadCoverage, pendingHintPlacement, pinDestination, placeDestination } from '../data/mapPin';
 import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, OFF_ROUTE_M, type ManeuverKind, type NavFix, type NavSnapshot } from '../data/navigation';
@@ -2565,6 +2565,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [sheetOpen]);
   const driveSheetVisible = panel === 'drive' && !picking;
 
+  // The pending pin's hint pill stays clear of the header (it moves below the pin near
+  // the top of the map) and inside the screen edges.
+  const pendingHint = pendingScreenPin
+    ? pendingHintPlacement(pendingScreenPin, { width: window.innerWidth, headerBottom: topH })
+    : null;
+
   // The loading and no-route drive sheet follows the same keyboard rules as the full one.
   // Stops are in the list because adding or removing one on the no-route sheet leaves that
   // sheet in place while the picked result or the removed button loses focus.
@@ -2652,10 +2658,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
         </div>
       )}
 
-      {pendingScreenPin && (
+      {pendingScreenPin && pendingHint && (
         <div className="dest-pin pending-pin" style={{ left: pendingScreenPin.x, top: pendingScreenPin.y }} aria-hidden="true">
           <DestPinIcon size={38} />
-          <span className="pending-pin__hint">
+          <span className={`pending-pin__hint${pendingHint.below ? ' pending-pin__hint--below' : ''}`} style={{ left: pendingHint.left }}>
             <span className="pending-pin__hint-click">{addingStop ? 'Double-click to add this stop' : 'Double-click to go here'}</span>
             <span className="pending-pin__hint-tap">{addingStop ? 'Double-tap to add this stop' : 'Double-tap to go here'}</span>
           </span>

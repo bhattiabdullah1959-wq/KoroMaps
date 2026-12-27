@@ -64,6 +64,29 @@ export function pinDestination(index: MapLabelIndex | null, point: LngLat): Dest
   };
 }
 
+/** Half the width of the widest hint pill ("Double-click to add this stop") plus an edge gap. */
+const HINT_HALF_W = 100;
+/** How far above the pin tip the hint pill sits, and how tall it is. */
+const HINT_ABOVE = 52;
+const HINT_HEIGHT = 22;
+/**
+ * Where the hint pill of the pending pin goes so it stays readable: centred above the pin
+ * tip, kept inside the left and right screen edges, and moved below the pin tip when the
+ * header at the top of the map would cover it. Returns the pill's centre offset in px
+ * from the pin tip and whether it goes below the pin.
+ */
+export function pendingHintPlacement(
+  pin: { x: number; y: number },
+  bounds: { width: number; headerBottom: number },
+): { left: number; below: boolean } {
+  const half = Math.min(HINT_HALF_W, bounds.width / 2);
+  const minX = half;
+  const maxX = Math.max(minX, bounds.width - half);
+  const centre = Math.min(Math.max(pin.x, minX), maxX);
+  const below = pin.y - HINT_ABOVE - HINT_HEIGHT < bounds.headerBottom + 4;
+  return { left: centre - pin.x, below };
+}
+
 /**
  * The place name kinds a tap plans a route to at once: towns and places, not roads.
  * Cities, towns and suburbs become town destinations; parks, water, peaks and the rest

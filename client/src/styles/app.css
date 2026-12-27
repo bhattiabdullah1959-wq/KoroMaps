@@ -41,6 +41,8 @@ body { overflow: hidden; }
   font: 600 11px/1.2 var(--font-sans); white-space: nowrap;
   box-shadow: var(--shadow-float);
 }
+/* Near the top of the map the header would cover the pill, so it moves below the pin tip. */
+.pending-pin__hint--below { bottom: auto; top: 10px; }
 .pending-pin__hint-tap { display: none; }
 @media (hover: none), (pointer: coarse) {
   .pending-pin__hint-click { display: none; }

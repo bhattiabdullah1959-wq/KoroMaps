@@ -4,20 +4,22 @@
  * the tap is within 1.5 km, "Near <name>" within 25 km, else "Pinned location".
  */
 import { metresBetween, type LngLat } from './geo.ts';
+import { REGIONS, activeRegion } from './region.ts';
 import type { MapLabelIndex, MapLabelKind } from './mapLabels.ts';
 import type { Destination } from './streets.ts';
 
 /**
- * Rough box around the roads Koro Maps has (Victoria), with a little margin for
- * towns on the border such as Albury, Moama, Yarrawonga and Mildura. A route to a
- * point outside it is refused instead of snapping to the nearest Victorian road.
+ * Rough box around the roads Koro Maps has for the active region, with a little margin
+ * for towns on the border (such as Albury, Moama, Yarrawonga and Mildura for Victoria).
+ * A route to a point outside it is refused instead of snapping to the nearest road of
+ * another region.
  */
-export const ROAD_COVERAGE = { west: 140.6, south: -39.45, east: 150.55, north: -33.75 };
+export const ROAD_COVERAGE = REGIONS.vic.box;
 
-/** True when a point lies inside the road coverage box. */
+/** True when a point lies inside the active region's road coverage box. */
 export function insideRoadCoverage(p: { lng: number; lat: number }): boolean {
-  return p.lng >= ROAD_COVERAGE.west && p.lng <= ROAD_COVERAGE.east
-    && p.lat >= ROAD_COVERAGE.south && p.lat <= ROAD_COVERAGE.north;
+  const box = activeRegion.box;
+  return p.lng >= box.west && p.lng <= box.east && p.lat >= box.south && p.lat <= box.north;
 }
 
 /** Name kinds that can name a pin; road and river names are left out. */
@@ -96,14 +98,14 @@ const PLACE_PIN_KINDS: Partial<Record<MapLabelKind, { kind: 'town' | 'poi'; klas
   city: { kind: 'town', klass: 'city' },
   town: { kind: 'town', klass: 'town' },
   suburb: { kind: 'town', klass: 'suburb' },
-  park: { kind: 'poi', klass: 'Park, Victoria' },
-  water: { kind: 'poi', klass: 'Water, Victoria' },
-  river: { kind: 'poi', klass: 'River, Victoria' },
-  waterfall: { kind: 'poi', klass: 'Waterfall, Victoria' },
-  peak: { kind: 'poi', klass: 'Peak, Victoria' },
-  shopping: { kind: 'poi', klass: 'Shopping centre, Victoria' },
-  poi: { kind: 'poi', klass: 'Place, Victoria' },
-  fuel: { kind: 'poi', klass: 'Fuel, Victoria' },
+  park: { kind: 'poi', klass: 'Park' },
+  water: { kind: 'poi', klass: 'Water' },
+  river: { kind: 'poi', klass: 'River' },
+  waterfall: { kind: 'poi', klass: 'Waterfall' },
+  peak: { kind: 'poi', klass: 'Peak' },
+  shopping: { kind: 'poi', klass: 'Shopping centre' },
+  poi: { kind: 'poi', klass: 'Place' },
+  fuel: { kind: 'poi', klass: 'Fuel' },
 };
 
 /**
@@ -119,6 +121,6 @@ export function placeDestination(label: { name: string; kind: MapLabelKind; lng:
     kind: def.kind,
     lng: label.lng,
     lat: label.lat,
-    klass: def.klass,
+    klass: def.kind === 'poi' ? `${def.klass}, ${activeRegion.stateLabel}` : def.klass,
   };
 }

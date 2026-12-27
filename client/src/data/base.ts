@@ -1,3 +1,5 @@
+import { activeRegion, regionFile } from './region.ts';
+
 /**
  * Where the app is served from. A built copy can live at the host root ("/") or in
  * a folder under it ("/app/"). Data and API paths are resolved against the folder the
@@ -14,7 +16,11 @@ export const APP_BASE: string = (() => {
   }
 })();
 
-/** Joins the app folder with a path written from the host root ("/" or "/fixtures/x"). */
+/**
+ * Joins the app folder with a path written from the host root ("/" or "/fixtures/x").
+ * Victoria fixture paths (/fixtures/victoria-…) point at the active region's pack, so
+ * the same code loads the ACT files when the ACT is the chosen region.
+ */
 export function appUrl(path: string): string {
-  return APP_BASE + path.replace(/^\/+/, '');
+  return APP_BASE + regionFile(path, activeRegion.id).replace(/^\/+/, '');
 }

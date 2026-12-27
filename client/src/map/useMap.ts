@@ -14,6 +14,7 @@ import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
 import { applyLabelPositions, labelHitsBox, labelsOverlap, projectLabel, repositionLabels, roadLabelEnd, type LabelBox, type StreetLabel } from './labels';
 import { deviceMapPixelRatio } from './perf';
+import { activeRegion } from '../data/region';
 
 if (import.meta.env.PROD) {
   // MapLibre resolves its parser worker next to its own module. In a built app
@@ -73,13 +74,14 @@ export const NO_OVERLAY: MapOverlay = {
   route: null, stops: [], waypoints: [], destination: null, pendingPin: null, bottomPad: 0, topPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, me: null, meAccuracy: null, origin: null,
 };
 
-const CENTRE: [number, number] = [144.969, -37.8165];
+const CENTRE: [number, number] = activeRegion.origin;
 const ZOOM = 14.4;
 /**
- * The home view: the whole of Victoria with a small margin. The map opens on it,
- * and the compass and the recentre button both return to it (north up).
+ * The home view: the whole active region with a small margin (Victoria, or the ACT
+ * pack). The map opens on it, and the compass and the recentre button both return to
+ * it (north up).
  */
-export const HOME_BOUNDS: [[number, number], [number, number]] = [[140.6, -39.35], [150.45, -33.8]];
+export const HOME_BOUNDS: [[number, number], [number, number]] = activeRegion.homeBounds;
 /** Below this zoom the CBD street labels are hidden; they would pile up on the state view. */
 const LABEL_MIN_ZOOM = 10.5;
 const LABEL_CLASSES = ['motorway', 'primary', 'secondary'];

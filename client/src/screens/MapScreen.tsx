@@ -14,6 +14,7 @@ import { matchStationHours } from '../data/hours';
 import { loadPoiIndex, type PoiIndex } from '../data/pois';
 import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
 import { insideRoadCoverage, pendingHintPlacement, pinDestination, placeDestination } from '../data/mapPin';
+import { activeRegion, regionFor, saveRegion } from '../data/region';
 import { appUrl } from '../data/base';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, OFF_ROUTE_M, reachedStops, type ManeuverKind, type NavFix, type NavSnapshot } from '../data/navigation';
@@ -93,7 +94,7 @@ import {
 
 export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
 
-const ORIGIN: [number, number] = [144.969, -37.8165]; // lng, lat — Melbourne CBD
+const ORIGIN: [number, number] = activeRegion.origin; // lng, lat — Melbourne CBD or Canberra
 /** How much the "Scenic / back roads" switch multiplies motorway time in the router (scenic adds more). */
 const FREEWAY_PENALTY = 4;
 /** How close to the next planned fuel stop the guidance banner names it (the bar always does). */
@@ -225,8 +226,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   );
   const originRef = useRef<LngLat>(origin);
   originRef.current = origin;
-  /** "My location", "Melbourne CBD" (no usable location yet) or the chosen place name. */
-  const originLabel = startPlace ? startPlace.name : myLocInCoverage ? 'My location' : 'Melbourne CBD';
+  /** "My location", "Melbourne CBD" / "Canberra" (no usable location yet) or the chosen place name. */
+  const originLabel = startPlace ? startPlace.name : myLocInCoverage ? 'My location' : activeRegion.originLabel;
   const startIsMyLocation = !startPlace && myLocInCoverage;
   /** Past trips for Lucky Dip: kept on this device only (no account copy). */
   const [visits, setVisits] = useState<Visit[]>(() => loadVisits());
@@ -434,9 +435,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [sosActive]);
 
+  /** One region check per page load, on the first position fix. */
+  const regionCheckedRef = useRef(false);
+
   // The browser's position: the "you are here" dot, the default route start and the
   // distances in search. A laptop or desktop browser often gives a Wi-Fi fix 100 m or
-  // more wide; it is used all the same. Without any fix the start falls back to Melbourne CBD.
+  // more wide; it is used all the same. Without any fix the start falls back to the
+  // region's default point (Melbourne CBD, or Canberra for the ACT pack).
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return;
     let alive = true;
@@ -454,6 +459,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
         myAccRef.current = acc;
         setMyLoc(next);
         setMyAcc(acc);
+        // First fix of this page load: when it is in another region that has its own map
+        // pack, save that region and load again so every fixture comes from it.
+        if (!regionCheckedRef.current) {
+          regionCheckedRef.current = true;
+          const want = regionFor(longitude, latitude);
+          if (want && want !== activeRegion.id) {
+            saveRegion(want);
+            window.location.reload();
+          }
+        }
       },
       (e) => {
         if (!alive) return;
@@ -789,8 +804,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
         return;
       }
       setTransitPlan(null);
-      // Koro Maps has road data for Victoria only. A pin or start outside it must not be
-      // snapped to the nearest Victorian road, which would draw a route to the wrong place.
+      // Koro Maps has road data for the active region only. A pin or start outside it must
+      // not be snapped to the nearest road of another region, which would draw a wrong route.
       if (
         !insideRoadCoverage(dest)
         || stops.some((s) => !insideRoadCoverage(s))
@@ -799,10 +814,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
         setRouteResult(null);
         setRouteError(
           insideRoadCoverage(dest)
-            ? 'No route from this start: Koro Maps plans routes on Victorian roads only.'
+            ? `No route from this start: Koro Maps plans routes on roads in ${activeRegion.name} only.`
             : dest.kind === 'pin'
-              ? 'No route to this pin: Koro Maps plans routes on Victorian roads only.'
-              : `No route to ${dest.name}: Koro Maps plans routes on Victorian roads only.`,
+              ? `No route to this pin: Koro Maps plans routes on roads in ${activeRegion.name} only.`
+              : `No route to ${dest.name}: Koro Maps plans routes on roads in ${activeRegion.name} only.`,
         );
         return;
       }
@@ -1784,7 +1799,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         kind: invite.kind,
         lng: invite.lng,
         lat: invite.lat,
-        klass: invite.klass ?? (invite.kind === 'town' ? 'town' : invite.kind === 'trail' ? 'trail' : invite.kind === 'address' ? 'Victoria' : invite.kind === 'poi' ? 'Shop' : 'local'),
+        klass: invite.klass ?? (invite.kind === 'town' ? 'town' : invite.kind === 'trail' ? 'trail' : invite.kind === 'address' ? activeRegion.stateLabel : invite.kind === 'poi' ? 'Shop' : 'local'),
         distance: metresBetween(originRef.current, [invite.lng, invite.lat]),
       };
       const invitedActivity = invite.activity ?? 'car';
@@ -1794,7 +1809,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
         kind: s.kind,
         lng: s.lng,
         lat: s.lat,
-        klass: s.klass ?? (s.kind === 'town' ? 'town' : s.kind === 'trail' ? 'trail' : s.kind === 'address' ? 'Victoria' : s.kind === 'poi' ? 'Shop' : 'local'),
+        klass: s.klass ?? (s.kind === 'town' ? 'town' : s.kind === 'trail' ? 'trail' : s.kind === 'address' ? activeRegion.stateLabel : s.kind === 'poi' ? 'Shop' : 'local'),
         distance: metresBetween(originRef.current, [s.lng, s.lat]),
       }));
       viaStopsRef.current = invitedStops;
@@ -3188,10 +3203,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
             className="fab fab--state"
             type="button"
             onClick={recentre}
-            aria-label="Show all of Victoria"
-            title="Show all of Victoria"
+            aria-label={`Show all of ${activeRegion.name}`}
+            title={`Show all of ${activeRegion.name}`}
           >
-            <StateIcon /> All Victoria
+            <StateIcon /> {activeRegion.allLabel}
           </button>
         </div>
       )}
@@ -3542,10 +3557,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
             className="fab fab--state fab--state--bottom"
             type="button"
             onClick={recentre}
-            aria-label="Show all of Victoria"
-            title="Show all of Victoria"
+            aria-label={`Show all of ${activeRegion.name}`}
+            title={`Show all of ${activeRegion.name}`}
           >
-            <StateIcon /> All Victoria
+            <StateIcon /> {activeRegion.allLabel}
           </button>
           {(myLoc != null || panned) && (
             <button

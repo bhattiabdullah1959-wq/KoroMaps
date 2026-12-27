@@ -73,8 +73,14 @@ of the same feed.
   routing and the detailed basemap stay Victoria-only. Road and town data for any other
   state or territory at the same detail can be cut with
   `scripts/fetch-victoria-roads.py --state <id>` (vic, act, nsw, qld, sa, wa, tas, nt);
-  the Australian Capital Territory files are in `client/public/fixtures/au-act/`, not yet
-  loaded by the app.
+  the Australian Capital Territory files are in `client/public/fixtures/au-act/`. The web app
+  loads a region pack on its own: it saves the region of the first position fix (`koro-region`
+  in localStorage) and reloads once, and `appUrl` in `client/src/data/base.ts` points every
+  `/fixtures/victoria-…` path at that pack (`/fixtures/au-act/act-…`). The start point, the
+  opening view, the coverage check and the "All …" button follow the region, and the saved
+  offline copy for Victoria leaves the `au-*` folders out. The ACT pack holds roads and towns
+  only: main roads, town search and routes work there; its basemap, labels, addresses, shops,
+  trails, 4WD tracks, contours and transit are not built yet.
 - Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky
   Dip; there is no home-screen chip. It picks one of the trips you have planned on this
   device at random (not weighted by count or age), then picks a random new place near it

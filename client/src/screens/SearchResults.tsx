@@ -1,6 +1,7 @@
 import { formatDistance } from '../data/geo';
 import { CLASS_LABEL, TRAIL_KIND_LABEL, isDestinationSearch, placeKindLabel, type Destination } from '../data/streets';
 import { LocateIcon, PinIcon } from '../components/icons';
+import { activeRegion } from '../data/region';
 
 type Props = {
   query: string;
@@ -16,8 +17,8 @@ type Props = {
 };
 
 function subtitle(d: Destination): string {
-  if (d.kind === 'trail') return `${TRAIL_KIND_LABEL[d.klass] ?? 'Trail'} · Victoria`;
-  if (d.kind === 'town') return `${placeKindLabel(d.klass)} · Victoria`;
+  if (d.kind === 'trail') return `${TRAIL_KIND_LABEL[d.klass] ?? 'Trail'} · ${activeRegion.stateLabel}`;
+  if (d.kind === 'town') return `${placeKindLabel(d.klass)} · ${activeRegion.stateLabel}`;
   if (d.kind === 'address') return `Address · ${d.klass}`;
   if (d.kind === 'poi') return d.klass;
   if (d.kind === 'pin') return d.klass;

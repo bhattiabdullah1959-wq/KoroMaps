@@ -8,6 +8,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** Design specimens and source maps are not part of the app offline. */
 const SKIP_DIRS = new Set(['design']);
+/**
+ * Other regions' map packs (/fixtures/au-<id>/) are not part of Victoria's offline copy.
+ * A browser loads a pack only when its region is active, and the worker then caches
+ * those files as they are fetched.
+ */
+const SKIP_PREFIX_DIRS = ['au-'];
 const SKIP_FILES = new Set(['sw.js']);
 const SKIP_ENDINGS = ['.map'];
 /** The 94 MB road file is too big for one browser cache entry; the app loads its gzip copy. */
@@ -21,7 +27,7 @@ export function listPrecache(distDir) {
       const full = join(dir, name);
       const stats = statSync(full);
       if (stats.isDirectory()) {
-        if (!SKIP_DIRS.has(name)) walk(full);
+        if (!SKIP_DIRS.has(name) && !SKIP_PREFIX_DIRS.some((prefix) => name.startsWith(prefix))) walk(full);
         continue;
       }
       if (SKIP_FILES.has(name) || SKIP_ENDINGS.some((end) => name.endsWith(end))) continue;

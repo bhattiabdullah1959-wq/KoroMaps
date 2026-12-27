@@ -12,6 +12,7 @@ import { formatClock, formatYmd, formatYmdWeekday, melbourneTime, TRANSIT_MODE_L
 import { fareDay, ticketFor, TICKET_SOURCE } from '../data/fares';
 import type { LiveUpdate } from '../data/ptlive';
 import { loadConcession, saveConcession } from '../data/ptMode';
+import { activeRegion } from '../data/region';
 import { AlertIcon, CarIcon, ChevronIcon, CloseIcon, DestPinIcon, LocateIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 
@@ -106,8 +107,8 @@ type Props = {
 };
 
 function kindLine(d: Destination): string {
-  if (d.kind === 'trail') return `${TRAIL_KIND_LABEL[d.klass] ?? 'Trail'}, Victoria`;
-  if (d.kind === 'town') return `${placeKindLabel(d.klass)}, Victoria`;
+  if (d.kind === 'trail') return `${TRAIL_KIND_LABEL[d.klass] ?? 'Trail'}, ${activeRegion.stateLabel}`;
+  if (d.kind === 'town') return `${placeKindLabel(d.klass)}, ${activeRegion.stateLabel}`;
   if (d.kind === 'address') return `Address, ${d.klass}`;
   if (d.kind === 'poi') return d.klass;
   if (d.kind === 'pin') return d.klass;
@@ -511,7 +512,7 @@ export function DriveSheet({
           <div className="from-row__actions">
             {!startIsDefault && (
               <button className="btn btn--ghost btn--sm" type="button" onClick={onUseMyLocation}>
-                {hasMyLocation ? 'My location' : 'Melbourne CBD'}
+                {hasMyLocation ? 'My location' : activeRegion.originLabel}
               </button>
             )}
             <button className="btn btn--secondary btn--sm" type="button" onClick={onPickStart}>Change</button>

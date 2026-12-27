@@ -13,6 +13,9 @@ const SHELL = SCOPE + 'index.html';
 // room).
 const MANIFEST = SCOPE + '.saved-copy.json';
 const inScope = (path) => SCOPE + String(path).replace(/^\/+/, '');
+/** True for the active region's timetable file: Victoria's, or au-<id>/<id>-transit.json. */
+const isTimetable = (pathname) => pathname === SCOPE + 'fixtures/victoria-transit.json'
+  || /^fixtures\/au-[a-z]+\/[a-z]+-transit\.json$/.test(pathname.slice(SCOPE.length));
 
 /** The saved app page; null when the cache has none. ignoreVary: proxies add "Vary: Origin", which must not hide the saved copy. */
 const savedShell = () => caches.open(CACHE).then((cache) => cache.match(SHELL, { ignoreVary: true }));
@@ -121,7 +124,7 @@ self.addEventListener('fetch', (event) => {
   // A check for a newer timetable sends X-Michi-Refresh from the page: this one
   // request goes to the network, what comes back is saved, and a failed download
   // keeps the saved timetable in place.
-  if (url.pathname === SCOPE + 'fixtures/victoria-transit.json' && request.headers.get('X-Michi-Refresh')) {
+  if (isTimetable(url.pathname) && request.headers.get('X-Michi-Refresh')) {
     event.respondWith(
       caches.open(CACHE).then((cache) =>
         fetch(new Request(url.href, { cache: 'no-store' }))

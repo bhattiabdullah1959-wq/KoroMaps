@@ -302,6 +302,18 @@ test('fuel prices come fresh from the network and fall back to the saved copy; a
     network = async () => { throw new Error('offline'); };
     const failedAsset = await request(assetUrl, { 'X-Michi-Refresh': '1' });
     assert.equal(failedAsset.type, 'error', 'a failed refresh is an error, so the page keeps the old copy');
+
+    // Another region's timetable takes the same refresh path: saved copy first, then the
+    // refresh goes to the network and saves what comes back.
+    const qldUrl = `${origin}/fixtures/au-qld/qld-transit.json`;
+    store.set(qldUrl, basic('{"validTo":"20270225"}'));
+    network = async () => { throw new Error('should not be fetched'); };
+    assert.equal(await (await request(qldUrl)).text(), '{"validTo":"20270225"}', 'a normal regional timetable read touches no network');
+    network = async () => basic('{"validTo":"20270501"}');
+    assert.equal(await (await request(qldUrl, { 'X-Michi-Refresh': '1' })).text(), '{"validTo":"20270501"}', 'the regional refresh goes to the network');
+    assert.equal(await savedText(qldUrl), '{"validTo":"20270501"}', 'the newer regional timetable is saved');
+    network = async () => { throw new Error('should not be fetched'); };
+    assert.equal(await (await request(qldUrl)).text(), '{"validTo":"20270501"}', 'the next normal read serves the newer regional timetable');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

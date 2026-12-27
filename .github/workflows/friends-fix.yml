@@ -37,6 +37,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -f tools/friends-go.txt .github/workflows/friends-fix.yml
-          giÔçt-c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Fix friends: accuracy in pings, stale queue note, arrive shares, SOS banner"
-          git push origin HEAD:main
+          G="$(command -v git)"
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Fix friends: accuracy in pings, stale queue note, arrive shares, SOS banner"
+          "$G" push origin HEAD:main
           echo Applied

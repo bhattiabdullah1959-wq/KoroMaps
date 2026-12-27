@@ -11,7 +11,9 @@
  *     relay/.data/accounts.json) so they survive a relay restart.
  *
  *   GET   /api/auth/config
- *   GET   /api/auth/me                  PATCH /api/auth/me { name }
+ *   GET   /api/auth/me                  PATCH /api/auth/me { name }   DELETE /api/auth/me
+ *   Deleting an account removes it, its sessions, garage and places, and asks the friends and
+ *   push stores to remove their data for it too.
  *   GET   /api/auth/sync                the account's garage and saved places, with rev
  *   PUT   /api/auth/sync { garage?, places?, rev? }  409 when rev is not the current copy
  *   POST  /api/auth/register { name, email, password }
@@ -110,6 +112,8 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
   const providers = { google: providerConfig(google), facebook: providerConfig(facebook) };
   /** OAuth state -> { provider, next, expires }; one use, ten minutes. */
   const states = new Map();
+  /** Called with the account id after an account is deleted, so other relay stores can clean up. */
+  const accountDeleted = [];
   /** Stored shape: { accounts: [], sessions: { tokenHash: { userId, expiresAt } } }. */
   let store = { accounts: [], sessions: {} };
   if (file) {
@@ -462,6 +466,25 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
         persist();
         return sendJson(res, 200, { ok: true, user: publicUser(account) });
       }
+      if (req.method === 'DELETE') {
+        const account = currentAccount(req);
+        if (!account) return sendJson(res, 401, { error: 'not signed in' });
+        // Remove the account and every session for it; the cookie is cleared as well.
+        for (const [key, session] of Object.entries(store.sessions)) {
+          if (session.userId === account.id) delete store.sessions[key];
+        }
+        store.accounts = store.accounts.filter((a) => a !== account);
+        res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; ${cookieFlags(req)}; Max-Age=0`);
+        persist();
+        for (const done of accountDeleted) {
+          try {
+            done(account.id);
+          } catch {
+            // The account is already gone; the other stores are best effort.
+          }
+        }
+        return sendJson(res, 200, { ok: true });
+      }
       return sendJson(res, 405, { error: 'method not allowed' });
     }
 
@@ -657,5 +680,10 @@ export function createAuth({ file = null, publicUrl = null, google = null, faceb
     return sendJson(res, 404, { error: 'not found' });
   }
 
-  return { handle, providers, currentAccount, findByEmail, findById };
+  /** Registers a cleanup step that runs after an account is deleted. */
+  function onAccountDeleted(fn) {
+    if (typeof fn === 'function') accountDeleted.push(fn);
+  }
+
+  return { handle, providers, currentAccount, findByEmail, findById, onAccountDeleted };
 }

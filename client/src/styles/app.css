@@ -1085,6 +1085,19 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
 
 .account-form { margin: 0; }
 
+/* Your data list and delete controls (Account sheet). */
+.data-flow { display: grid; gap: 6px; }
+.data-flow__head { margin: 4px 0 0; font-size: 14px; line-height: 19px; font-weight: 600; color: var(--text); }
+.data-flow__note { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-muted); }
+.data-flow__list { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 19px; color: var(--text-muted); }
+.data-flow__list li b { color: var(--text); font-weight: 600; }
+.data-actions { display: grid; gap: 10px; }
+.data-actions .btn { width: 100%; padding: 0 12px; line-height: 1.2; text-align: center; }
+.data-confirm { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--danger); border-radius: var(--r-md); background: var(--surface); }
+.data-confirm__text { margin: 0; font-size: 14px; line-height: 20px; color: var(--text); }
+.data-confirm__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.data-confirm__actions .btn { width: 100%; padding: 0 12px; line-height: 1.2; text-align: center; }
+
 /* ---------- live guidance: start button, turn banner, bottom bar ---------- */
 .nav-start {
   position: absolute; left: 50%; transform: translateX(-50%); z-index: 25;

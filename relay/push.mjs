@@ -268,6 +268,13 @@ export function createPushService({
     return store.subscriptions[userId]?.length ?? 0;
   }
 
+  /** Drops every push subscription kept for a deleted account. */
+  function removeAccount(userId) {
+    if (!userId || store.subscriptions[userId] === undefined) return;
+    delete store.subscriptions[userId];
+    persist();
+  }
+
   async function deliver(subscription, payload, options = {}) {
     const body = encryptPushPayload(payload, subscription);
     const ttl = Number.isFinite(options.ttlSeconds) && options.ttlSeconds > 0 ? Math.round(options.ttlSeconds) : TTL_SECONDS;
@@ -304,5 +311,5 @@ export function createPushService({
     return { sent, removed };
   }
 
-  return { publicKey, subscribe, unsubscribe, subscriberCount, notify };
+  return { publicKey, subscribe, unsubscribe, subscriberCount, notify, removeAccount };
 }

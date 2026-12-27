@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { createRelayServer } from '../../relay/server.mjs';
 import {
-  ACCOUNT_SYNC_KEY, confirmEmailVerification, fetchAccountSync, isRetryableStatus, pushAccountSync, readSharedAccount,
+  ACCOUNT_SYNC_KEY, confirmEmailVerification, deleteAccount, fetchAccountSync, isRetryableStatus, pushAccountSync, readSharedAccount,
   requestEmailVerification, requestPasswordReset, resetPassword, shareAccountChange, type AccountUser,
 } from '../src/data/account.ts';
 
@@ -715,6 +716,91 @@ test('password reset: same reply for any email, the mailed code sets a new passw
   }
 });
 
+test('deleting an account removes it, its sessions, garage, places, friends and push subscriptions', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'michi-delete-'));
+  const files = {
+    accounts: join(dir, 'accounts.json'),
+    friends: join(dir, 'friends.json'),
+    push: join(dir, 'push.json'),
+    vapid: join(dir, 'vapid.json'),
+  };
+  const server = createRelayServer({
+    auth: { file: files.accounts },
+    friends: { file: files.friends },
+    push: { file: files.push, vapidFile: files.vapid },
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    // Alice and Bob are friends; Alice has a garage, a second session and push notifications on.
+    const createdA = await post(base, '/api/auth/register', { name: 'Alice', email: 'alice@example.com', password: 'longenough' });
+    assert.equal(createdA.status, 201);
+    const cookieA = cookieOf(createdA);
+    const alice = ((await createdA.json()) as { user: { id: string } }).user;
+    const createdB = await post(base, '/api/auth/register', { name: 'Bob', email: 'bob@example.com', password: 'longenough' });
+    assert.equal(createdB.status, 201);
+    const cookieB = cookieOf(createdB);
+    const friendsA = (await (await fetch(base + '/api/friends', { headers: { Cookie: cookieA } })).json()) as { code: string };
+    const friendsB = (await (await fetch(base + '/api/friends', { headers: { Cookie: cookieB } })).json()) as { code: string };
+    assert.equal((await post(base, '/api/friends/request', { code: friendsB.code }, cookieA)).status, 200);
+    const bobView = (await (await fetch(base + '/api/friends', { headers: { Cookie: cookieB } })).json()) as { incoming: { id: string }[] };
+    assert.equal(bobView.incoming.length, 1);
+    assert.equal((await post(base, '/api/friends/accept', { id: bobView.incoming[0].id }, cookieB)).status, 200);
+
+    const car = {
+      id: 'car-1', year: 2021, make: 'Test', model: 'Big', variant: '',
+      fuel: 'U91', l100: 8, hybrid: false, tankL: 60, nickname: 'Daily',
+    };
+    assert.equal((await put(base, '/api/auth/sync', { garage: { cars: [car], activeId: 'car-1' } }, cookieA)).status, 200);
+
+    const receiver = crypto.createECDH('prime256v1');
+    receiver.generateKeys();
+    const subscription = {
+      endpoint: 'https://push.example/send/alice',
+      keys: { p256dh: receiver.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') },
+    };
+    assert.equal((await post(base, '/api/push/subscribe', subscription, cookieA)).status, 200);
+    const loginA = await post(base, '/api/auth/login', { email: 'alice@example.com', password: 'longenough' });
+    assert.equal(loginA.status, 200);
+    const cookieA2 = cookieOf(loginA);
+
+    // Signed out there is nothing to delete.
+    assert.equal((await fetch(base + '/api/auth/me', { method: 'DELETE' })).status, 401);
+
+    const removed = await fetch(base + '/api/auth/me', { method: 'DELETE', headers: { Cookie: cookieA } });
+    assert.equal(removed.status, 200);
+    assert.match(removed.headers.get('set-cookie') || '', /Max-Age=0/);
+
+    // Every session is dead, the sign-in stops working and the account copy is gone.
+    assert.equal((await fetch(base + '/api/auth/me', { headers: { Cookie: cookieA } })).status, 401);
+    assert.equal((await fetch(base + '/api/auth/me', { headers: { Cookie: cookieA2 } })).status, 401);
+    assert.equal((await fetch(base + '/api/auth/sync', { headers: { Cookie: cookieA } })).status, 401);
+    assert.equal((await post(base, '/api/auth/login', { email: 'alice@example.com', password: 'longenough' })).status, 401);
+
+    // Bob no longer has Alice as a friend, and no file keeps anything for her.
+    const bobViewAfter = (await (await fetch(base + '/api/friends', { headers: { Cookie: cookieB } })).json()) as { friends: unknown[] };
+    assert.deepEqual(bobViewAfter.friends, []);
+    const accountsFile = readFileSync(files.accounts, 'utf8');
+    const friendsFile = readFileSync(files.friends, 'utf8');
+    const pushFile = readFileSync(files.push, 'utf8');
+    assert.equal(accountsFile.includes(alice.id), false);
+    assert.equal(accountsFile.includes('alice@example.com'), false);
+    assert.equal(friendsFile.includes(alice.id), false);
+    assert.equal(friendsFile.includes(friendsA.code), false);
+    assert.equal(pushFile.includes(subscription.endpoint), false);
+
+    // The same address can register again; it gets a new account.
+    const again = await post(base, '/api/auth/register', { name: 'Alice Again', email: 'alice@example.com', password: 'longenough' });
+    assert.equal(again.status, 201);
+    const fresh = ((await again.json()) as { user: { id: string } }).user;
+    assert.notEqual(fresh.id, alice.id);
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('account client wrappers call the verification and reset endpoints', async () => {
   const originalFetch = globalThis.fetch;
   const calls: { url: string; method: string; body: unknown }[] = [];
@@ -732,11 +818,13 @@ test('account client wrappers call the verification and reset endpoints', async 
     if (confirmed.ok) assert.equal(confirmed.data.user.emailVerified, true);
     assert.equal((await requestPasswordReset('sam@example.com')).ok, true);
     assert.equal((await resetPassword({ email: 'sam@example.com', code: '123456', password: 'newpassword1' })).ok, true);
+    assert.equal((await deleteAccount()).ok, true);
     assert.deepEqual(calls.map((c) => `${c.method} ${c.url}`), [
       'POST /api/auth/verify/request',
       'POST /api/auth/verify/confirm',
       'POST /api/auth/password/forgot',
       'POST /api/auth/password/reset',
+      'DELETE /api/auth/me',
     ]);
     assert.deepEqual(calls[1].body, { code: '123456' });
     assert.deepEqual(calls[2].body, { email: 'sam@example.com' });

@@ -85,6 +85,11 @@ export async function renameAccount(name: string) {
   return request<{ user: AccountUser }>('/api/auth/me', { method: 'PATCH', body: { name } });
 }
 
+/** Deletes the signed-in account and all its relay data: garage, places, friends, notifications. */
+export async function deleteAccount(): Promise<ApiResult<Record<string, never>>> {
+  return request<Record<string, never>>('/api/auth/me', { method: 'DELETE' });
+}
+
 /** Mails a 6-digit code to the signed-in account's email address. */
 export async function requestEmailVerification() {
   return request<{ message?: string; verified?: boolean; sent?: boolean }>('/api/auth/verify/request', { method: 'POST', body: {} });

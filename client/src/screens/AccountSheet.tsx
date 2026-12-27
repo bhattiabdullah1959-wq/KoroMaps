@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
-  PROVIDER_LABEL, confirmEmailVerification, oauthStartUrl, registerAccount, renameAccount,
+  PROVIDER_LABEL, confirmEmailVerification, deleteAccount, oauthStartUrl, registerAccount, renameAccount,
   requestEmailVerification, requestPasswordReset, resetPassword, signInAccount, signOutAccount,
   type AccountUser, type AuthConfig,
 } from '../data/account';
+import { deleteDeviceData } from '../data/deviceData';
 import { avatarIndex, cleanName, initials } from '../data/group';
 import type { ThemePref } from '../data/theme';
 import {
@@ -65,6 +66,10 @@ export function AccountSheet({
   const [notifBusy, setNotifBusy] = useState(false);
   const [notifMsg, setNotifMsg] = useState<string | null>(null);
   const [notifError, setNotifError] = useState<string | null>(null);
+  /** Delete data: which control was pressed, and its inline confirm step. */
+  const [deleteStep, setDeleteStep] = useState<'none' | 'device' | 'account'>('none');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteDone, setDeleteDone] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const userRef = useRef(user);
   userRef.current = user;
@@ -320,6 +325,66 @@ export function AccountSheet({
     }
   };
 
+  /**
+   * Runs the confirmed delete. Device data: sign out first (so the account copy cannot come
+   * back on the next load), then clear every Koro Maps store in this browser. Account: delete
+   * the account and its relay data, then clear this device too. Then reload to a fresh app.
+   */
+  const runDelete = async () => {
+    if (busy || deleteDone) return;
+    setBusy(true);
+    setDeleteError(null);
+    let proceed = true;
+    // A signed-out sheet can only delete device data, even if an account delete just finished.
+    const deletingAccount = deleteStep === 'account' && !!user;
+    try {
+      if (deletingAccount) {
+        if (!user) {
+          setDeleteStep('none');
+          return;
+        }
+        if (offline) {
+          setDeleteError('You are offline. Connect to the internet to delete your account.');
+          proceed = false;
+        } else {
+          await disableDriveNotifications();
+          const result = await deleteAccount();
+          if (!result.ok) {
+            setDeleteError(result.error);
+            proceed = false;
+          } else {
+            onUser(null);
+          }
+        }
+      } else if (user) {
+        if (offline) {
+          setDeleteError('You are offline. Connect to the internet so you are signed out first.');
+          proceed = false;
+        } else {
+          await disableDriveNotifications();
+          const result = await signOutAccount();
+          if (!result.ok) {
+            setDeleteError('Could not sign out. Check the connection and try again.');
+            proceed = false;
+          } else {
+            onUser(null);
+          }
+        }
+      }
+      if (proceed) {
+        const outcome = await deleteDeviceData();
+        if (!outcome.ok) {
+          setDeleteError(outcome.message);
+        } else {
+          setDeleteDone(true);
+          window.setTimeout(() => window.location.reload(), 900);
+        }
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const appearance = (
     <>
       <hr className="rule" />
@@ -362,6 +427,111 @@ export function AccountSheet({
             ? 'Dark mode: night map and dark cards.'
             : 'Light mode: the daylight map and light cards.'}
       </p>
+    </>
+  );
+
+  const deletingAccount = deleteStep === 'account' && !!user;
+  const dataSection = (
+    <>
+      <hr className="rule" />
+      <span className="t-micro faint">Your data</span>
+      <p className="t-caption">Koro Maps has no ads and no tracking. This is what it keeps and where it goes.</p>
+      <div className="data-flow">
+        <p className="data-flow__head">Kept on this device</p>
+        <ul className="data-flow__list">
+          <li>Your garage, Home and Work, car photos, and the places you planned trips to.</li>
+          <li>Your settings: appearance, voice, keep screen on, public transport, map layers and battery preset.</li>
+          <li>Saved GPS tracks, the active SOS code, its breadcrumb trail, and SOS codes carried for other phones.</li>
+          <li>Saved field guide cards, the friend list copy, queued messages and group drives you hosted.</li>
+          <li>The saved copy of the app, map data and timetable, so Koro Maps opens offline.</li>
+        </ul>
+        <p className="data-flow__head">Sent to the Koro Maps relay</p>
+        <p className="data-flow__note">
+          Only when you use these features and a relay answers. The hosted copy has no relay, so nothing is sent to a relay there.
+        </p>
+        <ul className="data-flow__list">
+          <li><b>Account</b>: name, email and a password hash. Google or Facebook sign-in links that account instead.</li>
+          <li><b>Account sync</b>: garage and Home and Work.</li>
+          <li><b>Friends</b>: friend code, friend list, share settings, emergency contacts, and your position and battery while you share. Live positions stay in the relay's memory.</li>
+          <li><b>Group drives</b>: room, positions, stops and votes.</li>
+          <li><b>SOS</b>: the SOS code on the relay board for 48 hours, and a notification to your emergency contacts when you are signed in.</li>
+          <li><b>Notifications</b>: this browser's push address when you turn drive notifications on.</li>
+          <li><b>Live public transport times</b>: the map centre, sent to your relay for departures.</li>
+        </ul>
+        <p className="data-flow__note">
+          Your location is used on the device for the map, search and guidance. Map data, fuel prices and timetables are downloaded from this site without your position.
+        </p>
+      </div>
+      <hr className="rule" />
+      <span className="t-micro faint">Delete data</span>
+      {deleteDone ? (
+        <p className="info-line" role="status">All data on this device is deleted. Koro Maps is loading again.</p>
+      ) : deleteStep === 'none' ? (
+        <>
+          <p className="t-caption">
+            Delete your garage, Home and Work, planned places, tracks, photos, SOS and settings on this device, and clear the saved offline copy.
+          </p>
+          <div className="data-actions">
+            <button
+              className="btn btn--danger"
+              type="button"
+              disabled={busy}
+              onClick={() => { setDeleteError(null); setDeleteStep('device'); }}
+            >
+              Delete all data on this device
+            </button>
+            {user && (
+              <button
+                className="btn btn--secondary"
+                type="button"
+                disabled={busy}
+                onClick={() => { setDeleteError(null); setDeleteStep('account'); }}
+              >
+                Delete my account
+              </button>
+            )}
+          </div>
+          {deleteError && <p className="field__error" role="alert">{deleteError}</p>}
+        </>
+      ) : (
+        <div
+          className="data-confirm"
+          role="group"
+          aria-label={deletingAccount ? 'Delete my account' : 'Delete all data on this device'}
+        >
+          <p className="data-confirm__text">
+            {deletingAccount
+              ? 'Delete your account and all its data? Your account, garage, Home and Work, friends and notifications on the relay are removed, and all data on this device is deleted. This cannot be undone.'
+              : 'Delete all data on this device? Garage, Home and Work, planned places, tracks, photos, SOS and settings are removed, and you are signed out. This cannot be undone.'}
+          </p>
+          {offline && user && (
+            <p className="info-line info-line--warn" role="status">
+              {deletingAccount
+                ? 'You are offline. Connect to the internet to delete your account.'
+                : 'You are offline. Connect to the internet so you are signed out first.'}
+            </p>
+          )}
+          {deleteError && <p className="field__error" role="alert">{deleteError}</p>}
+          <div className="data-confirm__actions">
+            <button
+              className="btn btn--secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => { setDeleteStep('none'); setDeleteError(null); }}
+            >
+              Cancel
+            </button>
+            <button
+              className="btn btn--danger"
+              type="button"
+              disabled={busy || (!!user && offline)}
+              onClick={() => { void runDelete(); }}
+            >
+              {busy ? 'Deleting…' : deletingAccount ? 'Delete account' : 'Delete'}
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 
@@ -512,6 +682,7 @@ export function AccountSheet({
             </>
           )}
           {appearance}
+          {dataSection}
         </div>
       ) : (
         <form className="sheet__body account-form" noValidate onSubmit={submit}>
@@ -728,6 +899,7 @@ export function AccountSheet({
             </p>
           )}
           {appearance}
+          {dataSection}
         </form>
       )}
     </section>

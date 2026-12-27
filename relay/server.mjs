@@ -134,6 +134,11 @@ export function createRelayServer({ staticDir = null, idleMs = 30 * 60_000, auth
   const pushService = createPushService({ ...push, publicUrl: push.publicUrl ?? auth?.publicUrl ?? null });
   /** Friends, share timers and live pins; positions stay in RAM, the social graph is saved to friends.file. */
   const friendsService = createFriends({ accounts, file: friends?.file ?? null, now: friends.now, onPersist: friends?.onPersist ?? null });
+  // Deleting an account also removes its friend links, friend code and push subscriptions.
+  accounts.onAccountDeleted((id) => {
+    friendsService.removeAccount(id);
+    pushService.removeAccount(id);
+  });
   /** SOS codes that already sent an emergency-contact push, so retries do not repeat it. */
   const sosAlerted = new Set();
   /** SOS relay board: RAM only, hands SOS codes between phones and pushes emergency contacts. */

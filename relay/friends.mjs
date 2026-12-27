@@ -376,5 +376,42 @@ export function createFriends({ accounts, file = null, now = () => Date.now(), o
     return sendJson(res, 404, { error: 'not found' });
   }
 
-  return { handle, view, sosActive, emergencyWatchers };
+  /**
+   * Removes a deleted account from the friend graph: its code, friend list, share settings,
+   * pause and freeze settings, live position, SOS flag and open requests, and unlinks it from
+   * every friend's list.
+   */
+  function removeAccount(uid) {
+    if (!uid || typeof uid !== 'string') return;
+    let changed = false;
+    if (store.codes[uid] !== undefined) {
+      delete store.codes[uid];
+      changed = true;
+    }
+    for (const other of Object.values(store.users)) {
+      if (!other || typeof other !== 'object') continue;
+      if (other.friends && Object.prototype.hasOwnProperty.call(other.friends, uid)) {
+        delete other.friends[uid];
+        changed = true;
+      }
+      if (other.frozen && Object.prototype.hasOwnProperty.call(other.frozen, uid)) {
+        delete other.frozen[uid];
+        changed = true;
+      }
+    }
+    if (store.users[uid] !== undefined) {
+      delete store.users[uid];
+      changed = true;
+    }
+    const kept = store.requests.filter((r) => !r || (r.from !== uid && r.to !== uid));
+    if (kept.length !== store.requests.length) {
+      store.requests = kept;
+      changed = true;
+    }
+    locations.delete(uid);
+    sosUntil.delete(uid);
+    if (changed) persist();
+  }
+
+  return { handle, view, sosActive, emergencyWatchers, removeAccount };
 }

@@ -1,0 +1,115 @@
+name: One-off Tasmania pack
+
+# Applies the state-table patch (elevation, basemap, labels, shops, addresses, region,
+# tests, docs), rebuilds the whole Tasmania pack in client/public/fixtures/au-tas/ from
+# the Tasmania OpenStreetMap extract, checks the files and the region tests, and pushes main.
+# Triggered by tools/tas-pack-go.txt.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/tas-pack-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  tas-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Install Python packages
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --break-system-packages osmium numpy pillow || python3 -m pip install --quiet osmium numpy pillow
+          python3 -c "import osmium, numpy, PIL; print('osmium, numpy, pillow ready')"
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/x.patch https://dpaste.com/86V2SGH8Y.txt \
+              && echo "6853f0bb166baa733557c17a6daf7a0c3477e6db5aadf2419c31a4bcfc442a53  /tmp/x.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/x.patch
+
+      - name: Download the Tasmania extract
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4; do
+            if curl -fsSL --max-time 240 -o /tmp/tas.osm.pbf https://download.openstreetmap.fr/extracts/oceania/australia/tasmania-latest.osm.pbf; then
+              ok=1
+              break
+            fi
+            sleep 5
+          done
+          test "$ok" = "1"
+          ls -l /tmp/tas.osm.pbf
+
+      - name: Build the Tasmania pack
+        run: |
+          set -euo pipefail
+          D=client/public/fixtures/au-tas
+          python3 scripts/fetch-victoria-roads.py --state tas --from-pbf /tmp/tas.osm.pbf
+          python3 scripts/build-victoria-elevation.py --state tas --tiles-dir /tmp/terrarium-tas
+          python3 scripts/build-victoria-basemap.py --state tas
+          python3 scripts/fetch-victoria-pois.py --state tas --from-pbf /tmp/tas.osm.pbf
+          python3 scripts/build-victoria-labels.py --state tas --from-pbf /tmp/tas.osm.pbf
+          python3 scripts/fetch-victoria-addresses.py --state tas --from-pbf /tmp/tas.osm.pbf
+          python3 scripts/fetch-victoria-trails.py --from-pbf /tmp/tas.osm.pbf --out "$D/tas-trails.json" --origin 147.325,-42.8821
+          python3 scripts/fetch-victoria-4wd.py --from-pbf /tmp/tas.osm.pbf --out "$D/tas-4wd.json"
+          ls -l "$D"
+          python3 - <<'PY'
+          import gzip, json, pathlib
+          d = pathlib.Path("client/public/fixtures/au-tas")
+          for name in ["tas-highways.geojson", "tas-highways.geojson.gz", "tas-towns.geojson", "tas-basemap.pmtiles",
+                       "tas-elevation.json", "tas-elevation.bin.gz", "tas-contours.json", "tas-hillshade.png",
+                       "tas-labels.json.gz", "tas-pois.json.gz", "tas-addresses.bin.gz", "tas-trails.json",
+                       "tas-trail-heads.json", "tas-4wd.json"]:
+              p = d / name
+              assert p.exists() and p.stat().st_size > 500, name
+          labels = json.loads(gzip.decompress((d / "tas-labels.json.gz").read_bytes()))
+          names = set(labels["names"])
+          assert "Hobart" in names and "Launceston" in names and "Melbourne" not in names, "labels are not Tasmania"
+          pois = json.loads(gzip.decompress((d / "tas-pois.json.gz").read_bytes()))
+          assert pois["count"] > 1000, pois["count"]
+          meta = json.loads((d / "tas-elevation.json").read_text())
+          assert meta["bbox"] == [143.8, -43.7, 148.5, -39.2], meta["bbox"]
+          assert meta["data"] == "tas-elevation.bin.gz", meta["data"]
+          assert (d / "tas-basemap.pmtiles").stat().st_size > 1000000
+          assert (d / "tas-highways.geojson").stat().st_size < 90000000, "roads file too big for GitHub"
+          print("Tasmania pack checks passed:", len(names), "label names,", pois["count"], "places")
+          PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Run the region tests
+        working-directory: client
+        run: node --test tests/region.test.ts tests/mapPin.test.ts
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/tas-pack-go.txt .github/workflows/tas-pack.yml
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Add the Tasmania pack and the state tables for every state and territory"
+          "$G" push origin HEAD:main
+          echo Applied

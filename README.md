@@ -162,7 +162,12 @@ of the same feed.
   Stops work for all five activities and travel in invite links. Stops are never reordered.
 - Ride (mountain bike, road bike), walk, or take public transport (trains, trams, buses,
   coaches) from the saved PTV timetable, with a date and time picker: pick "Leave at" for a
-  departure or "Arrive by" for the latest trip that still arrives in time.
+  departure or "Arrive by" for the latest trip that still arrives in time. A ride or walk
+  starts and ends on the nearest path or road that the activity may use, with a short
+  straight walk from there to your position or destination, so a bike plan still works when
+  you or the destination are in a footway-only place such as a park or station forecourt.
+  When a better location fix arrives, an open car, bike, walk or public transport plan is
+  worked out again from the new position.
 - Public transport mode (Account, Settings, or the Public transport chip on the map): every
   trip becomes a public transport plan. Each step shows the line with its colour, where to
   board, the times, how many stops, and where to get off. A "leave now" plan is worked out

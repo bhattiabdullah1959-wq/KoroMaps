@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { APP_BASE, appUrl } from './data/base';
-import { regionPackFiles, watchInstallPrompt } from './data/offline';
+import { REGION_WORKER_FIXTURES, regionPackFiles, watchInstallPrompt } from './data/offline';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
@@ -25,6 +25,15 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     if (typeof performance === 'undefined' || !navigator.serviceWorker.controller) return;
     const names = performance.getEntriesByType('resource').map((entry) => entry.name);
     const files = regionPackFiles(names, window.location.origin, APP_BASE);
+    // Only other regions need this (Victoria's files are in the saved copy already).
+    if (files.length > 0) {
+      // Roads, trails and the timetable are loaded by the routing worker, whose requests
+      // made before the worker took control are not in the page's list; add them by name.
+      for (const path of REGION_WORKER_FIXTURES) {
+        const href = new URL(appUrl(path), window.location.origin).href;
+        if (!files.includes(href)) files.push(href);
+      }
+    }
     void (async () => {
       for (const url of files) {
         try {

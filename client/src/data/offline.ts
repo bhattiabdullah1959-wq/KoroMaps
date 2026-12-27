@@ -13,6 +13,19 @@ export const SHELL_CACHE_PREFIX = 'michi-shell-';
  * re-requests each one once the worker controls it, and the worker saves the answer.
  * Only same-origin files under `<base>fixtures/au-` count; repeats are dropped.
  */
+/**
+ * Region files the routing Web Worker loads. Fetches made in a worker that was created
+ * before the service worker took control are not seen by the worker and do not appear
+ * in the page's resource timing list, so the page asks for these by name on a first
+ * visit. Each path starts with /fixtures/victoria- so appUrl points it at the active
+ * region's pack; Victoria's copies are already in the saved copy.
+ */
+export const REGION_WORKER_FIXTURES: readonly string[] = [
+  '/fixtures/victoria-highways.geojson.gz',
+  '/fixtures/victoria-trails.json',
+  '/fixtures/victoria-transit.json',
+];
+
 export function regionPackFiles(names: Iterable<string>, origin: string, base: string): string[] {
   const out: string[] = [];
   const seen = new Set<string>();

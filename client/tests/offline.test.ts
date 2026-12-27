@@ -2,7 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { formatBytes, readSavedCopy, refreshSavedCopy, regionPackFiles, savedCopyLabel } from '../src/data/offline.ts';
+import { REGION_WORKER_FIXTURES, formatBytes, readSavedCopy, refreshSavedCopy, regionPackFiles, savedCopyLabel } from '../src/data/offline.ts';
+
+test('the worker fixtures asked for by name are region pack paths, so appUrl rewrites them', () => {
+  assert.deepEqual([...REGION_WORKER_FIXTURES], [
+    '/fixtures/victoria-highways.geojson.gz',
+    '/fixtures/victoria-trails.json',
+    '/fixtures/victoria-transit.json',
+  ]);
+  for (const path of REGION_WORKER_FIXTURES) assert.ok(path.startsWith('/fixtures/victoria-'), path);
+});
 
 test('only the active region pack files the page loaded are asked for again, once each', () => {
   const origin = 'https://maps.test';

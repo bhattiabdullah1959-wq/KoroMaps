@@ -82,7 +82,9 @@ of the same feed.
   saved by the worker as the page fetches them; on the first visit the page has already
   fetched them before the worker takes control, so once the worker controls the page it
   asks for the active pack's files again (`regionPackFiles` in `offline.ts`, called from
-  `main.tsx`) and the worker saves them. The ACT pack holds roads, towns,
+  `main.tsx`) and the worker saves them. Roads, trails and the timetable, which the
+  routing worker loads, are added to that list by name (`REGION_WORKER_FIXTURES`). The ACT
+  pack holds roads, towns,
   elevation, contours, hillshade, basemap, labels, shops, addresses, trails and 4WD tracks,
   cut with the same scripts and `--state act` (`fetch-victoria-trails.py --origin 149.13,-35.2809`),
   and includes the Transport Canberra bus and light rail timetable (`scripts/build-act-transit.py`,

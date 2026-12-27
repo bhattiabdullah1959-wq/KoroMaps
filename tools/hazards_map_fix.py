@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""One-off: road reports in the map screen (guidance banner, report buttons, new way, plan list)."""
+import base64
+import gzip
+import subprocess
+import sys
+
+# gzip + base64 of the git patch.
+PATCH = (
+    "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"
+)
+
+patch = gzip.decompress(base64.b64decode(PATCH))
+res = subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], input=patch)
+if res.returncode != 0:
+    sys.exit(res.returncode)
+print("applied")

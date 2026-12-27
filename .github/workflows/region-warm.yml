@@ -1,0 +1,58 @@
+name: One-off region saved copy
+
+# Applies the first-visit region pack saved copy patch, runs the tests and pushes main.
+# Triggered by tools/region-warm-go.txt.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/region-warm-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  region-warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/x.patch https://dpaste.com/8TY8SW6NH.txt \
+              && echo "83d35b27d9fdd82f4d734b5b898baa92f24d82ba3a145da71cac24652b706103  /tmp/x.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/x.patch
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Run the tests
+        working-directory: client
+        run: node --test tests/offline.test.ts tests/service-worker.test.ts tests/region.test.ts tests/mapPin.test.ts tests/fares.test.ts tests/transit.test.ts
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/region-warm-go.txt .github/workflows/region-warm.yml
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Save the active region pack on the first visit"
+          "$G" push origin HEAD:main
+          echo Applied

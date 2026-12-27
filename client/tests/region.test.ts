@@ -85,6 +85,8 @@ test('another region reads the same fixture names from its own folder', () => {
     assert.equal(r.transitCredit.includes('Public Transport Victoria'), id === 'vic', `${id} PTV credit only for Victoria`);
     assert.equal(r.faresNote !== null, ['vic', 'nsw'].includes(id) ? false : true, `${id} fare note is shown outside Victoria and NSW`);
     assert.equal(/^No public transport timetable/.test(r.transitCredit), !['vic', 'act', 'tas', 'nt', 'sa', 'wa', 'qld'].includes(id), `${id} timetable credit`);
+    assert.equal(r.hasTimetable, !/^No public transport timetable/.test(r.transitCredit), `${id} hasTimetable matches its credit`);
+    assert.equal(r.hasTimetable, id !== 'nsw', `${id} only New South Wales has no timetable`);
   }
   assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'tas'), '/fixtures/au-tas/tas-highways.geojson.gz');
   assert.equal(regionFile('/api/hazards', 'act'), '/api/hazards');

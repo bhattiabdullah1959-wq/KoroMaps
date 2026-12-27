@@ -8884,3 +8884,7 @@ Earlier entries, and the notes in `replica/`, keep the old names.
 - Pass 342, order of the first-visit saved copy (28 Dec 2026).
   - Pass 340 showed the warm-up asks for the region files one at a time in the page's list order, where the 28 MB elevation file came before the routing worker's files; when that download was slow the timetable and roads were saved late or not at all before the person went offline.
   - `warmOrder` in `offline.ts`: the routing worker files (roads, trails, timetable) are asked for first, then the files the page loaded, each once. `main.tsx` uses it. Test added in `offline.test.ts`.
+- Pass 344, the public transport planner in New South Wales (28 Dec 2026).
+  - Live test (Sydney, fresh profile): the planner asked for `au-nsw/nsw-transit.json` (404) and then said "No public transport route — The map data could not load. Check your connection and try again." That blames the connection when the truth is that there is no New South Wales timetable.
+  - `region.ts`: new `hasTimetable` flag (true for vic, act, tas, nt, sa, qld and wa; false for nsw). `MapScreen.tsx`: the public transport planner in a region without a timetable asks for no file and says "Koro Maps does not have a public transport timetable for New South Wales yet." `region.test.ts` checks the flag against the credit line and against the region id.
+  - Also seen live: Darwin → Casuarina plan 53 min, saved Sunday 27 Dec 2026 timetable, holiday note for 28 Dec 2026, fare card "Free buses until 24 January 2027" with the NT Government fares link.

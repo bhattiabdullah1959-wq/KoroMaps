@@ -105,7 +105,8 @@ of the same feed.
   (`--state wa`, trails origin 115.8605,-31.9505, files in `client/public/fixtures/au-wa/`,
   with the 129°E border in `regionFor`) are built the same way. Every Australian state and
   the Northern Territory now has a pack. Public transport timetables exist for every
-  state and territory except New South Wales. The Tasmania (`tas-transit.json`),
+  state and territory except New South Wales (`hasTimetable: false` in `region.ts`; its
+  public transport planner says that Koro Maps does not have a timetable there yet). The Tasmania (`tas-transit.json`),
   Northern Territory (`nt-transit.json`, Darwin and Alice Springs buses), South Australia
   (`sa-transit.json`: Adelaide Metro trains, the Glenelg tram, city and regional town
   buses), Western Australia (`wa-transit.json`: Transperth trains and buses) and

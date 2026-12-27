@@ -784,6 +784,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
       const from = originRef.current;
       plannedFromRef.current = { from, acc: myAccRef.current };
       if (profile.id === 'pt') {
+        // A region with no timetable says so instead of asking for a file that is not there.
+        if (!activeRegion.hasTimetable) {
+          setTransitPlan(null);
+          setRouteResult(null);
+          setRouteError(`Koro Maps does not have a public transport timetable for ${activeRegion.name} yet.`);
+          return;
+        }
         const net = await ensureTransit();
         if (!current()) return;
         const chosen = leaveAtRef.current;

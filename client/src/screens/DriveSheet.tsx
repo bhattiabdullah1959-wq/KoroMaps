@@ -11,7 +11,7 @@ import { formatClock, formatYmd, formatYmdWeekday, melbourneTime, TRANSIT_MODE_L
 import { fareDay, ticketFor, TICKET_SOURCE } from '../data/fares';
 import type { LiveUpdate } from '../data/ptlive';
 import { loadConcession, saveConcession } from '../data/ptMode';
-import { AlertIcon, CarIcon, CloseIcon, DestPinIcon, LocateIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
+import { AlertIcon, CarIcon, ChevronIcon, CloseIcon, DestPinIcon, LocateIcon, PlusIcon, StopGlyph, TransitIcon, UsersIcon, WalkIcon } from '../components/icons';
 import { ActivityRow, LeavePicker } from '../components/TravelControls';
 
 /** "14:20" for a planned arrival time in ms, on the device's clock. */
@@ -77,6 +77,8 @@ type Props = {
   /** Starts live guidance. On short screens Start sits in this sheet's head instead of floating. */
   onStart?: () => void;
   onClose: () => void;
+  /** Goes back to the search results this plan came from. The plan stays as it is. */
+  onBackToResults?: (() => void) | null;
   /** Warnings when the route uses rough 4WD tracks (car only). */
   trackWarnings?: TrackWarning[];
   /** Climb, descent and steepness of the route from the elevation grid. */
@@ -364,10 +366,27 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
   );
 }
 
+/** A quiet row above the plan body: goes back to the search results the plan came from. */
+export function BackToResultsBar({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="sheet__backbar">
+      <button
+        className="sheet__back"
+        type="button"
+        onClick={onBack}
+        title="Back to the search results. The plan stays as it is."
+      >
+        <ChevronIcon dir="left" size={18} />
+        <span>Back to results</span>
+      </button>
+    </div>
+  );
+}
+
 export function DriveSheet({
   destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
-  onOpenGroup, onOpenGarage, onOpenSafety, onInvite, onShowStops, onStart, onClose, trackWarnings = [], elevation = null,
+  onOpenGroup, onOpenGarage, onOpenSafety, onInvite, onShowStops, onStart, onClose, onBackToResults = null, trackWarnings = [], elevation = null,
   startName, startIsMyLocation, hasMyLocation, startIsDefault, onPickStart, onUseMyLocation, onStartFromHere,
 }: Props) {
   const profile = activityProfile(activity);
@@ -454,6 +473,8 @@ export function DriveSheet({
           <CloseIcon />
         </button>
       </div>
+
+      {onBackToResults && <BackToResultsBar onBack={onBackToResults} />}
 
       <div className="sheet__body">
         {invited && (

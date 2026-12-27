@@ -414,6 +414,17 @@ body { overflow: hidden; }
 }
 .sheet__close:active { background: var(--surface-2); }
 .sheet__close:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* The plan came from a search: a quiet row above the body goes back to that result list.
+   The plan stays as it is, so Cancel in the results brings the same plan back. */
+.sheet__backbar { padding: 0 16px 2px; }
+.sheet__back {
+  display: inline-flex; align-items: center; gap: 2px;
+  min-height: var(--target-min); margin-left: -10px; padding: 0 10px 0 2px;
+  background: none; border: 0; border-radius: var(--r-pill);
+  color: var(--primary-ink); font: 600 15px/1 var(--font-sans); cursor: pointer;
+}
+.sheet__back:active { background: var(--primary-soft); }
+.sheet__back:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 /* Start for live guidance. On tall screens it floats above the drive sheet; on short
    screens the sheet starts at 80 px, so a floating Start would sit on the search bar:
    there Start is this button in the sheet head instead. */
@@ -1320,6 +1331,8 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
     padding-bottom: max(8px, env(safe-area-inset-bottom));
   }
   .sheet--drive .sheet__head { padding-top: 10px; }
+  .sheet--drive .sheet__backbar { padding-bottom: 0; }
+  .sheet--drive .sheet__back { min-height: 44px; }
   .sheet--drive .sheet__titles > .t-caption { display: none; }
   .sheet--drive .sheet__body { gap: 8px; }
   .sheet--drive .activity-chip { min-height: 40px; padding: 0 12px; }

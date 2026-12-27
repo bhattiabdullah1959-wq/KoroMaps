@@ -63,7 +63,7 @@ import { ActivityRow, LeavePicker } from '../components/TravelControls';
 import { applyLive, fetchLive } from '../data/ptlive';
 import { loadPtMode, savePtMode } from '../data/ptMode';
 import { SearchResults } from './SearchResults';
-import { DriveSheet, RouteStops, type LiveCheck } from './DriveSheet';
+import { BackToResultsBar, DriveSheet, RouteStops, type LiveCheck } from './DriveSheet';
 import { FuelAlert } from './FuelAlert';
 import { GarageSheet } from './GarageSheet';
 import { InviteSheet } from './InviteSheet';
@@ -124,6 +124,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [towns, setTowns] = useState<Town[]>([]);
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
+  /** The search the open plan came from, so the plan can go back to its results. Null when the plan did not come from a search. */
+  const [planSearch, setPlanSearch] = useState<string | null>(null);
+  /** Latest search text and focus state, read by the destination pick callback without re-creating it. */
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const focusedRef = useRef(focused);
+  focusedRef.current = focused;
 
   const [destination, setDestination] = useState<Destination | null>(null);
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
@@ -1013,6 +1020,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setViaStops([]);
     destinationRef.current = null;
     setDestination(null);
+    setPlanSearch(null);
     setRouteResult(null);
     setRouteError(null);
     setTransitPlan(null);
@@ -1069,6 +1077,11 @@ export function MapScreen({ state }: { state: ScreenState }) {
       }
       setSavingChip(null);
     }
+    // Remember the search the picked result came from, so the plan can go Back to results.
+    // Picks from anywhere else (Lucky Dip, Home/Work, a map pin, an invite) clear it.
+    setPlanSearch(
+      !byInvite && !savingChip && focusedRef.current && queryRef.current.trim().length >= 2 ? queryRef.current : null,
+    );
     // A new destination is a new drive: leave the live group instead of keeping
     // the room while the friends in it still follow the old destination.
     if (!byInvite) leaveGroup();
@@ -1332,6 +1345,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     planSeqRef.current += 1;
     setPanel('none');
     setDestination(null);
+    setPlanSearch(null);
     setRouteResult(null);
     setRouteError(null);
     setTransitPlan(null);
@@ -1405,6 +1419,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       setActivity(invitedActivity);
       setInvited(true);
       setDestination(dest);
+      setPlanSearch(null);
       setRouteResult(null);
       setStopsAccepted(false);
       setAlertOpen(false);
@@ -1985,6 +2000,19 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setPickingStart(false);
     searchInputRef.current?.blur();
   }, []);
+
+  /** Goes back to the search results the open plan came from. The plan itself stays as it is,
+   * so Cancel in the results brings the same plan back. */
+  const backToResults = useCallback(() => {
+    if (planSearch == null) return;
+    setAddingStop(false);
+    setStopNotice(null);
+    setSavingChip(null);
+    setPickingStart(false);
+    setQuery(planSearch);
+    setFocused(true);
+    requestAnimationFrame(() => searchInputRef.current?.focus());
+  }, [planSearch]);
 
   /** Where the blue dot should sit vertically after locate: the middle of the map area
    * that the chips, hint cards and bottom controls do not cover. */
@@ -2673,6 +2701,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onPickStart={openStartPick}
           onUseMyLocation={() => applyStart(null)}
           onStartFromHere={startFromHere}
+          onBackToResults={planSearch != null ? backToResults : null}
           onClose={closePlan}
         />
       )}
@@ -2698,6 +2727,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
               <CloseIcon />
             </button>
           </div>
+          {planSearch != null && <BackToResultsBar onBack={backToResults} />}
           <div className="sheet__body">
             {!ptMode && (
               <RouteStops stops={viaStops} onAddStop={startAddStop} onRemoveStop={removeStop} maxStops={MAX_ROUTE_STOPS} />

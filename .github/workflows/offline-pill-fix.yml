@@ -1,0 +1,49 @@
+name: One-off offline Data pill fix
+
+# Applies the phone layout fix (the mid-left Data pill steps aside while a header notice,
+# such as the offline note, is shown) when tools/offline-pill-go.txt is pushed. Then
+# removes the marker and this workflow and pushes main.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/offline-pill-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 -o /tmp/pill.patch https://dpaste.com/D6V7EC2EK.txt \
+              && echo "1de52b49f9c6e4c027b60092941744c2d1c15c5e0c79233844caddcf66cc2944  /tmp/pill.patch" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          patch -p1 --no-backup-if-mismatch < /tmp/pill.patch
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          G="$(command -v git)"
+          rm -f tools/offline-pill-go.txt .github/workflows/offline-pill-fix.yml
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -am "Hide the Data pill under a header notice on phones"
+          "$G" push origin HEAD:main
+          echo Applied

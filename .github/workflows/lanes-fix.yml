@@ -1,0 +1,42 @@
+name: One-off lane guidance
+
+# Applies the lane guidance change when tools/lanes-go.txt is pushed, then removes the
+# helpers, the marker and this workflow. One-off helper; delete after use.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/lanes-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the edit
+        run: |
+          set -euo pipefail
+          python3 tools/lanes_router_fix.py
+          python3 tools/lanes_ui_fix.py
+          python3 tools/lanes_tests_fix.py
+          python3 tools/lanes_data_fix.py
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git diff --stat
+          git add -A client scripts .github/workflows/lanes-data.yml
+          git rm -q -- tools/lanes_router_fix.py tools/lanes_ui_fix.py tools/lanes_tests_fix.py tools/lanes_data_fix.py tools/lanes-go.txt .github/workflows/lanes-fix.yml
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Lane guidance: turn lanes from OpenStreetMap turn:lanes, shown only where tagged"
+          git push origin HEAD:main
+          echo "Applied."

@@ -111,6 +111,7 @@ async function handleRoute(msg: Extract<WorkerRequest, { type: 'route-car' | 'ro
         profile: 'car',
         freewayPenalty: msg.options.freewayPenalty,
         scenic: msg.options.scenic,
+        preferMain: msg.options.preferMain,
       });
       ctx.postMessage({ type: 'route-result', id: msg.id, result });
       return;

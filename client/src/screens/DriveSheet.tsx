@@ -50,6 +50,9 @@ type Props = {
   onChangeArriveBy?: (next: boolean) => void;
   avoidBack: boolean;
   onToggleBack: () => void;
+  /** "Prefer main roads": keeps the car on motorways and main roads over local streets. */
+  preferMain: boolean;
+  onToggleMain: () => void;
   car: Car | null;
   fuelPlan: FuelPlan | null;
   fuelFailed: boolean;
@@ -384,7 +387,7 @@ export function BackToResultsBar({ onBack }: { onBack: () => void }) {
 }
 
 export function DriveSheet({
-  destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, car, fuelPlan,
+  destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, preferMain, onToggleMain, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
   onOpenGroup, onOpenGarage, onOpenSafety, onInvite, onShowStops, onStart, onClose, onBackToResults = null, trackWarnings = [], elevation = null,
   startName, startIsMyLocation, hasMyLocation, startIsDefault, onPickStart, onUseMyLocation, onStartFromHere,
@@ -622,6 +625,23 @@ export function DriveSheet({
               aria-checked={avoidBack}
               aria-labelledby="back-roads-label"
               onClick={onToggleBack}
+            />
+          </div>
+        )}
+
+        {isCar && (
+          <div className="toggle-row">
+            <div className="toggle-row__text">
+              <span className="toggle-row__label" id="main-roads-label">Prefer main roads</span>
+              <span className="toggle-row__sub">Keeps to motorways and main roads, and uses local streets only to reach them. Turning this on turns off Scenic / back roads.</span>
+            </div>
+            <button
+              className="toggle"
+              type="button"
+              role="switch"
+              aria-checked={preferMain}
+              aria-labelledby="main-roads-label"
+              onClick={onToggleMain}
             />
           </div>
         )}

@@ -53,7 +53,12 @@ export type Edge = {
   offroad?: boolean;
   /** How winding the road is, 0 (straight) to 1 (very twisty); used by scenic routes. */
   winding?: number;
+  /** Road group used by the "Prefer main roads" choice: motorway and arterial, collector, or local street. */
+  roadClass?: RoadClass;
 };
+
+/** Road group for the "Prefer main roads" choice. */
+export type RoadClass = 'main' | 'collector' | 'minor';
 
 export type Graph = {
   adjacency: Map<string, Edge[]>;
@@ -79,6 +84,13 @@ export type RouteOptions = {
    * again on top of `freewayPenalty`. It changes which roads win, never the drawn time.
    */
   scenic?: boolean;
+  /**
+   * "Prefer main roads" for car routes: local streets cost more time in the choice
+   * (collectors a little more), so the route keeps to motorways and main roads and
+   * uses local streets only to reach them. It changes which roads win, never the
+   * drawn time. Ignored when `scenic` is on.
+   */
+  preferMain?: boolean;
   /**
    * Height in metres at a point, for the climbing bonus of scenic routes. Return null
    * where no height is known. Without it, scenic routes still favour winding roads.
@@ -164,6 +176,16 @@ const CLASS_SPEEDS: Record<string, number> = {
 const APPROACH_SPEED_MPS = 50 / 3.6;
 /** Limits used for less than this (junction links, a few metres) are left out of the drive summary. */
 const MIN_SPEED_LIMIT_M = 50;
+/** "Prefer main roads" time multipliers used to choose a route. The time shown stays real. */
+const PREFER_MAIN_WEIGHT: Record<RoadClass, number> = { main: 1, collector: 1.2, minor: 2 };
+
+/** The road group of a way, from its highway tag or, when that is missing, its class. */
+function roadClassOf(props: RoadProps): RoadClass {
+  const kind = String(props.highway ?? props.class ?? '');
+  if (/^(motorway|trunk|primary|secondary)(_link)?$/.test(kind)) return 'main';
+  if (/^tertiary(_link)?$/.test(kind)) return 'collector';
+  return 'minor';
+}
 
 /** The posted limit in km/h from OpenStreetMap maxspeed, or null when the road has no usable tag. */
 function postedSpeedKph(props: RoadProps): number | null {
@@ -230,6 +252,7 @@ function graphBuilder(options: { twoWay?: boolean }): GraphBuilder {
     if (props.reversed) coords = [...coords].reverse();
     const speed = speedMps(props);
     const speedKph = Math.round(speed * 3.6);
+    const roadClass = roadClassOf(props);
     const posted = postedSpeedKph(props);
     const postedPart = posted == null ? {} : { postedKph: Math.round(posted) };
     const freeway = String(props.highway ?? props.class ?? '').startsWith('motorway');
@@ -259,9 +282,9 @@ function graphBuilder(options: { twoWay?: boolean }): GraphBuilder {
       const metres = metresBetween(a, b);
       const seconds = metres / speed;
       const windingPart = winding > 0 ? { winding } : {};
-      add(ka, { to: kb, metres, seconds, freeway, speedKph, ...postedPart, ...windingPart, ...flags });
-      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, ...postedPart, ...windingPart, ...flags });
-      else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, ...postedPart, against: true, ...windingPart, ...flags });
+      add(ka, { to: kb, metres, seconds, freeway, speedKph, roadClass, ...postedPart, ...windingPart, ...flags });
+      if (!oneway) add(kb, { to: ka, metres, seconds, freeway, speedKph, roadClass, ...postedPart, ...windingPart, ...flags });
+      else if (options.twoWay) add(kb, { to: ka, metres, seconds, freeway, speedKph, roadClass, ...postedPart, against: true, ...windingPart, ...flags });
     }
   };
 
@@ -482,7 +505,8 @@ function rideNodes(graph: Graph, point: LngLat, limit: number, maxMetres: number
 /**
  * Route over the graph. With no profile (or profile "car") this is the driving
  * route: fastest by road speed limits, motorways allowed unless `noMotorways`
- * or `freewayPenalty` says otherwise. The ride and walk profiles leave
+ * or `freewayPenalty` says otherwise. `preferMain` keeps the car on main roads
+ * by charging local streets more time in the choice. The ride and walk profiles leave
  * motorways out and honour the trail flags on each edge. Every profile weighs
  * all nearby start and end nodes together with the straight approach leg, so a
  * route can begin on the connected road or trail even when an isolated stub is
@@ -501,6 +525,8 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
   const penalty = options.freewayPenalty ?? 1;
   // Scenic weighting is for car routes only; fixed-pace rides and walks keep minimising distance.
   const scenic = options.scenic === true && !fixedMps;
+  // "Prefer main roads" is for car routes only too, and Scenic / back roads wins when both are set.
+  const preferMain = options.preferMain === true && profile === 'car' && !fixedMps && !scenic;
   const approachSpeed = fixedMps ?? APPROACH_SPEED_MPS;
   const approachCost = (metres: number) => (fixedMps ? metres : metres / APPROACH_SPEED_MPS);
 
@@ -576,6 +602,9 @@ export function route(graph: Graph, from: LngLat, to: LngLat, options: RouteOpti
           // Straight roads cost more, so a twisting road wins over a straight run at a similar pace.
           if (windy < 0.08) weight *= 1.5;
         }
+      } else if (preferMain) {
+        // Local streets cost extra time in the choice, so the car keeps to main roads where it can.
+        weight *= PREFER_MAIN_WEIGHT[edge.roadClass ?? 'main'];
       }
       const next = cost + weight;
       if (next < (best.get(edge.to) ?? Infinity)) {

@@ -168,6 +168,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [avoidBack, setAvoidBack] = useState(false);
   const avoidBackRef = useRef(avoidBack);
   avoidBackRef.current = avoidBack;
+  /** "Prefer main roads": the car keeps to motorways and main roads over local streets. */
+  const [preferMain, setPreferMain] = useState(false);
+  const preferMainRef = useRef(preferMain);
+  preferMainRef.current = preferMain;
   const [routeError, setRouteError] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
   const [panel, setPanel] = useState<Panel>('none');
@@ -627,25 +631,30 @@ export function MapScreen({ state }: { state: ScreenState }) {
   /**
    * Car route options. When "Scenic / back roads" is on, the router favours winding
    * roads and hills and penalises motorways. The height grid is loaded on demand for
-   * the climbing bonus; without it, winding roads still get the bonus.
+   * the climbing bonus; without it, winding roads still get the bonus. "Prefer main
+   * roads" keeps the car on motorways and main roads and charges local streets more
+   * time in the choice. The two switches are mutually exclusive.
    */
-  const carRouteOptions = useCallback(async (avoid: boolean): Promise<RouteOptions> => {
-    if (!avoid) return { profile: 'car' };
-    let grid = elevationGridRef.current;
-    if (!grid) {
-      try {
-        grid = await loadElevationGrid();
-        elevationGridRef.current = grid;
-      } catch {
-        grid = null;
+  const carRouteOptions = useCallback(async (avoid: boolean, main: boolean): Promise<RouteOptions> => {
+    if (avoid) {
+      let grid = elevationGridRef.current;
+      if (!grid) {
+        try {
+          grid = await loadElevationGrid();
+          elevationGridRef.current = grid;
+        } catch {
+          grid = null;
+        }
       }
+      return {
+        profile: 'car',
+        freewayPenalty: FREEWAY_PENALTY,
+        scenic: true,
+        ...(grid ? { elevation: (lng: number, lat: number) => elevationAt(grid as ElevationGrid, lng, lat) } : {}),
+      };
     }
-    return {
-      profile: 'car',
-      freewayPenalty: FREEWAY_PENALTY,
-      scenic: true,
-      ...(grid ? { elevation: (lng: number, lat: number) => elevationAt(grid as ElevationGrid, lng, lat) } : {}),
-    };
+    if (main) return { profile: 'car', preferMain: true };
+    return { profile: 'car' };
   }, []);
 
   const plan = useCallback(async (dest: Destination, avoid: boolean, act: Activity, stops: Destination[] = viaStopsRef.current) => {
@@ -698,7 +707,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       let result: RouteResult | null = null;
       const via = stops.map((s): LngLat => [s.lng, s.lat]);
       if (profile.id === 'car') {
-        const carOptions = await carRouteOptions(avoid);
+        const carOptions = await carRouteOptions(avoid, preferMainRef.current);
         if (!current()) return;
         if (dest.kind === 'street' && stops.length === 0) {
           const graph = await ensureCbdGraph();
@@ -807,7 +816,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const dest = destinationRef.current;
     if (!dest) return null;
     const via = viaStopsRef.current.map((s): LngLat => [s.lng, s.lat]);
-    const carOptions = await carRouteOptions(avoidBackRef.current);
+    const carOptions = await carRouteOptions(avoidBackRef.current, preferMainRef.current);
     if (dest.kind === 'street' && via.length === 0) {
       const graph = await ensureCbdGraph();
       return routeVia(graph, from, via, [dest.lng, dest.lat], carOptions);
@@ -1199,11 +1208,32 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (!destination || activity !== 'car') return;
     const next = !avoidBack;
     setAvoidBack(next);
+    // Scenic / back roads and Prefer main roads pull the other way: one switch at a time.
+    if (next) {
+      setPreferMain(false);
+      preferMainRef.current = false;
+    }
     setStopsAccepted(false);
     setAlertOpen(false);
     alertedKeyRef.current = null;
     void plan(destination, next, activity);
   }, [activity, avoidBack, destination, plan]);
+
+  const toggleMainRoads = useCallback(() => {
+    if (!destination || activity !== 'car') return;
+    const next = !preferMain;
+    setPreferMain(next);
+    preferMainRef.current = next;
+    // Prefer main roads and Scenic / back roads pull the other way: one switch at a time.
+    if (next && avoidBack) {
+      setAvoidBack(false);
+      avoidBackRef.current = false;
+    }
+    setStopsAccepted(false);
+    setAlertOpen(false);
+    alertedKeyRef.current = null;
+    void plan(destination, next ? false : avoidBack, activity);
+  }, [activity, avoidBack, destination, plan, preferMain]);
 
   /** Switching activity keeps the destination and recalculates the route, time and fuel rules. */
   const changeActivity = useCallback((next: Activity) => {
@@ -1276,6 +1306,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     if (next) {
       setAvoidBack(false);
       avoidBackRef.current = false;
+      setPreferMain(false);
+      preferMainRef.current = false;
     }
     if (act !== activityRef.current) {
       setActivity(act);
@@ -1359,6 +1391,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setInvited(false);
     setActivity(ptModeRef.current ? 'pt' : 'car');
     setAvoidBack(false);
+    setPreferMain(false);
+    preferMainRef.current = false;
     alertedKeyRef.current = null;
     viaStopsRef.current = [];
     setViaStops([]);
@@ -1416,6 +1450,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
       setQuery('');
       setSavingChip(null);
       setAvoidBack(invite.avoidFreeways);
+      setPreferMain(false);
+      preferMainRef.current = false;
       setActivity(invitedActivity);
       setInvited(true);
       setDestination(dest);
@@ -1706,7 +1742,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // or with the reason no stop could be planned.
   const alertKey = activity === 'car' && destination && routeResult && activeCar && fuelPlan && fuelPlan.needsStop
     && (fuelPlan.stops.length > 0 || fuelPlan.failure)
-    ? `${destination.id}|${destination.lng},${destination.lat}|${avoidBack ? 'b' : 'f'}|${activeCar.id}|${activeCar.tankL}|${activeCar.load ?? ''}|${activeCar.minOctane ?? ''}|${activeCar.premiumDiesel ? 'p' : ''}|${(activeCar.brands ?? []).join(',')}`
+    ? `${destination.id}|${destination.lng},${destination.lat}|${avoidBack ? 'b' : preferMain ? 'm' : 'f'}|${activeCar.id}|${activeCar.tankL}|${activeCar.load ?? ''}|${activeCar.minOctane ?? ''}|${activeCar.premiumDiesel ? 'p' : ''}|${(activeCar.brands ?? []).join(',')}`
     : null;
 
   useEffect(() => {
@@ -2670,6 +2706,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onChangeArriveBy={changeArriveBy}
           avoidBack={avoidBack}
           onToggleBack={toggleBackRoads}
+          preferMain={preferMain}
+          onToggleMain={toggleMainRoads}
           car={activeCar}
           fuelPlan={fuelPlan}
           fuelFailed={fuelFailed}

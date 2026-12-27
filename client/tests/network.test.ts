@@ -314,6 +314,33 @@ test('the route keeps posted speed-limit stretches for guidance and leaves unsig
   assert.equal(mixed.speedLimitSpans[0].kph, 40);
 });
 
+test('prefer main roads keeps to the arterial when a local street is a little faster', () => {
+  const a: LngLat = [144.96, -37.8];
+  const b: LngLat = [144.96, -37.79];
+  const m1: LngLat = [144.961, -37.8];
+  const m2: LngLat = [144.961, -37.79];
+  // Local street straight up: about 1.11 km at 50 km/h, roughly 80 s. Main-road detour:
+  // two 88 m links plus the same 1.11 km on primary roads at 50 km/h, roughly 93 s.
+  // Fastest takes the local street. Prefer main roads charges the local street x2, so the
+  // main-road detour wins, and the time it reports is the real time, not the weighted one.
+  const graph = buildGraph([
+    way(80, [a, b], { highway: 'residential', class: 'residential', maxspeed: '50' }),
+    way(81, [a, m1], { highway: 'primary', class: 'primary', maxspeed: '50' }),
+    way(82, [m1, m2], { highway: 'primary', class: 'primary', maxspeed: '50' }),
+    way(83, [m2, b], { highway: 'primary', class: 'primary', maxspeed: '50' }),
+  ]);
+  const fastest = route(graph, a, b);
+  const main = route(graph, a, b, { preferMain: true });
+  assert.ok(fastest && main);
+  assert.equal(fastest.coordinates.length, 2, 'the fastest route is the straight local street');
+  assert.ok(main.coordinates.length > 2, 'the main-road route goes out to the arterial and back');
+  assert.ok(main.distanceM > fastest.distanceM + 100, 'the main-road route is longer in metres');
+  const pace = 50 / 3.6;
+  assert.ok(Math.abs(main.durationS - main.distanceM / pace) < 1, 'the reported time is real time, not the weighted cost');
+  assert.ok(Math.abs(fastest.durationS - fastest.distanceM / pace) < 1);
+  assert.deepEqual(main.speedLimits.map((l) => l.kph), [50], 'every road on the main-road route runs at 50 km/h');
+});
+
 test('the scenic option picks a twisty road over a straight one', () => {
   const a: LngLat = [144.96, -37.8];
   const b: LngLat = [144.99, -37.8];

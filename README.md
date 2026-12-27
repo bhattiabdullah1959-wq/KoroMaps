@@ -78,7 +78,11 @@ of the same feed.
   in localStorage) and reloads once, and `appUrl` in `client/src/data/base.ts` points every
   `/fixtures/victoria-…` path at that pack (`/fixtures/au-act/act-…`). The start point, the
   opening view, the coverage check and the "All …" button follow the region, and the saved
-  offline copy for Victoria leaves the `au-*` folders out. The ACT pack holds roads, towns,
+  offline copy for Victoria leaves the `au-*` folders out. Another region's pack files are
+  saved by the worker as the page fetches them; on the first visit the page has already
+  fetched them before the worker takes control, so once the worker controls the page it
+  asks for the active pack's files again (`regionPackFiles` in `offline.ts`, called from
+  `main.tsx`) and the worker saves them. The ACT pack holds roads, towns,
   elevation, contours, hillshade, basemap, labels, shops, addresses, trails and 4WD tracks,
   cut with the same scripts and `--state act` (`fetch-victoria-trails.py --origin 149.13,-35.2809`),
   and includes the Transport Canberra bus and light rail timetable (`scripts/build-act-transit.py`,

@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { appUrl } from './data/base';
-import { watchInstallPrompt } from './data/offline';
+import { APP_BASE, appUrl } from './data/base';
+import { regionPackFiles, watchInstallPrompt } from './data/offline';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/app.css';
@@ -14,10 +14,34 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   // A new build's worker takes over at once (skipWaiting + clients.claim). A tab that was
   // open on the old build then reloads itself once, so it runs the new code instead of
   // keeping the old page in memory until someone reloads by hand.
+  //
+  // On a first visit no worker controls the page while the region's map files load, so
+  // the worker could not save them. Once it takes control, the page asks for those same
+  // files again in the background; the worker then puts them in the saved copy (the
+  // browser's HTTP cache answers most of the requests).
   const hadController = Boolean(navigator.serviceWorker.controller);
   let reloading = false;
+  const warmRegionPack = () => {
+    if (typeof performance === 'undefined' || !navigator.serviceWorker.controller) return;
+    const names = performance.getEntriesByType('resource').map((entry) => entry.name);
+    const files = regionPackFiles(names, window.location.origin, APP_BASE);
+    void (async () => {
+      for (const url of files) {
+        try {
+          const response = await fetch(url);
+          await response.arrayBuffer();
+        } catch {
+          // Offline or the file is gone: the map already has what it needs for this visit.
+        }
+      }
+    })();
+  };
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
+    if (!hadController) {
+      warmRegionPack();
+      return;
+    }
+    if (reloading) return;
     reloading = true;
     window.location.reload();
   });

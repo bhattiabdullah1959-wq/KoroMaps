@@ -6,6 +6,33 @@
 
 export const SHELL_CACHE_PREFIX = 'michi-shell-';
 
+/**
+ * Region pack files the page loaded before the service worker took control. On the first
+ * visit the worker installs (and saves Victoria's files) only after the page has already
+ * fetched the active region's map files, so those files missed the saved copy. The page
+ * re-requests each one once the worker controls it, and the worker saves the answer.
+ * Only same-origin files under `<base>fixtures/au-` count; repeats are dropped.
+ */
+export function regionPackFiles(names: Iterable<string>, origin: string, base: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const name of names) {
+    let url: URL;
+    try {
+      url = new URL(name);
+    } catch {
+      continue;
+    }
+    if (url.origin !== origin) continue;
+    if (!url.pathname.startsWith(`${base}fixtures/au-`)) continue;
+    const key = url.origin + url.pathname;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(key);
+  }
+  return out;
+}
+
 export type SavedCopyInfo = { files: number; bytes: number };
 
 /** "820 KB", "5.4 MB": a size a person can read at a glance. */

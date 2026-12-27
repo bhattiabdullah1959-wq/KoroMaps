@@ -2,7 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { formatBytes, readSavedCopy, refreshSavedCopy, savedCopyLabel } from '../src/data/offline.ts';
+import { formatBytes, readSavedCopy, refreshSavedCopy, regionPackFiles, savedCopyLabel } from '../src/data/offline.ts';
+
+test('only the active region pack files the page loaded are asked for again, once each', () => {
+  const origin = 'https://maps.test';
+  const names = [
+    `${origin}/app/fixtures/au-qld/qld-basemap.pmtiles`,
+    `${origin}/app/fixtures/au-qld/qld-basemap.pmtiles`,
+    `${origin}/app/fixtures/au-qld/qld-elevation.bin.gz?x=1`,
+    `${origin}/app/fixtures/victoria-trails.json`,
+    `${origin}/app/fixtures/fuel-prices.json`,
+    `${origin}/app/api/health`,
+    'https://other.test/app/fixtures/au-qld/qld-basemap.pmtiles',
+    'not a url',
+  ];
+  const files = regionPackFiles(names, origin, '/app/');
+  assert.deepEqual(files, [
+    `${origin}/app/fixtures/au-qld/qld-basemap.pmtiles`,
+    `${origin}/app/fixtures/au-qld/qld-elevation.bin.gz`,
+  ], 'only same-origin region pack files count, without repeats or query strings');
+  assert.deepEqual(regionPackFiles([`${origin}/fixtures/victoria-trails.json`], origin, '/'), [], 'Victoria files are already in the saved copy');
+});
 
 test('saved copy size is written in KB and MB', () => {
   assert.equal(formatBytes(0), '0 KB');

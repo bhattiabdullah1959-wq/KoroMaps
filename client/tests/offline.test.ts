@@ -86,6 +86,49 @@ test('saved copy label says how many files and how big, or that there is none', 
   assert.equal(savedCopyLabel({ files: 0, bytes: 0 }), 'No saved copy on this device yet.');
   assert.equal(savedCopyLabel({ files: 1, bytes: 2048 }), '1 file, 2 KB');
   assert.equal(savedCopyLabel({ files: 24, bytes: Math.round(5.6 * 1024 * 1024) }), '24 files, 5.6 MB');
+  assert.equal(savedCopyLabel({ files: 19, bytes: 50_000_000, saving: true }), 'Saving the saved copy…', 'a first visit still saving says so');
+});
+
+test('a first visit whose copy is still being saved says it is saving, not a small count', async () => {
+  const g = globalThis as Record<string, unknown>;
+  const beforeCaches = g.caches;
+  const beforeNavigator = Object.getOwnPropertyDescriptor(g, 'navigator');
+  const origin = 'https://michi.test';
+  const store = new Map<string, Response>([
+    [`${origin}/index.html`, new Response('<!doctype html>')],
+    [`${origin}/fixtures/fuel-prices.json`, new Response('x'.repeat(400))],
+  ]);
+  g.caches = {
+    keys: async () => ['michi-shell-abc123'],
+    open: async () => ({
+      keys: async () => [...store.keys()].map((u) => new Request(u)),
+      match: async (req: Request | string) => {
+        const hit = store.get(typeof req === 'string' ? req : req.url);
+        return hit ? hit.clone() : undefined;
+      },
+    }),
+  };
+  // No controller yet; the worker is installing and filling the cache.
+  Object.defineProperty(g, 'navigator', {
+    value: { serviceWorker: { controller: null, getRegistration: async () => ({ installing: {}, active: null }) } },
+    configurable: true,
+  });
+  try {
+    const info = await readSavedCopy();
+    assert.ok(info);
+    assert.equal(info.saving, true);
+    assert.equal(savedCopyLabel(info), 'Saving the saved copy…');
+    // Once the worker is active the same cache reads as a complete copy.
+    Object.defineProperty(g, 'navigator', {
+      value: { serviceWorker: { controller: null, getRegistration: async () => ({ installing: null, active: {}, get ready() { return Promise.resolve({}); } }) } },
+      configurable: true,
+    });
+    const done = await readSavedCopy();
+    assert.deepEqual(done, { files: 2, bytes: '<!doctype html>'.length + 400 });
+  } finally {
+    if (beforeCaches === undefined) delete g.caches; else g.caches = beforeCaches;
+    if (beforeNavigator) Object.defineProperty(g, 'navigator', beforeNavigator); else delete g.navigator;
+  }
 });
 
 test('the road fixture has a small gzip copy that matches the raw file', () => {

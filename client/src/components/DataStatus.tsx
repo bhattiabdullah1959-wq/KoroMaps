@@ -51,6 +51,16 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
     }
   }, []);
 
+  // While a first visit is still saving the copy, look again every few seconds so the
+  // panel shows the full copy the moment it is complete.
+  useEffect(() => {
+    if (copy?.saving !== true) return;
+    const timer = setTimeout(() => {
+      if (alive.current && detailsRef.current?.open) void loadCopy();
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [copy, loadCopy]);
+
   const resave = useCallback(async () => {
     setCopyBusy(true);
     setCopyMessage('');
@@ -129,7 +139,7 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
       ref={detailsRef}
       className="data-status"
       data-level={level}
-      onToggle={(e) => { if (e.currentTarget.open && copy === undefined) void loadCopy(); }}
+      onToggle={(e) => { if (e.currentTarget.open) void loadCopy(); }}
     >
       <summary className="data-status__toggle" aria-label={`${label}. Open saved data details.`}>
         <span className="data-status__dot" aria-hidden="true" />
@@ -176,7 +186,7 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
           type="button"
           className="data-status__btn data-status__btn--second"
           onClick={() => void resave()}
-          disabled={copyBusy || !state.online}
+          disabled={copyBusy || !state.online || copy?.saving === true}
         >
           {copyBusy ? 'Saving a new copy…' : 'Clear and save a new copy'}
         </button>

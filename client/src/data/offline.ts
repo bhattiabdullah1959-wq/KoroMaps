@@ -89,7 +89,12 @@ export function savedRegionFiles(
   return warmOrder(workerUrls, regionPackFiles(names, origin, base)).filter((url) => !shell.has(url));
 }
 
-export type SavedCopyInfo = { files: number; bytes: number };
+export type SavedCopyInfo = {
+  files: number;
+  bytes: number;
+  /** True while the first visit is still saving the copy file by file. */
+  saving?: boolean;
+};
 
 /** "820 KB", "5.4 MB": a size a person can read at a glance. */
 export function formatBytes(bytes: number): string {
@@ -101,6 +106,7 @@ export function formatBytes(bytes: number): string {
 
 /** One line for the Data panel: "24 files, 5.4 MB", or that there is no saved copy yet. */
 export function savedCopyLabel(info: SavedCopyInfo | null | undefined): string {
+  if (info?.saving) return 'Saving the saved copy…';
   if (!info || info.files <= 0) return 'No saved copy on this device yet.';
   return `${info.files} ${info.files === 1 ? 'file' : 'files'}, ${formatBytes(info.bytes)}`;
 }
@@ -136,6 +142,17 @@ async function copyInfoFromWorker(timeoutMs = 1500): Promise<{ cache: string; fi
     };
     worker.postMessage({ type: 'saved-copy-info' }, [channel.port2]);
   });
+}
+
+/** True while a first-visit service worker is still being installed (and its copy saved). */
+async function savingNow(): Promise<boolean> {
+  try {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+    const registration = await navigator.serviceWorker.getRegistration();
+    return Boolean(registration && registration.installing);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -176,7 +193,10 @@ export async function readSavedCopy(): Promise<SavedCopyInfo | null> {
       if (res) bytes += (await res.blob()).size;
     }
   }
-  return found ? { files, bytes } : null;
+  if (!found) return (await savingNow()) ? { files: 0, bytes: 0, saving: true } : null;
+  // A first-visit install fills the cache file by file: say it is still saving rather
+  // than show a small count that is not the whole copy yet.
+  return (await savingNow()) ? { files, bytes, saving: true } : { files, bytes };
 }
 
 /**

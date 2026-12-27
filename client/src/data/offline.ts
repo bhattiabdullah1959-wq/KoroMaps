@@ -182,7 +182,7 @@ export async function readSavedCopy(): Promise<SavedCopyInfo | null> {
 /**
  * Counts the region pack files of the saved copy that the page knows about: the routing
  * worker's files and the ones it loaded. Each one is looked up by name in the saved cache
- * (its keys are never listed) and its size comes from the stored headers, else its body.
+ * (its keys are never listed) and its stored body gives the size.
  */
 async function regionCopyInfo(cacheName: string, shellPaths: string[]): Promise<SavedCopyInfo> {
   const none = { files: 0, bytes: 0 };
@@ -200,15 +200,12 @@ async function regionCopyInfo(cacheName: string, shellPaths: string[]): Promise<
       const hit = await cache.match(url, { ignoreVary: true });
       if (!hit) continue;
       files += 1;
-      const len = Number(hit.headers.get('content-length'));
-      if (Number.isFinite(len) && len > 0) {
-        bytes += len;
-      } else {
-        try {
-          bytes += (await hit.blob()).size;
-        } catch {
-          // The file is counted; its size stays out when the body cannot be read.
-        }
+      try {
+        // The stored size, like the size list: a network header can be the compressed
+        // size and then the panel would show less than the copy really holds.
+        bytes += (await hit.blob()).size;
+      } catch {
+        // The file is counted; its size stays out when the body cannot be read.
       }
     }
     return { files, bytes };
@@ -328,7 +325,6 @@ export function refreshSavedCopy(timeoutMs = 300000): Promise<ResaveOutcome> {
         const headers = new Headers();
         const type = response.headers.get('content-type');
         if (type) headers.set('Content-Type', type);
-        headers.set('Content-Length', String(body.byteLength));
         // Store the new file over the old copy in place. Deleting the old copy first
         // makes the browser keep its space charged, so the save then runs out of room.
         await cache.put(path, new Response(body, { status: 200, headers }));

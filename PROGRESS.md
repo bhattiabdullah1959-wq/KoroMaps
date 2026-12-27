@@ -8904,3 +8904,6 @@ Earlier entries, and the notes in `replica/`, keep the old names.
 - Pass 346, third live check of the saved copy (28 Dec 2026).
   - Live probe of the resave steps in Melbourne: `cache.delete` then `cache.put` failed with `QuotaExceededError` at `victoria-elevation.bin.gz`. The browser keeps the space of a deleted entry charged, so deleting the old copy first made the usage grow (84 MB → 134 MB in the cache limit of this test browser) and broke Victoria too, which used to work.
   - `offline.ts`: the new file is stored over the old copy in place again (no delete first). A full storage now says "Not enough free space to save a new copy. Free some space on this device and try again." instead of blaming the connection. Tests updated (88 pass).
+- Pass 346, live check after the in-place resave went live (28 Dec 2026).
+  - Melbourne: "Saved a new copy: 38 files, 83.6 MB." in 3 s, 38 files fetched with the refresh header. Hobart: 50 files, 8 s, 12 TAS pack files refreshed. Brisbane: 48 files, 5 s, 10 QLD pack files refreshed.
+  - The size shown before a resave came from the network `Content-Length` headers, which for compressed files is smaller than the stored body (TAS 96.2 MB before, 98.2 MB after). `regionCopyInfo` now reads the stored body size, so the panel shows the same figure before and after.

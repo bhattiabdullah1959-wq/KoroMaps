@@ -193,8 +193,9 @@ test('region pack files kept beside the shell count in the saved copy without li
   };
   const store = new Map<string, Response>([
     [`${origin}/index.html`, new Response('<!doctype html>')],
-    [`${origin}${REGION_WORKER_FIXTURES[0]}`, new Response('roads', { headers: { 'content-length': '200' } })],
-    [`${origin}${REGION_WORKER_FIXTURES[1]}`, new Response('t'.repeat(500), { headers: { 'content-length': '500' } })],
+    [`${origin}${REGION_WORKER_FIXTURES[0]}`, new Response('roads')],
+    // A network header may give a compressed size; the stored size comes from the body.
+    [`${origin}${REGION_WORKER_FIXTURES[1]}`, new Response('t'.repeat(500), { headers: { 'content-length': '20' } })],
   ]);
   g.caches = {
     keys: async () => ['michi-shell-abc123'],
@@ -211,7 +212,7 @@ test('region pack files kept beside the shell count in the saved copy without li
   Object.defineProperty(g, 'performance', { value: { getEntriesByType: () => [] }, configurable: true });
   try {
     const info = await readSavedCopy();
-    assert.deepEqual(info, { files: 3, bytes: 1700 }, 'the shell files plus the region files found by name');
+    assert.deepEqual(info, { files: 3, bytes: 1700 }, 'the shell files (1000 + 200 from the worker) plus the stored region file body (500, not its header size 20)');
   } finally {
     if (beforeCaches === undefined) delete g.caches; else g.caches = beforeCaches;
     if (beforeNavigator) Object.defineProperty(g, 'navigator', beforeNavigator); else delete g.navigator;

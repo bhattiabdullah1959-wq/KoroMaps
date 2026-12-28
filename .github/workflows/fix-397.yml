@@ -23,7 +23,7 @@ jobs:
       - name: Decode and apply the fix patch
         run: |
           base64 -d tools/f397.b64 > /tmp/f397.patch
-          echo "ae89e27aca299012487ce091ba5d290caff33e9af4e22b42af2c9de630201876  /tmp/f397.patch" | sha256sum -c -
+          echo "ea89e27aca299012487ce091ba5d290caff33e9af4e22b42af2c9de630201876  /tmp/f397.patch" | sha256sum -c -
           git apply --whitespace=nowarn /tmp/f397.patch
 
       - name: Tests and build

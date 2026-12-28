@@ -173,6 +173,25 @@ body { overflow: hidden; }
 .chips-wrap { display: grid; gap: 8px; justify-items: start; pointer-events: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100vw - 86px); }
 .chips > * { pointer-events: auto; }
+/* On a desktop the quick chips wrap as before; this wrapper has no box of its own. */
+.chips__scroll { display: contents; }
+/* On a phone the quick chips sit in one scrollable row, with Safety always visible at the
+   end, so the header stays short and the map keeps most of the screen. */
+@media (max-width: 600px) {
+  .chips { flex-wrap: nowrap; align-items: center; gap: 6px; max-width: calc(100vw - 84px); min-width: 0; }
+  .chips__scroll {
+    display: flex; gap: 6px; min-width: 0;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .chips__scroll::-webkit-scrollbar { display: none; }
+  .chips__scroll > *, .chips > .chip--safety { flex: 0 0 auto; }
+  .chips .chip { height: 44px; padding: 0 14px 0 12px; gap: 6px; font-size: 13px; }
+  .chips .saved-pair { height: 44px; }
+  .chips .saved-pair .chip { height: 44px; padding: 0 4px 0 12px; }
+  .chips .saved-pair__remove { height: 44px; width: 40px; }
+  .map-tools { gap: 8px; }
+  .map-tools .fab--small, .map-tools .zoom-btn { width: 46px; height: 46px; }
+}
 .chips-hint {
   pointer-events: auto;
   margin: 0; max-width: min(42ch, calc(100vw - 92px));

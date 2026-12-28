@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyLabelPositions, labelHitsBox, labelTransform, labelsOverlap, projectLabel, repositionLabels, roadDirectionEnd, roadLabelEnd, type StreetLabel } from '../src/map/labels.ts';
+import { applyLabelPositions, keepShownFirst, labelHitsBox, labelTransform, labelsOverlap, projectLabel, repositionLabels, roadDirectionEnd, roadLabelEnd, type StreetLabel } from '../src/map/labels.ts';
 
 /** A small fake map projector: world metres, zoom scale, pan offset and clockwise screen rotation. */
 function fakeMap(scale = 1, offsetX = 0, offsetY = 0, rotationDeg = 0) {
@@ -121,6 +121,34 @@ test('two names never share screen space', () => {
   assert.equal(labelsOverlap({ name: 'Sunday Market', kind: 'shopping', x: 368, y: 244, angle: 0 }, { name: 'Yarra River', kind: 'river', x: 211, y: 238, angle: 0 }), false);
   // A turned name that runs into a straight one.
   assert.equal(labelsOverlap({ name: 'Queen Street', kind: 'road', x: 93, y: 204, angle: 70 }, { name: 'City Library', kind: 'poi', x: 120, y: 196, angle: 0 }), true);
+});
+
+test('names already on screen stay first when the map settles', () => {
+  const sorted = [
+    { id: 1, name: 'Melbourne', kind: 'city' },
+    { id: 2, name: 'Kmart', kind: 'poi' },
+    { id: 3, name: 'Cathedral Arcade', kind: 'poi' },
+    { id: 4, name: 'Bourke Street', kind: 'road' },
+    { id: 5, name: 'Southgate', kind: 'shopping' },
+  ];
+  // Three names were on screen before the drag; they keep their spots and order first.
+  const shown = [
+    { id: 4, name: 'Bourke Street', kind: 'road' as const },
+    { id: 2, name: 'Kmart', kind: 'poi' as const },
+    { id: 3, name: 'Cathedral Arcade', kind: 'poi' as const },
+  ];
+  assert.deepEqual(keepShownFirst(sorted, shown).map((c) => c.name), [
+    'Bourke Street', 'Kmart', 'Cathedral Arcade', 'Melbourne', 'Southgate',
+  ]);
+  // A shown name that left the view, or whose row now holds another name, is ignored.
+  const stale = [
+    { id: 99, name: 'Gone', kind: 'poi' as const },
+    { id: 5, name: 'Old Name', kind: 'shopping' as const },
+    { id: 1, name: 'Melbourne', kind: 'poi' as const },
+  ];
+  assert.equal(keepShownFirst(sorted, stale), sorted, 'nothing to keep returns the list unchanged');
+  assert.equal(keepShownFirst(sorted, []), sorted, 'no shown names returns the list unchanged');
+  assert.deepEqual(keepShownFirst([], shown), [], 'no candidates returns an empty list');
 });
 
 test('labels move with a transform and in-place element updates instead of left/top', () => {

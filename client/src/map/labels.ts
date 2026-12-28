@@ -121,6 +121,30 @@ export function labelsOverlap(
     && a.y - ea.hh - margin < b.y + eb.hh;
 }
 
+/**
+ * Puts names already on screen first, in their shown order, so the declutter pass after a
+ * pan or zoom keeps them on their roads and only fills empty spots with new names.
+ * A shown name is skipped when it is no longer a candidate or its row changed.
+ */
+export function keepShownFirst<T extends { id: number; name: string; kind: string }>(
+  ordered: T[],
+  shown: Pick<StreetLabel, 'id' | 'name' | 'kind'>[],
+): T[] {
+  if (shown.length === 0 || ordered.length === 0) return ordered;
+  const byId = new Map<number, T>();
+  for (const c of ordered) byId.set(c.id, c);
+  const first: T[] = [];
+  const taken = new Set<number>();
+  for (const s of shown) {
+    const c = byId.get(s.id);
+    if (!c || c.name !== s.name || c.kind !== s.kind) continue;
+    first.push(c);
+    taken.add(c.id);
+  }
+  if (first.length === 0) return ordered;
+  return [...first, ...ordered.filter((c) => !taken.has(c.id))];
+}
+
 /** Moves a list of shown labels to the camera's current view without reselecting them. */
 export function repositionLabels(map: Projector, labels: StreetLabel[]): StreetLabel[] {
   if (labels.length === 0) return labels;

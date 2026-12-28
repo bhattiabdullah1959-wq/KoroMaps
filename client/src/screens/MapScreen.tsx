@@ -2884,6 +2884,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   <>
                     {/* Plain buttons, not list items: a button with role="listitem" stops being read as a button. */}
                     <div className="chips">
+                      <div className="chips__scroll">
                       {savedPlaces.home ? (
                         <div className="saved-pair">
                           <button className="chip chip--saved" type="button" onClick={() => pickSavedPlace('home')}>
@@ -2941,6 +2942,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                       >
                         <TransitIcon /> {ptMode ? 'Public transport on' : 'Public transport'}
                       </button>
+                      </div>
                       <button
                         ref={safetyChipRef}
                         className="chip chip--safety"
@@ -2950,11 +2952,6 @@ export function MapScreen({ state }: { state: ScreenState }) {
                         <AlertIcon /> Safety
                       </button>
                     </div>
-                    {!savedPlaces.home && !savedPlaces.work && (
-                      <p className="chips-hint">
-                        No saved places yet. Add Home and Work once and they appear here, on every route.
-                      </p>
-                    )}
                     {locError && !myLoc && (
                       <p className="chips-hint" role="status">
                         {locError === 'denied'

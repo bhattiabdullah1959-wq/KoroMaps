@@ -12,7 +12,7 @@ import { metresBetween, scaleBar, type LngLat } from '../data/geo';
 import { labelCandidates, type MapLabelIndex } from '../data/mapLabels';
 import type { RoadFeature } from '../data/network';
 import type { StopType } from '../data/group';
-import { applyLabelPositions, labelHitsBox, labelsOverlap, projectLabel, repositionLabels, roadLabelEnd, type LabelBox, type StreetLabel } from './labels';
+import { applyLabelPositions, keepShownFirst, labelHitsBox, labelsOverlap, projectLabel, repositionLabels, roadLabelEnd, type LabelBox, type StreetLabel } from './labels';
 import { deviceMapPixelRatio } from './perf';
 import { activeRegion } from '../data/region';
 
@@ -130,7 +130,7 @@ function collectLabels(map: MLMap, features: RoadFeature[]): StreetLabel[] {
   return [...picked.values()];
 }
 
-const MAX_MAP_LABELS = 42;
+const MAX_MAP_LABELS = 24;
 
 /**
  * Picks the names shown in the current view: screen bounds and the clear map area
@@ -138,7 +138,7 @@ const MAX_MAP_LABELS = 42;
  * Higher-priority names (cities, reservoirs, shopping centres, waterfalls, peaks)
  * win over local road names when space is tight.
  */
-function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay, avoid: LabelBox[] = []): StreetLabel[] {
+function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay, avoid: LabelBox[] = [], shown: StreetLabel[] = []): StreetLabel[] {
   const zoom = map.getZoom();
   const bounds = map.getBounds();
   const candidates = labelCandidates(index, zoom, {
@@ -154,17 +154,20 @@ function collectMapLabels(map: MLMap, index: MapLabelIndex, current: MapOverlay,
   const bottomPad = Math.max(92, (current.bottomPad ?? 0) + 24);
   const cx = w / 2;
   const cy = (topPad + Math.max(topPad, h - bottomPad)) / 2;
-  const projected: { row: (typeof candidates)[number]['row']; def: (typeof candidates)[number]['def']; x: number; y: number; dist: number }[] = [];
+  const projected: { id: number; name: string; kind: string; row: (typeof candidates)[number]['row']; def: (typeof candidates)[number]['def']; x: number; y: number; dist: number }[] = [];
   for (const c of candidates) {
     const p = map.project([c.row.lng, c.row.lat]);
     if (p.x < 48 || p.x > w - 48 || p.y < topPad || p.y > h - bottomPad) continue;
-    projected.push({ row: c.row, def: c.def, x: p.x, y: p.y, dist: Math.hypot(p.x - cx, p.y - cy) });
+    projected.push({ id: c.row.id, name: c.row.name, kind: c.def.kind, row: c.row, def: c.def, x: p.x, y: p.y, dist: Math.hypot(p.x - cx, p.y - cy) });
   }
   projected.sort((a, b) => b.def.priority - a.def.priority || a.dist - b.dist);
+  // Names already on screen win their spots over new ones, so stopping a pan or zoom does
+  // not swap the names the driver is reading for a fresh set.
+  const ordered = keepShownFirst(projected, shown);
   const placed: { x: number; y: number; gap: number }[] = [];
   const seenNames = new Set<string>();
   const out: StreetLabel[] = [];
-  for (const c of projected) {
+  for (const c of ordered) {
     if (out.length >= MAX_MAP_LABELS) break;
     // Show each road name and each place name once, so two segments of the same road
     // cannot land side by side and overlap after the map settles.
@@ -304,7 +307,7 @@ export function useMap(
       // Until the state-wide labels file is ready (or if it fails to load), fall back to the
       // Melbourne CBD road fixture so the map still has street names in the city centre.
       const next = labelIndex
-        ? collectMapLabels(map, labelIndex, current, avoid)
+        ? collectMapLabels(map, labelIndex, current, avoid, shownLabelsRef.current)
         : map.getZoom() < LABEL_MIN_ZOOM ? [] : collectLabels(map, featuresRef.current);
       shownLabelsRef.current = next;
       setLabels(next);

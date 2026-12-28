@@ -77,6 +77,11 @@ export function AccountSheet({
   const deleteAccountRef = useRef<HTMLButtonElement>(null);
   const deleteCancelRef = useRef<HTMLButtonElement>(null);
   const prevDeleteStepRef = useRef(deleteStep);
+  /** The "Forgot password?" button, and the first field of each password reset step. */
+  const forgotRef = useRef<HTMLButtonElement>(null);
+  const resetEmailRef = useRef<HTMLInputElement>(null);
+  const resetCodeRef = useRef<HTMLInputElement>(null);
+  const prevResetStepRef = useRef(resetStep);
   /** The control in this sheet that last had keyboard focus. */
   const lastFocusRef = useRef<HTMLElement | null>(null);
   const userRef = useRef(user);
@@ -127,6 +132,22 @@ export function AccountSheet({
       requestAnimationFrame(() => back?.focus());
     }
   }, [deleteStep]);
+
+  // "Forgot password?", "Back to sign in" and "Use a different email" swap the form and the
+  // reset steps, so the button that had focus is gone. Move focus to the field the new step
+  // starts with, and back to "Forgot password?" when the sign-in form returns, so Escape
+  // and Tab keep working.
+  useEffect(() => {
+    const prev = prevResetStepRef.current;
+    prevResetStepRef.current = resetStep;
+    if (prev === resetStep) return;
+    requestAnimationFrame(() => {
+      if (document.querySelector('[role="alertdialog"]')) return;
+      if (resetStep === 'none') forgotRef.current?.focus();
+      else if (resetStep === 'confirm') resetCodeRef.current?.focus();
+      else resetEmailRef.current?.focus();
+    });
+  }, [resetStep]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
@@ -831,6 +852,7 @@ export function AccountSheet({
               </button>
               {mode === 'signin' && (
                 <button
+                  ref={forgotRef}
                   type="button"
                   className="btn btn--ghost"
                   disabled={offline}
@@ -854,6 +876,7 @@ export function AccountSheet({
               <label className="field">
                 <span className="field__label">Email</span>
                 <input
+                  ref={resetEmailRef}
                   className="field__input"
                   type="email"
                   inputMode="email"
@@ -890,6 +913,7 @@ export function AccountSheet({
               <label className="field">
                 <span className="field__label">6-digit code from the email</span>
                 <input
+                  ref={resetCodeRef}
                   className="field__input"
                   type="text"
                   inputMode="numeric"

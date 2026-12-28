@@ -9172,3 +9172,12 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Escape from the dialog with a pick showed the search box with focus and the suggestions open.
   - With two saved trips before load (Ballarat and Fitzroy): the first pick was Talbot ("New place, 45.8 km from Ballarat, which you planned before."). Six spins gave Alfredton, Sassafras, Smythesdale, Bayswater North, Dunnstown and Craigieburn. No two picks in a row were the same, no saved trip was offered, and focus stayed on Spin again. A tap on the dark overlay closed the dialog and returned focus to the search box.
   - Not checked: Escape while the first pick is still loading (the pick arrived before the key press), a profile where every nearby place has been visited (no pick to show), a blocked shop list, phones, desktop width, the iOS app.
+- Pass 410, the map controls in Victoria (28 Dec 2026, live `michi-shell-28267256d9b4`): no fault found; no code changed.
+  - Live test (fresh Melbourne profile at Carlton, 390 x 844, service worker blocked, pointer mouse, 0 page errors, hosted copy with no relay):
+  - The Map controls group held six buttons: Compass: point the map north, Zoom in, Zoom out, Map layers, Record a GPS track, and Show all of Victoria (text "All Victoria"). All were enabled.
+  - One click on Zoom in changed the map picture; eleven clicks in a row changed it again with no page error, and the Zoom in button stayed enabled. Focus stayed on Zoom in after each click and after the Enter key too.
+  - Fifteen clicks on Zoom out changed the map picture with no page error; the Zoom out button stayed enabled and focus stayed on it.
+  - Show all of Victoria changed the map picture, and focus stayed on that button.
+  - Tab from Zoom out moved to Map layers, then Record a GPS track, then Show all of Victoria.
+  - A right-button drag on the map turned it to about 160 degrees: the compass showed as turned with its needle at 160 degrees. One click on the compass put north back at the top (needle at 0 degrees, turned mark gone) and focus stayed on the compass button.
+  - Not checked: turning the map by touch (two-finger twist) on a real phone, how the map looks at each zoom step, a zoom stop at the top or bottom limit (the buttons stayed enabled), a blocked basemap file, a phone, desktop width, the iOS app.

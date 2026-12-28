@@ -799,6 +799,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
     const current = () => seq === planSeqRef.current;
     setPlanning(true);
     setRouteError(null);
+    // A route that is being worked out replaces the one on screen: never show the old
+    // route, time or Start button under a new activity, switch or stop while planning.
+    setRouteResult(null);
+    setTransitPlan(null);
     const profile = activityProfile(act);
     const through = stops.length > 0 ? ` through ${stops.map((s) => s.name).join(', ')}` : '';
     try {

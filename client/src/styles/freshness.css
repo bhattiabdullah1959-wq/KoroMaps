@@ -52,6 +52,14 @@
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   box-shadow: var(--shadow-dialog);
+  /* The pill sits at mid-height and the panel opens below it: cap the panel to the space
+     left below it and scroll inside, so the last button is reachable at every window size.
+     Without this a wide, short window (a computer or a tablet on its side) cut the panel
+     off at the bottom of the screen. */
+  max-height: calc(50vh - 68px);
+  max-height: calc(50dvh - 68px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .data-status__head {
@@ -119,15 +127,12 @@
 }
 .data-status__rule { width: 100%; margin: 2px 0 0; border: 0; border-top: 1px solid var(--border); }
 
-/* A phone: the pill sits at mid-height and the panel opens below it, so cap the panel to
-   the space left above the bottom bar and scroll inside it. 100dvh follows the real visible
-   height when a phone browser shows its address bar. */
+/* A phone: the panel may reach the bottom bar, so the cap is a little taller there.
+   100dvh follows the real visible height when a phone browser shows its address bar. */
 @media (max-width: 600px) and (min-height: 481px) {
   .data-status__panel {
     max-height: calc(50vh - 52px);
     max-height: calc(50dvh - 52px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   /* A header notice (offline, no location, loading) reaches down to mid-height on a
      phone and would sit over this mid-left pill, which is under the header layer. While

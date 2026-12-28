@@ -1,0 +1,53 @@
+diff --git a/client/src/screens/GarageSheet.tsx b/client/src/screens/GarageSheet.tsx
+index 475c754..e56ff43 100644
+--- a/client/src/screens/GarageSheet.tsx
++++ b/client/src/screens/GarageSheet.tsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
++import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent, type WheelEvent } from 'react';
+ import { isCarSearch, searchVehicles, vehicleTitle, type Vehicle, type VehicleFile } from '../data/cars';
+ import {
+   carFigureNote, carTitle, effectiveL100, fuelLabel, fullTankRangeM, isOlderTest, loadLabel, FUEL_BRANDS, FUEL_NAMES,
+@@ -152,6 +152,10 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
+     }
+   };
+ 
++  // A mouse wheel over a focused number field scrolls the sheet. Without this, the wheel
++  // changes the typed figure (year, fuel use or tank size) by one step per notch.
++  const blurOnWheel = (e: WheelEvent<HTMLInputElement>) => e.currentTarget.blur();
++
+   const results = useMemo(
+     () => (vehicles ? searchVehicles(vehicles.vehicles, query, 30) : []),
+     [vehicles, query],
+@@ -480,6 +484,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
+                   placeholder="e.g. 2006"
+                   value={editing.draft.year}
+                   onChange={(e) => setDraft({ year: e.target.value })}
++                  onWheel={blurOnWheel}
+                 />
+               </label>
+               <label className="field">
+@@ -546,6 +551,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
+                   placeholder="e.g. 9.8"
+                   value={editing.draft.l100}
+                   onChange={(e) => setDraft({ l100: e.target.value })}
++                  onWheel={blurOnWheel}
+                 />
+               </label>
+             </div>
+@@ -562,6 +568,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
+                   placeholder="e.g. 55"
+                   value={editing.draft.tank}
+                   onChange={(e) => setDraft({ tank: e.target.value })}
++                  onWheel={blurOnWheel}
+                 />
+               </label>
+               <label className="field">
+@@ -719,6 +726,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
+                 placeholder="e.g. 55"
+                 value={tank}
+                 onChange={(e) => setTank(e.target.value)}
++                onWheel={blurOnWheel}
+                 aria-describedby="tank-hint"
+               />
+             </label>

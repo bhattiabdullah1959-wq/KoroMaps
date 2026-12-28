@@ -1,0 +1,34 @@
+name: Record the guidance road reports check
+
+# One-off note workflow: applies tools/p396.patch to PROGRESS.md, then removes itself and the patch.
+on:
+  push:
+    paths:
+      - tools/note-396-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the note patch
+        run: |
+          echo "2ee6a226cf41d014a5fc799a22fcd4f20b70cbb1675641d28cbae27c14430f1f  tools/p396.patch" | sha256sum -c -
+          git apply --whitespace=nowarn tools/p396.patch
+
+      - name: Commit the note
+        run: |
+          rm -f tools/note-396-go.txt tools/p396.patch .github/workflows/note-396.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the NSW live guidance and road reports fix in the live app"
+          "$G" push origin HEAD:main

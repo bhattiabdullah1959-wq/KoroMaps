@@ -1,6 +1,6 @@
 name: Fix arrival at an off-road destination pin
 
-# One-off fix workflow: applies tools/f397.patch, runs the tests and build, then removes the helper files.
+# One-off fix workflow: decodes tools/f397.b64, applies the patch, runs the tests and build, then removes the helper files.
 on:
   push:
     paths:
@@ -20,10 +20,11 @@ jobs:
         with:
           ref: main
 
-      - name: Apply the fix patch
+      - name: Decode and apply the fix patch
         run: |
-          echo "ae89e27aca299012487ce091ba5d290caff33e9af4e22b42af2c9de630201876  tools/f397.patch" | sha256sum -c -
-          git apply --whitespace=nowarn tools/f397.patch
+          base64 -d tools/f397.b64 > /tmp/f397.patch
+          echo "ae89e27aca299012487ce091ba5d290caff33e9af4e22b42af2c9de630201876  /tmp/f397.patch" | sha256sum -c -
+          git apply --whitespace=nowarn /tmp/f397.patch
 
       - name: Tests and build
         run: |
@@ -34,7 +35,7 @@ jobs:
 
       - name: Commit the fix
         run: |
-          rm -f tools/fix-397-go.txt tools/f397.patch .github/workflows/fix-397.yml
+          rm -f tools/fix-397-go.txt tools/f397.b64 /tmp/f397.patch .github/workflows/fix-397.yml
           G="$(command -v git)"
           "$G" add -A
           "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Count arrival at the destination pin when it sits off the road"

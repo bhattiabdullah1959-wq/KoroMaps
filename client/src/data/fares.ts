@@ -190,6 +190,35 @@ export const QLD_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
   '20271004',
 ]);
 
+/**
+ * New South Wales public holidays inside the 28 Dec 2026 to 28 Mar 2027 NSW timetable
+ * window and the wider 2027 list, from nsw.gov.au: Christmas Day, Boxing Day and the
+ * additional Boxing Day holiday on Mon 28 Dec 2026, New Year's Day, Australia Day, Good
+ * Friday, Easter Saturday, Easter Sunday, Easter Monday, Anzac Day (Sun 25 Apr 2027)
+ * with its additional day on Mon 26 Apr, the King's Birthday, Labour Day, and Christmas
+ * Day, Boxing Day and their two additional days. The Bank Holiday (banks only) is not a
+ * declared public holiday. Used for the timetable day choice only.
+ */
+export const NSW_PUBLIC_HOLIDAYS: ReadonlySet<string> = new Set([
+  '20261225',
+  '20261226',
+  '20261228',
+  '20270101',
+  '20270126',
+  '20270326',
+  '20270327',
+  '20270328',
+  '20270329',
+  '20270425',
+  '20270426',
+  '20270614',
+  '20271004',
+  '20271225',
+  '20271226',
+  '20271227',
+  '20271228',
+]);
+
 export type TicketInfo = {
   kind: TicketKind;
   title: string;

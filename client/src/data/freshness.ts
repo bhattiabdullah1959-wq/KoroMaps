@@ -79,7 +79,7 @@ export type FreshnessDeps = {
   storage?: StorageLike | null;
   now?: () => number;
   timeoutMs?: number;
-  /** False in a region with no timetable (New South Wales): no timetable request is made. */
+  /** False in a region with no timetable: no timetable request is made. */
   hasTimetable?: boolean;
 };
 
@@ -430,7 +430,7 @@ export class Freshness {
       }
     }
 
-    // A region with no timetable (New South Wales) asks the server for no timetable file.
+    // A region with no timetable asks the server for no timetable file.
     if (this.hasTimetable) {
       // The timetable is 5 MB, so read its dates from the saved copy only when they are not
       // known yet, and ask the server for a cheap HEAD to see whether its file changed.

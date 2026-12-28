@@ -111,22 +111,23 @@ of the same feed.
   border polyline in `client/src/data/qldBorder.ts`) and the Western Australia pack
   (`--state wa`, trails origin 115.8605,-31.9505, files in `client/public/fixtures/au-wa/`,
   with the 129°E border in `regionFor`) are built the same way. Every Australian state and
-  the Northern Territory now has a pack. Public transport timetables exist for every
-  state and territory except New South Wales (`hasTimetable: false` in `region.ts`; its
-  public transport planner says that Koro Maps does not have a timetable there yet, and the
-  data panel and update check ask for no timetable file there). The Tasmania (`tas-transit.json`),
+  the Northern Territory now has a pack, and public transport timetables exist for every
+  state and territory. The Tasmania (`tas-transit.json`),
   Northern Territory (`nt-transit.json`, Darwin and Alice Springs buses), South Australia
   (`sa-transit.json`: Adelaide Metro trains, the Glenelg tram, city and regional town
-  buses), Western Australia (`wa-transit.json`: Transperth trains and buses) and
+  buses), Western Australia (`wa-transit.json`: Transperth trains and buses),
   Queensland (`qld-transit.json`: 18 Translink feeds — South East Queensland trains, the
-  Gold Coast G:link tram and buses, plus 17 regional town bus networks) timetables come
-  from the official GTFS feeds with
-  `scripts/build-state-transit.py --state tas|nt|sa|wa|qld`; live departures and fare caps
-  are Victoria only, and every planner outside Victoria shows a fare note card with a
+  Gold Coast G:link tram and buses, plus 17 regional town bus networks) and New South Wales
+  (`nsw-transit.json`: Transport for NSW Timetables Complete GTFS — Sydney Trains,
+  Intercity and NSW TrainLink trains, Sydney Metro M1, Sydney and Newcastle light rail,
+  NSW TrainLink coaches and Sydney and regional buses; ferries, school buses and trackwork
+  replacement services are left out) timetables come from the official GTFS feeds with
+  `scripts/build-state-transit.py --state tas|nt|sa|wa|qld|nsw`; live departures and fare
+  caps are Victoria only, and every planner outside Victoria shows a fare note card with a
   link to the operator instead (`faresNote` in `region.ts`). Each region with a
   timetable has its own public holiday list
   (`TAS_PUBLIC_HOLIDAYS`, `NT_PUBLIC_HOLIDAYS`, `SA_PUBLIC_HOLIDAYS`, `WA_PUBLIC_HOLIDAYS`,
-  `QLD_PUBLIC_HOLIDAYS` in `fares.ts`, used by `transit.ts`).
+  `QLD_PUBLIC_HOLIDAYS`, `NSW_PUBLIC_HOLIDAYS` in `fares.ts`, used by `transit.ts`).
 - Lucky Dip: in the search bar only. Click the empty "Where to?" search box and choose Lucky
   Dip; there is no home-screen chip. It picks one of the trips you have planned on this
   device at random (not weighted by count or age), then picks a random new place near it
@@ -685,7 +686,7 @@ All map data is open data, bundled as fixtures in `client/public/fixtures/` so t
 | Major names for the rest of Australia: capitals, cities, towns, landmarks and national, state and regional parks (`scripts/build-australia-labels.py`) | OpenStreetMap | ODbL 1.0 |
 | Petrol pumps across Australia: petrol stations with a name, brand or operator (`scripts/build-australia-labels.py`) | OpenStreetMap | ODbL 1.0 |
 | Coast, land and state borders outside Victoria (`scripts/build-australia-outline.py`) | Natural Earth 1:50m | Public domain |
-| Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py` | CC BY 4.0 |
+| Public transport timetable | Public Transport Victoria GTFS Schedule, built with `scripts/build-pt-fixture.py`; other states and territories from official GTFS feeds with `scripts/build-state-transit.py` (NSW: Transport for NSW, Timetables Complete GTFS) | CC BY 4.0 |
 | Fuel prices | Service Victoria Fair Fuel Open Data (snapshot), `scripts/fetch-fuel-prices.py` | CC BY 4.0 |
 | Car list | Australian Government Green Vehicle Guide (2004–2026) and Fuel Consumption Guide (1990–2003), `scripts/fetch-vehicles.py` | CC BY 4.0 |
 | 4WD tracks, gates and grades | OpenStreetMap, `scripts/fetch-victoria-4wd.py` | ODbL 1.0 |

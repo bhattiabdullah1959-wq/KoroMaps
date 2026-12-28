@@ -31,7 +31,7 @@ export type Region = {
   searchHint: string;
   /** Timetable credit for the public transport planner. */
   transitCredit: string;
-  /** False when the app has no timetable for the region yet (New South Wales). */
+  /** False when the app has no timetable for the region yet (every region has one now). */
   hasTimetable: boolean;
   /** Fare card for regions whose fares the app does not work out; null where it does (Victoria). */
   faresNote: { title: string; text: string; url: string; label: string } | null;
@@ -108,9 +108,14 @@ export const REGIONS: Record<RegionId, Region> = {
     originLabel: 'Sydney',
     homeBounds: [[140.95, -37.6], [153.7, -28.1]],
     searchHint: 'This map holds New South Wales addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Parramatta, a town like Wagga Wagga, a named trail, or a shop like Kmart or Bunnings.',
-    transitCredit: 'No public transport timetable for New South Wales yet.',
-    hasTimetable: false,
-    faresNote: null,
+    transitCredit: 'Transport for NSW, GTFS timetables (CC BY 4.0)',
+    hasTimetable: true,
+    faresNote: {
+      title: 'Opal card, contactless or single trip ticket',
+      text: 'In Sydney, the Blue Mountains, Central Coast, Hunter, Illawarra and Southern Highlands, tap on and off with an Opal card or a contactless bank card or phone at the same adult fare. Buses are cashless; buy single trip tickets at train stations and ferry wharves. Outside these areas NSW TrainLink coaches and regional buses set their own tickets. The app does not work out fares here: check current fares and caps with Transport for NSW.',
+      url: 'https://transportnsw.info/tickets-fares',
+      label: 'Transport for NSW',
+    },
   },
   nt: {
     id: 'nt',

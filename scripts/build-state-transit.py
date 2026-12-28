@@ -10,6 +10,8 @@ build-pt-fixture.py (Victoria) and build-act-transit.py (ACT):
          and town buses (Metro Tasmania, Tassielink, Merseylink and others).
     nt:  client/public/fixtures/au-nt/nt-transit.json
          Two NT Government feeds joined: Darwin buses and Alice Springs buses.
+    nsw: client/public/fixtures/au-nsw/nsw-transit.json
+         Transport for NSW feed: trains, metro, light rail, coaches and buses.
     sa:  client/public/fixtures/au-sa/sa-transit.json
          Adelaide Metro feed (via the Mobility Database and Transitous): trains, the
          Glenelg tram, city buses and regional town buses.
@@ -35,6 +37,7 @@ morning's table. No live delays are included.
     python3 scripts/build-state-transit.py --state sa --from-zip /tmp/sa.zip
     python3 scripts/build-state-transit.py --state wa --from-zip /tmp/wa.zip
     python3 scripts/build-state-transit.py --state qld  # downloads all 18 Translink feeds
+    python3 scripts/build-state-transit.py --state nsw --from-zip /tmp/nsw_complete.zip
 """
 
 from __future__ import annotations
@@ -181,6 +184,33 @@ STATES = {
         "attribution": "Translink / Queensland Department of Transport and Main Roads, GTFS feeds (CC BY 4.0), via Transitous",
         "source_url": "https://translink.com.au/",
         "out": "client/public/fixtures/au-qld/qld-transit.json",
+    },
+    "nsw": {
+        # Transport for NSW "Timetables Complete GTFS" (one public zip; the Transport API
+        # also serves it at /v1/publictransport/timetables/complete/gtfs with the
+        # NSW_Transport key in an "Authorization: apikey <key>" header).
+        "feeds": [("", "https://opendata.transport.nsw.gov.au/data/dataset/d1f68d4f-b778-44df-9823-cf2fa922e47f/resource/67974f14-01bf-47b7-bfa5-c7f2f8a950ca/download/full_greater_sydney_gtfs_static_0.zip")],
+        # 2 train (Sydney Trains, Intercity, NSW TrainLink), 401 metro (Sydney Metro M1),
+        # 900 light rail (L1-L4, Newcastle), 106 and 204 NSW TrainLink coaches, 700 bus
+        # (Sydney and regional buses). 4 ferries, 712 school buses, 714 temporary
+        # (trackwork) buses and 205 temporary coaches are left out.
+        "modes": {"2": "train", "401": "train", "900": "tram", "106": "coach", "204": "coach", "700": "bus"},
+        # New South Wales public holidays inside the 28 Dec 2026 to 28 Mar 2027 window and
+        # the wider 2027 list, from nsw.gov.au: New Year's Day, Australia Day, Good Friday,
+        # Easter Saturday, Easter Sunday, Easter Monday, Anzac Day and its additional day,
+        # the King's Birthday, Labour Day, and Christmas Day, Boxing Day and their two
+        # additional days. The Bank Holiday (banks only) is not a declared public holiday.
+        "holidays": {
+            (2026, 12, 25), (2026, 12, 26), (2026, 12, 28),
+            (2027, 1, 1), (2027, 1, 26),
+            (2027, 3, 26), (2027, 3, 27), (2027, 3, 28), (2027, 3, 29),
+            (2027, 4, 25), (2027, 4, 26), (2027, 6, 14), (2027, 10, 4),
+            (2027, 12, 25), (2027, 12, 26), (2027, 12, 27), (2027, 12, 28),
+        },
+        "source": "Transport for NSW GTFS timetables (Timetables Complete GTFS)",
+        "attribution": "Transport for NSW, GTFS timetables (CC BY 4.0)",
+        "source_url": "https://opendata.transport.nsw.gov.au/dataset/timetables-complete-gtfs",
+        "out": "client/public/fixtures/au-nsw/nsw-transit.json",
     },
 }
 
@@ -527,7 +557,7 @@ def main() -> int:
         "note": (
             "One weekday, Saturday and Sunday inside the feed window. routes are [short, long, mode, colour]; "
             "stops are [name, lat, lng]; patterns are [route, direction, [[stop, offsetMin], ...], wdDeps, satDeps, sunDeps]. "
-            "Deps are first-stop departure minutes after midnight; trips that leave after midnight in the feed are stored as early-morning departures (00:00 to 04:00) of the next day. No live delays. Buses only; school-only routes are left out."
+            "Deps are first-stop departure minutes after midnight; trips that leave after midnight in the feed are stored as early-morning departures (00:00 to 04:00) of the next day. No live delays. Only the modes listed for the state are kept: school-only routes, ferries and temporary trackwork replacement services are left out."
         ),
         "names": names,
         "routes": routes,

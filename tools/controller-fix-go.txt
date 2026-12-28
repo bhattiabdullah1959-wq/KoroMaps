@@ -1,1 +1,0 @@
-go controller fix from commit 95a41cd

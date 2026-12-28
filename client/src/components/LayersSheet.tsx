@@ -1,3 +1,4 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import type { LayerPrefs } from '../data/layers';
 import { TRACK_GRADE_LABEL } from '../data/tracks4wd';
 import { CloseIcon } from './icons';
@@ -36,14 +37,24 @@ export function LayersSheet({
 }: Props) {
   const tracksNote = statusLine(tracksStatus, 'the 4WD track data');
   const terrainNote = statusLine(terrainStatus, 'the terrain data');
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+    }
+  };
   return (
-    <section className="sheet sheet--layers" aria-label="Map layers">
+    <section className="sheet sheet--layers" aria-label="Map layers" onKeyDown={onKeyDown}>
       <div className="sheet__head">
         <div className="sheet__titles">
           <h2 className="t-title">Map layers</h2>
           <p className="t-caption">Tracks, contours and terrain from open data. Saved on this device for offline use. On phones all three start off to keep panning smooth; turn on what you need.</p>
         </div>
-        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close map layers">
+        <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close map layers">
           <CloseIcon />
         </button>
       </div>

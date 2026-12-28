@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Tracker } from '../useTrackRecording';
 import { formatDistance, formatDuration } from '../data/geo';
 import { trackStats } from '../data/tracker';
@@ -36,6 +36,16 @@ function dateText(ms: number): string {
  */
 export function TrackSheet({ tracker, viewingId, onView, onClose }: Props) {
   const { state, stats } = tracker;
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+    }
+  };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
@@ -66,13 +76,13 @@ export function TrackSheet({ tracker, viewingId, onView, onClose }: Props) {
   };
 
   return (
-    <section className="sheet sheet--tracks" aria-label="Tracks and GPS recording">
+    <section className="sheet sheet--tracks" aria-label="Tracks and GPS recording" onKeyDown={onKeyDown}>
       <div className="sheet__head">
         <div className="sheet__titles">
           <h2 className="t-title">Tracks &amp; GPS</h2>
           <p className="t-caption">Record where you go, save it on this device, and export GPX.</p>
         </div>
-        <button className="sheet__close" type="button" onClick={onClose} aria-label="Close tracks">
+        <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close tracks">
           <CloseIcon />
         </button>
       </div>

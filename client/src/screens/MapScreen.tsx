@@ -351,6 +351,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const safetyChipRef = useRef<HTMLButtonElement>(null);
   const safetyOpenerRef = useRef<HTMLElement | null>(null);
+  /** The map button that opened the open Garage, Account, Layers, Tracks or Friends sheet. */
+  const sheetOpenerRef = useRef<HTMLElement | null>(null);
+  const rememberSheetOpener = useCallback(() => {
+    const active = document.activeElement;
+    sheetOpenerRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+  }, []);
   const pickCancelRef = useRef<HTMLButtonElement>(null);
   const planSeqRef = useRef(0);
   const [trailLines, setTrailLines] = useState<TrailLine[] | null>(null);
@@ -2472,8 +2478,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const openLayers = useCallback(() => {
     const centre = mapRef.current ? mapRef.current.getCenter() : null;
     setCentreEle(centreElevation(elevationGrid, centre));
+    rememberSheetOpener();
     setPanel('layers');
-  }, [elevationGrid, mapRef]);
+  }, [elevationGrid, mapRef, rememberSheetOpener]);
 
   // ---- search ------------------------------------------------------------
 
@@ -2530,8 +2537,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const openGarage = useCallback(() => {
     if (vehiclesFailed) setVehiclesFailed(false);
+    rememberSheetOpener();
     setPanel('garage');
-  }, [vehiclesFailed]);
+  }, [vehiclesFailed, rememberSheetOpener]);
 
   const leaveGarage = useCallback(() => {
     setPanel(destination ? 'drive' : 'none');
@@ -2672,6 +2680,27 @@ export function MapScreen({ state }: { state: ScreenState }) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [sheetOpen]);
   const driveSheetVisible = panel === 'drive' && !picking;
+
+  // A sheet opened from a map button (Garage, Account, Layers, Tracks, Friends) puts
+  // keyboard focus back on that button when it closes fully, so Tab, Enter and Escape keep
+  // working. A sheet that closes back to the drive plan leaves focus to the plan's own
+  // close button.
+  useEffect(() => {
+    if (!sheetOpenerRef.current) return;
+    if (panel === 'drive') {
+      sheetOpenerRef.current = null;
+      return;
+    }
+    if (panel !== 'none') return;
+    const opener = sheetOpenerRef.current;
+    sheetOpenerRef.current = null;
+    if (!opener.isConnected) return;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      if (opener.isConnected) opener.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel]);
 
   // The pending pin's hint pill stays clear of the header (it moves below the pin near
   // the top of the map) and inside the screen edges.
@@ -2858,6 +2887,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   setSavingChip(null);
                   setPickingStart(false);
                   setAccountNotice(null);
+                  rememberSheetOpener();
                   setPanel('account');
                 }}
               >
@@ -2981,7 +3011,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
             )}
 
             {!searching && !sheetOpen && !navActive && sosFriends.length > 0 && (
-              <button className="sos-resume sos-resume--map" type="button" onClick={() => setPanel('friends')}>
+              <button className="sos-resume sos-resume--map" type="button" onClick={() => { rememberSheetOpener(); setPanel('friends'); }}>
                 <span className="sos-live__dot" aria-hidden="true" />
                 <span>
                   {sosFriends.map((f) => f.name).join(', ')} {sosFriends.length === 1 ? 'has' : 'have'} an SOS active. Open Friends.
@@ -3289,7 +3319,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           <button
             className={`fab fab--small${tracker.state.active ? ' fab--rec-on' : ''}`}
             type="button"
-            onClick={() => setPanel('tracks')}
+            onClick={() => { rememberSheetOpener(); setPanel('tracks'); }}
             aria-label={tracker.state.active ? 'Recording a track: open tracks' : 'Record a GPS track'}
           >
             <RecordIcon />
@@ -3629,7 +3659,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       <div className={`bottom ${searching || quickOpen || sheetOpen || picking || navActive || groupAlerts.length > 0 ? 'bottom--hidden' : ''}`}>
         <div className="bottom__left">
           {tracker.state.active && (
-            <button type="button" className="rec-pill" onClick={() => setPanel('tracks')}>
+            <button type="button" className="rec-pill" onClick={() => { rememberSheetOpener(); setPanel('tracks'); }}>
               <span className="rec-dot" aria-hidden="true" />
               <span>
                 {tracker.state.paused ? 'Paused' : 'Recording'} · {recClock(tracker.stats?.durationS ?? 0)} · {formatDistance(tracker.stats?.distanceM ?? 0)}

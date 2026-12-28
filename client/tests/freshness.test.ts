@@ -201,6 +201,30 @@ test('a region with no timetable asks the server for no timetable file', async (
   assert.equal(outcome.state.newerTimetable, false);
 });
 
+test('a region with no fuel price list says so and asks the server for no fuel file', async () => {
+  const net = fakeNet({
+    [`HEAD ${TIMETABLE_URL}`]: () => respond(null, { headers: { etag: '"same"' } }),
+  });
+  const storage = fakeStorage({
+    [STORAGE_KEY]: stored({
+      fuel: { fetched: '2026-12-01', snapshot: '2026-12-01', pricesUpdated: '2026-11-30' },
+      timetable: { validFrom: '20261228', validTo: '20270328' },
+      timetableTag: '"same"',
+    }),
+  });
+  const freshness = new Freshness({
+    fetchImpl: net.fetchImpl, online: () => true, storage, now: () => NOW, timeoutMs: 1000, hasFuelPrices: false,
+  });
+  assert.equal(freshness.state().fuel.summary, 'Fuel prices cover Victoria only.');
+  assert.equal(freshness.state().fuel.detail, 'Drives here show fuel use without prices or fuel stops.');
+  assert.equal(freshness.state().fuel.level, 'fresh');
+  const outcome = await freshness.check({ manual: true });
+  assert.equal(outcome.status, 'up_to_date');
+  assert.equal(outcome.message, 'You have the latest saved data.');
+  assert.ok(net.calls.every((c) => c.url !== FUEL_URL), 'the fuel file is not requested');
+  assert.equal(outcome.state.fuel.summary, 'Fuel prices cover Victoria only.');
+});
+
 test('the overall level is the worst of the two, and the checked-ago line reads plainly', () => {
   assert.equal(overallLevel({
     fuel: { level: 'fresh', days: 0, summary: '', detail: '' },

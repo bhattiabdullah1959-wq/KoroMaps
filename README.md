@@ -226,7 +226,9 @@ of the same feed.
   plan that did not come from the result list (Lucky Dip, Home or Work, an invite link, a map
   pin, "Start from this place instead") shows no "Back to results" button.
 - A Data status panel shows how old the saved fuel prices and timetable are, warns when they
-  are stale or the timetable is about to end, and checks for newer copies when online.
+  are stale or the timetable is about to end, and checks for newer copies when online. Outside
+  Victoria the fuel row says that fuel prices cover Victoria only, and the check does not
+  fetch the fuel file.
 - Add up to 20 stops in the order you choose, remove stops, and see numbered waypoint pins.
   Stops work for all five activities and travel in invite links. Stops are never reordered.
 - Ride (mountain bike, road bike), walk, or take public transport (trains, trams, buses,

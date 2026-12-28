@@ -81,6 +81,8 @@ export type FreshnessDeps = {
   timeoutMs?: number;
   /** False in a region with no timetable: no timetable request is made. */
   hasTimetable?: boolean;
+  /** False in a region with no fuel price list (outside Victoria): no fuel request is made. */
+  hasFuelPrices?: boolean;
 };
 
 type Stored = {
@@ -174,7 +176,15 @@ export function readTimetableMeta(data: unknown): TimetableMeta | null {
 }
 
 /** How old the fuel snapshot is, in words, with a warning level. */
-export function fuelRundown(meta: FuelMeta | null, nowMs: number): Rundown {
+export function fuelRundown(meta: FuelMeta | null, nowMs: number, hasFuelPrices = true): Rundown {
+  if (!hasFuelPrices) {
+    return {
+      level: 'fresh',
+      days: null,
+      summary: 'Fuel prices cover Victoria only.',
+      detail: 'Drives here show fuel use without prices or fuel stops.',
+    };
+  }
   const day = fuelDay(meta);
   if (day === null) {
     return {
@@ -312,6 +322,7 @@ export class Freshness {
   private nowFn: () => number;
   private timeoutMs: number;
   private hasTimetable: boolean;
+  private hasFuelPrices: boolean;
   private record: Stored;
 
   /** One in-flight check at a time: two taps must not download the timetable twice. */
@@ -324,6 +335,7 @@ export class Freshness {
     this.nowFn = deps.now ?? (() => Date.now());
     this.timeoutMs = deps.timeoutMs ?? REQUEST_TIMEOUT_MS;
     this.hasTimetable = deps.hasTimetable ?? activeRegion.hasTimetable;
+    this.hasFuelPrices = deps.hasFuelPrices ?? activeRegion.hasFuelPrices;
     this.record = readStored(this.storage);
   }
 
@@ -332,7 +344,7 @@ export class Freshness {
     const nowMs = this.nowFn();
     return {
       online: this.isOnline(),
-      fuel: fuelRundown(this.record.fuel, nowMs),
+      fuel: fuelRundown(this.record.fuel, nowMs, this.hasFuelPrices),
       timetable: timetableRundown(this.record.timetable, nowMs, this.hasTimetable),
       lastCheckAt: this.record.lastCheckAt,
       newerTimetable: this.record.newerTimetable,
@@ -404,29 +416,32 @@ export class Freshness {
     const fromNetwork = (res: Response) => res.headers.get(SAVED_COPY_HEADER) !== '1';
 
     // Fuel prices are a small file: read the server copy and take its date. The service
-    // worker saves the same fresh copy on the way through, so a reload uses it.
-    const fuelRes = await this.request(FUEL_URL, { cache: 'no-store' });
-    if (fuelRes && fuelRes.ok && fromNetwork(fuelRes)) {
-      reached = true;
-      let data: unknown = null;
-      try {
-        data = await fuelRes.json();
-      } catch {
-        data = null;
-      }
-      const meta = readFuelMeta(data);
-      if (meta) {
-        const before = this.record.fuel;
-        const beforeDay = fuelDay(before);
-        const afterDay = fuelDay(meta);
-        if (
-          beforeDay !== null && afterDay !== null
-          && (afterDay > beforeDay || (afterDay === beforeDay && meta.pricesUpdated !== before?.pricesUpdated && meta.pricesUpdated !== null))
-        ) {
-          fuelUpdated = true;
+    // worker saves the same fresh copy on the way through, so a reload uses it. A region
+    // with no fuel price list (outside Victoria) asks the server for no fuel file.
+    if (this.hasFuelPrices) {
+      const fuelRes = await this.request(FUEL_URL, { cache: 'no-store' });
+      if (fuelRes && fuelRes.ok && fromNetwork(fuelRes)) {
+        reached = true;
+        let data: unknown = null;
+        try {
+          data = await fuelRes.json();
+        } catch {
+          data = null;
         }
-        this.record.fuel = meta;
-        fuelOk = true;
+        const meta = readFuelMeta(data);
+        if (meta) {
+          const before = this.record.fuel;
+          const beforeDay = fuelDay(before);
+          const afterDay = fuelDay(meta);
+          if (
+            beforeDay !== null && afterDay !== null
+            && (afterDay > beforeDay || (afterDay === beforeDay && meta.pricesUpdated !== before?.pricesUpdated && meta.pricesUpdated !== null))
+          ) {
+            fuelUpdated = true;
+          }
+          this.record.fuel = meta;
+          fuelOk = true;
+        }
       }
     }
 

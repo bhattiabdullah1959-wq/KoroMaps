@@ -1,0 +1,37 @@
+name: p413 account focus
+
+on:
+  push:
+    paths:
+      - tools/p413-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Apply the patch
+        run: git apply tools/p413.patch
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install
+        run: cd client && npm ci --no-audit --no-fund
+      - name: Tests
+        run: cd client && node --test tests/account.test.ts tests/deviceData.test.ts tests/sync.test.ts tests/offline.test.ts tests/navigation.test.ts tests/service-worker.test.ts
+      - name: Build
+        run: cd client && npm run build
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          rm -f tools/p413-go.txt tools/p413.patch .github/workflows/p413-account-focus.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Keep keyboard focus in the Account sheet delete confirm: Cancel on ask, the delete button on cancel"
+          git push origin HEAD:main

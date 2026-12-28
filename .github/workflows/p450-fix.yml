@@ -1,0 +1,40 @@
+name: p450 fix
+
+on:
+  push:
+    paths:
+      - tools/p450-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Apply the patch
+        run: git apply tools/p450.patch
+      - name: Install
+        working-directory: client
+        run: npm ci --no-audit --no-fund
+      - name: Test
+        working-directory: client
+        run: node --test tests/transit.test.ts
+      - name: Build
+        working-directory: client
+        run: npm run build
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          rm -f tools/p450-go.txt tools/p450.patch .github/workflows/p450-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Board public transport at the time the trip reaches your stop"
+          git push origin HEAD:main

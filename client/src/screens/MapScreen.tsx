@@ -2477,6 +2477,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setSavingChip(null);
     setPickingStart(false);
     searchInputRef.current?.blur();
+    // Blurring puts keyboard focus on the page body. When the drive plan stays open under
+    // the closed search (Cancel, or Escape in "Back to results" / "Add stop"), put focus
+    // back on the plan's close button so Escape still closes the plan.
+    requestAnimationFrame(() => {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      document.querySelector<HTMLElement>('section.sheet[aria-label="Drive plan"] .sheet__close')?.focus();
+    });
   }, []);
 
   /** Goes back to the search results the open plan came from. The plan itself stays as it is,

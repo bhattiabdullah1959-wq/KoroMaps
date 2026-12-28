@@ -1,0 +1,26 @@
+name: p409 note
+
+on:
+  push:
+    paths:
+      - tools/p409-note-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Add the note
+        run: |
+          set -euo pipefail
+          (cd tools && sha256sum -c p409-note.sha256)
+          cat tools/p409-note.txt >> PROGRESS.md
+          rm -f tools/p409-note-go.txt tools/p409-note.txt tools/p409-note.sha256 .github/workflows/p409-note.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Record pass 409 in PROGRESS.md"
+          git push origin HEAD:main

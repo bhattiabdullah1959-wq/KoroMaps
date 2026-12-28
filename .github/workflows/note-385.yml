@@ -1,0 +1,34 @@
+name: Record the map click check
+
+# One-off note workflow: applies tools/p385.patch to PROGRESS.md, then removes itself and the patch.
+on:
+  push:
+    paths:
+      - tools/note-385-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the note patch
+        run: |
+          echo "f90ad2a8bc491dbc502f24ebd80c79b3d41572a1a6b5f087162ae3ff55146894  tools/p385.patch" | sha256sum -c -
+          git apply --whitespace=nowarn tools/p385.patch
+
+      - name: Commit the note
+        run: |
+          rm -f tools/note-385-go.txt tools/p385.patch .github/workflows/note-385.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the NSW map click check in the live app"
+          "$G" push origin HEAD:main

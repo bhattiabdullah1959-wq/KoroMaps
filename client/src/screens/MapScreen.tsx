@@ -2634,7 +2634,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const priceNote = fuelFile
     ? activeRegion.hasFuelPrices
       ? `Fuel prices: ${fuelFile.attribution}. Updated ${fuelFile.prices_updated}; about 24 hours behind the pump.${offline ? ' From the copy saved on this device.' : ''}`
-      : 'Fuel prices in Koro Maps cover Victoria only, so this drive shows fuel use with no prices or fuel stops.'
+      : fuelPlan && fuelPlan.needsStop
+        // The one-tank warning already gives the reason; skip the second copy.
+        ? null
+        : 'Fuel prices in Koro Maps cover Victoria only, so this drive shows fuel use with no prices or fuel stops.'
     : null;
 
   const sheetOpen = panel !== 'none';

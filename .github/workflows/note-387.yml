@@ -1,0 +1,34 @@
+name: Record the back to results check
+
+# One-off note workflow: applies tools/p387.patch to PROGRESS.md, then removes itself and the patch.
+on:
+  push:
+    paths:
+      - tools/note-387-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the note patch
+        run: |
+          echo "2a7c311e4fb4d67a4584f71c12926c8a468ba045dee8dc6b0d3c1d423a7d06a5  tools/p387.patch" | sha256sum -c -
+          git apply --whitespace=nowarn tools/p387.patch
+
+      - name: Commit the note
+        run: |
+          rm -f tools/note-387-go.txt tools/p387.patch .github/workflows/note-387.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the NSW back to results check in the live app"
+          "$G" push origin HEAD:main

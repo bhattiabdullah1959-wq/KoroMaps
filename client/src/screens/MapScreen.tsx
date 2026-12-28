@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   NO_OVERLAY, loadBasemap, setLayerGroupVisible, showBasemap, showHighways, showTerrain, showTracks4wd, showTrails,
   useMap,
@@ -16,6 +16,7 @@ import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
 import { insideRoadCoverage, pendingHintPlacement, pinDestination, placeDestination } from '../data/mapPin';
 import { REGIONS, activeRegion, otherRegionFor, regionFor, saveRegion, type RegionId } from '../data/region';
 import { appUrl } from '../data/base';
+import { applyUpdate, isUpdateReady, subscribeUpdate } from '../data/update';
 import { buildGraph, buildGraphChunked, MAX_ROUTE_STOPS, routeVia, type Graph, type RouteOptions, type RouteResult } from '../data/network';
 import { NavigationSession, OFF_ROUTE_M, reachedStops, type ManeuverKind, type NavFix, type NavSnapshot } from '../data/navigation';
 import type { TurnLane } from '../data/network';
@@ -180,6 +181,9 @@ function LaneStrip({ lanes }: { lanes: TurnLane[] }) {
 }
 
 export function MapScreen({ state }: { state: ScreenState }) {
+  // A newer build waits on the device; the Reload notice below lets the user switch to it.
+  const updateReady = useSyncExternalStore(subscribeUpdate, isUpdateReady);
+  const [updateHidden, setUpdateHidden] = useState(false);
   const mapEl = useRef<HTMLDivElement>(null);
   const labelsElRef = useRef<HTMLDivElement>(null);
   /** Names shown on the map, readable in the map click handler. */
@@ -3048,6 +3052,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
               <div className="notice notice--quiet" role="status">
                 <span className="spinner" aria-hidden="true" />
                 <div><b>Locating you</b><p>Search works now; the map is still loading.</p></div>
+              </div>
+            )}
+
+            {updateReady && !updateHidden && (
+              <div className="notice" role="status">
+                <div><b>New version ready</b><p>Reload to use the new build. Nothing changes until you do.</p></div>
+                <div className="notice__actions">
+                  <button className="btn btn--primary btn--sm" type="button" onClick={applyUpdate}>Reload</button>
+                  <button className="btn btn--ghost btn--sm" type="button" onClick={() => setUpdateHidden(true)}>Not now</button>
+                </div>
               </div>
             )}
           </>

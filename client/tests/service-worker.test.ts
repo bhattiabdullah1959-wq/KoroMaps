@@ -366,3 +366,53 @@ test('the recache list message returns the current cache name and every scoped f
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+
+test('a new build waits for open pages instead of taking over and reloading them', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'michi-sw-wait-'));
+  try {
+    writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+    buildServiceWorker(dir);
+    const source = readFileSync(join(dir, 'sw.js'), 'utf8');
+    const run = async (active: object | null) => {
+      let skipped = 0;
+      const listeners = new Map<string, (event: { data?: unknown; waitUntil?: (p: Promise<unknown>) => void }) => void>();
+      const cache = { put: async () => {} };
+      const self = {
+        location: { origin: 'https://michi.test' },
+        registration: { scope: 'https://michi.test/app/', active },
+        addEventListener: (type: string, fn: (event: { data?: unknown; waitUntil?: (p: Promise<unknown>) => void }) => void) => { listeners.set(type, fn); },
+        skipWaiting: async () => { skipped += 1; },
+        clients: { claim: async () => {} },
+      };
+      const fetch = async () => new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } });
+      // In a browser the worker's Request resolves a relative path against the worker's own
+      // address; Node needs the full URL, so the test adds the origin.
+      const ScopedRequest = class extends Request {
+        constructor(input: string | Request, init?: RequestInit) {
+          super(typeof input === 'string' && input.startsWith('/') ? 'https://michi.test' + input : input, init);
+        }
+      };
+      vm.runInContext(source, vm.createContext({ self, URL, Request: ScopedRequest, Response, Headers, fetch, caches: { open: async () => cache } }));
+      return { skipped: () => skipped, listeners };
+    };
+
+    // An update: an older worker is still in charge, so the new worker saves its files and waits.
+    const update = await run({});
+    let work: Promise<unknown> = Promise.resolve();
+    update.listeners.get('install')!({ waitUntil: (p) => { work = p; } });
+    await work;
+    assert.equal(update.skipped(), 0, 'an update does not take over an open page');
+    // The page Reload button asks the waiting worker to take over.
+    update.listeners.get('message')!({ data: { type: 'skip-waiting' } });
+    assert.equal(update.skipped(), 1, 'skip-waiting lets the waiting worker take over');
+
+    // A first visit: no worker is in charge, so the new worker takes over at once for offline use.
+    const first = await run(null);
+    first.listeners.get('install')!({ waitUntil: (p) => { work = p; } });
+    await work;
+    assert.equal(first.skipped(), 1, 'a first visit takes over at once');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

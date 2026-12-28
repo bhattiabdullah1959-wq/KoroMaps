@@ -259,6 +259,8 @@ body { overflow: hidden; }
 .notice b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; }
 .notice p { margin: 2px 0 0; font-size: 14px; line-height: 19px; color: var(--text-muted); }
 .notice .btn { margin-left: auto; flex: 0 0 auto; }
+.notice__actions { margin-left: auto; flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+.notice__actions .btn { margin-left: 0; }
 
 .spinner {
   width: 18px; height: 18px; margin-top: 2px; flex: 0 0 auto;

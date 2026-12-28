@@ -63,9 +63,15 @@ const saveAll = async (cache) => {
 };
 
 self.addEventListener('install', (event) => {
-  // Save every file before the worker takes control.
+  // Save every file before the worker takes control. On a first visit no worker is in
+  // charge yet, so this one takes over at once and the page gets its offline copy.
+  // For a new build (an update) the worker that is already in charge keeps serving the
+  // open page and its saved copy; the new worker waits until every Koro Maps tab is
+  // closed. The app therefore never reloads by itself when a new build is published;
+  // the Reload button in the page asks this waiting worker to take over.
+  const firstVisit = !(self.registration && self.registration.active);
   event.waitUntil(
-    caches.open(CACHE).then(saveAll).then(() => self.skipWaiting()),
+    caches.open(CACHE).then(saveAll).then(() => (firstVisit ? self.skipWaiting() : undefined)),
   );
 });
 
@@ -190,6 +196,12 @@ self.addEventListener('fetch', (event) => {
 // The reply goes back on the port the page passed.
 self.addEventListener('message', (event) => {
   const data = event.data || {};
+  // The page's Reload button for a new version: take over now. The open pages then
+  // reload once and run the new build.
+  if (data.type === 'skip-waiting') {
+    self.skipWaiting();
+    return;
+  }
   if (data.type !== 'recache-list' && data.type !== 'saved-copy-info') return;
   const port = event.ports && event.ports[0];
   try {

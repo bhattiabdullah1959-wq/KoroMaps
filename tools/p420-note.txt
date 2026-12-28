@@ -1,0 +1,9 @@
+- Pass 420, the "Scenic / back roads" and "Prefer main roads" switches on a car plan in Victoria (28 Dec 2026, live `michi-shell-2c4608f0f0b1`): no fault found; no code changed.
+  - Live test (fresh Melbourne profile at Carlton, 390 x 844, service worker blocked, 0 page errors, hosted copy with no relay):
+  - Search "Healesville" gave "Healesville Town · Victoria 51.8 km" first. The plan loaded with "63.2 km · about 51 min", "Uses 22.5 km of freeway. Time is worked out from road speed limits. No live traffic.", both switches off (role switch, aria-checked false) and "Start". Focus was on Close drive plan.
+  - Enter on "Scenic / back roads": the plan briefly showed "Working out the route…" with no switches and no Start (seen in one of two runs), then "67.4 km · about 1 h 2 min", "No freeways on this route.", Scenic / back roads on, Prefer main roads off, "Start" back, focus on Close drive plan.
+  - Enter on "Prefer main roads" (Scenic on): "Working out the route…" appeared, then "63.2 km · about 51 min", "Uses 22.5 km of freeway…", Scenic / back roads off, Prefer main roads on, focus on Close drive plan.
+  - Enter on "Scenic / back roads" while Prefer main roads was on: Scenic / back roads on, Prefer main roads off, "67.4 km · about 1 h 2 min", "No freeways on this route.", focus on Close drive plan.
+  - After switching to "Walk" and back to "Car", the Scenic switch stayed on and the car plan came back with "No freeways on this route." and Scenic / back roads on.
+  - Note, not a fault: toggling either switch rebuilds the plan and puts focus on Close drive plan, the same rule as other plan changes.
+  - Not checked: stops on a Scenic route, the fuel popup with a switch on, guidance on a Scenic route, phones, desktop width, the iOS app.

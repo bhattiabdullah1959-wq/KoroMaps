@@ -9181,3 +9181,13 @@ Earlier entries, and the notes in `replica/`, keep the old names.
   - Tab from Zoom out moved to Map layers, then Record a GPS track, then Show all of Victoria.
   - A right-button drag on the map turned it to about 160 degrees: the compass showed as turned with its needle at 160 degrees. One click on the compass put north back at the top (needle at 0 degrees, turned mark gone) and focus stayed on the compass button.
   - Not checked: turning the map by touch (two-finger twist) on a real phone, how the map looks at each zoom step, a zoom stop at the top or bottom limit (the buttons stayed enabled), a blocked basemap file, a phone, desktop width, the iOS app.
+- Pass 411, the search results list in Victoria (28 Dec 2026, live `michi-shell-28267256d9b4`): no fault found; no code changed.
+  - Live test (fresh Melbourne profile at Carlton, 390 x 844, service worker blocked, 0 page errors, hosted copy with no relay):
+  - Two typed characters that fold to fewer than two letters ("!!" and "a-") showed the header "Type two letters" and "Keep typing, Search needs at least two letters." with no list.
+  - "zzzzqqq" showed the header "No match" and "Nothing called “zzzzqqq” in this map" with the region search hint, and the OpenStreetMap credit stayed in the header.
+  - "hotel" showed "101 results" with 101 list items and the footer "Showing the 101 closest matches. Type more of the name to narrow the list."; the first item was "YTI Garden Hotel, Hotel, Melbourne 150 m".
+  - "Collins Street" gave 6 results, among them "Collins Street Baptist Church", "Little Collins Street, Street · Melbourne 590 m" and "Collins Street, Road · Melbourne 760 m". "Bourke Street" gave 9 (first "Bourke Street Mall", then "Bourke Street, Road · Melbourne 170 m"). "Swanston Street" gave 3, with "Swanston Street, Road · Melbourne 690 m". "Sydney Road" gave 11; the road itself is not listed because only Melbourne CBD street names are in the map (as the hint says).
+  - "toilets" gave "No match"; "fuel" gave 49 results with "7-Eleven Fuel, Petrol station, Fitzroy 2.1 km" first; the partial word "Elizabe" gave 32 results with "Elizabeth Street, Road · Melbourne 410 m" third.
+  - Picking the first "Fitzroy" result opened the plan "Fitzroy | Suburb, Victoria · 2.0 km from you" with a Back to results bar; Escape closed the plan and put focus on the map.
+  - The Cancel button closed the list, cleared the search box and put focus on the map. Escape in the search box did the same.
+  - Not checked: the Back to results bar on the plan (tested in passes 387 and 388), address searches by house number, search with a blocked shop list, phones, desktop width, the iOS app.

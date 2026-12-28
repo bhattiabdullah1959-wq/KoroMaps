@@ -544,10 +544,13 @@ export function planTransit(
       const p = net.patterns[occ.pattern];
       const deps = p.deps[day];
       if (!deps || deps.length === 0) continue;
-      const k = inside(deps, readyAt);
-      if (k >= deps.length) continue;
-      const dep = deps[k];
+      const firstOff = p.stops[0].offset;
       const boardOff = p.stops[occ.index].offset;
+      // Table times are for the first stop of the trip; move them to the stop where you board.
+      const boardFrom = boardOff - firstOff;
+      const k = inside(deps, readyAt - boardFrom);
+      if (k >= deps.length) continue;
+      const dep = deps[k] + boardFrom;
       const lastOff = p.stops[p.stops.length - 1].offset;
       if (best && dep + (lastOff - boardOff) + minEgress >= best.at - 1e-9) continue;
       for (let j = occ.index + 1; j < p.stops.length; j++) {
@@ -609,10 +612,13 @@ export function planTransit(
           const p = net.patterns[occ.pattern];
           const deps = p.deps[day];
           if (!deps || deps.length === 0) continue;
-          const k = inside(deps, readyAt);
-          if (k >= deps.length) continue;
-          const dep = deps[k];
+          const firstOff = p.stops[0].offset;
           const boardOff = p.stops[occ.index].offset;
+          // Table times are for the first stop of the trip; move them to the stop where you board.
+          const boardFrom = boardOff - firstOff;
+          const k = inside(deps, readyAt - boardFrom);
+          if (k >= deps.length) continue;
+          const dep = deps[k] + boardFrom;
           const lastOff = p.stops[p.stops.length - 1].offset;
           if (best && dep + (lastOff - boardOff) + minEgress >= best.at - 1e-9) continue;
           for (let j = occ.index + 1; j < p.stops.length; j++) {

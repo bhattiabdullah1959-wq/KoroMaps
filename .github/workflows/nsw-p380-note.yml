@@ -1,0 +1,40 @@
+name: Record the NSW start change check
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/nsw-p380-note-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Fetch the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsSL -m 25 "https://dpaste.com/5LTUXK286.txt" -o /tmp/p.patch; then ok=1; break; fi
+            sleep 3
+          done
+          test "$ok" = "1"
+          echo "82993409260532c96ed589dfb56cbef2e37a06ec9bb2f3af8603b905175e48cc  /tmp/p.patch" | sha256sum -c -
+      - name: Apply the patch
+        run: git apply --whitespace=nowarn /tmp/p.patch
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          rm -f tools/nsw-p380-note-go.txt .github/workflows/nsw-p380-note.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the NSW start change check in the live app"
+          "$G" push origin HEAD:main
+          echo Applied

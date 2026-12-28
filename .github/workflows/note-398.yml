@@ -1,0 +1,35 @@
+name: Record the map declutter and steady names fix
+
+# One-off note workflow: decodes tools/p398.b64, applies the PROGRESS.md patch, removes helper files and commits.
+on:
+  push:
+    paths:
+      - tools/note-398-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Decode and apply the note patch
+        run: |
+          base64 -d tools/p398.b64 > /tmp/p398.patch
+          echo "2a389da24ab1bdd586b3733d995d826356059b6c008df2a65b7f85b04bb1709a  /tmp/p398.patch" | sha256sum -c -
+          git apply --whitespace=nowarn /tmp/p398.patch
+
+      - name: Commit the note
+        run: |
+          rm -f tools/p398.b64 tools/note-398-go.txt /tmp/p398.patch .github/workflows/note-398.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the map declutter and steady names fix in the live app"
+          "$G" push origin HEAD:main

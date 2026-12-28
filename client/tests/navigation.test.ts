@@ -205,6 +205,24 @@ test('arrival is announced once and then nothing else is spoken or requested', (
   assert.equal(later.arrived, true);
 });
 
+test('arriving counts at a destination pin that sits off the road, where the road route ends', () => {
+  // The road route runs east 100 m and ends on the road at (100, 0); the destination pin is 60 m north.
+  const route = routeOf([at(0, 0), at(100, 0)]);
+  const pin = at(100, 60);
+  const session = new NavigationSession(route, { destination: pin });
+  session.update(fixAt(50, 0, { at: 1000 }));
+  const atPin = session.update(fixAt(100, 60, { at: 2000 }));
+  assert.equal(atPin.arrived, true, 'standing at the pin is arriving even 60 m from the road end');
+  assert.deepEqual(atPin.announce, ['You have arrived at your destination.']);
+  assert.equal(atPin.snapshot.remainingM, 0);
+  // 30 m from the pin (and 30 m from the road end) is still driving.
+  const near = new NavigationSession(route, { destination: pin }).update(fixAt(100, 30, { at: 1000 }));
+  assert.equal(near.arrived, false, '30 m from the pin is still driving');
+  // Without the pin the old rule holds: only the route's last point counts.
+  const old = new NavigationSession(route).update(fixAt(100, 60, { at: 1000 }));
+  assert.equal(old.arrived, false);
+});
+
 test('off route needs four fixes in a row, and reroutes wait for the cooldown', () => {
   const session = new NavigationSession(routeOf([at(0, 0), at(300, 0)]));
   const off = (at: number) => session.update(fixAt(10, 100, { heading: 90, at }));

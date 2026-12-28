@@ -87,6 +87,11 @@ export type NavOptions = {
   accuracyMaxM?: number;
   /** Straight-line distance to the destination that counts as arrived. Default 25 m. */
   arriveM?: number;
+  /**
+   * The destination's own point when it can sit off a road (a town label, a place pin, a park).
+   * Arrival then counts within arriveM of this point as well as of the route's last point.
+   */
+  destination?: LngLat;
   /** Minimum time between reroute requests while still off route. Default 5000 ms. */
   rerouteCooldownMs?: number;
   /**
@@ -512,8 +517,10 @@ export class NavigationSession {
     this.offRouteM = proj ? proj.offRouteM : 0;
     const lastPoint = this.route.coordinates[this.route.coordinates.length - 1];
     const distEnd = lastPoint ? metresBetween(point, lastPoint) : Infinity;
+    // A destination pin can sit off the road (a town label, a place): standing at the pin is arriving too.
+    const distPin = this.opts.destination ? metresBetween(point, this.opts.destination) : Infinity;
 
-    if (distEnd <= this.opts.arriveM) {
+    if (distEnd <= this.opts.arriveM || distPin <= this.opts.arriveM) {
       this.arrived = true;
       this.alongM = this.geo.routeTotal;
       this.offCount = 0;

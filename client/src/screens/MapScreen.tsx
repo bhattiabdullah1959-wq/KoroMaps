@@ -1096,7 +1096,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       return;
     }
     if (navWatchRef.current != null) navigator.geolocation.clearWatch(navWatchRef.current);
-    const session = new NavigationSession(route);
+    const session = new NavigationSession(route, { destination: [dest.lng, dest.lat] });
     navRef.current = session;
     plannedRouteRef.current = route;
     navLastFixRef.current = null;

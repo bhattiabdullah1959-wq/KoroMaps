@@ -477,11 +477,15 @@ export function MapScreen({ state }: { state: ScreenState }) {
         setMyLoc(next);
         setMyAcc(acc);
         // First fix of this page load: when it is in another region that has its own map
-        // pack, save that region and load again so every fixture comes from it.
+        // pack, save that region and load again so every fixture comes from it. A drive
+        // opened from an invite link stays on the map of its own region, so a friend in
+        // another state can see the drive.
         if (!regionCheckedRef.current) {
           regionCheckedRef.current = true;
           const want = regionFor(longitude, latitude);
-          if (want && want !== activeRegion.id) {
+          const invited = readInviteFromHash(window.location.hash);
+          const invitedRegion = invited ? regionFor(invited.lng, invited.lat) : null;
+          if (want && want !== activeRegion.id && invitedRegion !== activeRegion.id) {
             saveRegion(want);
             window.location.reload();
           }

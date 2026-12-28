@@ -1,0 +1,85 @@
+diff --git a/client/src/components/DataStatus.tsx b/client/src/components/DataStatus.tsx
+index 03b5f64..954ec56 100644
+--- a/client/src/components/DataStatus.tsx
++++ b/client/src/components/DataStatus.tsx
+@@ -28,6 +28,40 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
+   const [canInstall, setCanInstall] = useState(false);
+   const alive = useRef(true);
+   const detailsRef = useRef<HTMLDetailsElement>(null);
++  const summaryRef = useRef<HTMLElement>(null);
++  const checkRef = useRef<HTMLButtonElement>(null);
++  const resaveRef = useRef<HTMLButtonElement>(null);
++  const wasBusy = useRef(false);
++  const wasCopyBusy = useRef(false);
++
++  /** Closes the panel and puts keyboard focus back on the Data pill that opened it. */
++  const closePanel = useCallback(() => {
++    const d = detailsRef.current;
++    if (!d?.open) return;
++    d.open = false;
++    // The Close button and the other panel buttons are hidden now, so focus would fall to
++    // the page body. Hand it back to the summary instead.
++    requestAnimationFrame(() => summaryRef.current?.focus());
++  }, []);
++
++  // A disabled button loses focus: both action buttons turn off while they work, so put
++  // focus back on the button when the work ends. Only when focus was dropped to the page
++  // body, so a user who moved on keeps their place.
++  useEffect(() => {
++    if (wasBusy.current && !busy && detailsRef.current?.open && document.activeElement === document.body) {
++      checkRef.current?.focus();
++    }
++    wasBusy.current = busy;
++  }, [busy]);
++
++  useEffect(() => {
++    if (wasCopyBusy.current && !copyBusy && detailsRef.current?.open && document.activeElement === document.body) {
++      const btn = resaveRef.current;
++      if (btn && !btn.disabled) btn.focus();
++      else summaryRef.current?.focus();
++    }
++    wasCopyBusy.current = copyBusy;
++  }, [copyBusy]);
+ 
+   // A tap outside the panel closes it, the same as tapping the Data pill again. On a phone the
+   // open panel sits over the pill, so the panel also has its own Close button.
+@@ -140,8 +174,13 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
+       className="data-status"
+       data-level={level}
+       onToggle={(e) => { if (e.currentTarget.open) void loadCopy(); }}
++      onKeyDown={(e) => {
++        if (e.key !== 'Escape' || !e.currentTarget.open) return;
++        e.stopPropagation();
++        closePanel();
++      }}
+     >
+-      <summary className="data-status__toggle" aria-label={`${label}. Open saved data details.`}>
++      <summary ref={summaryRef} className="data-status__toggle" aria-label={`${label}. Open saved data details.`}>
+         <span className="data-status__dot" aria-hidden="true" />
+         <span>Data</span>
+       </summary>
+@@ -150,7 +189,7 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
+           type="button"
+           className="data-status__close"
+           aria-label="Close saved data"
+-          onClick={() => { if (detailsRef.current) detailsRef.current.open = false; }}
++          onClick={closePanel}
+         >
+           <CloseIcon size={18} />
+         </button>
+@@ -168,6 +207,7 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
+         </p>
+         {message && <p className="data-status__message">{message}</p>}
+         <button
++          ref={checkRef}
+           type="button"
+           className="data-status__btn"
+           onClick={() => void run(true)}
+@@ -183,6 +223,7 @@ export function DataStatus({ instance = shared }: { instance?: Freshness }) {
+         </p>
+         {copyMessage && <p className="data-status__message" role="status">{copyMessage}</p>}
+         <button
++          ref={resaveRef}
+           type="button"
+           className="data-status__btn data-status__btn--second"
+           onClick={() => void resave()}

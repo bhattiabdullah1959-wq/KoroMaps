@@ -72,6 +72,11 @@ export function AccountSheet({
   const [deleteDone, setDeleteDone] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLElement>(null);
+  /** The delete buttons and the Cancel button of the inline confirm step. */
+  const deleteDeviceRef = useRef<HTMLButtonElement>(null);
+  const deleteAccountRef = useRef<HTMLButtonElement>(null);
+  const deleteCancelRef = useRef<HTMLButtonElement>(null);
+  const prevDeleteStepRef = useRef(deleteStep);
   /** The control in this sheet that last had keyboard focus. */
   const lastFocusRef = useRef<HTMLElement | null>(null);
   const userRef = useRef(user);
@@ -106,6 +111,22 @@ export function AccountSheet({
     });
     return () => cancelAnimationFrame(frame);
   }, [busyNow]);
+
+  // The delete button and the inline confirm group swap places, so the button that had
+  // focus is gone. Move focus into the confirm group (Cancel, the safe choice), and back
+  // to the delete button that asked when the confirm is cancelled, so Escape and Tab keep
+  // working.
+  useEffect(() => {
+    const prev = prevDeleteStepRef.current;
+    prevDeleteStepRef.current = deleteStep;
+    if (prev === deleteStep) return;
+    if (prev === 'none') {
+      requestAnimationFrame(() => deleteCancelRef.current?.focus());
+    } else if (deleteStep === 'none') {
+      const back = prev === 'account' ? deleteAccountRef.current : deleteDeviceRef.current;
+      requestAnimationFrame(() => back?.focus());
+    }
+  }, [deleteStep]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
@@ -503,6 +524,7 @@ export function AccountSheet({
           </p>
           <div className="data-actions">
             <button
+              ref={deleteDeviceRef}
               className="btn btn--danger"
               type="button"
               disabled={busy}
@@ -512,6 +534,7 @@ export function AccountSheet({
             </button>
             {user && (
               <button
+                ref={deleteAccountRef}
                 className="btn btn--secondary"
                 type="button"
                 disabled={busy}
@@ -544,6 +567,7 @@ export function AccountSheet({
           {deleteError && <p className="field__error" role="alert">{deleteError}</p>}
           <div className="data-confirm__actions">
             <button
+              ref={deleteCancelRef}
               className="btn btn--secondary"
               type="button"
               disabled={busy}

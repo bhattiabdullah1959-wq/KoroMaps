@@ -68,10 +68,33 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
   const closeRef = useRef<HTMLButtonElement>(null);
   const yearRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const photoWasBusyRef = useRef(false);
 
   useEffect(() => {
     closeRef.current?.focus();
   }, []);
+
+  // Photos are read asynchronously and the Add photos input is disabled while that runs, so
+  // a keyboard user's focus falls to the page body. When the read ends and focus was lost,
+  // put it back on the Add photos input, or on the first Remove photo button when the car
+  // already has the most photos it can hold, so Escape and Tab keep working.
+  useEffect(() => {
+    if (photoBusy) {
+      photoWasBusyRef.current = true;
+      return;
+    }
+    if (!photoWasBusyRef.current) return;
+    photoWasBusyRef.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (document.querySelector('[role="alertdialog"]')) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const input = photoInputRef.current;
+      if (input && !input.disabled) input.focus();
+      else document.querySelector<HTMLButtonElement>('.caredit .photo-item__remove')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [photoBusy]);
 
   // Each screen of the sheet (car list, add form, edit form) starts at its top. The body is
   // the same element for all of them, so without this a form opened from a scrolled list
@@ -304,7 +327,21 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
 
   const removePhoto = (id: string) => {
     setError(null);
+    const left = editing ? editing.photos.filter((p) => p.id !== id) : [];
+    const at = editing ? editing.photos.findIndex((p) => p.id === id) : -1;
     setEditing((prev) => (prev ? { ...prev, photos: prev.photos.filter((p) => p.id !== id) } : prev));
+    // The pressed Remove button goes with its photo, so focus would fall to the page body.
+    // Move it to the next photo's Remove button (or the last one left), and to the Add
+    // photos input when no photo is left, so Escape and Tab keep working.
+    requestAnimationFrame(() => {
+      const input = photoInputRef.current;
+      if (left.length === 0) {
+        input?.focus();
+        return;
+      }
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('.caredit .photo-item__remove'));
+      (buttons[Math.min(Math.max(at, 0), buttons.length - 1)] ?? input)?.focus();
+    });
   };
 
   const saveEdit = async (e?: FormEvent) => {
@@ -629,6 +666,7 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
               )}
               <div className="photo-add">
                 <input
+                  ref={photoInputRef}
                   id="car-photo-input"
                   className="photo-add__input"
                   type="file"

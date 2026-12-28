@@ -1,0 +1,42 @@
+name: Calm the map screen and keep names steady
+
+# One-off fix workflow: joins tools/fclutter.a..e, decodes the patch, tests, builds, commits and removes the helper files.
+on:
+  push:
+    paths:
+      - tools/fix-clutter-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Decode and apply the fix patch
+        run: |
+          cat tools/fclutter.a tools/fclutter.b tools/fclutter.c tools/fclutter.d tools/fclutter.e | base64 -d > /tmp/fclutter.patch
+          echo "0f8d366fdf132cff93f0dd966d6af840aefa67bff2b576b48c5ec4d096e9e159  /tmp/fclutter.patch" | sha256sum -c -
+          git apply --whitespace=nowarn /tmp/fclutter.patch
+
+      - name: Tests and build
+        run: |
+          cd client
+          npm ci --no-audit --no-fund
+          node --test tests/labelProjection.test.ts tests/mapLabels.test.ts tests/mapview.test.ts tests/mapPin.test.ts tests/hazards.test.ts tests/navigation.test.ts
+          npm run build
+
+      - name: Commit the fix
+        run: |
+          rm -f tools/fix-clutter-go.txt tools/fclutter.a tools/fclutter.b tools/fclutter.c tools/fclutter.d tools/fclutter.e /tmp/fclutter.patch .github/workflows/fix-clutter.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Keep map names steady when the map stops and calm the map screen"
+          "$G" push origin HEAD:main

@@ -1,0 +1,34 @@
+name: Record the saved places check
+
+# One-off note workflow: applies tools/p386.patch to PROGRESS.md, then removes itself and the patch.
+on:
+  push:
+    paths:
+      - tools/note-386-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the note patch
+        run: |
+          echo "c0ca56b3b0d364105664db83fffdb38921363ad7c1f0394c6e90efc501a98537  tools/p386.patch" | sha256sum -c -
+          git apply --whitespace=nowarn tools/p386.patch
+
+      - name: Commit the note
+        run: |
+          rm -f tools/note-386-go.txt tools/p386.patch .github/workflows/note-386.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the NSW saved places check in the live app"
+          "$G" push origin HEAD:main

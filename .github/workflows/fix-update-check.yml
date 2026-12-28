@@ -23,7 +23,7 @@ jobs:
       - name: Apply the patch
         run: |
           set -euo pipefail
-          echo "8582424a1d1e22a6a86544e3bf4e1b1a51e4a4e0e3d2c4a8b82aecf12ce8f7f3  tools/update-check.patch" | sha256sum -c -
+          echo "f8dd5a24c4c0ac5745c23476c097b50e78002134e27ade42feeff398b92e8125  tools/update-check.patch" | sha256sum -c -
           git apply tools/update-check.patch
           git status --short
 

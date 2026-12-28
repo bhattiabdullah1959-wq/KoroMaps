@@ -1,0 +1,15 @@
+diff --git a/PROGRESS.md b/PROGRESS.md
+index 45c4fd9..66d9001 100644
+--- a/PROGRESS.md
++++ b/PROGRESS.md
+@@ -9055,3 +9055,10 @@ Earlier entries, and the notes in `replica/`, keep the old names.
+   - Setting leave date 29/12/2026 and time 06:00 (typed as dd/mm/yyyy, then Enter) planned offline: title "Dubbo", "City, New South Wales · 302 km from you", about 7 h 19 min, arrive 13:19, "Leaves at 06:00 on Tue 29 Dec 2026. Times are from the saved Weekday, 29 Dec 2026 timetable, not a live feed. Walking legs are straight-line estimates at 4.8 km/h, not footpath routes." Legs: "Walk 2.1 km to Central Station, Platform 18 | 06:00–06:26 · about 26 min"; "Train T1 towards Penrith Station, Platform 1 | Board 06:26 at Central Station, Platform 18 · get off 07:13 at Blacktown Station, Platform 7 | 13 stops · 47 min · 33.5 km"; "Walk 10 m to Blacktown Station, Platform 6 | 07:13–07:13 · about 1 min"; "Coach 427 | Board 07:19 at Blacktown Station, Platform 6 · get off 13:10 at Dubbo Station, Platform 1 | 13 stops · 351 min · 335 km"; "Walk 740 m to Dubbo | 13:10–13:19 · about 9 min". "Walking 2.8 km", "On board 369 km", "Timetable: Transport for NSW, GTFS timetables (CC BY 4.0). No live delays.", "Offline. It uses the map, trails, saved timetable, fuel prices and speed limits on this device. Group drives need the internet." No page errors.
+   - Not checked: arrive-by mode offline, Walk, bike and public transport on other dates offline, map drawing offline (no visual check), phones, the installed-app (PWA) mode.
+   - No fault found; no code changed.
++- Pass 395, pasting an SOS code by hand in the "Got an SOS code?" box in New South Wales (28 Dec 2026).
++  - Live test (hosted copy `michi-shell-dfefb77444b1`, fresh Sydney profile at Central Station, service worker blocked, simulated GPS fix of accuracy 10 m): a Snake bite SOS made on the spot gave the code K1.AQFrMk___fs0AAkDRVQAQ1Uw. After "End SOS" the Safety home held the box "SOS code or message" (placeholder "K1.… or paste the message") and the "Open" button.
++  - Pasting the bare code and pressing Open showed "SOS received | Snake bite", "Snake bite · sent under 1 minute ago", the guide sentence, Sent Mon 28 Dec 2026 at 23:03, Status "Active for 48 h 1 min more", Position -33.86880, 151.20930, Elevation about 67 m, Battery 85%, "This code was made on the sender's device and sent to you. Koro Maps did not send it and cannot confirm the sender is still there.", Copy coordinates, Open the Snake or funnel-web bite guide, Close this SOS. "Close this SOS" returned the Safety home.
++  - Pasting the full SOS message text (with position, time, elevation, battery and the link) showed the same received view.
++  - "K1.badcode" and "hello" each showed "That is not a Koro Maps SOS code. Check the code and try again." and kept the typed text. With the box empty the "Open" button was disabled. No page errors.
++  - Not checked: codes typed in lower case or with extra spaces, a code whose 48 hours have passed, phones, the offline copy.
++  - No fault found; no code changed.

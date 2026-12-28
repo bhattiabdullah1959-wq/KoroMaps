@@ -1,0 +1,89 @@
+diff --git a/client/src/data/transit.ts b/client/src/data/transit.ts
+index cbb38f7..2c2baef 100644
+--- a/client/src/data/transit.ts
++++ b/client/src/data/transit.ts
+@@ -544,10 +544,13 @@ export function planTransit(
+       const p = net.patterns[occ.pattern];
+       const deps = p.deps[day];
+       if (!deps || deps.length === 0) continue;
+-      const k = inside(deps, readyAt);
+-      if (k >= deps.length) continue;
+-      const dep = deps[k];
++      const firstOff = p.stops[0].offset;
+       const boardOff = p.stops[occ.index].offset;
++      // Table times are for the first stop of the trip; move them to the stop where you board.
++      const boardFrom = boardOff - firstOff;
++      const k = inside(deps, readyAt - boardFrom);
++      if (k >= deps.length) continue;
++      const dep = deps[k] + boardFrom;
+       const lastOff = p.stops[p.stops.length - 1].offset;
+       if (best && dep + (lastOff - boardOff) + minEgress >= best.at - 1e-9) continue;
+       for (let j = occ.index + 1; j < p.stops.length; j++) {
+@@ -609,10 +612,13 @@ export function planTransit(
+           const p = net.patterns[occ.pattern];
+           const deps = p.deps[day];
+           if (!deps || deps.length === 0) continue;
+-          const k = inside(deps, readyAt);
+-          if (k >= deps.length) continue;
+-          const dep = deps[k];
++          const firstOff = p.stops[0].offset;
+           const boardOff = p.stops[occ.index].offset;
++          // Table times are for the first stop of the trip; move them to the stop where you board.
++          const boardFrom = boardOff - firstOff;
++          const k = inside(deps, readyAt - boardFrom);
++          if (k >= deps.length) continue;
++          const dep = deps[k] + boardFrom;
+           const lastOff = p.stops[p.stops.length - 1].offset;
+           if (best && dep + (lastOff - boardOff) + minEgress >= best.at - 1e-9) continue;
+           for (let j = occ.index + 1; j < p.stops.length; j++) {
+diff --git a/client/tests/transit.test.ts b/client/tests/transit.test.ts
+index 6fd660b..f4a77a3 100644
+--- a/client/tests/transit.test.ts
++++ b/client/tests/transit.test.ts
+@@ -195,6 +195,46 @@ test('a direct ride: walk, wait for the next departure, ride, walk', () => {
+   assert.equal(plan.dateNote, null);
+ });
+ 
++test('a trip boarded mid-route leaves when it reaches that stop, not when it left the first stop', () => {
++  // Line 5 runs Stop 0 -> Stop 1 (4 min in) -> Stop 2 (12 min in). The timetable times
++  // are for Stop 0, so the trip that leaves Stop 0 at 10:00 is at Stop 1 at 10:04.
++  const S0: Pt = [144.92, -37.81];
++  const S1: Pt = [144.96, -37.81];
++  const S2: Pt = [145.00, -37.81];
++  const net = network({
++    stops: [S0, S1, S2],
++    routes: [['5', 'Test line', 'tram']],
++    patterns: [{ route: 0, stops: [[0, 0], [1, 4], [2, 12]], wd: [600, 630] }],
++  });
++  const at = planTransit(net, S1, S2, W(9 * 60 + 58), 'The end');
++  assert.ok(at.ok, at.ok ? '' : at.error);
++  if (at.ok) {
++    const r = rides(at.plan)[0];
++    assert.equal(r.board.name, 'Stop 1');
++    assert.equal(r.departMin, 604, 'the 10:00 trip from Stop 0 is at Stop 1 at 10:04');
++    assert.equal(r.arriveMin, 612, 'and reaches Stop 2 at 10:12');
++    assert.equal(at.plan.arriveMin, 612);
++  }
++  // One minute after the first stop has gone, the same trip is still at Stop 1 at 10:04.
++  const after = planTransit(net, S1, S2, W(10 * 60 + 1), 'The end');
++  assert.ok(after.ok, after.ok ? '' : after.error);
++  if (after.ok) assert.equal(rides(after.plan)[0].departMin, 604, 'a trip still to come at this stop is not skipped');
++  // After-midnight trips keep their stop offsets on the next day's clock (24:00 + n),
++  // while the table time is the early-morning departure (00:03). Stop 1 is 4 min later.
++  const late = network({
++    stops: [S0, S1, S2],
++    routes: [['5', 'Test line', 'tram']],
++    patterns: [{ route: 0, stops: [[0, 1440], [1, 1444], [2, 1452]], wd: [3] }],
++  });
++  const early = planTransit(late, S1, S2, W(5), 'The end');
++  assert.ok(early.ok, early.ok ? '' : early.error);
++  if (early.ok) {
++    const r = rides(early.plan)[0];
++    assert.equal(r.departMin, 7, 'the 00:03 trip from Stop 0 is at Stop 1 at 00:07');
++    assert.equal(r.arriveMin, 15, 'and reaches Stop 2 at 00:15');
++  }
++});
++
+ test('a later start misses the 10:00 departure and waits for the next one; a late night finds nothing', () => {
+   const A: Pt = [144.96, -37.81];
+   const C: Pt = [145.02, -37.81];

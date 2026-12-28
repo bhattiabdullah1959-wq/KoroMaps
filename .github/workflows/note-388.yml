@@ -1,0 +1,34 @@
+name: Record the back to results transport check
+
+# One-off note workflow: applies tools/p388.patch to PROGRESS.md, then removes itself and the patch.
+on:
+  push:
+    paths:
+      - tools/note-388-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the note patch
+        run: |
+          echo "111c998c528a118313b1a4a8e269c52a9a1426cbf5192a95fada8daa7711fdb0  tools/p388.patch" | sha256sum -c -
+          git apply --whitespace=nowarn tools/p388.patch
+
+      - name: Commit the note
+        run: |
+          rm -f tools/note-388-go.txt tools/p388.patch .github/workflows/note-388.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the NSW public transport back to results check in the live app"
+          "$G" push origin HEAD:main

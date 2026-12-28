@@ -1,0 +1,57 @@
+name: Offer Reload when the app comes back to the screen
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/update-check-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the patch
+        run: |
+          set -euo pipefail
+          echo "8582424a1d1e22a6a86544e3bf4e1b1a51e4a4e0e3d2c4a8b82aecf12ce8f7f3  tools/update-check.patch" | sha256sum -c -
+          git apply tools/update-check.patch
+          git status --short
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: client
+        run: npm ci --no-audit --no-fund
+
+      - name: Run focused tests
+        working-directory: client
+        run: node --test tests/service-worker.test.ts tests/labelProjection.test.ts tests/mapLabels.test.ts tests/mapview.test.ts tests/mapPin.test.ts tests/hazards.test.ts tests/navigation.test.ts tests/offline.test.ts
+
+      - name: Build the web app and service worker
+        working-directory: client
+        run: npm run build
+
+      - name: Commit the fix
+        run: |
+          set -euo pipefail
+          rm -f tools/update-check.patch tools/update-check-go.txt
+          rm -f .github/workflows/fix-update-check.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Check for a new build when the app returns to the screen and every 15 minutes"
+          "$G" push origin HEAD:main

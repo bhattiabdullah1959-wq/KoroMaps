@@ -1,0 +1,89 @@
+name: One-off NSW transit
+
+# Applies the timetable patch (builder state, region credit, fare note, holiday list,
+# tests, docs), builds the New South Wales timetable from the Transport for NSW
+# "Timetables Complete GTFS" zip, checks it and the tests, and pushes main. Triggered
+# by tools/nsw-transit-go.txt.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/nsw-transit-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  nsw-transit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Fetch the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsSL -m 30 "https://dpaste.com/56V44UZJN.txt" -o /tmp/p.patch; then ok=1; break; fi
+            sleep 4
+          done
+          test "$ok" = "1"
+          echo "3122759a3f24171599c84dc057e30b5a674eb804d80f89a03d4ff397a6f505e3  /tmp/p.patch" | sha256sum -c -
+
+      - name: Apply the patch
+        run: git apply --whitespace=nowarn /tmp/p.patch
+
+      - name: Build the New South Wales timetable
+        run: |
+          set -euo pipefail
+          python3 scripts/build-state-transit.py --state nsw
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("client/public/fixtures/au-nsw/nsw-transit.json")
+          assert p.exists() and p.stat().st_size > 6000000, p
+          f = json.loads(p.read_text())
+          assert f["format"] == "michi-transit-1"
+          assert len(f["routes"]) >= 1300, len(f["routes"])
+          assert len(f["stops"]) >= 38000, len(f["stops"])
+          assert len(f["patterns"]) >= 9000, len(f["patterns"])
+          assert set(f["days"]) == {"wd", "sat", "sun"}, f["days"]
+          modes = {r[2] for r in f["routes"]}
+          assert modes == {"bus", "train", "tram", "coach"}, modes
+          for k in ("wd", "sat", "sun"):
+              assert f["validFrom"] <= f["days"][k] <= f["validTo"], (k, f["days"], f["validFrom"], f["validTo"])
+          assert f["source"] == "Transport for NSW GTFS timetables (Timetables Complete GTFS)", f["source"]
+          print("nsw-transit.json", len(f["routes"]), "routes", modes, len(f["stops"]), "stops,", len(f["patterns"]), "patterns,", p.stat().st_size, "bytes, valid", f["validFrom"], f["validTo"], "days", f["days"])
+          PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install client
+        working-directory: client
+        run: npm ci
+
+      - name: Run the tests
+        working-directory: client
+        run: node --test tests/region.test.ts tests/fares.test.ts tests/transit.test.ts tests/freshness.test.ts tests/service-worker.test.ts tests/offline.test.ts tests/mapPin.test.ts
+
+      - name: Build
+        working-directory: client
+        run: npm run build
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          rm -f tools/nsw-transit-go.txt .github/workflows/nsw-transit.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Add the New South Wales public transport timetable"
+          "$G" push origin HEAD:main
+          echo Applied

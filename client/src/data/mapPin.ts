@@ -4,7 +4,7 @@
  * the tap is within 1.5 km, "Near <name>" within 25 km, else "Pinned location".
  */
 import { metresBetween, type LngLat } from './geo.ts';
-import { REGIONS, activeRegion } from './region.ts';
+import { REGIONS, activeRegion, placeStateLabel } from './region.ts';
 import type { MapLabelIndex, MapLabelKind } from './mapLabels.ts';
 import type { Destination } from './streets.ts';
 
@@ -121,6 +121,6 @@ export function placeDestination(label: { name: string; kind: MapLabelKind; lng:
     kind: def.kind,
     lng: label.lng,
     lat: label.lat,
-    klass: def.kind === 'poi' ? `${def.klass}, ${activeRegion.stateLabel}` : def.klass,
+    klass: def.kind === 'poi' ? `${def.klass}, ${placeStateLabel(label.lng, label.lat)}` : def.klass,
   };
 }

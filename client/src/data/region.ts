@@ -231,6 +231,17 @@ export function otherRegionFor(lng: number, lat: number): RegionId | null {
   return want !== null && want !== activeRegion.id ? want : null;
 }
 
+/**
+ * State or territory name for a place at this point: the state the point lies in when
+ * that is another region, else the active region's own name. Map packs are cut by
+ * rectangles, so a pack holds towns just across a state border (Tweed Heads is in the
+ * Queensland pack); those places get their real state on a search result and a plan.
+ */
+export function placeStateLabel(lng: number, lat: number): string {
+  const want = regionFor(lng, lat);
+  return want !== null && want !== activeRegion.id ? REGIONS[want].stateLabel : activeRegion.stateLabel;
+}
+
 export const REGION_KEY = 'koro-region';
 
 function inside(box: Region['box'], lng: number, lat: number): boolean {

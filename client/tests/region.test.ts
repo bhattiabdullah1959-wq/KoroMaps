@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeRegion, otherRegionFor, regionFile, regionFor, REGIONS } from '../src/data/region.ts';
+import { activeRegion, otherRegionFor, placeStateLabel, regionFile, regionFor, REGIONS } from '../src/data/region.ts';
 import { appUrl } from '../src/data/base.ts';
 
 test('a position picks the region whose roads hold it', () => {
@@ -99,6 +99,15 @@ test('a fix in another region than the active one is named for the switch offer'
   assert.equal(otherRegionFor(144.9631, -37.8136), null, 'Melbourne is the active region');
   assert.equal(otherRegionFor(147.3272, -42.8821), 'tas', 'Hobart');
   assert.equal(otherRegionFor(0, 0), null, 'outside every pack');
+});
+
+test('a place across a state border gets its own state name', () => {
+  assert.equal(placeStateLabel(153.537, -28.1787), 'New South Wales', 'Tweed Heads, held in the Queensland pack');
+  assert.equal(placeStateLabel(144.9631, -37.8136), 'Victoria', 'Melbourne');
+  assert.equal(placeStateLabel(146.91, -36.08), 'New South Wales', 'Albury, on the NSW side of the Murray');
+  assert.equal(placeStateLabel(146.89, -36.12), 'Victoria', 'Wodonga, on the Victorian side');
+  assert.equal(placeStateLabel(138.6007, -34.9285), 'South Australia', 'Adelaide');
+  assert.equal(placeStateLabel(0, 0), 'Victoria', 'outside every pack keeps the active name');
 });
 
 test('the default region is Victoria and its paths do not change', () => {

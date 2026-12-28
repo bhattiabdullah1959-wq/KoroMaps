@@ -88,8 +88,8 @@ import { TrackSheet } from '../components/TrackSheet';
 import { SafetySheet } from './SafetySheet';
 import {
   HAZARD_ALERT_AHEAD_M, HAZARD_AVOID_M, HAZARD_POLL_MS, HAZARD_TTL_MIN, HAZARD_LABEL,
-  fetchHazards, hazardAgo, hazardsAlongRoute, postHazard, routeBox, routePassesReport,
-  type HazardKind, type HazardReport,
+  fetchHazards, hazardAgo, hazardRelayNote, hazardsAlongRoute, postHazard, routeBox, routePassesReport,
+  type HazardKind, type HazardRelayState, type HazardReport,
 } from '../data/hazards';
 
 export type ScreenState = 'ready' | 'denied' | 'empty' | 'offline' | 'loading';
@@ -297,8 +297,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   // ---- driver road reports (relay hazard reports) ------------------------
   /** Live "road closed" / "hazard" reports from the relay for the open route. */
   const [hazards, setHazards] = useState<HazardReport[]>([]);
-  /** 'ok': a relay answers; 'none': this copy has no relay; 'down': the relay does not answer; 'idle': not asked yet. */
-  const [hazardRelay, setHazardRelay] = useState<'idle' | 'ok' | 'none' | 'down'>('idle');
+  /** 'ok': a relay answers; 'none': this copy has no relay; 'down': the relay does not answer; 'idle': not asked yet; 'outside': the route is not in Victoria, where reports are offered. */
+  const [hazardRelay, setHazardRelay] = useState<HazardRelayState>('idle');
   /** Ticks when the reports are refreshed, so an expired report drops off the screen without a relay call. */
   const [hazardNow, setHazardNow] = useState(() => Date.now());
   const [reporting, setReporting] = useState<HazardKind | null>(null);
@@ -1244,7 +1244,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
   useEffect(() => {
     if (!hazardsWanted || !routeResult) return;
     const box = routeBox(routeResult.coordinates);
-    if (!box) return;
+    if (!box) {
+      // The route is outside Victoria, where road reports cover: never ask the relay.
+      setHazardRelay('outside');
+      setHazards([]);
+      return;
+    }
     let alive = true;
     const load = () => {
       const seq = ++hazardSeqRef.current;
@@ -3168,15 +3173,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                   </div>
                 </>
               ) : (
-                <p className="nav-banner__reportnote">
-                  {offline
-                    ? 'You are offline. Road reports need the internet.'
-                    : hazardRelay === 'none'
-                      ? 'Road reports need a Koro Maps relay. This copy has no relay.'
-                      : hazardRelay === 'down'
-                        ? 'Road reports need a Koro Maps relay, and it is not answering now.'
-                        : 'Checking for road reports…'}
-                </p>
+                <p className="nav-banner__reportnote">{hazardRelayNote(offline, hazardRelay)}</p>
               )}
               {reportMsg && <p className="nav-banner__reportmsg" role="status">{reportMsg}</p>}
             </div>

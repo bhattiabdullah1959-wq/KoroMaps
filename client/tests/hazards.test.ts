@@ -5,7 +5,7 @@ import { createRelayServer } from '../../relay/server.mjs';
 import { buildGraph, pointToSegmentM, route, type RoadFeature } from '../src/data/network.ts';
 import type { LngLat } from '../src/data/geo.ts';
 import {
-  HAZARD_BOX, HAZARD_TTL_MIN, fetchHazards, hazardAgo, hazardRouteLine, hazardsAlongRoute, parseHazards, postHazard,
+  HAZARD_BOX, HAZARD_TTL_MIN, fetchHazards, hazardAgo, hazardRelayNote, hazardRouteLine, hazardsAlongRoute, parseHazards, postHazard,
   routeBox, routePassesReport, type HazardBox, type HazardReport,
 } from '../src/data/hazards.ts';
 
@@ -213,6 +213,16 @@ test('hazards client: parsing, route box, corridor check, wording and the relay 
   assert.ok(-37.802 - wide.south < 0.0002 && wide.south < -37.801, 'about 150 m south of the line');
   assert.ok(wide.north > -37.799 && wide.north < -37.798, 'about 150 m north of the line');
   assert.equal(routeBox([]), null);
+  assert.equal(routeBox([[151.2093, -33.8688], [151.0, -33.815]]), null, 'a route outside Victoria has no report box');
+
+  // The banner sentence for road reports: outside Victoria the check is never made.
+  assert.equal(hazardRelayNote(false, 'outside'), 'Road reports cover Victoria only.');
+  assert.equal(hazardRelayNote(false, 'ok'), null);
+  assert.equal(hazardRelayNote(false, 'none'), 'Road reports need a Koro Maps relay. This copy has no relay.');
+  assert.equal(hazardRelayNote(false, 'down'), 'Road reports need a Koro Maps relay, and it is not answering now.');
+  assert.equal(hazardRelayNote(false, 'idle'), 'Checking for road reports…');
+  assert.equal(hazardRelayNote(true, 'outside'), 'You are offline. Road reports need the internet.');
+  assert.equal(hazardRelayNote(true, 'ok'), 'You are offline. Road reports need the internet.');
 
   // Corridor check on a 2.66 km straight road heading east at lat -37.8.
   const line: LngLat[] = [[144.96, -37.8], [144.99, -37.8]];

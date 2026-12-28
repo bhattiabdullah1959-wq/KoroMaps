@@ -50,6 +50,19 @@ export type FetchHazardsResult =
   | { ok: true; hazards: HazardReport[] }
   | { ok: false; reason: 'no-relay' | 'unreachable' };
 
+/** What the app knows about the road report relay for the open route. 'outside': the route is not in Victoria, where reports are offered. */
+export type HazardRelayState = 'idle' | 'ok' | 'none' | 'down' | 'outside';
+
+/** One sentence for the open plan or guidance banner about road reports; null when the relay answers (the report buttons show instead). */
+export function hazardRelayNote(offline: boolean, relay: HazardRelayState): string | null {
+  if (offline) return 'You are offline. Road reports need the internet.';
+  if (relay === 'ok') return null;
+  if (relay === 'outside') return 'Road reports cover Victoria only.';
+  if (relay === 'none') return 'Road reports need a Koro Maps relay. This copy has no relay.';
+  if (relay === 'down') return 'Road reports need a Koro Maps relay, and it is not answering now.';
+  return 'Checking for road reports…';
+}
+
 export type PostHazardResult =
   | { ok: true; report: HazardReport; confirmed: boolean }
   | { ok: false; error: string };

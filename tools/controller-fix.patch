@@ -1,0 +1,23 @@
+diff --git a/client/src/main.tsx b/client/src/main.tsx
+index a491431..0dc4623 100644
+--- a/client/src/main.tsx
++++ b/client/src/main.tsx
+@@ -22,7 +22,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+   // the worker could not save them. Once it takes control, the page asks for those same
+   // files again in the background; the worker then puts them in the saved copy (the
+   // browser's HTTP cache answers most of the requests).
+-  const hadController = Boolean(navigator.serviceWorker.controller);
++  // Becomes true after the first worker takes control, so a later update (the Reload
++  // button pressed) reloads the page even when the visit started without a worker.
++  let hadController = Boolean(navigator.serviceWorker.controller);
+   let reloading = false;
+   const warmRegionPack = () => {
+     if (typeof performance === 'undefined' || !navigator.serviceWorker.controller) return;
+@@ -49,6 +51,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+   };
+   navigator.serviceWorker.addEventListener('controllerchange', () => {
+     if (!hadController) {
++      hadController = true;
+       warmRegionPack();
+       return;
+     }

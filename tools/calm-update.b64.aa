@@ -1,0 +1,99 @@
+diff --git a/client/scripts/sw-template.js b/client/scripts/sw-template.js
+index 9714dc2..e9e742e 100644
+--- a/client/scripts/sw-template.js
++++ b/client/scripts/sw-template.js
+@@ -63,9 +63,15 @@ const saveAll = async (cache) => {
+ };
+ 
+ self.addEventListener('install', (event) => {
+-  // Save every file before the worker takes control.
++  // Save every file before the worker takes control. On a first visit no worker is in
++  // charge yet, so this one takes over at once and the page gets its offline copy.
++  // For a new build (an update) the worker that is already in charge keeps serving the
++  // open page and its saved copy; the new worker waits until every Koro Maps tab is
++  // closed. The app therefore never reloads by itself when a new build is published;
++  // the Reload button in the page asks this waiting worker to take over.
++  const firstVisit = !(self.registration && self.registration.active);
+   event.waitUntil(
+-    caches.open(CACHE).then(saveAll).then(() => self.skipWaiting()),
++    caches.open(CACHE).then(saveAll).then(() => (firstVisit ? self.skipWaiting() : undefined)),
+   );
+ });
+ 
+@@ -190,6 +196,12 @@ self.addEventListener('fetch', (event) => {
+ // The reply goes back on the port the page passed.
+ self.addEventListener('message', (event) => {
+   const data = event.data || {};
++  // The page's Reload button for a new version: take over now. The open pages then
++  // reload once and run the new build.
++  if (data.type === 'skip-waiting') {
++    self.skipWaiting();
++    return;
++  }
+   if (data.type !== 'recache-list' && data.type !== 'saved-copy-info') return;
+   const port = event.ports && event.ports[0];
+   try {
+diff --git a/client/src/data/update.ts b/client/src/data/update.ts
+new file mode 100644
+index 0000000..bd4c8b2
+--- /dev/null
++++ b/client/src/data/update.ts
+@@ -0,0 +1,37 @@
++/**
++ * A new build is saved on the device and waits for the user. The service worker does
++ * not take over an open page by itself (that used to reload the app each time a new
++ * build was published), so the map screen offers a small Reload button instead.
++ */
++type Apply = () => void;
++
++let apply: Apply | null = null;
++let asked = false;
++const listeners = new Set<() => void>();
++
++/** Called by main.tsx when a newer build is waiting. The first offer stays. */
++export function setUpdateReady(fn: Apply): void {
++  if (apply) return;
++  apply = fn;
++  for (const listener of listeners) listener();
++}
++
++/** True while a newer build waits and the Reload button should show. */
++export function isUpdateReady(): boolean {
++  return apply !== null;
++}
++
++/** The user pressed Reload: ask the waiting worker to take over. Safe to call twice. */
++export function applyUpdate(): void {
++  if (asked || !apply) return;
++  asked = true;
++  apply();
++}
++
++/** For useSyncExternalStore. */
++export function subscribeUpdate(listener: () => void): () => void {
++  listeners.add(listener);
++  return () => {
++    listeners.delete(listener);
++  };
++}
+diff --git a/client/src/main.tsx b/client/src/main.tsx
+index 154c346..e6d7305 100644
+--- a/client/src/main.tsx
++++ b/client/src/main.tsx
+@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
+ import { App } from './App';
+ import { APP_BASE, appUrl } from './data/base';
+ import { REGION_WORKER_FIXTURES, regionPackFiles, warmOrder, watchInstallPrompt } from './data/offline';
++import { setUpdateReady } from './data/update';
+ import './styles/fonts.css';
+ import './styles/tokens.css';
+ import './styles/app.css';
+@@ -11,9 +12,11 @@ import './styles/app.css';
+ // Koro Maps still opens and plans drives when the network drops. Dev keeps Vite's
+ // live modules instead; the worker only exists in a built copy.
+ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+-  // A new build's worker takes over at once (skipWaiting + clients.claim). A tab that was
+-  // open on the old build then reloads itself once, so it runs the new code instead of
+-  // keeping the old page in memory until someone reloads by hand.
++  // A new build's worker saves its files and then waits; it does not take over a page that
++  // is open. The map screen shows a small Reload button instead, so the 

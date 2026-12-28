@@ -157,7 +157,9 @@ of the same feed.
   across Australia.
 - Plan car routes with speed limits, "Scenic / back roads" and "Prefer main roads" choices, and a
   garage of real Australian cars
-  with a fuel-stop planner using published fuel prices. Lock a petrol car to 95 or 98 octane, a
+  with a fuel-stop planner using published fuel prices. The price list covers Victoria only:
+  drives in other states show fuel use and range, with a note that fuel stops cannot be planned
+  there. Lock a petrol car to 95 or 98 octane, a
   diesel to premium diesel, or tick the fuel brands you use. Add roof racks, a full load, a
   camper trailer or a caravan to raise the fuel figure. The planner keeps a 15% reserve, warns
   when you arrive below it, and shows a "Point of no return" when the next matching station is
@@ -780,7 +782,7 @@ full Waze or Google Maps replacement. Limits that matter:
   Zone, and the V/Line coach paper-ticket rule. V/Line train fares, regional
   town-bus fares and single-trip fares are not worked out; the card links to Transport
   Victoria for the full table.
-- Fuel prices are a snapshot, about 24 hours behind the pump. Opening hours come from
+- Fuel prices are a snapshot for Victoria only, about 24 hours behind the pump. Opening hours come from
   OpenStreetMap (about 330 of the 1,570 named fuel stations in the state are tagged) and
   cover: 24/7, day ranges, times, overnight spans, days off, listed Victorian
   public holidays ("PH off", "PH 10:00-13:00", and "PH,Su 08:00-20:00" which covers those

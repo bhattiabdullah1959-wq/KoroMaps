@@ -352,6 +352,12 @@ function pointName(name: string): string {
  * listed in `closed`. Stations with no readable hours count as open. Matching stations
  * with no tagged hours that the drive reaches between 22:00 and 06:00 device local
  * time are listed in `lateUntagged`, so the screen can warn about late-night surprises.
+ *
+ * `noPriceList` is set when Koro Maps has no fuel price list for the region the drive is
+ * in (the published prices cover Victoria only). The station list is then left out: the
+ * plan still gives the range, the fuel the drive uses and the arrival fuel, never names a
+ * station, and when one tank is not enough the failure is that note, not a claim that no
+ * station is near the route.
  */
 export function planFuel(
   route: RouteResult,
@@ -360,6 +366,7 @@ export function planFuel(
   fuelTypes?: Record<string, string> | null,
   maxOffRouteM = 2000,
   hours?: { departMs: number; stationHours: Map<string, string> } | null,
+  noPriceList: string | null = null,
 ): FuelPlan {
   const label = fuelRequirement(car, fuelTypes);
   const fuelCodes = acceptedFuelCodes(car);
@@ -376,7 +383,7 @@ export function planFuel(
     const frac = route.distanceM > 0 ? Math.min(1, Math.max(0, alongM / route.distanceM)) : 0;
     return hours.departMs + route.durationS * 1000 * frac;
   };
-  const judged: StationOnRoute[] = stationsOnRoute(route, stations, fuelCodes, maxOffRouteM, car.brands).map((c) => {
+  const judged: StationOnRoute[] = stationsOnRoute(route, noPriceList === null ? stations : [], fuelCodes, maxOffRouteM, car.brands).map((c) => {
     const arriveMs = hours ? arriveMsAt(c.alongM) : null;
     const oh = hours?.stationHours.get(c.station.id);
     const open = hours && oh ? isOpenAt(oh, new Date(arriveMs as number), c.station) : null;
@@ -393,22 +400,25 @@ export function planFuel(
       : null;
   const tripCostAud = cheapest ? (tripFuelL * cheapest.price) / 100 : null;
 
-  // Gaps between matching stations along the route (start and finish included).
-  const points: { alongM: number; name: string }[] = [{ alongM: 0, name: 'the start' }];
-  for (const c of candidates) points.push({ alongM: c.alongM, name: c.station.name });
-  points.push({ alongM: route.distanceM, name: 'the finish' });
-  points.sort((a, b) => a.alongM - b.alongM);
+  // Gaps between matching stations along the route (start and finish included). Without a
+  // price list no station counts, so there is no gap to warn about.
   const gaps: FuelGap[] = [];
-  for (let i = 1; i < points.length; i++) {
-    const gapM = points[i].alongM - points[i - 1].alongM;
-    if (gapM > safeRangeM + 1) {
-      gaps.push({
-        fromM: points[i - 1].alongM,
-        toM: points[i].alongM,
-        lengthM: gapM,
-        from: pointName(points[i - 1].name),
-        to: pointName(points[i].name),
-      });
+  if (noPriceList === null) {
+    const points: { alongM: number; name: string }[] = [{ alongM: 0, name: 'the start' }];
+    for (const c of candidates) points.push({ alongM: c.alongM, name: c.station.name });
+    points.push({ alongM: route.distanceM, name: 'the finish' });
+    points.sort((a, b) => a.alongM - b.alongM);
+    for (let i = 1; i < points.length; i++) {
+      const gapM = points[i].alongM - points[i - 1].alongM;
+      if (gapM > safeRangeM + 1) {
+        gaps.push({
+          fromM: points[i - 1].alongM,
+          toM: points[i].alongM,
+          lengthM: gapM,
+          from: pointName(points[i - 1].name),
+          to: pointName(points[i].name),
+        });
+      }
     }
   }
   const noReturn: FuelNoReturn | null = gaps.length > 0
@@ -444,6 +454,9 @@ export function planFuel(
   }
   if (!(rangeM > 0)) {
     return { ...base, needsStop: true, stops: [], failure: 'This car has no usable range on a full tank.', arriveFuelL: null, belowReserve: false };
+  }
+  if (noPriceList !== null) {
+    return { ...base, needsStop: true, stops: [], failure: noPriceList, arriveFuelL: null, belowReserve: false };
   }
   const brandNote = car.brands && car.brands.length > 0 ? ` from ${car.brands.join(', ')}` : '';
   if (candidates.length === 0) {

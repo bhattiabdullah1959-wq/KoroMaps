@@ -33,6 +33,8 @@ export type Region = {
   transitCredit: string;
   /** False when the app has no timetable for the region yet (every region has one now). */
   hasTimetable: boolean;
+  /** True when Koro Maps has a published fuel price list for the region (Victoria only). */
+  hasFuelPrices: boolean;
   /** Fare card for regions whose fares the app does not work out; null where it does (Victoria). */
   faresNote: { title: string; text: string; url: string; label: string } | null;
 };
@@ -52,6 +54,7 @@ export const REGIONS: Record<RegionId, Region> = {
     searchHint: 'This map holds Melbourne CBD street names, Victorian addresses, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try a street in the CBD, an address with a number like 265 Union Street Brunswick West, a suburb like Werribee, a town like Bendigo, a trail like Main Yarra Trail, or a shop like Kmart or Bunnings.',
     transitCredit: 'Public Transport Victoria / Department of Transport and Planning, GTFS Schedule (CC BY 4.0)',
     hasTimetable: true,
+    hasFuelPrices: true,
     faresNote: null,
   },
   act: {
@@ -68,6 +71,7 @@ export const REGIONS: Record<RegionId, Region> = {
     searchHint: 'This map holds Australian Capital Territory addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address like 10 Lonsdale Street Braddon, a suburb like Belconnen, a town like Tharwa, a trail like Canberra Centenary Trail, or a shop like Kmart or Bunnings.',
     transitCredit: 'ACT Government / Transport Canberra, GTFS static feed (CC BY 4.0)',
     hasTimetable: true,
+    hasFuelPrices: false,
     faresNote: {
       title: 'MyWay+ card or single ticket',
       text: 'Tap on and off with a MyWay+ card, phone or bank card. A single paper ticket costs more. Concessions need a MyWay+ concession card. The app does not work out fares here: check current fares with Transport Canberra.',
@@ -89,6 +93,7 @@ export const REGIONS: Record<RegionId, Region> = {
     searchHint: 'This map holds Tasmanian addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address like 1 Salamanca Place Hobart, a suburb like Sandy Bay, a town like Launceston, a trail like Overland Track, or a shop like Kmart or Bunnings.',
     transitCredit: 'Public Transport Tasmania / Tasmanian Department of State Growth, GTFS feed (CC BY 4.0)',
     hasTimetable: true,
+    hasFuelPrices: false,
     faresNote: {
       title: 'Free on Metro buses until 30 June 2027',
       text: 'Metro Tasmania buses are free until 30 June 2027 under the Tasmanian Government free travel initiative: no ticket or Greencard is needed on Metro services. Other operators, such as Tassielink coaches and Derwent Ferries, set their own fares; a Greencard or Transportme smartcard saves 20% where it is accepted. The app does not work out fares here: check current fares with Transport Services.',
@@ -110,6 +115,7 @@ export const REGIONS: Record<RegionId, Region> = {
     searchHint: 'This map holds New South Wales addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Parramatta, a town like Wagga Wagga, a named trail, or a shop like Kmart or Bunnings.',
     transitCredit: 'Transport for NSW, GTFS timetables (CC BY 4.0)',
     hasTimetable: true,
+    hasFuelPrices: false,
     faresNote: {
       title: 'Opal card, contactless or single trip ticket',
       text: 'In Sydney, the Blue Mountains, Central Coast, Hunter, Illawarra and Southern Highlands, tap on and off with an Opal card or a contactless bank card or phone at the same adult fare. Buses are cashless; buy single trip tickets at train stations and ferry wharves. Outside these areas NSW TrainLink coaches and regional buses set their own tickets. The app does not work out fares here: check current fares and caps with Transport for NSW.',
@@ -131,6 +137,7 @@ export const REGIONS: Record<RegionId, Region> = {
     searchHint: 'This map holds Northern Territory addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Palmerston, a town like Alice Springs, a named trail, or a shop like Kmart or Bunnings.',
     transitCredit: 'Northern Territory Government, Darwin and Alice Springs bus GTFS feeds (CC BY 4.0)',
     hasTimetable: true,
+    hasFuelPrices: false,
     faresNote: {
       title: 'Free buses until 24 January 2027',
       text: 'Darwin, Palmerston, Alice Springs and connecting rural buses are free until the last services on 24 January 2027. From 25 January 2027 fares return and are cashless: tap on when you board and tap off when you leave with a Visa or Mastercard credit or debit card, or a phone or watch wallet. Cash is not accepted. An adult, student or concession fare costs $1 and covers 3 hours of travel. The app does not work out fares here: check current fares with the Northern Territory Government.',
@@ -152,6 +159,7 @@ export const REGIONS: Record<RegionId, Region> = {
     searchHint: 'This map holds South Australia addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Glenelg, a town like Mount Gambier, a named trail, or a shop like Kmart or Bunnings.',
     transitCredit: 'Adelaide Metro / Government of South Australia, GTFS feed (CC BY 4.0), via Transitous',
     hasTimetable: true,
+    hasFuelPrices: false,
     faresNote: {
       title: 'metroCARD, Tap and Pay or paper ticket',
       text: 'Adelaide Metro fares are the same on buses, trains and trams, and each fare covers 2 hours of travel. Pay with a metroCARD, Tap and Pay (a Visa, Mastercard or American Express bank card or phone), the Buy & Go app, or a paper Singletrip or Daytrip ticket from the driver. The app does not work out fares here: check current fares with Adelaide Metro.',
@@ -173,6 +181,7 @@ export const REGIONS: Record<RegionId, Region> = {
     searchHint: 'This map holds Queensland addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Surfers Paradise, a town like Cairns, a named trail, or a shop like Kmart or Bunnings.',
     transitCredit: 'Translink / Queensland Department of Transport and Main Roads, GTFS feeds (CC BY 4.0), via Transitous',
     hasTimetable: true,
+    hasFuelPrices: false,
     faresNote: {
       title: 'go card or paper ticket',
       text: 'In South East Queensland, tap on and off with a go card, or buy a paper ticket for buses, trains, ferries and the tram. Regional town buses set their own tickets and fares. The app does not work out fares here: check current fares and ticket types with Translink.',
@@ -194,6 +203,7 @@ export const REGIONS: Record<RegionId, Region> = {
     searchHint: 'This map holds Western Australia addresses with a house number, suburbs and towns, named trails, and shops and services from OpenStreetMap. Try an address with a house number and street name, a suburb like Fremantle, a town like Broome, a named trail, or a shop like Kmart or Bunnings.',
     transitCredit: 'Public Transport Authority of Western Australia / Transperth, GTFS feed (CC BY 4.0), via Transitous',
     hasTimetable: true,
+    hasFuelPrices: false,
     faresNote: {
       title: 'SmartRider, contactless or paper ticket',
       text: 'Pay with a SmartRider card for the cheapest fare, a contactless Visa or Mastercard bank card or phone at the cash fare, or a paper ticket. Buy paper tickets from machines at train stations and ferry jetties, or from bus drivers (exact fare only, no change). Concessions need a SmartRider. The app does not work out fares here: check current fares with Transperth.',

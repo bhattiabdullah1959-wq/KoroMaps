@@ -2119,11 +2119,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   const fuelPlan = useMemo<FuelPlan | null>(() => {
     if (!routeResult || !activeCar || !fuelFile || activity !== 'car') return null;
-    const stationHours = pois ? matchStationHours(pois, fuelFile.stations) : null;
+    const stationHours = pois && activeRegion.hasFuelPrices ? matchStationHours(pois, fuelFile.stations) : null;
+    const noPriceList = activeRegion.hasFuelPrices
+      ? null
+      : `Fuel prices in Koro Maps cover Victoria only, so fuel stops cannot be planned for drives in ${activeRegion.stateLabel}.`;
     return planFuel(routeResult, activeCar, fuelFile.stations, fuelFile.fuelTypes, 2000, {
       departMs: Date.now(),
       stationHours: stationHours ?? new Map<string, string>(),
-    });
+    }, noPriceList);
   }, [routeResult, activeCar, fuelFile, activity, pois]);
 
   // A drive with a car needs the shop list too: it carries the opening hours of
@@ -2629,7 +2632,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     : '';
 
   const priceNote = fuelFile
-    ? `Fuel prices: ${fuelFile.attribution}. Updated ${fuelFile.prices_updated}; about 24 hours behind the pump.${offline ? ' From the copy saved on this device.' : ''}`
+    ? activeRegion.hasFuelPrices
+      ? `Fuel prices: ${fuelFile.attribution}. Updated ${fuelFile.prices_updated}; about 24 hours behind the pump.${offline ? ' From the copy saved on this device.' : ''}`
+      : 'Fuel prices in Koro Maps cover Victoria only, so this drive shows fuel use with no prices or fuel stops.'
     : null;
 
   const sheetOpen = panel !== 'none';

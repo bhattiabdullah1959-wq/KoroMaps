@@ -135,6 +135,27 @@ test('it does not top up a few litres early when one later station can finish th
   assert.equal(plan.stops[0].station.name, 'Station 250 km');
 });
 
+test('a region with no price list says so and never invents stops or gaps', () => {
+  const note = 'Fuel prices in Koro Maps cover Victoria only, so fuel stops cannot be planned for drives in New South Wales.';
+  const stations = [stationOn(900, 100, 150), stationOn(900, 300, 160)];
+  const shortRoute = straightRoute(300);
+  const short = planFuel(shortRoute, car(), stations, null, 2000, null, note);
+  assert.equal(short.needsStop, false);
+  assert.equal(short.failure, null);
+  assert.equal(short.cheapest, null);
+  assert.equal(short.stationCount, 0);
+  assert.equal(short.gaps.length, 0);
+  assert.ok(Math.abs((short.arriveFuelL ?? 0) - (45 - (shortRoute.distanceM / 1000) * 0.09)) < 1e-6, 'fuel left on arrival is still worked out');
+  const long = planFuel(straightRoute(900), car(), stations, null, 2000, null, note);
+  assert.equal(long.needsStop, true);
+  assert.equal(long.failure, note);
+  assert.equal(long.stops.length, 0);
+  assert.equal(long.cheapest, null);
+  assert.equal(long.gaps.length, 0);
+  assert.equal(long.noReturn, null);
+  assert.equal(long.stationCount, 0);
+});
+
 test('no published price near the route means no stop is invented', () => {
   const r = straightRoute(600);
   const plan = planFuel(r, car(), [stationOn(600, 100, 120, { DSL: 120 }), stationOn(600, 200, 0)]);

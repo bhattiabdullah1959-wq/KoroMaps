@@ -87,6 +87,7 @@ test('another region reads the same fixture names from its own folder', () => {
     assert.equal(/^No public transport timetable/.test(r.transitCredit), false, `${id} timetable credit`);
     assert.equal(r.hasTimetable, !/^No public transport timetable/.test(r.transitCredit), `${id} hasTimetable matches its credit`);
     assert.equal(r.hasTimetable, true, `${id} every region has a timetable`);
+    assert.equal(r.hasFuelPrices, id === 'vic', `${id} only Victoria has a fuel price list`);
   }
   assert.equal(regionFile('/fixtures/victoria-highways.geojson.gz', 'tas'), '/fixtures/au-tas/tas-highways.geojson.gz');
   assert.equal(regionFile('/api/hazards', 'act'), '/api/hazards');

@@ -336,6 +336,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [savedPlaces, setSavedPlaces] = useState<SavedPlaces>(() => loadPlaces());
   /** Which Home/Work chip asked for a place; the next picked result is saved there. */
   const [savingChip, setSavingChip] = useState<'home' | 'work' | null>(null);
+  const addHomeChipRef = useRef<HTMLButtonElement>(null);
+  const addWorkChipRef = useRef<HTMLButtonElement>(null);
   /** Ordered stops between the start and the destination. */
   const [viaStops, setViaStops] = useState<Destination[]>([]);
   const viaStopsRef = useRef<Destination[]>([]);
@@ -1618,6 +1620,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
     savePlaces(next);
     void pushSyncSection('places', next);
     if (savingChip === slot) setSavingChip(null);
+    // The Remove button disappears and the "Add Home" or "Add Work" chip takes its
+    // place. Put focus on that chip instead of dropping it on the page body.
+    requestAnimationFrame(() => (slot === 'home' ? addHomeChipRef.current : addWorkChipRef.current)?.focus());
   }, [savedPlaces, savingChip, pushSyncSection, syncLockedNow]);
 
   const toggleBackRoads = useCallback(() => {
@@ -2947,7 +2952,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                           </button>
                         </div>
                       ) : (
-                        <button className="chip chip--ghost" type="button" onClick={() => pickSavedPlace('home')}>
+                        <button ref={addHomeChipRef} className="chip chip--ghost" type="button" onClick={() => pickSavedPlace('home')}>
                           <PlusIcon /> Add Home
                         </button>
                       )}
@@ -2967,7 +2972,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
                           </button>
                         </div>
                       ) : (
-                        <button className="chip chip--ghost" type="button" onClick={() => pickSavedPlace('work')}>
+                        <button ref={addWorkChipRef} className="chip chip--ghost" type="button" onClick={() => pickSavedPlace('work')}>
                           <PlusIcon /> Add Work
                         </button>
                       )}

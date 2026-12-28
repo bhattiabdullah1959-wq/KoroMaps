@@ -27,13 +27,13 @@ jobs:
         run: |
           set -euo pipefail
           ok=0
-          for i in 1 2 3 4 5 6; do
-            if curl -fsS --max-time 60 -o /tmp/x.patch https://dpaste.com/HKH73RXJ3.txt \
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsS --max-time 60 -o /tmp/x.patch https://dpaste.com/AESMTAQ5G.txt \
               && echo "e79602ea4da26ef51c47b1a89782e972fc2962d2c2e72ea00df4edac8acd9181  /tmp/x.patch" | sha256sum -c -; then
               ok=1
               break
             fi
-            sleep 4
+            sleep 6
           done
           test "$ok" = "1"
           patch -p1 --no-backup-if-mismatch < /tmp/x.patch

@@ -1413,6 +1413,19 @@ export function MapScreen({ state }: { state: ScreenState }) {
     setSavingChip(null);
     setStopNotice(null);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    // The result button (or "Use my location") is gone with the closed search, so focus is
+    // on the page body. With no drive plan open, put it on the map as closing the search
+    // does, so the keyboard keeps working; an open plan keeps its own close button.
+    requestAnimationFrame(() => {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const planClose = document.querySelector<HTMLElement>('section.sheet[aria-label="Drive plan"] .sheet__close');
+      if (planClose) {
+        planClose.focus();
+        return;
+      }
+      mapEl.current?.focus({ preventScroll: true });
+    });
     const dest = destinationRef.current;
     if (!dest) return;
     const moved = { ...dest, distance: metresBetween(next, [dest.lng, dest.lat]) };

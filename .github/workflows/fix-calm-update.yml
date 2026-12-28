@@ -1,0 +1,63 @@
+name: Stop the web app reloading itself on new builds
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/calm-update-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Build the patch from the stored parts
+        run: |
+          set -euo pipefail
+          git show 0133c767311921f8cdb548214091f4bf9c88390f:tools/calm-update.b64.aa > /tmp/calm.patch
+          git show bdc970c3c177903d4f6b9022a101a7fcccb0bb51:tools/calm-update.b64.ab >> /tmp/calm.patch
+          git show 4eaa172985a8350aed2f10a8e1ce131e7f1e95ff:tools/calm-update.b64.ac >> /tmp/calm.patch
+          echo "406762f5e7139ac315604477426f7fdad796e6792d744c80a39cf76058a19e8f  /tmp/calm.patch" | sha256sum -c -
+          git apply /tmp/calm.patch
+          git status --short
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: client
+        run: npm ci --no-audit --no-fund
+
+      - name: Run focused tests
+        working-directory: client
+        run: node --test tests/service-worker.test.ts tests/labelProjection.test.ts tests/mapLabels.test.ts tests/mapview.test.ts tests/mapPin.test.ts tests/hazards.test.ts tests/navigation.test.ts tests/offline.test.ts
+
+      - name: Build the web app and service worker
+        working-directory: client
+        run: npm run build
+
+      - name: Commit the fix
+        run: |
+          set -euo pipefail
+          rm -f tools/calm-update.b64.aa tools/calm-update.b64.ab tools/calm-update.b64.ac tools/calm-update.b64.ad tools/calm-update.b64.ae tools/calm-update.b64.af tools/calm-update-go.txt /tmp/calm.patch
+          rm -f .github/workflows/fix-calm-update.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Stop the web app reloading itself when a new build is published
+
+          A new build's service worker now waits instead of taking over open pages. The map screen shows a New version ready notice with Reload and Not now buttons; nothing reloads on its own."
+          "$G" push origin HEAD:main

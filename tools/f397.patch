@@ -1,0 +1,42 @@
+diff --git a/client/src/data/navigation.ts b/client/src/data/navigation.ts
+index e93189b..3f13e63 100644
+--- a/client/src/data/navigation.ts
++++ b/client/src/data/navigation.ts
+@@ -87,6 +87,11 @@ export type NavOptions = {
+   accuracyMaxM?: number;
+   /** Straight-line distance to the destination that counts as arrived. Default 25 m. */
+   arriveM?: number;
++  /**
++   * The destination's own point when it can sit off a road (a town label, a place pin, a park).
++   * Arrival then counts within arriveM of this point as well as of the route's last point.
++   */
++  destination?: LngLat;
+   /** Minimum time between reroute requests while still off route. Default 5000 ms. */
+   rerouteCooldownMs?: number;
+   /**
+@@ -512,8 +517,10 @@ export class NavigationSession {
+     this.offRouteM = proj ? proj.offRouteM : 0;
+     const lastPoint = this.route.coordinates[this.route.coordinates.length - 1];
+     const distEnd = lastPoint ? metresBetween(point, lastPoint) : Infinity;
++    // A destination pin can sit off the road (a town label, a place): standing at the pin is arriving too.
++    const distPin = this.opts.destination ? metresBetween(point, this.opts.destination) : Infinity;
+ 
+-    if (distEnd <= this.opts.arriveM) {
++    if (distEnd <= this.opts.arriveM || distPin <= this.opts.arriveM) {
+       this.arrived = true;
+       this.alongM = this.geo.routeTotal;
+       this.offCount = 0;
+diff --git a/client/src/screens/MapScreen.tsx b/client/src/screens/MapScreen.tsx
+index d9019c0..45ad65f 100644
+--- a/client/src/screens/MapScreen.tsx
++++ b/client/src/screens/MapScreen.tsx
+@@ -1096,7 +1096,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
+       return;
+     }
+     if (navWatchRef.current != null) navigator.geolocation.clearWatch(navWatchRef.current);
+-    const session = new NavigationSession(route);
++    const session = new NavigationSession(route, { destination: [dest.lng, dest.lat] });
+     navRef.current = session;
+     plannedRouteRef.current = route;
+     navLastFixRef.current = null;
+    navStopReachedRef.current = false;

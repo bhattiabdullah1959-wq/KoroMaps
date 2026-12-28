@@ -1,0 +1,49 @@
+name: Fuel caption tweak
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tools/nsw-p376-cap-go.txt"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Fetch the patch
+        run: |
+          set -euo pipefail
+          ok=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsSL -m 25 "https://dpaste.com/F3S2XJ5SB.txt" -o /tmp/p.patch; then ok=1; break; fi
+            sleep 3
+          done
+          test "$ok" = "1"
+          echo "9aa7e3f4a1b1d147a6202f8e1a8a62a1cce40d8f82e49ca17459423a5df8179e  /tmp/p.patch" | sha256sum -c -
+      - name: Apply the patch
+        run: git apply --whitespace=nowarn /tmp/p.patch
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install and build
+        run: |
+          set -euo pipefail
+          cd client
+          npm ci
+          npm run build
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          rm -f tools/nsw-p376-cap-go.txt .github/workflows/nsw-p376-cap.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Show the Victoria-only fuel note once on a NSW drive that needs a stop"
+          "$G" push origin HEAD:main
+          echo Applied

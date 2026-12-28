@@ -1,0 +1,11 @@
+- Pass 409, Lucky Dip in Victoria (28 Dec 2026, live `michi-shell-28267256d9b4`): no fault found; no code changed.
+  - Live test (fresh Melbourne profile at Carlton, 390 x 844, service worker blocked, 0 page errors, hosted copy with no relay):
+  - Tapping the search box showed one suggestion: "Lucky Dip, A random new place near your past trips".
+  - Fresh profile: the dialog title "Lucky Dip" showed "Lucky Dip finds a new place near one of your past trips. Plan a trip to a place first, then come back and spin." with one button, Close, and focus on it. Escape closed the dialog, returned focus to the search box and left the suggestions open.
+  - Planned a trip to Ballarat ("Ballarat | City, Victoria · 101 km from you") and closed the plan. The trip was saved in `michi.visits.v1` (Ballarat, town, city, count 1) and focus went back to the map.
+  - Opened Lucky Dip again: "Brown Hill, Town · Suburb, New place, 3.7 km from Ballarat, which you planned before." with buttons Close, Spin again and Plan trip, and focus on Plan trip.
+  - Spin again gave "Rutherford Park, Town · Village, New place, 27.2 km from Ballarat, which you planned before." and focus stayed on Spin again.
+  - Plan trip opened the plan "Rutherford Park | Village, Victoria · 99.5 km from you" with focus on Close drive plan; Escape closed the plan and put focus on the map. The trip list then held Rutherford Park and Ballarat (count 2).
+  - Escape from the dialog with a pick showed the search box with focus and the suggestions open.
+  - With two saved trips before load (Ballarat and Fitzroy): the first pick was Talbot ("New place, 45.8 km from Ballarat, which you planned before."). Six spins gave Alfredton, Sassafras, Smythesdale, Bayswater North, Dunnstown and Craigieburn. No two picks in a row were the same, no saved trip was offered, and focus stayed on Spin again. A tap on the dark overlay closed the dialog and returned focus to the search box.
+  - Not checked: Escape while the first pick is still loading (the pick arrived before the key press), a profile where every nearby place has been visited (no pick to show), a blocked shop list, phones, desktop width, the iOS app.

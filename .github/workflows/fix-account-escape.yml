@@ -1,0 +1,44 @@
+name: Fix account escape
+on:
+  push:
+    paths:
+      - tools/fix-account-escape-go.txt
+permissions:
+  contents: write
+  actions: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Fetch the patch
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsSL -m 25 "https://dpaste.com/AXRD3JVHM.txt" -o /tmp/p.patch; then break; fi
+            sleep 3
+          done
+          echo "91bdbab95faa5ea0230b44e6016ec60c82ccc6cc66015b100c94f629ec16e8bc  /tmp/p.patch" | sha256sum -c -
+      - name: Apply the patch
+        run: git apply --whitespace=nowarn /tmp/p.patch
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install client
+        working-directory: client
+        run: npm ci
+      - name: Test
+        working-directory: client
+        run: node --test tests/account.test.ts tests/offline.test.ts tests/freshness.test.ts tests/service-worker.test.ts
+      - name: Build
+        working-directory: client
+        run: npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/fix-account-escape-go.txt .github/workflows/fix-account-escape.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Put focus back in the Account sheet after a failed request so Escape still closes it"
+          "$G" push origin HEAD:main

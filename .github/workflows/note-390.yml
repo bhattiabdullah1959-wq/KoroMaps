@@ -1,0 +1,34 @@
+name: Record the map label tap check
+
+# One-off note workflow: applies tools/p390.patch to PROGRESS.md, then removes itself and the patch.
+on:
+  push:
+    paths:
+      - tools/note-390-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the note patch
+        run: |
+          echo "edee4fb281581c59e959a2920479a703e164635262ddaa2ae32c4f50880ea653  tools/p390.patch" | sha256sum -c -
+          git apply --whitespace=nowarn tools/p390.patch
+
+      - name: Commit the note
+        run: |
+          rm -f tools/note-390-go.txt tools/p390.patch .github/workflows/note-390.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the NSW map label tap check in the live app"
+          "$G" push origin HEAD:main

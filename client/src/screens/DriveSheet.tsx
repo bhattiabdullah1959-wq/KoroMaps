@@ -446,9 +446,15 @@ export function DriveSheet({
   const lateShown = acceptedStops > 0
     ? lateUntagged.filter((s) => fuelPlan?.stops.some((stop) => stop.station.id === s.station.id))
     : lateUntagged;
+  const prevAcceptedRef = useRef(acceptedStops);
   useEffect(() => {
+    const was = prevAcceptedRef.current;
+    prevAcceptedRef.current = acceptedStops;
     if (acceptedStops === 0 || !stopsRef.current) return;
     const list = stopsRef.current;
+    // Accepting the plan removes the pressed button, so move focus onto the stops
+    // list now in view instead of letting it fall to the page body.
+    if (was === 0) list.focus({ preventScroll: true });
     const body = list.closest('.sheet__body');
     if (!body) return;
     const top = list.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 12;
@@ -963,7 +969,7 @@ export function DriveSheet({
 
                   {stopsAccepted && fuelPlan.stops.length > 0 && (
                     <>
-                      <ol ref={stopsRef} className="stops" aria-label="Fuel stops">
+                      <ol ref={stopsRef} className="stops" aria-label="Fuel stops" tabIndex={-1}>
                         {fuelPlan.stops.map((stop, i) => (
                           <li key={`${stop.station.id}-${i}`} className="stop">
                             <span className="stop__num" aria-hidden="true">{i + 1}</span>

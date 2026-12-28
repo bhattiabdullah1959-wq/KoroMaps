@@ -3381,7 +3381,16 @@ export function MapScreen({ state }: { state: ScreenState }) {
       )}
 
       {quickOpen && (
-        <section className="results results--quick" aria-label="Search suggestions">
+        <section
+          className="results results--quick"
+          aria-label="Search suggestions"
+          onKeyDown={(e) => {
+            // Escape closes the suggestions from anywhere in the list, not only in the search box.
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            clearSearch();
+          }}
+        >
           <div className="results__head">
             <span className="t-micro faint">Where to?</span>
             <button className="results__close" type="button" onClick={clearSearch}>Cancel</button>

@@ -32,7 +32,16 @@ export function SearchResults({ query, results, notice, capped = false, onPick, 
   const tooShort = !isDestinationSearch(query);
 
   return (
-    <section className="results" aria-label="Search results">
+    <section
+      className="results"
+      aria-label="Search results"
+      onKeyDown={(e) => {
+        // Escape closes the search from anywhere in the list, not only in the search box.
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        onClose();
+      }}
+    >
       <div className="results__head">
         <span className="t-micro faint">
           {tooShort ? 'Type two letters' : empty ? 'No match' : `${results.length} ${results.length === 1 ? 'result' : 'results'}`}

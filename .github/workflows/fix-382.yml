@@ -1,0 +1,55 @@
+name: Clear the old route while planning
+
+# One-off fix workflow: applies tools/p382-fix.patch, runs the tests and build, then removes itself.
+on:
+  push:
+    paths:
+      - tools/fix-382-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Apply the fix patch
+        run: |
+          echo "0d7abe894c821c8c4ef576ea8df93b9ee21d4c139d530459b94544805da9931f  tools/p382-fix.patch" | sha256sum -c -
+          git apply --whitespace=nowarn tools/p382-fix.patch
+
+      - name: Install web dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Run Node tests
+        working-directory: client
+        run: |
+          node --test tests/region.test.ts tests/fares.test.ts tests/transit.test.ts tests/freshness.test.ts tests/service-worker.test.ts tests/offline.test.ts tests/mapPin.test.ts
+          node --test tests/fuel.test.ts
+
+      - name: Build the web app and service worker
+        working-directory: client
+        run: npm run build
+
+      - name: Commit the fix
+        run: |
+          rm -f tools/fix-382-go.txt tools/p382-fix.patch .github/workflows/fix-382.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Clear the old route while a new one is worked out"
+          "$G" push origin HEAD:main

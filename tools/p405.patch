@@ -1,0 +1,152 @@
+diff --git a/client/src/components/TrackSheet.tsx b/client/src/components/TrackSheet.tsx
+index d315ee7..ef107c0 100644
+--- a/client/src/components/TrackSheet.tsx
++++ b/client/src/components/TrackSheet.tsx
+@@ -37,21 +37,69 @@ function dateText(ms: number): string {
+ export function TrackSheet({ tracker, viewingId, onView, onClose }: Props) {
+   const { state, stats } = tracker;
+   const closeRef = useRef<HTMLButtonElement>(null);
++  const startRef = useRef<HTMLButtonElement>(null);
++  const toggleRef = useRef<HTMLButtonElement>(null);
++  const renameBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
++  const editInputRef = useRef<HTMLInputElement>(null);
++  const wasRecordingRef = useRef(state.active != null);
++  const wasPausedRef = useRef(state.paused);
++  const [editingId, setEditingId] = useState<string | null>(null);
++  const [editName, setEditName] = useState('');
++  const [notice, setNotice] = useState<string | null>(null);
++  const recording = state.active != null;
++  const gpsLabel = state.geo === 'on' ? 'GPS fix' : state.geo === 'requesting' ? 'Waiting for GPS…'
++    : state.geo === 'denied' ? 'Location off' : state.geo === 'unavailable' ? 'No GPS' : state.geo === 'error' ? 'No fix yet' : 'Paused';
++
+   useEffect(() => {
+     closeRef.current?.focus();
+   }, []);
++
+   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+     if (e.key === 'Escape') {
+       e.stopPropagation();
+       onClose();
+     }
+   };
+-  const [editingId, setEditingId] = useState<string | null>(null);
+-  const [editName, setEditName] = useState('');
+-  const [notice, setNotice] = useState<string | null>(null);
+-  const recording = state.active != null;
+-  const gpsLabel = state.geo === 'on' ? 'GPS fix' : state.geo === 'requesting' ? 'Waiting for GPS…'
+-    : state.geo === 'denied' ? 'Location off' : state.geo === 'unavailable' ? 'No GPS' : state.geo === 'error' ? 'No fix yet' : 'Paused';
++
++  // Escape keeps working when focus has fallen to the page body, for example after the
++  // focused recording button disappears. An Escape from inside the sheet is handled by the
++  // section and stopped there, so this listener does not run for it.
++  useEffect(() => {
++    const onDocKey = (e: globalThis.KeyboardEvent) => {
++      if (e.key === 'Escape') onClose();
++    };
++    document.addEventListener('keydown', onDocKey);
++    return () => document.removeEventListener('keydown', onDocKey);
++  }, [onClose]);
++
++  // Start, Pause, Resume and Finish swap places when the recording state changes. Put focus
++  // on the button that replaced the one just used, instead of dropping it on the page body.
++  useEffect(() => {
++    const was = wasRecordingRef.current;
++    wasRecordingRef.current = recording;
++    if (was === recording) return;
++    const frame = requestAnimationFrame(() => {
++      if (recording) (toggleRef.current ?? closeRef.current)?.focus();
++      else (startRef.current ?? closeRef.current)?.focus();
++    });
++    return () => cancelAnimationFrame(frame);
++  }, [recording]);
++  useEffect(() => {
++    const was = wasPausedRef.current;
++    wasPausedRef.current = state.paused;
++    if (was === state.paused || !recording) return;
++    const frame = requestAnimationFrame(() => toggleRef.current?.focus());
++    return () => cancelAnimationFrame(frame);
++  }, [state.paused, recording]);
++
++  // The rename field replaces the track's buttons. Focus it so typing goes to the name.
++  useEffect(() => {
++    if (editingId == null) return;
++    const frame = requestAnimationFrame(() => editInputRef.current?.focus());
++    return () => cancelAnimationFrame(frame);
++  }, [editingId]);
++
++  const focusRename = (id: string) => requestAnimationFrame(() => renameBtnRefs.current[id]?.focus());
+ 
+   const exportTrack = (id: string) => {
+     const track = state.tracks.find((t) => t.id === id);
+@@ -73,6 +121,7 @@ export function TrackSheet({ tracker, viewingId, onView, onClose }: Props) {
+     tracker.removeTrack(id);
+     if (viewingId === id) onView(null);
+     setNotice(`Deleted "${name}".`);
++    requestAnimationFrame(() => (startRef.current ?? closeRef.current)?.focus());
+   };
+ 
+   return (
+@@ -93,6 +142,7 @@ export function TrackSheet({ tracker, viewingId, onView, onClose }: Props) {
+         {!recording ? (
+           <>
+             <button
++              ref={startRef}
+               className="btn btn--primary btn--large"
+               type="button"
+               onClick={() => { setNotice(null); tracker.start(); }}
+@@ -118,9 +168,9 @@ export function TrackSheet({ tracker, viewingId, onView, onClose }: Props) {
+             </dl>
+             <div className="track-actions">
+               {state.paused ? (
+-                <button className="btn btn--secondary" type="button" onClick={tracker.resume}>Resume</button>
++                <button ref={toggleRef} className="btn btn--secondary" type="button" onClick={tracker.resume}>Resume</button>
+               ) : (
+-                <button className="btn btn--secondary" type="button" onClick={tracker.pause}>Pause</button>
++                <button ref={toggleRef} className="btn btn--secondary" type="button" onClick={tracker.pause}>Pause</button>
+               )}
+               <button className="btn btn--primary" type="button" onClick={finish} disabled={(stats?.points ?? 0) < 2}>Finish</button>
+             </div>
+@@ -159,6 +209,7 @@ export function TrackSheet({ tracker, viewingId, onView, onClose }: Props) {
+                     <>
+                       <label className="t-caption" htmlFor={`rename-${t.id}`}>Track name</label>
+                       <input
++                        ref={editInputRef}
+                         id={`rename-${t.id}`}
+                         className="field__input"
+                         value={editName}
+@@ -169,11 +220,17 @@ export function TrackSheet({ tracker, viewingId, onView, onClose }: Props) {
+                         <button
+                           className="btn btn--primary btn--sm"
+                           type="button"
+-                          onClick={() => { tracker.renameTrack(t.id, editName); setEditingId(null); }}
++                          onClick={() => { tracker.renameTrack(t.id, editName); setEditingId(null); focusRename(t.id); }}
+                         >
+                           Save name
+                         </button>
+-                        <button className="btn btn--ghost btn--sm" type="button" onClick={() => setEditingId(null)}>Cancel</button>
++                        <button
++                          className="btn btn--ghost btn--sm"
++                          type="button"
++                          onClick={() => { setEditingId(null); focusRename(t.id); }}
++                        >
++                          Cancel
++                        </button>
+                       </div>
+                     </>
+                   ) : (
+@@ -189,7 +246,14 @@ export function TrackSheet({ tracker, viewingId, onView, onClose }: Props) {
+                           {viewingId === t.id ? 'Hide on map' : 'Show on map'}
+                         </button>
+                         <button className="btn btn--secondary btn--sm" type="button" onClick={() => exportTrack(t.id)}>Export GPX</button>
+-                        <button className="btn btn--ghost btn--sm" type="button" onClick={() => { setEditingId(t.id); setEditName(t.name); }}>Rename</button>
++                        <button
++                          ref={(el) => { renameBtnRefs.current[t.id] = el; }}
++                          className="btn btn--ghost btn--sm"
++                          type="button"
++                          onClick={() => { setEditingId(t.id); setEditName(t.name); }}
++                        >
++                          Rename
++                        </button>
+                         <button className="btn btn--ghost btn--sm" type="button" onClick={() => remove(t.id, t.name)}>Delete</button>
+                       </div>
+                     </>

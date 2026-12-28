@@ -2621,6 +2621,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
     : null;
 
   const sheetOpen = panel !== 'none';
+  // A drive whose destination is outside the active region's roads cannot be planned here,
+  // for example when a friend in another state opens an invite link: offer the region of
+  // the destination instead.
+  const destRegion = destination && !insideRoadCoverage(destination) ? otherRegionFor(destination.lng, destination.lat) : null;
   /** Friends whose SOS is active right now (they see me only if I am their emergency contact). */
   const sosFriends = (friends.view?.friends ?? []).filter((f) => f.sos);
 
@@ -2980,7 +2984,24 @@ export function MapScreen({ state }: { state: ScreenState }) {
               </div>
             )}
 
-            {elsewhereRegion && !sheetOpen && !navActive && (
+            {destRegion && !navActive && (
+              <div className="notice notice--warn" role="status">
+                <HazardIcon className="notice__icon" />
+                <div>
+                  <b>This drive is in {REGIONS[destRegion].name}</b>
+                  <p>Koro Maps is showing {activeRegion.name}. Switch the map to {REGIONS[destRegion].name}?</p>
+                </div>
+                <button
+                  className="btn btn--primary btn--sm"
+                  type="button"
+                  onClick={() => { saveRegion(destRegion); window.location.reload(); }}
+                >
+                  Switch map
+                </button>
+              </div>
+            )}
+
+            {elsewhereRegion && !destRegion && !sheetOpen && !navActive && (
               <div className="notice notice--warn" role="status">
                 <HazardIcon className="notice__icon" />
                 <div>

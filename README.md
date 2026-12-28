@@ -79,7 +79,10 @@ of the same feed.
   territory, a notice offers to switch the map to that region (`otherRegionFor` in
   `region.ts`). A place in another state or territory shows that state's name on its
   search result, map pin and plan (`placeStateLabel` in `region.ts`): packs are cut by
-  rectangles, so the Queensland pack holds towns just over the border, like Tweed Heads. `appUrl` in `client/src/data/base.ts` points every
+  rectangles, so the Queensland pack holds towns just over the border, like Tweed Heads.
+  A drive whose destination is outside the active region's roads (for example an invite link
+  opened in another state) shows a notice with a "Switch map" button for the destination's
+  region. `appUrl` in `client/src/data/base.ts` points every
   `/fixtures/victoria-…` path at that pack (`/fixtures/au-act/act-…`). The start point, the
   opening view, the coverage check and the "All …" button follow the region, and the saved
   offline copy for Victoria leaves the `au-*` folders out. Another region's pack files are

@@ -71,12 +71,41 @@ export function AccountSheet({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteDone, setDeleteDone] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  /** The control in this sheet that last had keyboard focus. */
+  const lastFocusRef = useRef<HTMLElement | null>(null);
   const userRef = useRef(user);
   userRef.current = user;
+  /** True while a request can disable the button that started it. */
+  const busyNow = busy || verifyBusy || notifBusy;
+  const wasBusyRef = useRef(false);
 
   useEffect(() => {
     closeRef.current?.focus();
   }, []);
+
+  // A button that becomes disabled loses keyboard focus to the page body, and the sheet's
+  // Escape handler only hears keys pressed inside the sheet. When a request ends and focus
+  // is still on the body, put it back on the control that started it (or on "Close
+  // account" when that control is gone or still disabled), so Escape and Tab keep working.
+  useEffect(() => {
+    if (busyNow) {
+      wasBusyRef.current = true;
+      return;
+    }
+    if (!wasBusyRef.current) return;
+    wasBusyRef.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (document.querySelector('[role="alertdialog"]')) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const root = rootRef.current;
+      if (!root) return;
+      const last = lastFocusRef.current;
+      const back = last && last.isConnected && root.contains(last) && !(last as HTMLButtonElement).disabled ? last : closeRef.current;
+      back?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [busyNow]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
@@ -537,7 +566,13 @@ export function AccountSheet({
   );
 
   return (
-    <section className="sheet" aria-label="Account" onKeyDown={onKeyDown}>
+    <section
+      className="sheet"
+      aria-label="Account"
+      ref={rootRef}
+      onKeyDown={onKeyDown}
+      onFocus={(e) => { lastFocusRef.current = e.target as HTMLElement; }}
+    >
       <div className="sheet__head">
         <h2 className="t-title">Account</h2>
         <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close account">

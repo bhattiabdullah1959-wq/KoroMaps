@@ -135,6 +135,35 @@ test('it does not top up a few litres early when one later station can finish th
   assert.equal(plan.stops[0].station.name, 'Station 250 km');
 });
 
+test('a drive beyond one tank waits until the reserve to refuel, not at every cheap station early on', () => {
+  const r = straightRoute(900); // range 500 km, safe range 425 km
+  const stations = [
+    stationOn(900, 50, 150), // cheapest, but only 50 km along
+    stationOn(900, 100, 160),
+    stationOn(900, 150, 170),
+    stationOn(900, 300, 180),
+    stationOn(900, 450, 190), // first station at the reserve: 45 - 450 * 0.09 = 4.5 L left
+    stationOn(900, 600, 160), // fills to finish after the stop at 450 km
+    stationOn(900, 750, 175),
+  ];
+  const plan = planFuel(r, car(), stations);
+  assert.equal(plan.failure, null);
+  assert.deepEqual(plan.stops.map((s) => s.station.name), ['Station 450 km', 'Station 600 km']);
+});
+
+test('with only early stations in reach it fills at the furthest one, not the cheapest', () => {
+  const r = straightRoute(900); // range 500 km, safe range 425 km
+  const stations = [
+    stationOn(900, 100, 150), // cheap, but early
+    stationOn(900, 300, 180), // furthest reachable station, before the reserve
+    stationOn(900, 650, 170),
+    stationOn(900, 750, 160),
+  ];
+  const plan = planFuel(r, car(), stations);
+  assert.equal(plan.failure, null);
+  assert.deepEqual(plan.stops.map((s) => s.station.name), ['Station 300 km', 'Station 750 km']);
+});
+
 test('a region with no price list says so and never invents stops or gaps', () => {
   const note = 'Fuel prices in Koro Maps cover Victoria only, so fuel stops cannot be planned for drives in New South Wales.';
   const stations = [stationOn(900, 100, 150), stationOn(900, 300, 160)];

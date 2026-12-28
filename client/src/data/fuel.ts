@@ -337,9 +337,12 @@ function pointName(name: string): string {
  * the car accepts, are of an allowed brand, and can be reached on the fuel left. It
  * keeps a 15% reserve (`RESERVE_FRACTION`): a station "finishes" when a fill there
  * reaches the destination with the reserve left. Among finishing stations it prefers
- * the cheapest; when none finishes, it fills to full at the cheapest reachable one
- * and repeats. Nothing here uses a price that is not in the feed: a station without
- * a published price is never picked.
+ * the cheapest. When none finishes, it waits until the fuel left is down to the
+ * reserve, fills to full at the cheapest station that far along, and repeats; if no
+ * station is that far along it fills at the furthest reachable one. A stop for a few
+ * litres at every cheap station near the start of the reach is avoided this way.
+ * Nothing here uses a price that is not in the feed: a station without a published
+ * price is never picked.
  *
  * It also looks at the whole route for gaps between stations that sell a matching
  * fuel: a stretch longer than the safe range (a full tank down to the reserve) is a
@@ -501,7 +504,13 @@ export function planFuel(
     // next station costs the same and avoids a "Put in 0.0 L" stop.
     const roomAt = (c: StationOnRoute) => car.tankL - Math.max(0, fuelL - (c.alongM - positionM) * perMetre);
     const useful = reachable.filter((c) => roomAt(c) >= MIN_FILL_L);
-    const pool = finishers.length > 0 ? finishers : useful.length > 0 ? useful : reachable;
+    // With no station that finishes the drive on one fill, wait until the fuel left is
+    // down to the reserve before topping up: a stop for a few litres at the cheapest
+    // station near the start of the reach only leads to another stop a few km later.
+    // If no station is that far along, take the furthest reachable one.
+    const needed = useful.filter((c) => (c.alongM - positionM) * perMetre >= fuelL - reserveL - 1e-9);
+    const furthest = useful.reduce<StationOnRoute | null>((a, c) => (!a || c.alongM > a.alongM ? c : a), null);
+    const pool = finishers.length > 0 ? finishers : needed.length > 0 ? needed : furthest ? [furthest] : reachable;
     pool.sort((a, b) => a.price - b.price || b.alongM - a.alongM);
     const chosen = pool[0];
     const arriveFuelL = Math.max(0, fuelL - (chosen.alongM - positionM) * perMetre);

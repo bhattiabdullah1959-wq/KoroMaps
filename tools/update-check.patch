@@ -1,0 +1,32 @@
+diff --git a/client/src/main.tsx b/client/src/main.tsx
+index e6d7305..a491431 100644
+--- a/client/src/main.tsx
++++ b/client/src/main.tsx
+@@ -64,10 +64,18 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+       else window.location.reload();
+     });
+   };
++  // Ask for a newer build when the app comes back to the screen and every 15 minutes
++  // while it stays open. A page left open all day then still learns about a new build,
++  // and offers Reload instead of reloading by itself.
++  let swRegistration: ServiceWorkerRegistration | null = null;
++  const checkForUpdate = () => {
++    if (document.visibilityState === 'visible' && swRegistration) void swRegistration.update().catch(() => {});
++  };
+   window.addEventListener('load', () => {
+     navigator.serviceWorker
+       .register(appUrl('/sw.js'), { updateViaCache: 'none' })
+       .then((registration) => {
++        swRegistration = registration;
+         // A newer build may already be waiting from an earlier visit.
+         offerUpdate(registration);
+         registration.addEventListener('updatefound', () => {
+@@ -79,6 +87,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+             if (incoming.state === 'installed' && navigator.serviceWorker.controller) offerUpdate(registration);
+           });
+         });
++        window.setInterval(checkForUpdate, 15 * 60 * 1000);
++        document.addEventListener('visibilitychange', checkForUpdate);
+         return registration.update();
+       })
+       .catch((err) => {

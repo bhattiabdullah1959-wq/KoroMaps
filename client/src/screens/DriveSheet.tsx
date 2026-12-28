@@ -160,11 +160,16 @@ export function RouteStops({
   );
 }
 
-/** "Train Geelong towards Waurn Ponds" or "Tram 96 towards St Kilda Beach". */
+/** "Train Geelong towards Waurn Ponds", "Tram 96 towards St Kilda Beach" or "Train Fremantle Line". */
 function rideTitle(leg: TransitRideLeg): string {
   const mode = TRANSIT_MODE_LABEL[leg.mode];
-  const line = leg.route.short && leg.route.short.toLowerCase() !== leg.mode ? leg.route.short : '';
-  const towards = leg.towards && leg.towards !== leg.alight.name ? leg.towards : '';
+  const short = leg.route.short.trim();
+  // Some feeds give trains and named buses only a long name (Perth's "Fremantle Line" and
+  // "Blue CAT"), so fall back to it rather than showing the mode alone.
+  const line = short && short.toLowerCase() !== leg.mode ? short : leg.route.long.trim();
+  const towards = leg.towards && leg.towards !== leg.alight.name && !line.toLowerCase().includes(leg.towards.toLowerCase())
+    ? leg.towards
+    : '';
   return `${mode} ${line}${towards ? ` towards ${towards}` : ''}`.replace(/\s+/g, ' ').trim();
 }
 

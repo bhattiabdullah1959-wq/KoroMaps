@@ -1823,6 +1823,12 @@ export function MapScreen({ state }: { state: ScreenState }) {
     // A chosen start belongs to that drive; the next drive starts from My location again.
     setStartPlace(null);
     leaveGroup();
+    // Closing the plan puts keyboard focus on the map, so the keyboard keeps working
+    // without opening the search panel or the phone keyboard.
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      mapEl.current?.focus({ preventScroll: true });
+    });
   }, [leaveGroup, stopNavigation]);
 
   // An invite link opens the same drive for whoever has the link. It also applies
@@ -2729,7 +2735,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
 
   return (
     <main className="screen">
-      <div ref={mapEl} className="map" />
+      <div ref={mapEl} className="map" role="region" aria-label="Map" tabIndex={-1} />
 
       {(state === 'ready' || state === 'empty' || state === 'offline') && loaded && me && (
         <div

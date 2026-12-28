@@ -12,6 +12,7 @@ body { overflow: hidden; }
 }
 
 .map { position: absolute; inset: 0; }
+.map:focus { outline: none; }
 .maplibregl-canvas { outline: none; }
 
 /* ---------- your position: cobalt dot, white ring, soft halo ---------- */

@@ -1,0 +1,34 @@
+name: Record the offline public transport check
+
+# One-off note workflow: applies tools/p394.patch to PROGRESS.md, then removes itself and the patch.
+on:
+  push:
+    paths:
+      - tools/note-394-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the note patch
+        run: |
+          echo "d92f574e5c4e3fbfd59ae12eb9fce037a9aac1a6965440334da0571966821a34  tools/p394.patch" | sha256sum -c -
+          git apply --whitespace=nowarn tools/p394.patch
+
+      - name: Commit the note
+        run: |
+          rm -f tools/note-394-go.txt tools/p394.patch .github/workflows/note-394.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the NSW offline public transport check in the live app"
+          "$G" push origin HEAD:main

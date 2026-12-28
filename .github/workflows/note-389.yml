@@ -1,0 +1,34 @@
+name: Record the place name tap check
+
+# One-off note workflow: applies tools/p389.patch to PROGRESS.md, then removes itself and the patch.
+on:
+  push:
+    paths:
+      - tools/note-389-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Apply the note patch
+        run: |
+          echo "2d599a544c2c3a9239adfc9f382e148c628fedd4258cf5ff92d886794ffd38e0  tools/p389.patch" | sha256sum -c -
+          git apply --whitespace=nowarn tools/p389.patch
+
+      - name: Commit the note
+        run: |
+          rm -f tools/note-389-go.txt tools/p389.patch .github/workflows/note-389.yml
+          G="$(command -v git)"
+          "$G" add -A
+          "$G" -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -q -m "Record the NSW place name tap check in the live app"
+          "$G" push origin HEAD:main

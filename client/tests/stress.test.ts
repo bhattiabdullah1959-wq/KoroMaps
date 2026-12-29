@@ -230,9 +230,11 @@ test('fuel stops: a very small tank on a long drive completes more than 32 fills
   assert.ok(plan.stops.every((s) => Number.isFinite(s.costAud) && s.costAud >= 0));
 });
 
-test('fuel stops: a station just past the last fill does not become a 0.0 L stop', () => {
+test('fuel stops: no tiny top-up stop at the cheap stations near the start', () => {
   // Ballarat-style drive: 113 km with a 5 L tank at 10 L/100 km (50 km range) and
   // stations at 8.4 km (cheapest), 8.6 km (slightly dearer), 43.9 km and 77.9 km.
+  // Since the rule of 28 December 2026 (commit 4c0268a) the plan waits until the fuel
+  // left is at the reserve before filling, so the 8.4 and 8.6 km stations are not used.
   const car: Car = { id: 'small', year: 2020, make: 'Test', model: 'Small', variant: '', fuel: 'P95', l100: 10, hybrid: false, tankL: 5 };
   const r = straightRoute(113);
   const stations = [
@@ -243,8 +245,8 @@ test('fuel stops: a station just past the last fill does not become a 0.0 L stop
   assert.equal(plan.failure, null, plan.failure ?? '');
   const shown = plan.stops.map((s) => `${Math.round(s.alongM / 1000)} km: ${s.fillL.toFixed(2)} L`).join(', ');
   assert.ok(plan.stops.every((s) => s.fillL >= 0.5), `every stop puts in a real amount: ${shown}`);
-  assert.ok(!plan.stops.some((s) => s.station.name === 'Station 8.6 km'), `the 8.6 km station just after the 8.4 km fill is skipped: ${shown}`);
-  assert.deepEqual(plan.stops.map((s) => Math.round(s.alongM / 1000)), [8, 44, 78], shown);
+  assert.ok(!plan.stops.some((s) => s.station.name === 'Station 8.6 km'), `the 8.6 km station is skipped: ${shown}`);
+  assert.deepEqual(plan.stops.map((s) => Math.round(s.alongM / 1000)), [44, 78], shown);
 });
 
 test('fuel stops: a gap with no reachable station fails cleanly, never with a partial list', () => {

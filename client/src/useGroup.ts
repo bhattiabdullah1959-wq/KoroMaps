@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FULL_RETRY_MS, makeRequestId, nextRetryMs, RETRY_FIRST_MS, type GroupMember, type GroupState, type Role, type StopRequest, type StopType, type Vote } from './data/group.ts';
 import { appUrl } from './data/base.ts';
 import type { LngLat } from './data/geo.ts';
@@ -56,28 +56,57 @@ type Args = {
 export function useGroup({ room, clientId, name, role, enabled, fallback }: Args) {
   const [state, setState] = useState<GroupState | null>(null);
   const [status, setStatus] = useState<GroupStatus>('off');
+  /** The room stream that is open now, with the room it serves. */
+  const streamRef = useRef<{ es: EventSource; room: string } | null>(null);
 
   // ---- room stream (also re-runs on rename, which reconnects with the new name) ----
   useEffect(() => {
     if (!room || !enabled) {
+      streamRef.current?.es.close();
+      streamRef.current = null;
       setState(null);
       setStatus('off');
       return;
     }
-    setState(null);
-    setStatus('connecting');
+    // A rename reconnects the same room with the new name. The old stream stays open
+    // until the new one is open, so the relay sees the same member connecting again:
+    // their place in the list, their position and their votes stay. Closing the old
+    // stream first made the relay drop the member for a moment, which took their votes
+    // and any open stop request of theirs with them. The room state already on screen
+    // stays until the new stream sends its own, so the sheet does not blink.
+    const kept = streamRef.current;
+    const sameRoom = kept != null && kept.room === room;
+    if (kept && !sameRoom) {
+      kept.es.close();
+      streamRef.current = null;
+    }
+    const old = sameRoom && kept ? kept.es : null;
+    if (!sameRoom) {
+      setState(null);
+      setStatus('connecting');
+    }
     const query = new URLSearchParams({ client: clientId, name, role });
     const url = appUrl(`/api/group/${encodeURIComponent(room)}/events?${query.toString()}`);
     let source: EventSource | null = null;
     let retryTimer: number | null = null;
     let stopped = false;
     let retryMs = RETRY_FIRST_MS;
+    let oldClosed = old == null;
+    const closeOld = () => {
+      if (oldClosed || !old) return;
+      oldClosed = true;
+      old.close();
+    };
+    // If the new stream is slow to open, the old one is closed anyway shortly after.
+    const oldTimer = old ? window.setTimeout(closeOld, 4000) : null;
 
     const open = () => {
       if (stopped) return;
       const es = new EventSource(url);
       source = es;
+      streamRef.current = { es, room };
       const onState = (event: MessageEvent) => {
+        if (stopped) return;
         try {
           const next = JSON.parse(String(event.data)) as GroupState;
           if (next && next.room === room && Array.isArray(next.members) && Array.isArray(next.requests)) setState(next);
@@ -89,6 +118,8 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
       es.onopen = () => {
         retryMs = RETRY_FIRST_MS;
         setStatus('live');
+        if (oldTimer !== null) window.clearTimeout(oldTimer);
+        closeOld();
       };
       es.onerror = () => {
         if (stopped) return;
@@ -132,10 +163,15 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
     return () => {
       stopped = true;
       if (retryTimer !== null) window.clearTimeout(retryTimer);
-      source?.close();
-      setStatus('off');
     };
   }, [room, enabled, clientId, name, role]);
+
+  // Close the room stream when the hook unmounts. A stream being replaced by a rename
+  // is closed by the next run, or by its own fallback timer.
+  useEffect(() => () => {
+    streamRef.current?.es.close();
+    streamRef.current = null;
+  }, []);
 
   // ---- leave: tell the relay at once when this tab leaves the room ----
   // A rename reconnects the stream with the new name but keeps the same membership,

@@ -244,6 +244,52 @@ test('relay: live positions reach the whole group', async () => {
   }
 });
 
+test('relay: a rename that joins again keeps the member, their position and their vote', async () => {
+  // The app reconnects the room stream with the new name and closes the old stream only
+  // after the new one is open. The relay must treat that as the same member, not as a
+  // leave and a rejoin (which would drop their vote and their open stop request).
+  const { server, base } = await startRelay();
+  const room = 'roomrename01';
+  const host = await join(base, room, 'host000001', 'Driver', 'host');
+  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
+  const alex = await join(base, room, 'alex000003', 'Alex', 'member');
+  const jo = await join(base, room, 'jo00000004', 'Jo', 'member');
+  try {
+    await host.until((s) => s.members.length === 4);
+    await post(base, `/api/group/${room}/location`, { client: 'host000001', lng: 144.969, lat: -37.8165 });
+    await post(base, `/api/group/${room}/request`, { client: 'sam0000002', id: 'reqrename001', type: 'food', lng: 144.965, lat: -37.808 });
+    await jo.until((s) => s.requests.length === 1);
+    await post(base, `/api/group/${room}/vote`, { client: 'host000001', requestId: 'reqrename001', vote: 'accept' });
+    const voted = await sam.until((s) => s.requests[0].votes.accept.includes('host000001'));
+    assert.equal(voted.requests[0].status, 'open');
+    const again = await join(base, room, 'host000001', 'Driver B', 'host');
+    try {
+      const renamed = await jo.until((s) => s.members.some((m) => m.id === 'host000001' && m.name === 'Driver B'));
+      assert.deepEqual(renamed.members.map((m) => m.id), ['host000001', 'sam0000002', 'alex000003', 'jo00000004'], 'the member keeps their place in the list');
+      const me = renamed.members.find((m) => m.id === 'host000001')!;
+      assert.equal(me.role, 'host');
+      assert.equal(me.lng, 144.969, 'the position stays');
+      assert.equal(me.lat, -37.8165);
+      assert.deepEqual(renamed.requests[0].votes, { accept: ['host000001'], decline: [] }, 'the vote stays');
+      // The old stream closes after the new one is open: the member is still in the drive.
+      host.close();
+      await new Promise<void>((resolve) => setTimeout(resolve, 250));
+      const after = jo.state()!;
+      assert.equal(after.members.length, 4, 'closing the old stream does not drop the renamed member');
+      assert.deepEqual(after.requests[0].votes.accept, ['host000001']);
+      assert.equal((await post(base, `/api/group/${room}/location`, { client: 'host000001', lng: 144.97, lat: -37.817 })).status, 200, 'the renamed member can still post');
+    } finally {
+      again.close();
+    }
+  } finally {
+    host.close();
+    sam.close();
+    alex.close();
+    jo.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
 test('relay: the host keeps the host badge after leaving and reopening the invite link', async () => {
   const { server, base } = await startRelay();
   const room = 'roomhostback1';

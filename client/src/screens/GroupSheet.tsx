@@ -34,6 +34,13 @@ export function GroupSheet({
   const [nameDraft, setNameDraft] = useState(myName);
   const [changing, setChanging] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  /** The control in this sheet that last had keyboard focus. */
+  const lastFocusRef = useRef<HTMLElement | null>(null);
+  /** The vote press whose card must get focus back once the list re-renders. */
+  const pendingFocusRef = useRef<{ id: string; kind: 'vote' | 'change' } | null>(null);
+  /** True after Enter in the name field renamed the person: if the field lost focus or went away, focus goes back on it. */
+  const refocusNameRef = useRef(false);
   const connected = status === 'live';
 
   useEffect(() => {
@@ -45,12 +52,77 @@ export function GroupSheet({
     setNameDraft(myName);
   }, [myName]);
 
+  // After Enter in the name field, the rename reconnects the room stream with the new
+  // name; focus stays in the field. If the field was removed for a moment (the member
+  // list goes while the stream reconnects), focus goes back on it when it is back,
+  // unless the person has moved focus to another control in the sheet.
+  useEffect(() => {
+    if (!refocusNameRef.current) return;
+    const field = rootRef.current?.querySelector<HTMLInputElement>('.field__input');
+    if (!field) return;
+    const active = document.activeElement;
+    if (active !== field && active !== document.body && active !== closeRef.current && active !== null) {
+      refocusNameRef.current = false;
+      return;
+    }
+    refocusNameRef.current = false;
+    field.focus();
+  }, [members, myName, status]);
+
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Escape') {
       e.stopPropagation();
       onClose();
     }
   };
+
+  // Escape still closes the sheet when focus has fallen to the page body (for example
+  // after clicking text in the sheet). An Escape from inside the sheet is handled by the
+  // section and stopped there; while a result popup is open, Escape closes only the popup.
+  useEffect(() => {
+    const onDocKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[role="alertdialog"]')) return;
+      onClose();
+    };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, [onClose]);
+
+  // A vote press replaces the pressed button: Accept or Decline becomes Change, Change
+  // brings the buttons back, and a request that settles leaves the list. If the focused
+  // control is gone and focus fell to the page body, put it on the control that replaces
+  // it: Change after a vote, the button for the current vote after Change, or the sheet's
+  // Close button when the card is gone. Focus that is still inside the sheet is left alone.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      const pending = pendingFocusRef.current;
+      if (active && active !== document.body) {
+        pendingFocusRef.current = null;
+        return;
+      }
+      const last = lastFocusRef.current;
+      const lastGone = !last || !last.isConnected || (last as HTMLButtonElement).disabled;
+      if (!pending && !lastGone) return;
+      pendingFocusRef.current = null;
+      if (document.querySelector('[role="alertdialog"]')) return;
+      const root = rootRef.current;
+      if (!root) return;
+      let target: HTMLElement | null = null;
+      const card = pending ? root.querySelector<HTMLElement>(`[data-vote="${pending.id}"]`) : null;
+      if (pending?.kind === 'change' && card) {
+        const req = requests.find((r) => r.id === pending.id);
+        const vote = req?.votes.accept.includes(clientId) ? 'accept' : req?.votes.decline.includes(clientId) ? 'decline' : null;
+        const buttons = [...card.querySelectorAll<HTMLButtonElement>('.vote-card__actions button')];
+        target = buttons.find((b) => b.textContent?.trim().toLowerCase() === vote) ?? buttons[0] ?? null;
+      } else if (pending?.kind === 'vote' && card) {
+        target = card.querySelector<HTMLButtonElement>('.vote-card__actions--voted button');
+      }
+      (target ?? closeRef.current)?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [requests, members, changing, clientId, myName]);
 
   const commitName = () => {
     const next = cleanName(nameDraft);
@@ -59,7 +131,10 @@ export function GroupSheet({
       return;
     }
     setNameDraft(next);
-    if (next !== myName) onRename(next);
+    if (next !== myName) {
+      refocusNameRef.current = true;
+      onRename(next);
+    }
   };
 
   const open = requests.filter((r) => r.status === 'open').sort((a, b) => a.createdAt - b.createdAt);
@@ -70,7 +145,16 @@ export function GroupSheet({
   const alongFor = (r: StopRequest) => (routeCoords ? alongRoute(routeCoords, [r.lng, r.lat])?.alongM ?? null : null);
 
   return (
-    <section className="sheet" aria-label="Group drive" onKeyDown={onKeyDown}>
+    <section
+      ref={rootRef}
+      className="sheet"
+      aria-label="Group drive"
+      onKeyDown={onKeyDown}
+      onFocus={(e) => {
+        const target = e.target as HTMLElement;
+        if (target && target !== rootRef.current) lastFocusRef.current = target;
+      }}
+    >
       <div className="sheet__head">
         <h2 className="t-title">Group drive</h2>
         <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close group drive">
@@ -111,7 +195,7 @@ export function GroupSheet({
               const showButtons = !isMine && connected && (mine === null || changing === r.id);
               const voted = !isMine && connected && mine !== null && changing !== r.id;
               return (
-                <li key={r.id} className="vote-card">
+                <li key={r.id} className="vote-card" data-vote={r.id}>
                   <div className="vote-card__head">
                     <span className="vote-card__icon"><StopGlyph type={r.type} size={18} /></span>
                     <div className="vote-card__main">
@@ -128,14 +212,14 @@ export function GroupSheet({
                       <button
                         className="btn btn--secondary vote-card__decline"
                         type="button"
-                        onClick={() => { setChanging(null); onVote(r.id, 'decline'); }}
+                        onClick={() => { pendingFocusRef.current = { id: r.id, kind: 'vote' }; setChanging(null); onVote(r.id, 'decline'); }}
                       >
                         Decline
                       </button>
                       <button
                         className="btn btn--primary"
                         type="button"
-                        onClick={() => { setChanging(null); onVote(r.id, 'accept'); }}
+                        onClick={() => { pendingFocusRef.current = { id: r.id, kind: 'vote' }; setChanging(null); onVote(r.id, 'accept'); }}
                       >
                         Accept
                       </button>
@@ -146,7 +230,7 @@ export function GroupSheet({
                       <span className="vote-card__mine">
                         {mine === 'accept' ? 'You accepted.' : 'You declined.'} Waiting for the others.
                       </span>
-                      <button className="btn btn--ghost btn--sm" type="button" onClick={() => setChanging(r.id)}>
+                      <button className="btn btn--ghost btn--sm" type="button" onClick={() => { pendingFocusRef.current = { id: r.id, kind: 'change' }; setChanging(r.id); }}>
                         Change
                       </button>
                     </div>
@@ -199,7 +283,10 @@ export function GroupSheet({
                 onChange={(e) => setNameDraft(e.target.value)}
                 onBlur={commitName}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitName();
+                  }
                   if (e.key === 'Escape') { e.stopPropagation(); (e.target as HTMLInputElement).blur(); closeRef.current?.focus(); }
                 }}
               />

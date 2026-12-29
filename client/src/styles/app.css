@@ -1472,6 +1472,15 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
   .sheet--drive .route-stops__hint { display: none; }
   .sheet__foot { padding: 4px 12px 0; }
   .sheet__foot .btn { min-height: 44px; }
+  /* Search results over an open drive plan (Back to results, Add stop, Change start): on a
+     tall screen the results sheet covers the plan, but on a short screen it can be shorter
+     than the plan, so the plan's head showed above the results edge and was cut by it.
+     While a drive plan is under the results, the results take the plan's place (top 72 px,
+     the plan's own top edge); Cancel or a pick brings the plan back. */
+  .screen:has(.sheet--drive) .results:not(.results--quick) {
+    top: 72px;
+    max-height: none;
+  }
 }
 
 .layers-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

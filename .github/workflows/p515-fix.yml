@@ -1,0 +1,50 @@
+name: p515 fix
+on:
+  push:
+    paths:
+      - tools/p515-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Patch the leave picker
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('client/src/components/TravelControls.tsx')
+          s = p.read_text()
+          old1 = "  const dateBtnRef = useRef<HTMLButtonElement>(null);\n\n  // Follow outside changes (Now, a new destination, the clock moving on) without fighting typing.\n  useEffect(() => { setDateText(ymdToInputDate(dateYmd)); }, [dateYmd, isNow]);\n  useEffect(() => { setTimeText(formatClock(minutes)); }, [minutes, isNow]);"
+          new1 = "  const dateBtnRef = useRef<HTMLButtonElement>(null);\n  const dateFieldRef = useRef<HTMLInputElement>(null);\n  const timeFieldRef = useRef<HTMLInputElement>(null);\n\n  // Follow outside changes (Now, a new destination, the clock moving on) without fighting typing.\n  // A field the user is typing in keeps its text: a re-render after the minute turns (or at\n  // midnight) must not replace half-typed or invalid text with the live clock.\n  useEffect(() => { if (document.activeElement !== dateFieldRef.current) setDateText(ymdToInputDate(dateYmd)); }, [dateYmd, isNow]);\n  useEffect(() => { if (document.activeElement !== timeFieldRef.current) setTimeText(formatClock(minutes)); }, [minutes, isNow]);"
+          assert s.count(old1) == 1, 'picker sync block not found'
+          s = s.replace(old1, new1)
+          old2 = "          <input\n            className=\"leave-picker__input\"\n            type=\"text\"\n            aria-label={arrive ? 'Arrival date' : 'Departure date'}"
+          new2 = "          <input\n            ref={dateFieldRef}\n            className=\"leave-picker__input\"\n            type=\"text\"\n            aria-label={arrive ? 'Arrival date' : 'Departure date'}"
+          assert s.count(old2) == 1, 'date input not found'
+          s = s.replace(old2, new2)
+          old3 = "          <input\n            className=\"leave-picker__input leave-picker__input--time\"\n            type=\"text\""
+          new3 = "          <input\n            ref={timeFieldRef}\n            className=\"leave-picker__input leave-picker__input--time\"\n            type=\"text\""
+          assert s.count(old3) == 1, 'time input not found'
+          s = s.replace(old3, new3)
+          p.write_text(s)
+          PY
+          grep -c "dateFieldRef\|timeFieldRef" client/src/components/TravelControls.tsx
+      - name: Build
+        run: |
+          cd client
+          npm ci --no-audit --no-fund
+          npm run build
+          grep -o "michi-shell-[a-z0-9]*" dist/sw.js | head -1
+      - name: Commit and push
+        run: |
+          rm -f tools/p515-go.txt .github/workflows/p515-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Keep the typed time in the public transport picker when the minute turns"
+          git push origin HEAD:main

@@ -139,6 +139,20 @@ export function FriendsSheet({ user, api, onOpenAccount, onClose }: Props) {
     }
   };
 
+  // Escape still closes the sheet when focus has fallen to the page body (for example
+  // after clicking text in the sheet). An Escape from inside the sheet is handled by the
+  // section and stopped there; while a dialog is open over the sheet, Escape closes only
+  // the dialog.
+  useEffect(() => {
+    const onDocKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[role="alertdialog"], [role="dialog"]')) return;
+      onClose();
+    };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, [onClose]);
+
   const copy = async (text: string, message: string) => {
     const ok = await copyText(text);
     setInfo(ok ? message : 'Copy did not work here. Select the text and copy it by hand.');

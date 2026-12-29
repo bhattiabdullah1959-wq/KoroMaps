@@ -1,0 +1,42 @@
+name: p518 fix
+on:
+  push:
+    paths:
+      - tools/p518-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Close the invite sheet with Escape from the page body
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('client/src/screens/InviteSheet.tsx')
+          s = p.read_text()
+          old = "  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {\n    if (e.key === 'Escape') {\n      e.stopPropagation();\n      onClose();\n    }\n  };\n"
+          assert s.count(old) == 1, 'onKeyDown block not found once'
+          new = old + "\n  // Escape still closes the sheet when focus has fallen to the page body (for example\n  // after clicking text in the sheet). An Escape from inside the sheet is handled by the\n  // section and stopped there; while a dialog is open over the sheet, Escape closes only\n  // the dialog.\n  useEffect(() => {\n    const onDocKey = (e: globalThis.KeyboardEvent) => {\n      if (e.key !== 'Escape') return;\n      if (document.querySelector('[role=\"alertdialog\"], [role=\"dialog\"]')) return;\n      onClose();\n    };\n    document.addEventListener('keydown', onDocKey);\n    return () => document.removeEventListener('keydown', onDocKey);\n  }, [onClose]);\n"
+          s = s.replace(old, new)
+          p.write_text(s)
+          PY
+          grep -n "onDocKey" client/src/screens/InviteSheet.tsx
+      - name: Build
+        run: |
+          cd client
+          npm ci --no-audit --no-fund
+          npm run build
+          node --experimental-strip-types --test tests/account.test.ts
+      - name: Commit and push
+        run: |
+          rm -f tools/p518-go.txt .github/workflows/p518-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Close the Invite friends sheet with Escape after a click on its text"
+          git push origin HEAD:main

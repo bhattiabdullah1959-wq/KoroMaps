@@ -493,6 +493,20 @@ export function DriveSheet({
     onClose();
   };
 
+  // Escape still closes the plan when focus has fallen to the page body (for example
+  // after clicking text in the sheet). An Escape from inside the sheet is handled by the
+  // section and stopped there; while a calendar or dialog is open over the sheet, Escape
+  // closes only that popup.
+  useEffect(() => {
+    const onDocKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[role="alertdialog"], [role="dialog"]')) return;
+      onClose();
+    };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, [onClose]);
+
   return (
     <section ref={rootRef} className="sheet sheet--drive" aria-label="Drive plan" onKeyDown={onKeyDown}>
       <div className="sheet__head">

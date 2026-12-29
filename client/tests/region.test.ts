@@ -107,8 +107,25 @@ test('a place across a state border gets its own state name', () => {
   assert.equal(placeStateLabel(144.9631, -37.8136), 'Victoria', 'Melbourne');
   assert.equal(placeStateLabel(146.91, -36.08), 'New South Wales', 'Albury, on the NSW side of the Murray');
   assert.equal(placeStateLabel(146.89, -36.12), 'Victoria', 'Wodonga, on the Victorian side');
+  assert.equal(placeStateLabel(148.3057, -36.5048), 'New South Wales', 'Thredbo, in the Snowy Mountains');
+  assert.equal(placeStateLabel(148.9396, -37.0435), 'New South Wales', 'Delegate, near the Victorian border');
+  assert.equal(placeStateLabel(148.27, -36.456), 'New South Wales', 'Mount Kosciuszko');
+  assert.equal(placeStateLabel(148.89, -37.188), 'Victoria', 'Bendoc, across the border');
+  assert.equal(placeStateLabel(148.1008, -36.583), 'Victoria', 'Tom Groggin, on the Victorian side of the upper Murray');
+  assert.equal(placeStateLabel(147.9211, -36.0541), 'Victoria', 'Tintaldra, on the Victorian side of the Murray');
   assert.equal(placeStateLabel(138.6007, -34.9285), 'South Australia', 'Adelaide');
   assert.equal(placeStateLabel(0, 0), 'Victoria', 'outside every pack keeps the active name');
+});
+
+test('the Snowy Mountains towns are in New South Wales', () => {
+  assert.equal(regionFor(148.3057, -36.5048), 'nsw', 'Thredbo');
+  assert.equal(regionFor(148.9396, -37.0435), 'nsw', 'Delegate');
+  assert.equal(regionFor(148.27, -36.456), 'nsw', 'Mount Kosciuszko');
+  assert.equal(otherRegionFor(148.3057, -36.5048), 'nsw', 'Thredbo offers the New South Wales map');
+  assert.equal(regionFor(148.1008, -36.583), 'vic', 'Tom Groggin, Victoria');
+  assert.equal(regionFor(148.89, -37.188), 'vic', 'Bendoc, Victoria');
+  assert.equal(regionFor(149.1499, -37.5657), 'vic', 'Cann River, Victoria');
+  assert.equal(regionFor(149.9035, -37.064), 'nsw', 'Eden, New South Wales');
 });
 
 test('the default region is Victoria and its paths do not change', () => {

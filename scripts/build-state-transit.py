@@ -207,6 +207,13 @@ STATES = {
             (2027, 4, 25), (2027, 4, 26), (2027, 6, 14), (2027, 10, 4),
             (2027, 12, 25), (2027, 12, 26), (2027, 12, 27), (2027, 12, 28),
         },
+        # The weekday sample must not fall between 24 December and 2 January. In that
+        # period the states run altered holiday timetables and holiday trackwork, so
+        # the feed has few or no trips for routes that run every other weekday (on
+        # Tuesday 29 Dec 2026 the NSW feed has no Central Coast and Newcastle line
+        # trains towards Newcastle, for example). A weekday outside the period is a
+        # normal school-term or school-holiday weekday timetable.
+        "quiet_weekday": ((12, 24), (1, 2)),
         "source": "Transport for NSW GTFS timetables (Timetables Complete GTFS)",
         "attribution": "Transport for NSW, GTFS timetables (CC BY 4.0)",
         "source_url": "https://opendata.transport.nsw.gov.au/dataset/timetables-complete-gtfs",
@@ -232,19 +239,37 @@ def to_date(text: str) -> datetime.date:
     return datetime.date(int(text[:4]), int(text[4:6]), int(text[6:]))
 
 
-def pick_dates(valid_from: str, valid_to: str, today: datetime.date, holidays: set[tuple[int, int, int]]):
-    """One weekday, one Saturday, one Sunday inside the common validity window."""
+def pick_dates(
+    valid_from: str,
+    valid_to: str,
+    today: datetime.date,
+    holidays: set[tuple[int, int, int]],
+    quiet_weekday: tuple[tuple[int, int], tuple[int, int]] | None = None,
+):
+    """One weekday, one Saturday, one Sunday inside the common validity window.
+
+    quiet_weekday is an inclusive (month, day) range that the weekday sample must
+    stay out of, for example the altered timetables between Christmas and New Year.
+    It may wrap around the end of the year. Weekends are not affected.
+    """
     start = max(today, to_date(valid_from))
     end = to_date(valid_to)
     picked: dict[str, str] = {}
 
-    def ok(d: datetime.date) -> bool:
-        return start <= d <= end and (d.year, d.month, d.day) not in holidays
+    def ok(d: datetime.date, key: str = "") -> bool:
+        if not (start <= d <= end and (d.year, d.month, d.day) not in holidays):
+            return False
+        if key == "wd" and quiet_weekday is not None:
+            lo, hi = quiet_weekday
+            md = (d.month, d.day)
+            if (lo <= hi and lo <= md <= hi) or (lo > hi and (md >= lo or md <= hi)):
+                return False
+        return True
 
     for key, weekday, span in (("wd", 1, 21), ("sat", 5, 14), ("sun", 6, 14)):
         d = start
         for _ in range(span):
-            if d.weekday() == weekday and ok(d):
+            if d.weekday() == weekday and ok(d, key):
                 picked[key] = d.strftime("%Y%m%d")
                 break
             d += datetime.timedelta(days=1)
@@ -344,9 +369,9 @@ def main() -> int:
         return 1
 
     today = datetime.date.today()
-    days = pick_dates(valid_from, valid_to, today, holidays)
+    days = pick_dates(valid_from, valid_to, today, holidays, cfg.get("quiet_weekday"))
     if len(days) < 3:
-        days = pick_dates(valid_from, valid_to, to_date(valid_from), holidays)
+        days = pick_dates(valid_from, valid_to, to_date(valid_from), holidays, cfg.get("quiet_weekday"))
     active_by_day: list[set[str]] = []
     if len(days) == 3:
         for date in days.values():

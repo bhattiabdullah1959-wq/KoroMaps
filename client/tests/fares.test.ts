@@ -1,17 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  CAP_AFTER_HALF_PRICE, CAP_HALF_PRICE, TICKET_SOURCE, dailyCapAud, fareDay, inFreeTramZone, isPublicHoliday, ticketFor,
-  usesWeekendCap,
+  CAP_AFTER_HALF_PRICE, CAP_HALF_PRICE, TICKET_SOURCE, VLINE_TICKET_ONLY_STOPS, VLINE_TRAIN_COLOUR, dailyCapAud, fareDay,
+  inFreeTramZone, isPublicHoliday, ticketFor, usesWeekendCap,
   type FareDay,
 } from '../src/data/fares.ts';
 import type { TransitLeg, TransitMode, TransitPlan, TransitRideLeg, TransitStop, TransitWalkLeg } from '../src/data/transit.ts';
 
 const stop = (id: number, name: string, lng: number, lat: number): TransitStop => ({ id, name, lng, lat });
 
-function ride(mode: TransitMode, short: string, board: TransitStop, alight: TransitStop): TransitRideLeg {
+function ride(mode: TransitMode, short: string, board: TransitStop, alight: TransitStop, colour = ''): TransitRideLeg {
   return {
-    kind: 'ride', mode, route: { id: 1, short, long: `${short} line`, mode, colour: '' }, board, alight,
+    kind: 'ride', mode, route: { id: 1, short, long: `${short} line`, mode, colour }, board, alight,
     departMin: 9 * 60, arriveMin: 9 * 60 + 20, stops: 4, metres: 6000, towards: 'the end',
   };
 }
@@ -35,6 +36,9 @@ const OUT_B = stop(4, 'Richmond Station', 145.0001, -37.8199);
 const COACH_A = stop(5, 'Southern Cross Coach Terminal', 144.9530, -37.8140);
 const COACH_B = stop(6, 'Geelong Station', 144.3550, -38.1460);
 const BUS_B = stop(7, 'Melbourne Museum', 144.9710, -37.8030);
+const GEELONG = stop(8, 'Geelong Station', 144.3550, -38.1460);
+const BENALLA = stop(9, 'Benalla Station', 145.9840, -36.5510);
+const VLINE = VLINE_TRAIN_COLOUR;
 
 test('daily caps follow the 2026 half price period and the 2027 caps', () => {
   assert.deepEqual(fareDay('20261215'), { ymd: '20261215', weekday: 1 }, '15 Dec 2026 is a Tuesday');
@@ -186,6 +190,57 @@ test('a V/Line coach needs a paper ticket, and a mixed trip shows both tickets',
   const text = mixed.lines.join(' ');
   assert.ok(text.includes('myki daily cap'));
   assert.ok(text.includes('paper ticket or eTicket'));
+});
+
+test('a V/Line train uses the myki card where it is accepted, and a V/Line ticket at Albury, Benalla and Euroa', () => {
+  const geelong = ticketFor(trip([ride('train', 'Geelong', OUT_A, GEELONG, VLINE)]), fareDay('20261215'));
+  assert.equal(geelong.kind, 'myki');
+  assert.equal(geelong.title, 'myki card');
+  assert.equal(geelong.capAud, 5.7);
+  const gtext = geelong.lines.join(' ');
+  assert.ok(gtext.includes('myki daily cap: $5.70 (weekday)'));
+  assert.ok(gtext.includes('This trip includes a V/Line train.'));
+  assert.ok(gtext.includes('A seat reservation needs a V/Line ticket.'));
+
+  for (const name of ['Albury Station', 'Benalla Station', 'Euroa Station']) {
+    const at = stop(20, name, 145.98, -36.55);
+    const card = ticketFor(trip([ride('train', 'Seymour', OUT_A, at, VLINE)]), fareDay('20261215'));
+    assert.equal(card.kind, 'vline', name);
+    assert.equal(card.title, 'V/Line train ticket', name);
+    assert.equal(card.capAud, null, name);
+    assert.ok(card.lines[0].includes('not accepted at Albury, Benalla or Euroa'), name);
+    assert.ok(!card.lines.join(' ').includes('myki daily cap'), name);
+  }
+
+  const metroOnly = ticketFor(trip([ride('train', 'Seymour', OUT_A, OUT_B)]), fareDay('20261215'));
+  assert.ok(!metroOnly.lines.join(' ').includes('V/Line train'), 'a metropolitan train card does not mention V/Line');
+  assert.equal(metroOnly.title, 'myki card');
+
+  const metroAndTrain = ticketFor(
+    trip([ride('train', 'Werribee', OUT_A, OUT_B), ride('train', 'Seymour', OUT_A, BENALLA, VLINE)]),
+    fareDay('20261215'),
+  );
+  assert.equal(metroAndTrain.kind, 'mixed');
+  assert.equal(metroAndTrain.title, 'myki card and a V/Line train ticket');
+  assert.equal(metroAndTrain.capAud, 5.7);
+  assert.ok(metroAndTrain.lines.join(' ').includes('not accepted at Albury, Benalla or Euroa'));
+});
+
+test('the V/Line train colour and ticket-only stops match the saved Victorian timetable', () => {
+  const raw = JSON.parse(readFileSync(new URL('../public/fixtures/victoria-transit.json', import.meta.url), 'utf8')) as {
+    names: string[]; stops: [number, number, number][]; routes: [string, string, string, string][]; patterns: [number, number, [number, number][]][];
+  };
+  const vlineRoutes = raw.routes.map((r, i) => ({ r, i })).filter(({ r }) => r[2] === 'train' && r[3] === VLINE_TRAIN_COLOUR);
+  assert.equal(vlineRoutes.length, 13, 'the V/Line train routes carry the V/Line colour');
+  const metroTrains = raw.routes.filter((r) => r[2] === 'train' && r[3] !== VLINE_TRAIN_COLOUR);
+  assert.equal(metroTrains.length, 18, 'metropolitan train lines do not carry the V/Line colour');
+  const vlineStops = new Set<string>();
+  for (const p of raw.patterns) {
+    if (!vlineRoutes.some(({ i }) => i === p[0])) continue;
+    for (const [si] of p[2]) vlineStops.add(raw.names[raw.stops[si][0]]);
+  }
+  for (const name of VLINE_TICKET_ONLY_STOPS) assert.ok(vlineStops.has(name), `${name} is a V/Line train stop`);
+  assert.ok(vlineStops.has('Colac Station') && vlineStops.has('Sale Station'));
 });
 
 test('a weekday after the built-in holiday list says the list has ended', () => {

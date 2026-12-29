@@ -25,6 +25,19 @@ export const TICKET_SOURCE = {
 
 export type TicketKind = 'none' | 'myki' | 'vline' | 'mixed';
 
+/**
+ * V/Line trains in the saved timetable carry the V/Line purple colour (PTV GTFS route_type 1;
+ * metropolitan lines use their own colours). Transport Victoria, December 2026: myki and
+ * contactless are accepted on most V/Line trains, but at Albury, Benalla and Euroa stations
+ * a V/Line paper ticket or eTicket is still needed (until early 2027).
+ */
+export const VLINE_TRAIN_COLOUR = '8f1a95';
+export const VLINE_TICKET_ONLY_STOPS: ReadonlySet<string> = new Set(['Albury Station', 'Benalla Station', 'Euroa Station']);
+
+function isVlineTrain(ride: TransitRideLeg): boolean {
+  return ride.mode === 'train' && ride.route.colour.toLowerCase() === VLINE_TRAIN_COLOUR;
+}
+
 export type TicketOptions = {
   /** Concession myki: half the adult cap. */
   concession?: boolean;
@@ -288,21 +301,43 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
   const adultCap = dailyCapAud(when);
   const cap = concession ? Math.round(adultCap * 50) / 100 : adultCap;
   const capName = concession ? 'concession myki daily cap' : 'myki daily cap';
-  const metro = rides.filter((r) => r.mode !== 'coach');
   const coach = rides.filter((r) => r.mode === 'coach');
+  const coachLine =
+    'V/Line coach: buy a paper ticket or eTicket at a staffed station or online before you travel. myki is not used on V/Line coaches.';
+  const ticketOnlyTrain = rides.filter(
+    (r) => isVlineTrain(r) && (VLINE_TICKET_ONLY_STOPS.has(r.board.name) || VLINE_TICKET_ONLY_STOPS.has(r.alight.name)),
+  );
+  const tapTrain = rides.filter((r) => isVlineTrain(r) && !ticketOnlyTrain.includes(r));
+  const trainTicketLine =
+    'V/Line train: myki and contactless are not accepted at Albury, Benalla or Euroa yet. Buy a paper ticket or eTicket at a staffed station or online before you travel.';
+  const tapTrainLine =
+    'This trip includes a V/Line train. You can tap on and off with myki or contactless, or use a V/Line paper ticket or eTicket. The same daily cap applies. A seat reservation needs a V/Line ticket.';
+  const metro = rides.filter((r) => r.mode !== 'coach' && !ticketOnlyTrain.includes(r));
   const hasMetro = metro.length > 0;
   const hasCoach = coach.length > 0;
 
-  const coachLine =
-    'V/Line coach: buy a paper ticket or eTicket at a staffed station or online before you travel. myki is not used on V/Line coaches.';
-
-  if (hasCoach && !hasMetro) {
+  if (hasCoach && !hasMetro && ticketOnlyTrain.length === 0) {
     return {
       kind: 'vline',
       title: 'V/Line coach ticket',
       capAud: null,
       lines: [coachLine, 'Seat reservations are booked with the ticket.'],
     };
+  }
+
+  if (!hasMetro && (ticketOnlyTrain.length > 0 || hasCoach)) {
+    const lines: string[] = [];
+    if (ticketOnlyTrain.length > 0) {
+      lines.push(trainTicketLine, 'V/Line fares are capped at the same price as a metropolitan daily fare.');
+    }
+    if (hasCoach) lines.push(coachLine, 'Seat reservations are booked with the ticket.');
+    const title =
+      ticketOnlyTrain.length > 0 && hasCoach
+        ? 'V/Line train and coach tickets'
+        : ticketOnlyTrain.length > 0
+          ? 'V/Line train ticket'
+          : 'V/Line coach ticket';
+    return { kind: 'vline', title, capAud: null, lines };
   }
 
   const insideZone =
@@ -328,6 +363,7 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
   const lines: string[] = [capLine];
 
   lines.push('Touch on before you board and touch off after you get off. The one daily cap covers every metropolitan train, tram and bus you take that day.');
+  if (tapTrain.length > 0) lines.push(tapTrainLine);
   if (holiday) lines.push('A Victorian public holiday: the weekend cap applies all day.');
   else if (!weekend) {
     lines.push('Public holidays use the weekend cap (Victorian public holidays are built in).');
@@ -343,11 +379,20 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
       : 'Concession myki cards cost half the adult cap. Switch to Concession on this card if you are eligible.',
   );
   if (hasCoach) lines.push(coachLine);
+  if (ticketOnlyTrain.length > 0) lines.push(trainTicketLine);
 
   const mykiTitle = concession ? 'Concession myki card' : 'myki card';
+  const extra =
+    hasCoach && ticketOnlyTrain.length > 0
+      ? ' and V/Line coach and train tickets'
+      : hasCoach
+        ? ' and a V/Line coach ticket'
+        : ticketOnlyTrain.length > 0
+          ? ' and a V/Line train ticket'
+          : '';
   return {
-    kind: hasCoach ? 'mixed' : 'myki',
-    title: hasCoach ? `${mykiTitle} and a V/Line coach ticket` : mykiTitle,
+    kind: hasCoach || ticketOnlyTrain.length > 0 ? 'mixed' : 'myki',
+    title: `${mykiTitle}${extra}`,
     capAud: cap,
     lines,
   };

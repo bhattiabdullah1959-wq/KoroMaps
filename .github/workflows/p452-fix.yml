@@ -1,0 +1,57 @@
+name: p452 fix
+
+on:
+  push:
+    paths:
+      - tools/p452-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Apply the fix
+        run: git apply tools/p452.patch
+      - name: Rebuild the New South Wales timetable with a normal weekday
+        run: |
+          set -euo pipefail
+          python3 scripts/build-state-transit.py --state nsw
+      - name: Check the rebuilt timetable
+        run: |
+          set -euo pipefail
+          node --input-type=module -e "
+          import { readFileSync } from 'node:fs';
+          const f = JSON.parse(readFileSync('client/public/fixtures/au-nsw/nsw-transit.json', 'utf8'));
+          console.log('days', JSON.stringify(f.days), 'valid', f.validFrom, f.validTo);
+          const ccn = f.routes.findIndex((r) => r[0] === 'CCN');
+          const deps = (dir, d) => f.patterns.filter((p) => p[0] === ccn && p[1] === dir).reduce((s, p) => s + p[3 + d].length, 0);
+          console.log('CCN weekday trips: towards Newcastle', deps(0, 0), ', towards Central', deps(1, 0));
+          if (deps(0, 0) < 20 || deps(1, 0) < 20) throw new Error('Central Coast and Newcastle line weekday trips are missing');
+          if (/^2026122|^2026123|^2027010[12]/.test(f.days.wd)) throw new Error('weekday sample is in the holiday period: ' + f.days.wd);
+          "
+      - name: Run the transit tests
+        run: node --test client/tests/transit.test.ts
+      - name: Install and build
+        run: |
+          set -euo pipefail
+          cd client
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          rm -f tools/p452-go.txt tools/p452.patch .github/workflows/p452-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Sample a normal weekday for the NSW timetable so Central Coast trains show"
+          git push origin HEAD:main

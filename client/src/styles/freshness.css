@@ -148,6 +148,17 @@
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
     transform: none;
   }
+  /* While a track records, the recording pill sits on top of the bottom-left column and
+     this pill would cover it. Lift this pill clear of the recording pill (32 px tall, 2 px
+     margin, 6 px grid gap, so the column top rises 40 px) and keep the same 10 px gap.
+     The lift applies only while the bottom bar is shown. */
+  .screen:has(.bottom:not(.bottom--hidden) .rec-pill) .data-status {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 104px);
+  }
+  .screen:has(.bottom:not(.bottom--hidden) .rec-pill) .data-status__panel {
+    max-height: calc(100vh - 180px);
+    max-height: calc(100dvh - 180px);
+  }
   /* The tall panel reaches the top bar, which has z-index 7, so while it is open it
      must sit above the search bar and the saved place buttons to stay readable. */
   .data-status[open] {
@@ -163,14 +174,22 @@
   }
 }
 
-/* A short, narrow screen (320 x 480): the map credit wraps to two lines and the bottom
-   bar grows taller, so the pill sits higher to stay clear of it. */
+/* A short, narrow screen (320 x 480): the map credit wraps to three lines and the scale
+   bar to two, so the bottom bar is 112 px tall; the pill sits 10 px above it. */
 @media (max-height: 480px) and (max-width: 400px) {
   .data-status {
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 82px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 112px);
   }
   .data-status__panel {
-    max-height: calc(100vh - 158px);
-    max-height: calc(100dvh - 158px);
+    max-height: calc(100vh - 188px);
+    max-height: calc(100dvh - 188px);
+  }
+  /* Same lift as above while a track records; here the recording pill is 34 px tall. */
+  .screen:has(.bottom:not(.bottom--hidden) .rec-pill) .data-status {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 154px);
+  }
+  .screen:has(.bottom:not(.bottom--hidden) .rec-pill) .data-status__panel {
+    max-height: calc(100vh - 230px);
+    max-height: calc(100dvh - 230px);
   }
 }

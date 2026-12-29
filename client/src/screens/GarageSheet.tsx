@@ -152,6 +152,20 @@ export function GarageSheet({ garage, vehicles, vehiclesFailed, synced, syncLoad
     }
   };
 
+  // Escape still closes the sheet when focus has fallen to the page body (for example
+  // after clicking text in the sheet). An Escape from inside the sheet is handled by the
+  // section and stopped there; while a dialog is open over the sheet, Escape closes only
+  // the dialog.
+  useEffect(() => {
+    const onDocKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[role="alertdialog"], [role="dialog"]')) return;
+      onClose();
+    };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, [onClose]);
+
   // A mouse wheel over a focused number field scrolls the sheet. Without this, the wheel
   // changes the typed figure (year, fuel use or tank size) by one step per notch.
   const blurOnWheel = (e: WheelEvent<HTMLInputElement>) => e.currentTarget.blur();

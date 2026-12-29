@@ -1,0 +1,64 @@
+name: p526 fix
+on:
+  push:
+    paths:
+      - tools/p526-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Patch the safety sheet
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('client/src/screens/SafetySheet.tsx')
+          s = p.read_text()
+
+          def D(t):
+              return '\n'.join(l[10:] if l.startswith(' ' * 10) else l for l in t.split('\n'))
+
+          old = D("""
+            useEffect(() => {
+              bodyRef.current?.scrollTo({ top: 0 });
+            }, [viewKey, pending]);
+          """)
+          new = D("""
+            useEffect(() => {
+              bodyRef.current?.scrollTo({ top: 0 });
+            }, [viewKey, pending]);
+
+            // A notice belongs to the view that raised it. Clear it (and its timer) when the view
+            // changes, so a message such as "Copied the coordinates." never shows on the home view
+            // or on another SOS.
+            useEffect(() => {
+              if (noticeTimer.current != null) window.clearTimeout(noticeTimer.current);
+              noticeTimer.current = null;
+              setNotice(null);
+            }, [viewKey]);
+          """)
+
+          assert s.count(old) == 1, 'old'
+          assert new not in s, 'already patched'
+          s = s.replace(old, new)
+          p.write_text(s)
+          print('patched SafetySheet.tsx')
+          PY
+      - name: Build
+        run: |
+          cd client
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p526-go.txt .github/workflows/p526-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Clear the Safety notice when the view changes"
+          git push origin HEAD:main

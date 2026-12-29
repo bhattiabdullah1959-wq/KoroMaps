@@ -1,0 +1,329 @@
+diff --git a/client/src/screens/GroupSheet.tsx b/client/src/screens/GroupSheet.tsx
+index 1fc0b70..77c9113 100644
+--- a/client/src/screens/GroupSheet.tsx
++++ b/client/src/screens/GroupSheet.tsx
+@@ -34,6 +34,13 @@ export function GroupSheet({
+   const [nameDraft, setNameDraft] = useState(myName);
+   const [changing, setChanging] = useState<string | null>(null);
+   const closeRef = useRef<HTMLButtonElement>(null);
++  const rootRef = useRef<HTMLElement>(null);
++  /** The control in this sheet that last had keyboard focus. */
++  const lastFocusRef = useRef<HTMLElement | null>(null);
++  /** The vote press whose card must get focus back once the list re-renders. */
++  const pendingFocusRef = useRef<{ id: string; kind: 'vote' | 'change' } | null>(null);
++  /** True after Enter in the name field renamed the person: if the field lost focus or went away, focus goes back on it. */
++  const refocusNameRef = useRef(false);
+   const connected = status === 'live';
+ 
+   useEffect(() => {
+@@ -45,6 +52,23 @@ export function GroupSheet({
+     setNameDraft(myName);
+   }, [myName]);
+ 
++  // After Enter in the name field, the rename reconnects the room stream with the new
++  // name; focus stays in the field. If the field was removed for a moment (the member
++  // list goes while the stream reconnects), focus goes back on it when it is back,
++  // unless the person has moved focus to another control in the sheet.
++  useEffect(() => {
++    if (!refocusNameRef.current) return;
++    const field = rootRef.current?.querySelector<HTMLInputElement>('.field__input');
++    if (!field) return;
++    const active = document.activeElement;
++    if (active !== field && active !== document.body && active !== closeRef.current && active !== null) {
++      refocusNameRef.current = false;
++      return;
++    }
++    refocusNameRef.current = false;
++    field.focus();
++  }, [members, myName, status]);
++
+   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+     if (e.key === 'Escape') {
+       e.stopPropagation();
+@@ -52,6 +76,54 @@ export function GroupSheet({
+     }
+   };
+ 
++  // Escape still closes the sheet when focus has fallen to the page body (for example
++  // after clicking text in the sheet). An Escape from inside the sheet is handled by the
++  // section and stopped there; while a result popup is open, Escape closes only the popup.
++  useEffect(() => {
++    const onDocKey = (e: globalThis.KeyboardEvent) => {
++      if (e.key !== 'Escape') return;
++      if (document.querySelector('[role="alertdialog"]')) return;
++      onClose();
++    };
++    document.addEventListener('keydown', onDocKey);
++    return () => document.removeEventListener('keydown', onDocKey);
++  }, [onClose]);
++
++  // A vote press replaces the pressed button: Accept or Decline becomes Change, Change
++  // brings the buttons back, and a request that settles leaves the list. If the focused
++  // control is gone and focus fell to the page body, put it on the control that replaces
++  // it: Change after a vote, the button for the current vote after Change, or the sheet's
++  // Close button when the card is gone. Focus that is still inside the sheet is left alone.
++  useEffect(() => {
++    const frame = requestAnimationFrame(() => {
++      const active = document.activeElement;
++      const pending = pendingFocusRef.current;
++      if (active && active !== document.body) {
++        pendingFocusRef.current = null;
++        return;
++      }
++      const last = lastFocusRef.current;
++      const lastGone = !last || !last.isConnected || (last as HTMLButtonElement).disabled;
++      if (!pending && !lastGone) return;
++      pendingFocusRef.current = null;
++      if (document.querySelector('[role="alertdialog"]')) return;
++      const root = rootRef.current;
++      if (!root) return;
++      let target: HTMLElement | null = null;
++      const card = pending ? root.querySelector<HTMLElement>(`[data-vote="${pending.id}"]`) : null;
++      if (pending?.kind === 'change' && card) {
++        const req = requests.find((r) => r.id === pending.id);
++        const vote = req?.votes.accept.includes(clientId) ? 'accept' : req?.votes.decline.includes(clientId) ? 'decline' : null;
++        const buttons = [...card.querySelectorAll<HTMLButtonElement>('.vote-card__actions button')];
++        target = buttons.find((b) => b.textContent?.trim().toLowerCase() === vote) ?? buttons[0] ?? null;
++      } else if (pending?.kind === 'vote' && card) {
++        target = card.querySelector<HTMLButtonElement>('.vote-card__actions--voted button');
++      }
++      (target ?? closeRef.current)?.focus();
++    });
++    return () => cancelAnimationFrame(frame);
++  }, [requests, members, changing, clientId, myName]);
++
+   const commitName = () => {
+     const next = cleanName(nameDraft);
+     if (!next) {
+@@ -59,7 +131,10 @@ export function GroupSheet({
+       return;
+     }
+     setNameDraft(next);
+-    if (next !== myName) onRename(next);
++    if (next !== myName) {
++      refocusNameRef.current = true;
++      onRename(next);
++    }
+   };
+ 
+   const open = requests.filter((r) => r.status === 'open').sort((a, b) => a.createdAt - b.createdAt);
+@@ -70,7 +145,16 @@ export function GroupSheet({
+   const alongFor = (r: StopRequest) => (routeCoords ? alongRoute(routeCoords, [r.lng, r.lat])?.alongM ?? null : null);
+ 
+   return (
+-    <section className="sheet" aria-label="Group drive" onKeyDown={onKeyDown}>
++    <section
++      ref={rootRef}
++      className="sheet"
++      aria-label="Group drive"
++      onKeyDown={onKeyDown}
++      onFocus={(e) => {
++        const target = e.target as HTMLElement;
++        if (target && target !== rootRef.current) lastFocusRef.current = target;
++      }}
++    >
+       <div className="sheet__head">
+         <h2 className="t-title">Group drive</h2>
+         <button ref={closeRef} className="sheet__close" type="button" onClick={onClose} aria-label="Close group drive">
+@@ -111,7 +195,7 @@ export function GroupSheet({
+               const showButtons = !isMine && connected && (mine === null || changing === r.id);
+               const voted = !isMine && connected && mine !== null && changing !== r.id;
+               return (
+-                <li key={r.id} className="vote-card">
++                <li key={r.id} className="vote-card" data-vote={r.id}>
+                   <div className="vote-card__head">
+                     <span className="vote-card__icon"><StopGlyph type={r.type} size={18} /></span>
+                     <div className="vote-card__main">
+@@ -128,14 +212,14 @@ export function GroupSheet({
+                       <button
+                         className="btn btn--secondary vote-card__decline"
+                         type="button"
+-                        onClick={() => { setChanging(null); onVote(r.id, 'decline'); }}
++                        onClick={() => { pendingFocusRef.current = { id: r.id, kind: 'vote' }; setChanging(null); onVote(r.id, 'decline'); }}
+                       >
+                         Decline
+                       </button>
+                       <button
+                         className="btn btn--primary"
+                         type="button"
+-                        onClick={() => { setChanging(null); onVote(r.id, 'accept'); }}
++                        onClick={() => { pendingFocusRef.current = { id: r.id, kind: 'vote' }; setChanging(null); onVote(r.id, 'accept'); }}
+                       >
+                         Accept
+                       </button>
+@@ -146,7 +230,7 @@ export function GroupSheet({
+                       <span className="vote-card__mine">
+                         {mine === 'accept' ? 'You accepted.' : 'You declined.'} Waiting for the others.
+                       </span>
+-                      <button className="btn btn--ghost btn--sm" type="button" onClick={() => setChanging(r.id)}>
++                      <button className="btn btn--ghost btn--sm" type="button" onClick={() => { pendingFocusRef.current = { id: r.id, kind: 'change' }; setChanging(r.id); }}>
+                         Change
+                       </button>
+                     </div>
+@@ -199,7 +283,10 @@ export function GroupSheet({
+                 onChange={(e) => setNameDraft(e.target.value)}
+                 onBlur={commitName}
+                 onKeyDown={(e) => {
+-                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
++                  if (e.key === 'Enter') {
++                    e.preventDefault();
++                    commitName();
++                  }
+                   if (e.key === 'Escape') { e.stopPropagation(); (e.target as HTMLInputElement).blur(); closeRef.current?.focus(); }
+                 }}
+               />
+diff --git a/client/src/useGroup.ts b/client/src/useGroup.ts
+index 6cc29f7..513ebef 100644
+--- a/client/src/useGroup.ts
++++ b/client/src/useGroup.ts
+@@ -1,4 +1,4 @@
+-import { useCallback, useEffect, useState } from 'react';
++import { useCallback, useEffect, useRef, useState } from 'react';
+ import { FULL_RETRY_MS, makeRequestId, nextRetryMs, RETRY_FIRST_MS, type GroupMember, type GroupState, type Role, type StopRequest, type StopType, type Vote } from './data/group.ts';
+ import { appUrl } from './data/base.ts';
+ import type { LngLat } from './data/geo.ts';
+@@ -56,28 +56,57 @@ type Args = {
+ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args) {
+   const [state, setState] = useState<GroupState | null>(null);
+   const [status, setStatus] = useState<GroupStatus>('off');
++  /** The room stream that is open now, with the room it serves. */
++  const streamRef = useRef<{ es: EventSource; room: string } | null>(null);
+ 
+   // ---- room stream (also re-runs on rename, which reconnects with the new name) ----
+   useEffect(() => {
+     if (!room || !enabled) {
++      streamRef.current?.es.close();
++      streamRef.current = null;
+       setState(null);
+       setStatus('off');
+       return;
+     }
+-    setState(null);
+-    setStatus('connecting');
++    // A rename reconnects the same room with the new name. The old stream stays open
++    // until the new one is open, so the relay sees the same member connecting again:
++    // their place in the list, their position and their votes stay. Closing the old
++    // stream first made the relay drop the member for a moment, which took their votes
++    // and any open stop request of theirs with them. The room state already on screen
++    // stays until the new stream sends its own, so the sheet does not blink.
++    const kept = streamRef.current;
++    const sameRoom = kept != null && kept.room === room;
++    if (kept && !sameRoom) {
++      kept.es.close();
++      streamRef.current = null;
++    }
++    const old = sameRoom && kept ? kept.es : null;
++    if (!sameRoom) {
++      setState(null);
++      setStatus('connecting');
++    }
+     const query = new URLSearchParams({ client: clientId, name, role });
+     const url = appUrl(`/api/group/${encodeURIComponent(room)}/events?${query.toString()}`);
+     let source: EventSource | null = null;
+     let retryTimer: number | null = null;
+     let stopped = false;
+     let retryMs = RETRY_FIRST_MS;
++    let oldClosed = old == null;
++    const closeOld = () => {
++      if (oldClosed || !old) return;
++      oldClosed = true;
++      old.close();
++    };
++    // If the new stream is slow to open, the old one is closed anyway shortly after.
++    const oldTimer = old ? window.setTimeout(closeOld, 4000) : null;
+ 
+     const open = () => {
+       if (stopped) return;
+       const es = new EventSource(url);
+       source = es;
++      streamRef.current = { es, room };
+       const onState = (event: MessageEvent) => {
++        if (stopped) return;
+         try {
+           const next = JSON.parse(String(event.data)) as GroupState;
+           if (next && next.room === room && Array.isArray(next.members) && Array.isArray(next.requests)) setState(next);
+@@ -89,6 +118,8 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
+       es.onopen = () => {
+         retryMs = RETRY_FIRST_MS;
+         setStatus('live');
++        if (oldTimer !== null) window.clearTimeout(oldTimer);
++        closeOld();
+       };
+       es.onerror = () => {
+         if (stopped) return;
+@@ -132,11 +163,16 @@ export function useGroup({ room, clientId, name, role, enabled, fallback }: Args
+     return () => {
+       stopped = true;
+       if (retryTimer !== null) window.clearTimeout(retryTimer);
+-      source?.close();
+-      setStatus('off');
+     };
+   }, [room, enabled, clientId, name, role]);
+ 
++  // Close the room stream when the hook unmounts. A stream being replaced by a rename
++  // is closed by the next run, or by its own fallback timer.
++  useEffect(() => () => {
++    streamRef.current?.es.close();
++    streamRef.current = null;
++  }, []);
++
+   // ---- leave: tell the relay at once when this tab leaves the room ----
+   // A rename reconnects the stream with the new name but keeps the same membership,
+   // so name is not in the deps: only a new room, going offline or closing the plan leaves.
+diff --git a/client/tests/group.test.ts b/client/tests/group.test.ts
+index 09cf176..18344a0 100644
+--- a/client/tests/group.test.ts
++++ b/client/tests/group.test.ts
+@@ -244,6 +244,52 @@ test('relay: live positions reach the whole group', async () => {
+   }
+ });
+ 
++test('relay: a rename that joins again keeps the member, their position and their vote', async () => {
++  // The app reconnects the room stream with the new name and closes the old stream only
++  // after the new one is open. The relay must treat that as the same member, not as a
++  // leave and a rejoin (which would drop their vote and their open stop request).
++  const { server, base } = await startRelay();
++  const room = 'roomrename01';
++  const host = await join(base, room, 'host000001', 'Driver', 'host');
++  const sam = await join(base, room, 'sam0000002', 'Sam', 'member');
++  const alex = await join(base, room, 'alex000003', 'Alex', 'member');
++  const jo = await join(base, room, 'jo00000004', 'Jo', 'member');
++  try {
++    await host.until((s) => s.members.length === 4);
++    await post(base, `/api/group/${room}/location`, { client: 'host000001', lng: 144.969, lat: -37.8165 });
++    await post(base, `/api/group/${room}/request`, { client: 'sam0000002', id: 'reqrename001', type: 'food', lng: 144.965, lat: -37.808 });
++    await jo.until((s) => s.requests.length === 1);
++    await post(base, `/api/group/${room}/vote`, { client: 'host000001', requestId: 'reqrename001', vote: 'accept' });
++    const voted = await sam.until((s) => s.requests[0].votes.accept.includes('host000001'));
++    assert.equal(voted.requests[0].status, 'open');
++    const again = await join(base, room, 'host000001', 'Driver B', 'host');
++    try {
++      const renamed = await jo.until((s) => s.members.some((m) => m.id === 'host000001' && m.name === 'Driver B'));
++      assert.deepEqual(renamed.members.map((m) => m.id), ['host000001', 'sam0000002', 'alex000003', 'jo00000004'], 'the member keeps their place in the list');
++      const me = renamed.members.find((m) => m.id === 'host000001')!;
++      assert.equal(me.role, 'host');
++      assert.equal(me.lng, 144.969, 'the position stays');
++      assert.equal(me.lat, -37.8165);
++      assert.deepEqual(renamed.requests[0].votes, { accept: ['host000001'], decline: [] }, 'the vote stays');
++      // The old stream closes after the new one is open: the member is still in the drive.
++      host.close();
++      await new Promise<void>((resolve) => setTimeout(resolve, 250));
++      const after = jo.state()!;
++      assert.equal(after.members.length, 4, 'closing the old stream does not drop the renamed member');
++      assert.deepEqual(after.requests[0].votes.accept, ['host000001']);
++      assert.equal((await post(base, `/api/group/${room}/location`, { client: 'host000001', lng: 144.97, lat: -37.817 })).status, 200, 'the renamed member can still post');
++    } finally {
++      again.close();
++    }
++  } finally {
++    host.close();
++    sam.close();
++    alex.close();
++    jo.close();
++    await new Promise<void>((resolve) => server.close(() => resolve()));
++  }
++});
++
+ test('relay: the host keeps the host badge after leaving and reopening the invite link', async () => {
+   const { server, base } = await startRelay();
+   const room = 'roomhostback1';

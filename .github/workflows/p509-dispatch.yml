@@ -1,0 +1,26 @@
+name: p509 dispatch
+on:
+  push:
+    paths:
+      - tools/p509-dispatch-go.txt
+permissions:
+  actions: write
+  contents: write
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Dispatch pages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" https://api.github.com/repos/bhattiabdullah1959-wq/KoroMaps/actions/workflows/pages.yml/dispatches -d '{"ref":"main"}'
+      - name: Clean up
+        run: |
+          rm -f tools/p509-dispatch-go.txt .github/workflows/p509-dispatch.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Remove pass 509 dispatch helper"
+          git push origin HEAD:main

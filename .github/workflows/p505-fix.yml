@@ -1,0 +1,50 @@
+name: p505 fix
+on:
+  push:
+    paths:
+      - tools/p505-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Apply the fix
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('client/src/styles/app.css')
+          s = p.read_text()
+          a1 = "  top: calc(max(12px, env(safe-area-inset-top)) + 68px);\n  z-index: 6; display: grid; gap: 8px;\n  padding: 14px 16px;\n  background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-float);\n}\n"
+          n1 = a1 + ".nav-banner__row { display: flex; align-items: center; gap: 14px; }\n"
+          assert s.count(a1) == 1
+          assert 'nav-banner__row' not in s
+          s = s.replace(a1, n1)
+          a2 = "  .map-tools .fab.fab--state { display: none; }\n  .fab.fab--state--bottom { display: inline-flex; height: 44px; }\n"
+          n2 = a2 + '  /* Live guidance: the turn card stops above the bottom bar and scrolls inside if it has\n     more rows than fit (the Keep my route prompt and the report line on a very short screen).\n     180 px = the card\'s top edge (80) + gap (8) + the bar\'s own height (92). */\n  .nav-banner {\n    max-height: calc(100% - 180px - max(12px, env(safe-area-inset-bottom)));\n    overflow-y: auto; overscroll-behavior: contain;\n  }\n'
+          assert s.count(a2) == 1
+          assert 'max-height: calc(100% - 180px' not in s
+          s = s.replace(a2, n2)
+          p.write_text(s)
+          PY
+          git diff --stat
+      - name: Install
+        working-directory: client
+        run: npm ci --no-audit --no-fund
+      - name: Build
+        working-directory: client
+        run: npm run build
+      - name: Check the built CSS
+        run: grep -c "nav-banner__row{align-items:center;gap:14px;display:flex" client/dist/assets/*.css && grep -c "max-height:calc(100% - 180px - max(12px, env(safe-area-inset-bottom)))" client/dist/assets/*.css
+      - name: Commit and push
+        run: |
+          rm -f tools/p505-go.txt .github/workflows/p505-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Fix the live guidance turn card overlapping the bar in landscape (pass 505)"
+          git push origin HEAD:main

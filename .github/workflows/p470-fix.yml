@@ -1,0 +1,37 @@
+name: p470 fix
+
+on:
+  push:
+    paths:
+      - tools/p470-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Apply and check
+        run: |
+          set -euo pipefail
+          git apply tools/p470.patch
+          cd client
+          npm ci --no-audit --no-fund
+          node --test tests/tracker.test.ts tests/wake.test.ts tests/offline.test.ts tests/service-worker.test.ts
+          npm run build
+      - name: Commit
+        run: |
+          set -euo pipefail
+          rm -f tools/p470-go.txt tools/p470.patch .github/workflows/p470-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Hold the track recording when location permission turns off"
+          git push origin HEAD:main

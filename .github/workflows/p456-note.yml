@@ -1,0 +1,26 @@
+name: p456 note
+
+on:
+  push:
+    paths:
+      - tools/p456-note-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Add the note
+        run: |
+          set -euo pipefail
+          (cd tools && sha256sum -c p456-note.sha256)
+          cat tools/p456-note.txt >> PROGRESS.md
+          rm -f tools/p456-note-go.txt tools/p456-note.txt tools/p456-note.sha256 .github/workflows/p456-note.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Record pass 456 in PROGRESS.md"
+          git push origin HEAD:main

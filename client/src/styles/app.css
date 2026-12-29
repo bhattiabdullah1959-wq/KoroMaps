@@ -523,7 +523,7 @@ body { overflow: hidden; }
 .from-row__here {
   flex: 0 0 100%; align-self: flex-start; width: fit-content;
   padding: 4px 0; background: none; border: 0; cursor: pointer;
-  color: var(--primary); font: 600 13px/1.25 var(--font-sans); text-decoration: underline;
+  color: var(--primary-ink); font: 600 13px/1.25 var(--font-sans); text-decoration: underline;
 }
 .from-row__here:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
 

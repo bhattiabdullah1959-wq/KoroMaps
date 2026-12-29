@@ -262,6 +262,15 @@ body { overflow: hidden; }
 .notice .btn { margin-left: auto; flex: 0 0 auto; }
 .notice__actions { margin-left: auto; flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
 .notice__actions .btn { margin-left: 0; }
+/* A phone: a header notice keeps 124 px clear on the right for the map tools and the
+   "All …" button (see safety.css), which leaves about 250 px. That is too narrow for the
+   text and a button side by side (the words were crushed to one or two per line), so a
+   notice with a button puts the button on its own row under the text and the words use
+   the full card width. */
+@media (max-width: 600px) {
+  header.top > .notice:not(.notice--quiet) { flex-wrap: wrap; row-gap: 10px; }
+  header.top > .notice:not(.notice--quiet) > div:not(.notice__actions) { flex: 1 1 calc(100% - 42px); min-width: 0; }
+}
 
 .spinner {
   width: 18px; height: 18px; margin-top: 2px; flex: 0 0 auto;

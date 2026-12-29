@@ -39,6 +39,20 @@ export function InviteSheet({ link, destinationName, distanceM, activity = 'car'
     }
   };
 
+  // Escape still closes the sheet when focus has fallen to the page body (for example
+  // after clicking text in the sheet). An Escape from inside the sheet is handled by the
+  // section and stopped there; while a dialog is open over the sheet, Escape closes only
+  // the dialog.
+  useEffect(() => {
+    const onDocKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[role="alertdialog"], [role="dialog"]')) return;
+      onClose();
+    };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, [onClose]);
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);

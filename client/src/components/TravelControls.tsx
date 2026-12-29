@@ -184,10 +184,14 @@ export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }:
   const [calOpen, setCalOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
   const dateBtnRef = useRef<HTMLButtonElement>(null);
+  const dateFieldRef = useRef<HTMLInputElement>(null);
+  const timeFieldRef = useRef<HTMLInputElement>(null);
 
   // Follow outside changes (Now, a new destination, the clock moving on) without fighting typing.
-  useEffect(() => { setDateText(ymdToInputDate(dateYmd)); }, [dateYmd, isNow]);
-  useEffect(() => { setTimeText(formatClock(minutes)); }, [minutes, isNow]);
+  // A field the user is typing in keeps its text: a re-render after the minute turns (or at
+  // midnight) must not replace half-typed or invalid text with the live clock.
+  useEffect(() => { if (document.activeElement !== dateFieldRef.current) setDateText(ymdToInputDate(dateYmd)); }, [dateYmd, isNow]);
+  useEffect(() => { if (document.activeElement !== timeFieldRef.current) setTimeText(formatClock(minutes)); }, [minutes, isNow]);
 
   const closeCalendar = useCallback(() => setCalOpen(false), []);
 
@@ -226,6 +230,7 @@ export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }:
       <div className="leave-picker__fields">
         <div className="leave-picker__row">
           <input
+            ref={dateFieldRef}
             className="leave-picker__input"
             type="text"
             aria-label={arrive ? 'Arrival date' : 'Departure date'}
@@ -268,6 +273,7 @@ export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }:
             <MinusIcon />
           </button>
           <input
+            ref={timeFieldRef}
             className="leave-picker__input leave-picker__input--time"
             type="text"
             aria-label={arrive ? 'Arrival time' : 'Departure time'}

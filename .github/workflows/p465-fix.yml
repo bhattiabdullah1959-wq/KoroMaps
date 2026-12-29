@@ -1,0 +1,37 @@
+name: p465 fix
+
+on:
+  push:
+    paths:
+      - tools/p465-go.txt
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Apply and check
+        run: |
+          set -euo pipefail
+          git apply tools/p465.patch
+          cd client
+          npm ci --no-audit --no-fund
+          node --test tests/hazards.test.ts tests/navigation.test.ts tests/group.test.ts
+          npm run build
+      - name: Commit
+        run: |
+          set -euo pipefail
+          rm -f tools/p465-go.txt tools/p465.patch .github/workflows/p465-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Keep keyboard focus when \"Keep my route\" removes its button"
+          git push origin HEAD:main

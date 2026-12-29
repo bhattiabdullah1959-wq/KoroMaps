@@ -1171,6 +1171,7 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
   padding: 14px 16px;
   background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow-float);
 }
+.nav-banner__row { display: flex; align-items: center; gap: 14px; }
 /* Next planned fuel stop during guidance: in the bar always, in the banner when close. */
 .nav-banner__fuel {
   display: flex; align-items: center; gap: 8px; margin: 0;
@@ -1447,6 +1448,13 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
      ends above the bottom buttons instead of sitting on top of them. */
   .map-tools .fab.fab--state { display: none; }
   .fab.fab--state--bottom { display: inline-flex; height: 44px; }
+  /* Live guidance: the turn card stops above the bottom bar and scrolls inside if it has
+     more rows than fit (the Keep my route prompt and the report line on a very short screen).
+     180 px = the card's top edge (80) + gap (8) + the bar's own height (92). */
+  .nav-banner {
+    max-height: calc(100% - 180px - max(12px, env(safe-area-inset-bottom)));
+    overflow-y: auto; overscroll-behavior: contain;
+  }
   /* Drive plan: a tighter head, chips, stops row and footer leave room for the distance and
      time above the fold. The destination kind and distance line is dropped from the head. */
   .sheet--drive {

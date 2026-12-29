@@ -377,6 +377,15 @@ export function SafetySheet({ initialReceived = null, relay = null, emergencyCou
     bodyRef.current?.scrollTo({ top: 0 });
   }, [viewKey, pending]);
 
+  // A notice belongs to the view that raised it. Clear it (and its timer) when the view
+  // changes, so a message such as "Copied the coordinates." never shows on the home view
+  // or on another SOS.
+  useEffect(() => {
+    if (noticeTimer.current != null) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = null;
+    setNotice(null);
+  }, [viewKey]);
+
   // A new view, or cancelling the General SOS countdown, removes the button that was
   // pressed and used to drop keyboard focus on the page body. Move focus to the Back button
   // when the view has one, otherwise to the sheet title, so Tab, Enter and Escape keep

@@ -652,17 +652,34 @@ export function useMap(
       if (c[1] < minLat) minLat = c[1];
       if (c[1] > maxLat) maxLat = c[1];
     }
+    const w = map.getContainer().clientWidth;
     const h = map.getContainer().clientHeight;
     // The header height changes with the sheet (its chips row comes back on close), and
     // the measured state lands a frame later; read the header as it now stands.
     const header = document.querySelector('header.top');
     const headerH = header ? Math.ceil(header.getBoundingClientRect().height) : (overlay.topPad ?? 0);
     const top = Math.min(Math.max(96, headerH + 6), Math.round(h * 0.5));
+    // The controls that float over the map stay where they are and can cover the line,
+    // so measure them as they now stand: the Data pill on the left, the map tools on
+    // the right, and the bottom bar. The sheet is closed here, so the tools are shown.
+    const shown = (selector: string) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const style = getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 ? r : null;
+    };
+    const pill = shown('.data-status');
+    const left = pill && pill.left < w / 2 ? Math.max(28, Math.ceil(pill.right + 10)) : 28;
+    const tools = shown('.map-tools');
+    const right = tools && tools.left > w / 2 ? Math.max(28, Math.ceil(w - tools.left + 10)) : 28;
+    const bar = shown('.bottom');
     const bottom = overlay.bottomPad && overlay.bottomPad > 0
       ? Math.min(overlay.bottomPad + 12, Math.max(120, h - 200))
-      : 24;
+      : bar ? Math.max(24, Math.ceil(h - bar.top + 10)) : 24;
     map.fitBounds([[minLng, minLat], [maxLng, maxLat]], {
-      padding: { top, bottom, left: 28, right: 28 },
+      padding: { top, bottom, left, right },
       maxZoom: 16,
       duration: 0,
     });

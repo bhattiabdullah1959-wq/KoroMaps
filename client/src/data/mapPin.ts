@@ -77,40 +77,49 @@ const HINT_GAP = 4;
 /** A box on the screen that the hint pill must stay clear of, in window px. */
 export type HintBlock = { left: number; top: number; right: number; bottom: number };
 
+/** Half the width and the height of the pin head drawn above the pin tip. */
+const HINT_PIN_HALF_W = 19;
+const HINT_PIN_H = 47.5;
+
 /**
  * Where the hint pill of the pending pin goes so it stays readable: centred above the pin
  * tip, kept inside the left and right screen edges with a small gap, moved below the pin
  * tip when the header at the top of the map would cover it, and shifted sideways when an
- * overlay drawn over the map (a block: the map tools, the Data pill, a bottom bar block)
- * would cover it. `pillWidth` is the measured width of the pill; without it the widest
- * pill is assumed. Returns the pill's centre offset in px from the pin tip and whether it
- * goes below the pin.
+ * overlay drawn over the map (a block: the map tools, the Data pill, a bottom bar block, an
+ * open sheet) would cover it. `pillWidth` is the measured width of the pill; without it the
+ * widest pill is assumed. When neither side of the pin is free (a pin in the thin strip of
+ * map between the header and an open plan sheet) the pill sits in the strip just under the
+ * header, beside the pin head when there is room and over its top otherwise, and `top` then
+ * gives the pill's top offset in px from the pin tip. Returns the pill's centre offset in px
+ * from the pin tip, whether it goes below the pin, and `top` when the pill is placed freely.
  */
 export function pendingHintPlacement(
   pin: { x: number; y: number },
   bounds: { width: number; headerBottom: number; pillWidth?: number; blocks?: HintBlock[] },
-): { left: number; below: boolean } {
+): { left: number; below: boolean; top?: number } {
   const blocks = bounds.blocks ?? [];
   const half = Math.min((bounds.pillWidth ?? HINT_HALF_W * 2) / 2, bounds.width / 2);
   const minX = half + HINT_GAP;
   const maxX = Math.max(minX, bounds.width - half - HINT_GAP);
   const fit = (x: number) => Math.min(Math.max(x, minX), maxX);
-  // True when a pill centred at `centre` with its top at `top` touches no block.
-  const clear = (centre: number, top: number) =>
-    !blocks.some((b) => centre - half < b.right + HINT_GAP && centre + half > b.left - HINT_GAP
+  // True when a pill centred at `centre` with its top at `top` touches none of `avoid`.
+  const clear = (centre: number, top: number, avoid: HintBlock[]) =>
+    !avoid.some((b) => centre - half < b.right + HINT_GAP && centre + half > b.left - HINT_GAP
       && top < b.bottom + HINT_GAP && top + HINT_HEIGHT > b.top - HINT_GAP);
-  // The centre closest to the pin that keeps the pill clear of the blocks in the band at
-  // `top`, or null when the whole band is covered.
-  const centreIn = (top: number): number | null => {
+  // The centre closest to the pin that keeps the pill clear of the blocks (and any `extra`
+  // boxes) in the band at `top`, or null when the band is under the header or covered.
+  const centreIn = (top: number, extra: HintBlock[] = []): number | null => {
+    if (top < bounds.headerBottom + HINT_GAP) return null;
+    const avoid = extra.length > 0 ? [...blocks, ...extra] : blocks;
     const starts = [fit(pin.x), minX, maxX];
-    for (const b of blocks) {
+    for (const b of avoid) {
       if (top >= b.bottom + HINT_GAP || top + HINT_HEIGHT <= b.top - HINT_GAP) continue;
       starts.push(b.left - HINT_GAP - half, b.right + HINT_GAP + half);
     }
     let best: number | null = null;
     for (const start of starts) {
       const c = fit(start);
-      if (clear(c, top) && (best === null || Math.abs(c - pin.x) < Math.abs(best - pin.x))) best = c;
+      if (clear(c, top, avoid) && (best === null || Math.abs(c - pin.x) < Math.abs(best - pin.x))) best = c;
     }
     return best;
   };
@@ -123,6 +132,15 @@ export function pendingHintPlacement(
     const centre = centreIn(top);
     if (centre !== null) return { left: centre - pin.x, below: top === below };
   }
+  // Neither side of the pin is free: sit in the strip just under the header, beside the pin
+  // head if there is room for it, otherwise over its top. This keeps the pill readable
+  // above an open plan sheet, which covers all of the map below the pin.
+  const bandTop = bounds.headerBottom + HINT_GAP;
+  const head: HintBlock = {
+    left: pin.x - HINT_PIN_HALF_W, top: pin.y - HINT_PIN_H, right: pin.x + HINT_PIN_HALF_W, bottom: pin.y,
+  };
+  const bandCentre = centreIn(bandTop, [head]) ?? centreIn(bandTop);
+  if (bandCentre !== null) return { left: bandCentre - pin.x, below: false, top: bandTop - pin.y };
   return { left: fit(pin.x) - pin.x, below: preferBelow };
 }
 

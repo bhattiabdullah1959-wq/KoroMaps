@@ -98,6 +98,22 @@ test('the pending pin hint stays clear of the map overlays', () => {
   assert.deepEqual(none, { left: 0, below: false });
 });
 
+test('the pending pin hint stays readable in the strip of map above an open plan sheet', () => {
+  // 320 x 480 with the drive plan open: header to y 68, sheet from y 140, a 72 px map strip.
+  const sheet = { left: 0, top: 140, right: 320, bottom: 480 };
+  const b = { width: 320, headerBottom: 68, pillWidth: 157, blocks: [sheet] };
+  // A pin low in the strip has no room above (header) or below (sheet): the pill sits
+  // just under the header, beside the pin head when there is room beside it.
+  assert.deepEqual(pendingHintPlacement({ x: 24, y: 126 }, b), { left: 101.5, below: false, top: -54 });
+  assert.deepEqual(pendingHintPlacement({ x: 300, y: 126 }, b), { left: -101.5, below: false, top: -54 });
+  // Mid-screen there is no room beside the pin head; the pill sits over its top.
+  assert.deepEqual(pendingHintPlacement({ x: 160, y: 126 }, b), { left: 0, below: false, top: -54 });
+  // Higher in the strip there is room below the pin tip, above the sheet.
+  assert.deepEqual(pendingHintPlacement({ x: 160, y: 104 }, b), { left: 0, below: true });
+  // Just below that the pill would pass under the sheet, so it moves under the header.
+  assert.deepEqual(pendingHintPlacement({ x: 160, y: 105 }, b), { left: 0, below: false, top: -33 });
+});
+
 test('routes are planned only inside the Victorian road coverage box', () => {
   assert.equal(insideRoadCoverage({ lng: 144.2794, lat: -36.757 }), true, 'Bendigo');
   assert.equal(insideRoadCoverage({ lng: 144.96, lat: -37.81 }), true, 'Melbourne');

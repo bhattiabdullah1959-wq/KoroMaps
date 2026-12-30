@@ -2829,12 +2829,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
   useLayoutEffect(() => {
     if (!pendingPinShown) return;
     const width = document.querySelector<HTMLElement>('.pending-pin__hint')?.offsetWidth ?? 0;
-    const blocks: HintBlock[] = ['.map-tools', '.data-status', '.bottom__left', '.bottom__actions', '.sos-resume--map']
+    // An open sheet (the drive plan) covers the map below the pin too.
+    const blocks: HintBlock[] = ['.map-tools', '.data-status', '.bottom__left', '.bottom__actions', '.sos-resume--map', 'section.sheet']
       .map((sel) => document.querySelector<HTMLElement>(sel))
       .filter((el): el is HTMLElement => !!el && el.getClientRects().length > 0)
       .map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
     if (hintFit.width !== width || JSON.stringify(hintFit.blocks) !== JSON.stringify(blocks)) setHintFit({ width, blocks });
-  }, [pendingPinShown, addingStop, topH, hintFit]);
+    // `panel` is read so a sheet opening or closing while a pin is shown is measured again.
+  }, [pendingPinShown, addingStop, topH, hintFit, panel]);
   const pendingHint = pendingScreenPin
     ? pendingHintPlacement(pendingScreenPin, {
       width: window.innerWidth, headerBottom: topH, pillWidth: hintFit.width || undefined, blocks: hintFit.blocks,
@@ -2947,7 +2949,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       {pendingScreenPin && pendingHint && (
         <div className="dest-pin pending-pin" style={{ left: pendingScreenPin.x, top: pendingScreenPin.y }} aria-hidden="true">
           <DestPinIcon size={38} />
-          <span className={`pending-pin__hint${pendingHint.below ? ' pending-pin__hint--below' : ''}`} style={{ left: pendingHint.left }}>
+          <span className={`pending-pin__hint${pendingHint.below ? ' pending-pin__hint--below' : ''}`} style={pendingHint.top !== undefined ? { left: pendingHint.left, top: pendingHint.top, bottom: 'auto' } : { left: pendingHint.left }}>
             <span className="pending-pin__hint-click">{addingStop ? 'Double-click to add this stop' : 'Double-click to go here'}</span>
             <span className="pending-pin__hint-tap">{addingStop ? 'Double-tap to add this stop' : 'Double-tap to go here'}</span>
           </span>

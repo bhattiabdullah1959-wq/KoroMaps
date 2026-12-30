@@ -177,7 +177,7 @@ function rideTitle(leg: TransitRideLeg): string {
 
 const RIDE_CHIP_LABEL: Record<TransitRideLeg['mode'], string> = { train: 'Train', tram: 'Tram', bus: 'Bus', coach: 'Coach' };
 
-/** White or dark ink on a GTFS route colour, whichever reads better. */
+/** White or dark ink on a GTFS route colour, whichever gives the stronger contrast. */
 function routeInk(hex: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return '';
@@ -187,7 +187,12 @@ function routeInk(hex: string): string {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   };
   const lum = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
-  return lum > 0.45 ? '#14212E' : '#FFFFFF';
+  // White ink, or the dark ink #14212E (luminance 0.014), on the route colour: take
+  // the stronger. A fixed luminance limit gave white text on mid-tone line colours
+  // such as the pink Werribee line (2.6:1) and the orange bus routes (2.5:1).
+  const onWhite = 1.05 / (lum + 0.05);
+  const onDark = (lum + 0.05) / (0.014 + 0.05);
+  return onDark > onWhite ? '#14212E' : '#FFFFFF';
 }
 
 /** Plain words for what the live feed says about one ride. */

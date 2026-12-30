@@ -2980,7 +2980,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 onKeyDown={(e) => {
                   // Escape also cancels "Add Home" / "Add Work" and the start picker, so a
                   // later search does not save its destination there or move the start.
-                  if (e.key === 'Escape') clearSearch();
+                  // The box sits outside the sheets, so keep this Escape here: it closes
+                  // only the search and an open plan or sheet stays on screen, as with
+                  // Cancel. The next Escape then closes the plan or sheet.
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    clearSearch();
+                  }
                 }}
               />
               {query !== '' && !searching && (

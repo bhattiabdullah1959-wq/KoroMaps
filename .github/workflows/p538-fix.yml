@@ -1,0 +1,67 @@
+name: p538 fix
+on:
+  push:
+    paths:
+      - tools/p538-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Clear the tool column from the bottom buttons on the shortest screens
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path('client/src/styles/app.css')
+          s = p.read_text()
+          old = '@media (max-width: 340px) and (max-height: 480px) {\n  .map-tools .fab.fab--state { display: inline-flex; }\n  .bottom__actions .fab.fab--state--bottom { display: none; }\n}\n\n.layers-status'
+          assert s.count(old) == 1, ('old', s.count(old))
+          new = (
+              '@media (max-width: 340px) and (max-height: 480px) {\n'
+              '  .map-tools .fab.fab--state { display: inline-flex; }\n'
+              '  .bottom__actions .fab.fab--state--bottom { display: none; }\n'
+              '}\n\n'
+              '/* The shortest screens (at most 340 px tall: a small phone on its side). The tool column\n'
+              '   ends at y 272 and the bottom row buttons start at y 252 at 320 px tall, so the theme\n'
+              '   button painted over the "Record a GPS track" button by 20 px at 568 x 320. The zoom\n'
+              '   pill steps out of the column there (pinch, double tap and wheel zoom still work), so\n'
+              '   the column ends at 222, 30 px above the bottom buttons. */\n'
+              '@media (max-height: 340px) {\n'
+              '  .map-tools .zoom-pill { display: none; }\n'
+              '}\n'
+              '/* At 480 x 320 (the same phone turned the other way) the bottom row needed more room than\n'
+              '   the bar had: the credit wrapped, the bar grew to 98 px, the buttons shrank to 48 px,\n'
+              '   "All Victoria" and "200 km" wrapped, and the Data pill touched the scale. Below 543 px\n'
+              '   wide the credit wraps, so there the state button is a round icon and the bottom buttons\n'
+              '   are 44 px, as on a 320 px wide phone; the left column keeps 198 px and stays one line. */\n'
+              '@media (max-height: 340px) and (max-width: 542px) {\n'
+              '  .bottom__actions { gap: 8px; }\n'
+              '  .bottom__actions .fab { width: 44px; height: 44px; }\n'
+              '  .bottom__actions .fab.fab--state--bottom { width: 44px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; }\n'
+              '  .scale__label { white-space: nowrap; }\n'
+              '}\n\n'
+              '.layers-status'
+          )
+          s = s.replace(old, new)
+          p.write_text(s)
+          print('patched the short-screen tools')
+          PY
+      - name: Build
+        run: |
+          cd client
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p538-go.txt .github/workflows/p538-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Clear the tool column from the bottom buttons on the shortest screens"
+          git push origin HEAD:main

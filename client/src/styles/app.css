@@ -130,7 +130,9 @@ body { overflow: hidden; }
   position: absolute; left: 0; right: 0; top: 0; z-index: 7;
   padding: max(12px, env(safe-area-inset-top)) 16px 0;
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
-  pointer-events: none;
+  /* The whole header strip takes the pointer: a tap in a gap between the chips must not
+     reach the map and drop a pin under the header. */
+  pointer-events: auto;
 }
 .top > * { pointer-events: auto; }
 

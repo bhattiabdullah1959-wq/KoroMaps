@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   NO_OVERLAY, loadBasemap, setLayerGroupVisible, showBasemap, showHighways, showTerrain, showTracks4wd, showTrails,
   useMap,
@@ -13,7 +13,7 @@ import {
 import { matchStationHours } from '../data/hours';
 import { loadPoiIndex, type PoiIndex } from '../data/pois';
 import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
-import { insideRoadCoverage, pendingHintPlacement, pinDestination, placeDestination } from '../data/mapPin';
+import { insideRoadCoverage, pendingHintPlacement, pinDestination, placeDestination, type HintBlock } from '../data/mapPin';
 import { REGIONS, activeRegion, otherRegionFor, regionFor, saveRegion, type RegionId } from '../data/region';
 import { appUrl } from '../data/base';
 import { applyUpdate, isUpdateReady, subscribeUpdate } from '../data/update';
@@ -2821,9 +2821,24 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [panel]);
 
   // The pending pin's hint pill stays clear of the header (it moves below the pin near
-  // the top of the map) and inside the screen edges.
+  // the top of the map), inside the screen edges and clear of the overlays drawn over
+  // the map (the map tools column, the Data pill, the bottom bar blocks). The pill's
+  // width and the boxes of those overlays are measured once it is on screen.
+  const pendingPinShown = pendingScreenPin !== null;
+  const [hintFit, setHintFit] = useState<{ width: number; blocks: HintBlock[] }>({ width: 0, blocks: [] });
+  useLayoutEffect(() => {
+    if (!pendingPinShown) return;
+    const width = document.querySelector<HTMLElement>('.pending-pin__hint')?.offsetWidth ?? 0;
+    const blocks: HintBlock[] = ['.map-tools', '.data-status', '.bottom__left', '.bottom__actions', '.sos-resume--map']
+      .map((sel) => document.querySelector<HTMLElement>(sel))
+      .filter((el): el is HTMLElement => !!el && el.getClientRects().length > 0)
+      .map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
+    if (hintFit.width !== width || JSON.stringify(hintFit.blocks) !== JSON.stringify(blocks)) setHintFit({ width, blocks });
+  }, [pendingPinShown, addingStop, topH, hintFit]);
   const pendingHint = pendingScreenPin
-    ? pendingHintPlacement(pendingScreenPin, { width: window.innerWidth, headerBottom: topH })
+    ? pendingHintPlacement(pendingScreenPin, {
+      width: window.innerWidth, headerBottom: topH, pillWidth: hintFit.width || undefined, blocks: hintFit.blocks,
+    })
     : null;
 
   // The loading and no-route drive sheet follows the same keyboard rules as the full one.

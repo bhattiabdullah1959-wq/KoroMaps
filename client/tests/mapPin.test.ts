@@ -71,9 +71,31 @@ test('the pending pin hint stays clear of the header and the screen edges', () =
   // A tall header (no sheet open) moves it below from further down; just under that it stays above.
   assert.equal(pendingHintPlacement({ x: 195, y: 360 }, { width: 390, headerBottom: 302 }).below, true);
   assert.equal(pendingHintPlacement({ x: 195, y: 400 }, { width: 390, headerBottom: 302 }).below, false);
-  // Near the left and right edges the pill moves in from the edge.
-  assert.deepEqual(pendingHintPlacement({ x: 60, y: 200 }, { width: 390, headerBottom: 68 }), { left: 40, below: false });
-  assert.deepEqual(pendingHintPlacement({ x: 350, y: 200 }, { width: 390, headerBottom: 68 }), { left: -60, below: false });
+  // Near the left and right edges the pill moves in from the edge, with a 4 px gap.
+  assert.deepEqual(pendingHintPlacement({ x: 60, y: 200 }, { width: 390, headerBottom: 68 }), { left: 44, below: false });
+  assert.deepEqual(pendingHintPlacement({ x: 350, y: 200 }, { width: 390, headerBottom: 68 }), { left: -64, below: false });
+});
+
+test('the pending pin hint stays clear of the map overlays', () => {
+  // A 128 px pill at 320 px wide, with the map tools column on the right (x 219 to 304).
+  const tools = { left: 219, top: 78, right: 304, bottom: 334 };
+  assert.deepEqual(
+    pendingHintPlacement({ x: 316, y: 250 }, { width: 320, headerBottom: 122, pillWidth: 128, blocks: [tools] }),
+    { left: -165, below: false },
+  );
+  // The Data pill on the left (x 16 to 160, y 313 to 365): the pill moves to its right.
+  const data = { left: 16, top: 313, right: 160, bottom: 365 };
+  assert.deepEqual(
+    pendingHintPlacement({ x: 160, y: 380 }, { width: 320, headerBottom: 122, pillWidth: 128, blocks: [data] }),
+    { left: 68, below: false },
+  );
+  // Just under the header near the left edge the pill goes below the pin tip.
+  const left = pendingHintPlacement({ x: 12, y: 130 }, { width: 320, headerBottom: 122, pillWidth: 128, blocks: [tools] });
+  assert.deepEqual(left, { left: 56, below: true });
+  // The pill stays inside the screen edges even when every side is blocked.
+  const covered = { left: 0, top: 0, right: 320, bottom: 480 };
+  const none = pendingHintPlacement({ x: 160, y: 250 }, { width: 320, headerBottom: 122, pillWidth: 128, blocks: [covered] });
+  assert.deepEqual(none, { left: 0, below: false });
 });
 
 test('routes are planned only inside the Victorian road coverage box', () => {

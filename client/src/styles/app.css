@@ -1504,6 +1504,26 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
   .bottom__actions .fab.fab--state--bottom { display: none; }
 }
 
+/* The shortest screens (at most 340 px tall: a small phone on its side). The tool column
+   ends at y 272 and the bottom row buttons start at y 252 at 320 px tall, so the theme
+   button painted over the "Record a GPS track" button by 20 px at 568 x 320. The zoom
+   pill steps out of the column there (pinch, double tap and wheel zoom still work), so
+   the column ends at 222, 30 px above the bottom buttons. */
+@media (max-height: 340px) {
+  .map-tools .zoom-pill { display: none; }
+}
+/* At 480 x 320 (the same phone turned the other way) the bottom row needed more room than
+   the bar had: the credit wrapped, the bar grew to 98 px, the buttons shrank to 48 px,
+   "All Victoria" and "200 km" wrapped, and the Data pill touched the scale. Below 543 px
+   wide the credit wraps, so there the state button is a round icon and the bottom buttons
+   are 44 px, as on a 320 px wide phone; the left column keeps 198 px and stays one line. */
+@media (max-height: 340px) and (max-width: 542px) {
+  .bottom__actions { gap: 8px; }
+  .bottom__actions .fab { width: 44px; height: 44px; }
+  .bottom__actions .fab.fab--state--bottom { width: 44px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+  .scale__label { white-space: nowrap; }
+}
+
 .layers-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* ---------- friends and live pins ---------- */

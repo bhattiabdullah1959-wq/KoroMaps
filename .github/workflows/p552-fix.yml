@@ -1,0 +1,31 @@
+name: p552 fix
+on:
+  push:
+    paths:
+      - tools/p552-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Keep a long destination name whole in the drive plan head on short screens
+        run: git apply --whitespace=nowarn tools/p552.diff
+      - name: Test and build
+        run: |
+          cd client
+          node --test tests/mapPin.test.ts
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p552-go.txt tools/p552.diff .github/workflows/p552-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Keep a long destination name whole in the drive plan head on short screens"
+          git push origin HEAD:main

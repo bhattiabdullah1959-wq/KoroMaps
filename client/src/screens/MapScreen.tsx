@@ -2375,11 +2375,13 @@ export function MapScreen({ state }: { state: ScreenState }) {
       draft: pickSnap ? pickSnap.point : null,
       follow: navActive && driver ? { lng: driver.lng, lat: driver.lat, heading: driver.heading, zoom: 16.2 } : null,
       track: trackLine,
+      // The Tracks sheet covers the map, so the shown track is fitted when that sheet closes.
+      trackView: !tracker.state.active && panel !== 'tracks' ? viewTrackId : null,
       me: myLoc,
       meAccuracy: myAcc,
       origin: startPlace || (!myLoc && destination) ? origin : null,
     };
-  }, [routeResult, destination, pendingPin, waypointPins, showStopsOnMap, fuelPlan, sheetH, topH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, myLoc, myAcc, startPlace, origin]);
+  }, [routeResult, destination, pendingPin, waypointPins, showStopsOnMap, fuelPlan, sheetH, topH, picking, friendPins, groupStops, pickSnap, activity, transitStops, navActive, driver, trackLine, tracker.state.active, viewTrackId, panel, myLoc, myAcc, startPlace, origin]);
 
   /**
    * A tap on the map. While picking a group stop it moves that stop; during guidance it

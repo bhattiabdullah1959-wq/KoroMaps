@@ -66,12 +66,14 @@ export type MapOverlay = {
   follow?: { lng: number; lat: number; heading?: number | null; zoom?: number } | null;
   /** A GPS track being recorded, or a saved track shown from the list. */
   track?: LngLat[] | null;
+  /** Id of the saved track shown on the map; when it changes the map fits that track. */
+  trackView?: string | null;
   /** A pin dropped by one click on an unnamed spot that waits for a double click to plan a route there. */
   pendingPin?: LngLat | null;
 };
 
 export const NO_OVERLAY: MapOverlay = {
-  route: null, stops: [], waypoints: [], destination: null, pendingPin: null, bottomPad: 0, topPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, me: null, meAccuracy: null, origin: null,
+  route: null, stops: [], waypoints: [], destination: null, pendingPin: null, bottomPad: 0, topPad: 0, friends: [], groupStops: [], draft: null, follow: null, track: null, trackView: null, me: null, meAccuracy: null, origin: null,
 };
 
 const CENTRE: [number, number] = activeRegion.origin;
@@ -627,6 +629,44 @@ export function useMap(
       : emptyCollection();
     source?.setData?.(data);
   }, [overlay.track, loaded]);
+
+  // Showing a saved track brings it into view: the camera fits the whole line below the
+  // header and inside the free map. The map gives the track id only while the Tracks
+  // sheet is closed, so the fit runs as that sheet closes; opening another sheet later,
+  // or a running recording, never moves the camera.
+  const lastTrackViewRef = useRef<string | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    const view = overlay.trackView ?? null;
+    const prev = lastTrackViewRef.current;
+    lastTrackViewRef.current = view;
+    if (!view || prev === view || !overlay.track || overlay.track.length < 2) return;
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    for (const c of overlay.track) {
+      if (c[0] < minLng) minLng = c[0];
+      if (c[0] > maxLng) maxLng = c[0];
+      if (c[1] < minLat) minLat = c[1];
+      if (c[1] > maxLat) maxLat = c[1];
+    }
+    const h = map.getContainer().clientHeight;
+    // The header height changes with the sheet (its chips row comes back on close), and
+    // the measured state lands a frame later; read the header as it now stands.
+    const header = document.querySelector('header.top');
+    const headerH = header ? Math.ceil(header.getBoundingClientRect().height) : (overlay.topPad ?? 0);
+    const top = Math.min(Math.max(96, headerH + 6), Math.round(h * 0.5));
+    const bottom = overlay.bottomPad && overlay.bottomPad > 0
+      ? Math.min(overlay.bottomPad + 12, Math.max(120, h - 200))
+      : 24;
+    map.fitBounds([[minLng, minLat], [maxLng, maxLat]], {
+      padding: { top, bottom, left: 28, right: 28 },
+      maxZoom: 16,
+      duration: 0,
+    });
+  }, [overlay.trackView, overlay.bottomPad, overlay.topPad, overlay.track, loaded]);
 
   /** Shows the whole of Victoria, north-up (the state view). */
   const recentre = useCallback(() => {

@@ -1,0 +1,53 @@
+name: p528 fix
+on:
+  push:
+    paths:
+      - tools/p528-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Fit the map to a shown track
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          
+          def patch(path, pairs):
+              p = Path(path)
+              s = p.read_text()
+              for old, new in pairs:
+                  assert s.count(old) == 1, (path, 'old')
+                  s = s.replace(old, new)
+              p.write_text(s)
+          
+          patch('client/src/map/useMap.ts', [
+              ('  /** A GPS track being recorded, or a saved track shown from the list. */\n  track?: LngLat[] | null;\n', '  /** A GPS track being recorded, or a saved track shown from the list. */\n  track?: LngLat[] | null;\n  /** Id of the saved track shown on the map; when it changes the map fits that track. */\n  trackView?: string | null;\n'),
+              ('track: null, me: null, meAccuracy: null, origin: null,', 'track: null, trackView: null, me: null, meAccuracy: null, origin: null,'),
+              ('    source?.setData?.(data);\n  }, [overlay.track, loaded]);\n', "    source?.setData?.(data);\n  }, [overlay.track, loaded]);\n\n  // Showing a saved track brings it into view: the camera fits the whole line below the\n  // header and inside the free map. The map gives the track id only while the Tracks\n  // sheet is closed, so the fit runs as that sheet closes; opening another sheet later,\n  // or a running recording, never moves the camera.\n  const lastTrackViewRef = useRef<string | null>(null);\n  useEffect(() => {\n    const map = mapRef.current;\n    if (!map || !loaded) return;\n    const view = overlay.trackView ?? null;\n    const prev = lastTrackViewRef.current;\n    lastTrackViewRef.current = view;\n    if (!view || prev === view || !overlay.track || overlay.track.length < 2) return;\n    let minLng = Infinity;\n    let maxLng = -Infinity;\n    let minLat = Infinity;\n    let maxLat = -Infinity;\n    for (const c of overlay.track) {\n      if (c[0] < minLng) minLng = c[0];\n      if (c[0] > maxLng) maxLng = c[0];\n      if (c[1] < minLat) minLat = c[1];\n      if (c[1] > maxLat) maxLat = c[1];\n    }\n    const h = map.getContainer().clientHeight;\n    // The header height changes with the sheet (its chips row comes back on close), and\n    // the measured state lands a frame later; read the header as it now stands.\n    const header = document.querySelector('header.top');\n    const headerH = header ? Math.ceil(header.getBoundingClientRect().height) : (overlay.topPad ?? 0);\n    const top = Math.min(Math.max(96, headerH + 6), Math.round(h * 0.5));\n    const bottom = overlay.bottomPad && overlay.bottomPad > 0\n      ? Math.min(overlay.bottomPad + 12, Math.max(120, h - 200))\n      : 24;\n    map.fitBounds([[minLng, minLat], [maxLng, maxLat]], {\n      padding: { top, bottom, left: 28, right: 28 },\n      maxZoom: 16,\n      duration: 0,\n    });\n  }, [overlay.trackView, overlay.bottomPad, overlay.topPad, overlay.track, loaded]);\n"),
+          ])
+          patch('client/src/screens/MapScreen.tsx', [
+              ('      track: trackLine,\n      me: myLoc,', "      track: trackLine,\n      // The Tracks sheet covers the map, so the shown track is fitted when that sheet closes.\n      trackView: !tracker.state.active && panel !== 'tracks' ? viewTrackId : null,\n      me: myLoc,"),
+              ('navActive, driver, trackLine, myLoc, myAcc, startPlace, origin]);', 'navActive, driver, trackLine, tracker.state.active, viewTrackId, panel, myLoc, myAcc, startPlace, origin]);'),
+          ])
+          print('patched the map')
+          
+          PY
+      - name: Build
+        run: |
+          cd client
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p528-go.txt .github/workflows/p528-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Fit the map to a shown saved track"
+          git push origin HEAD:main

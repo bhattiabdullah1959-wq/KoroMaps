@@ -1,0 +1,157 @@
+diff --git a/client/src/data/mapPin.ts b/client/src/data/mapPin.ts
+index 25028c6..34f48d9 100644
+--- a/client/src/data/mapPin.ts
++++ b/client/src/data/mapPin.ts
+@@ -68,3 +68,3 @@ export function pinDestination(index: MapLabelIndex | null, point: LngLat): Dest
+ 
+-/** Half the width of the widest hint pill ("Double-click to add this stop") plus an edge gap. */
++/** Half the width of the widest hint pill ("Double-click to add this stop"). */
+ const HINT_HALF_W = 100;
+@@ -73,7 +73,16 @@ const HINT_ABOVE = 52;
+ const HINT_HEIGHT = 22;
++/** Gap kept between the hint pill and the screen edges and the overlays it must clear. */
++const HINT_GAP = 4;
++
++/** A box on the screen that the hint pill must stay clear of, in window px. */
++export type HintBlock = { left: number; top: number; right: number; bottom: number };
++
+ /**
+  * Where the hint pill of the pending pin goes so it stays readable: centred above the pin
+- * tip, kept inside the left and right screen edges, and moved below the pin tip when the
+- * header at the top of the map would cover it. Returns the pill's centre offset in px
+- * from the pin tip and whether it goes below the pin.
++ * tip, kept inside the left and right screen edges with a small gap, moved below the pin
++ * tip when the header at the top of the map would cover it, and shifted sideways when an
++ * overlay drawn over the map (a block: the map tools, the Data pill, a bottom bar block)
++ * would cover it. `pillWidth` is the measured width of the pill; without it the widest
++ * pill is assumed. Returns the pill's centre offset in px from the pin tip and whether it
++ * goes below the pin.
+  */
+@@ -81,10 +90,38 @@ export function pendingHintPlacement(
+   pin: { x: number; y: number },
+-  bounds: { width: number; headerBottom: number },
++  bounds: { width: number; headerBottom: number; pillWidth?: number; blocks?: HintBlock[] },
+ ): { left: number; below: boolean } {
+-  const half = Math.min(HINT_HALF_W, bounds.width / 2);
+-  const minX = half;
+-  const maxX = Math.max(minX, bounds.width - half);
+-  const centre = Math.min(Math.max(pin.x, minX), maxX);
+-  const below = pin.y - HINT_ABOVE - HINT_HEIGHT < bounds.headerBottom + 4;
+-  return { left: centre - pin.x, below };
++  const blocks = bounds.blocks ?? [];
++  const half = Math.min((bounds.pillWidth ?? HINT_HALF_W * 2) / 2, bounds.width / 2);
++  const minX = half + HINT_GAP;
++  const maxX = Math.max(minX, bounds.width - half - HINT_GAP);
++  const fit = (x: number) => Math.min(Math.max(x, minX), maxX);
++  // True when a pill centred at `centre` with its top at `top` touches no block.
++  const clear = (centre: number, top: number) =>
++    !blocks.some((b) => centre - half < b.right + HINT_GAP && centre + half > b.left - HINT_GAP
++      && top < b.bottom + HINT_GAP && top + HINT_HEIGHT > b.top - HINT_GAP);
++  // The centre closest to the pin that keeps the pill clear of the blocks in the band at
++  // `top`, or null when the whole band is covered.
++  const centreIn = (top: number): number | null => {
++    const starts = [fit(pin.x), minX, maxX];
++    for (const b of blocks) {
++      if (top >= b.bottom + HINT_GAP || top + HINT_HEIGHT <= b.top - HINT_GAP) continue;
++      starts.push(b.left - HINT_GAP - half, b.right + HINT_GAP + half);
++    }
++    let best: number | null = null;
++    for (const start of starts) {
++      const c = fit(start);
++      if (clear(c, top) && (best === null || Math.abs(c - pin.x) < Math.abs(best - pin.x))) best = c;
++    }
++    return best;
++  };
++  const above = pin.y - HINT_ABOVE - HINT_HEIGHT;
++  const below = pin.y + 10;
++  const preferBelow = above < bounds.headerBottom + 4;
++  // Try the preferred side of the pin first, then the other side.
++  const tops = preferBelow ? [below, above] : [above, below];
++  for (const top of tops) {
++    const centre = centreIn(top);
++    if (centre !== null) return { left: centre - pin.x, below: top === below };
++  }
++  return { left: fit(pin.x) - pin.x, below: preferBelow };
+ }
+diff --git a/client/src/screens/MapScreen.tsx b/client/src/screens/MapScreen.tsx
+index 002dbf1..25589a6 100644
+--- a/client/src/screens/MapScreen.tsx
++++ b/client/src/screens/MapScreen.tsx
+@@ -1,2 +1,2 @@
+-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
++import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+ import {
+@@ -15,3 +15,3 @@ import { loadPoiIndex, type PoiIndex } from '../data/pois';
+ import { loadMapLabelIndex, type MapLabelIndex } from '../data/mapLabels';
+-import { insideRoadCoverage, pendingHintPlacement, pinDestination, placeDestination } from '../data/mapPin';
++import { insideRoadCoverage, pendingHintPlacement, pinDestination, placeDestination, type HintBlock } from '../data/mapPin';
+ import { REGIONS, activeRegion, otherRegionFor, regionFor, saveRegion, type RegionId } from '../data/region';
+@@ -2823,5 +2823,20 @@ export function MapScreen({ state }: { state: ScreenState }) {
+   // The pending pin's hint pill stays clear of the header (it moves below the pin near
+-  // the top of the map) and inside the screen edges.
++  // the top of the map), inside the screen edges and clear of the overlays drawn over
++  // the map (the map tools column, the Data pill, the bottom bar blocks). The pill's
++  // width and the boxes of those overlays are measured once it is on screen.
++  const pendingPinShown = pendingScreenPin !== null;
++  const [hintFit, setHintFit] = useState<{ width: number; blocks: HintBlock[] }>({ width: 0, blocks: [] });
++  useLayoutEffect(() => {
++    if (!pendingPinShown) return;
++    const width = document.querySelector<HTMLElement>('.pending-pin__hint')?.offsetWidth ?? 0;
++    const blocks: HintBlock[] = ['.map-tools', '.data-status', '.bottom__left', '.bottom__actions', '.sos-resume--map']
++      .map((sel) => document.querySelector<HTMLElement>(sel))
++      .filter((el): el is HTMLElement => !!el && el.getClientRects().length > 0)
++      .map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
++    if (hintFit.width !== width || JSON.stringify(hintFit.blocks) !== JSON.stringify(blocks)) setHintFit({ width, blocks });
++  }, [pendingPinShown, addingStop, topH, hintFit]);
+   const pendingHint = pendingScreenPin
+-    ? pendingHintPlacement(pendingScreenPin, { width: window.innerWidth, headerBottom: topH })
++    ? pendingHintPlacement(pendingScreenPin, {
++      width: window.innerWidth, headerBottom: topH, pillWidth: hintFit.width || undefined, blocks: hintFit.blocks,
++    })
+     : null;
+diff --git a/client/src/styles/app.css b/client/src/styles/app.css
+index 06b5789..8b8a8df 100644
+--- a/client/src/styles/app.css
++++ b/client/src/styles/app.css
+@@ -132,3 +132,5 @@ body { overflow: hidden; }
+   display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+-  pointer-events: none;
++  /* The whole header strip takes the pointer: a tap in a gap between the chips must not
++     reach the map and drop a pin under the header. */
++  pointer-events: auto;
+ }
+diff --git a/client/tests/mapPin.test.ts b/client/tests/mapPin.test.ts
+index 84a25a5..69da365 100644
+--- a/client/tests/mapPin.test.ts
++++ b/client/tests/mapPin.test.ts
+@@ -73,5 +73,27 @@ test('the pending pin hint stays clear of the header and the screen edges', () =
+   assert.equal(pendingHintPlacement({ x: 195, y: 400 }, { width: 390, headerBottom: 302 }).below, false);
+-  // Near the left and right edges the pill moves in from the edge.
+-  assert.deepEqual(pendingHintPlacement({ x: 60, y: 200 }, { width: 390, headerBottom: 68 }), { left: 40, below: false });
+-  assert.deepEqual(pendingHintPlacement({ x: 350, y: 200 }, { width: 390, headerBottom: 68 }), { left: -60, below: false });
++  // Near the left and right edges the pill moves in from the edge, with a 4 px gap.
++  assert.deepEqual(pendingHintPlacement({ x: 60, y: 200 }, { width: 390, headerBottom: 68 }), { left: 44, below: false });
++  assert.deepEqual(pendingHintPlacement({ x: 350, y: 200 }, { width: 390, headerBottom: 68 }), { left: -64, below: false });
++});
++
++test('the pending pin hint stays clear of the map overlays', () => {
++  // A 128 px pill at 320 px wide, with the map tools column on the right (x 219 to 304).
++  const tools = { left: 219, top: 78, right: 304, bottom: 334 };
++  assert.deepEqual(
++    pendingHintPlacement({ x: 316, y: 250 }, { width: 320, headerBottom: 122, pillWidth: 128, blocks: [tools] }),
++    { left: -165, below: false },
++  );
++  // The Data pill on the left (x 16 to 160, y 313 to 365): the pill moves to its right.
++  const data = { left: 16, top: 313, right: 160, bottom: 365 };
++  assert.deepEqual(
++    pendingHintPlacement({ x: 160, y: 380 }, { width: 320, headerBottom: 122, pillWidth: 128, blocks: [data] }),
++    { left: 68, below: false },
++  );
++  // Just under the header near the left edge the pill goes below the pin tip.
++  const left = pendingHintPlacement({ x: 12, y: 130 }, { width: 320, headerBottom: 122, pillWidth: 128, blocks: [tools] });
++  assert.deepEqual(left, { left: 56, below: true });
++  // The pill stays inside the screen edges even when every side is blocked.
++  const covered = { left: 0, top: 0, right: 320, bottom: 480 };
++  const none = pendingHintPlacement({ x: 160, y: 250 }, { width: 320, headerBottom: 122, pillWidth: 128, blocks: [covered] });
++  assert.deepEqual(none, { left: 0, below: false });
+ });

@@ -1,0 +1,18 @@
+diff --git a/client/src/styles/app.css b/client/src/styles/app.css
+index 8b8a8df..3c12258 100644
+--- a/client/src/styles/app.css
++++ b/client/src/styles/app.css
+@@ -1481,2 +1481,13 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
+   .sheet--drive .sheet__head { padding-top: 10px; }
++  /* Short screens: the Start button shares the head row and left only 109 px for the
++     name, so "Healesville" broke with its last letter alone on a second line
++     ("Healesvill" / "e"). Tighter gaps, a narrower Start, no pin in the head and a
++     24 px title give the name the full 154 px: every one of the 1193 town names in the
++     map data stays on one line (the widest, "Tangambalanga", is 149 px), and
++     break-word keeps words whole on longer place names. */
++  .sheet--drive .sheet__head { gap: 8px; }
++  .sheet--drive .sheet__start { gap: 5px; padding: 0 10px; }
++  .sheet--drive .sheet__title-pin { display: none; }
++  .sheet--drive .sheet__title { font-size: 24px; line-height: 28px; }
++  .sheet--drive .sheet__title span { min-width: 0; overflow-wrap: break-word; }
+   .sheet--drive .sheet__backbar { padding-bottom: 0; }

@@ -3148,9 +3148,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
                 <AlertIcon className="notice__icon" />
                 <div>
                   <b>Location is off</b>
-                  <p>Koro Maps needs your location while a trip is active. Turn it on in Android settings.</p>
+                  <p>Koro Maps needs your location to start from where you are. Allow location for this site in your browser, then reload.</p>
                 </div>
-                <button className="btn btn--secondary btn--sm" type="button">Open settings</button>
+                <button className="btn btn--secondary btn--sm" type="button" onClick={() => window.location.reload()}>Reload</button>
               </div>
             )}
 

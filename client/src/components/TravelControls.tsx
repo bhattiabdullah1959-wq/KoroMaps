@@ -169,7 +169,8 @@ function CalendarPopup({ dateYmd, todayYmd, label, anchorRef, pickerRef, onPick,
  */
 export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }: {
   leaveAt: LeaveAt | null;
-  onChange: (next: LeaveAt | null) => void;
+  /** focusLabel names the control to focus once the trip is planned again. */
+  onChange: (next: LeaveAt | null, focusLabel?: string) => void;
   /** "arrive" means the chosen date and time is the latest arrival, not the departure. */
   mode?: 'leave' | 'arrive';
   onModeChange?: (mode: 'leave' | 'arrive') => void;
@@ -209,7 +210,7 @@ export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }:
   const stepTime = (delta: number) => {
     // The live clock, not the clock of the last render: the sheet can sit idle for a long time.
     const next = stepDeparture(leaveAt, delta, melbourneTime());
-    if (next) onChange(next);
+    if (next) onChange(next, delta < 0 ? '15 minutes earlier' : '15 minutes later');
   };
 
   return (
@@ -246,7 +247,7 @@ export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }:
               if (!ymd) return;
               // Today with a time already gone starts from the live clock; a past day is refused.
               const next = departureOnDate(ymd, minutes, melbourneTime());
-              if (next) onChange(next);
+              if (next) onChange(next, arrive ? 'Arrival date' : 'Departure date');
             }}
             onBlur={() => { if (!dateOk || pastDate) setDateText(ymdToInputDate(dateYmd)); }}
           />
@@ -288,7 +289,7 @@ export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }:
               const m = inputTimeToMinutes(e.target.value);
               if (m === null) return;
               if (isPastDeparture({ ymd: dateYmd, minutes: m }, melbourneTime())) return;
-              onChange({ ymd: dateYmd, minutes: m });
+              onChange({ ymd: dateYmd, minutes: m }, arrive ? 'Arrival time' : 'Departure time');
             }}
             onBlur={() => { if (!timeOk || pastTime) setTimeText(formatClock(minutes)); }}
           />
@@ -302,7 +303,7 @@ export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }:
             <PlusIcon />
           </button>
           {leaveAt && !arrive && (
-            <button className="btn btn--ghost btn--sm" type="button" onClick={() => onChange(null)}>
+            <button className="btn btn--ghost btn--sm" type="button" onClick={() => onChange(null, '15 minutes later')}>
               Now
             </button>
           )}
@@ -317,7 +318,7 @@ export function LeavePicker({ leaveAt, onChange, mode = 'leave', onModeChange }:
           pickerRef={pickerRef}
           onPick={(ymd) => {
             const next = departureOnDate(ymd, minutes, melbourneTime());
-            if (next) onChange(next);
+            if (next) onChange(next, 'Pick a date');
             closeCalendar();
           }}
           onClose={closeCalendar}

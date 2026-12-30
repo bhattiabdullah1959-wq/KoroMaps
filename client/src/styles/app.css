@@ -1114,6 +1114,14 @@ button.leave-picker__day:focus-visible { outline: 2px solid var(--primary); outl
 .leave-picker__day--today { box-shadow: inset 0 0 0 1px var(--border-input); font-weight: 600; }
 .leave-picker__day--on { background: var(--primary-soft); color: var(--primary-ink); box-shadow: inset 0 0 0 1px var(--primary); font-weight: 600; }
 .leave-picker__day--blank { pointer-events: none; }
+/* On narrow screens the time row still holds the "Now" button: at 320 px wide the time
+   field was 57 px and "05:47" was cut to "05:4". The gaps and the Now button step in,
+   and the time field keeps room for five characters. */
+@media (max-width: 380px) {
+  .leave-picker__row { gap: 6px; }
+  .leave-picker__input--time { min-width: 66px; padding: 0 8px; }
+  .leave-picker__row .btn--ghost.btn--sm { padding-left: 8px; padding-right: 8px; }
+}
 
 /* ---------- public transport itinerary in the drive sheet ---------- */
 .transit-block { gap: 12px; }

@@ -46,10 +46,12 @@ type Props = {
   onTogglePtMode?: (on: boolean) => void;
   /** Chosen departure date and time for public transport; null means leave now. */
   leaveAt: LeaveAt | null;
-  onChangeLeaveAt: (next: LeaveAt | null) => void;
+  onChangeLeaveAt: (next: LeaveAt | null, focusLabel?: string) => void;
   /** True when the chosen time is the latest arrival ("Arrive by"), not the departure. */
   arriveBy?: boolean;
   onChangeArriveBy?: (next: boolean) => void;
+  /** Control in the public transport picker to focus after a replan; consumed on mount. */
+  pickerReturnRef?: React.RefObject<string | null>;
   avoidBack: boolean;
   onToggleBack: () => void;
   /** "Prefer main roads": keeps the car on motorways and main roads over local streets. */
@@ -428,7 +430,7 @@ export function BackToResultsBar({ onBack }: { onBack: () => void }) {
 }
 
 export function DriveSheet({
-  destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, preferMain, onToggleMain, car, fuelPlan,
+  destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, pickerReturnRef, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, preferMain, onToggleMain, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
   onOpenGroup, onOpenGarage, onOpenSafety, onInvite, onShowStops, onStart, onClose, onBackToResults = null, trackWarnings = [], hazards = [], elevation = null,
   startName, startIsMyLocation, hasMyLocation, startIsDefault, onPickStart, onUseMyLocation, onStartFromHere,
@@ -454,8 +456,29 @@ export function DriveSheet({
   const needsPrimaryStop = Boolean(car && stopPlanReady && !stopsAccepted);
   const closeRef = useRef<HTMLButtonElement>(null);
   const stopsRef = useRef<HTMLOListElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // A change in the public transport picker plans the trip again, so the sheet is
+    // rebuilt. On a phone the picker sits far below the top of the sheet body: put it
+    // back in view and focus the control that was used, not the top of the plan.
+    const focusLabel = pickerReturnRef?.current ?? null;
+    if (focusLabel !== null) {
+      if (pickerReturnRef) pickerReturnRef.current = null;
+      const body = bodyRef.current;
+      const picker = body?.querySelector<HTMLElement>('.leave-picker');
+      if (body && picker) {
+        const top = picker.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 8;
+        body.scrollTop = Math.max(0, top);
+        const controls = [...picker.querySelectorAll<HTMLElement>('button, input')];
+        const byLabel = controls.find((el) => (el.getAttribute('aria-label') || el.textContent || '').trim() === focusLabel);
+        const target = byLabel && !(byLabel as HTMLButtonElement).disabled
+          ? byLabel
+          : picker.querySelector<HTMLElement>('.seg__btn[aria-pressed="true"]');
+        (target ?? closeRef.current)?.focus({ preventScroll: true });
+        return;
+      }
+    }
     closeRef.current?.focus();
   }, []);
 
@@ -543,7 +566,7 @@ export function DriveSheet({
 
       {onBackToResults && <BackToResultsBar onBack={onBackToResults} />}
 
-      <div className="sheet__body">
+      <div ref={bodyRef} className="sheet__body">
         {invited && (
           <p className="invite-note" role="status">
             <UsersIcon size={18} />

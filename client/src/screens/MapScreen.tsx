@@ -399,6 +399,8 @@ export function MapScreen({ state }: { state: ScreenState }) {
   /** Departure chosen in the public transport sheet; null means leave now. */
   const [leaveAt, setLeaveAt] = useState<LeaveAt | null>(null);
   const leaveAtRef = useRef<LeaveAt | null>(null);
+  /** Control in the public transport picker to focus once the trip is planned again. */
+  const pickerReturnRef = useRef<string | null>(null);
   /** True when the chosen date and time is the latest arrival ("Arrive by"), not the departure. */
   const [arriveBy, setArriveBy] = useState(false);
   const arriveByRef = useRef(false);
@@ -1745,6 +1747,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   /** Switching activity keeps the destination and recalculates the route, time and fuel rules. */
   const changeActivity = useCallback((next: Activity) => {
     if (next === activity) return;
+    pickerReturnRef.current = null;
     setActivity(next);
     setStopsAccepted(false);
     setAlertOpen(false);
@@ -1753,7 +1756,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [activity, avoidBack, destination, plan]);
 
   /** Replans when the public transport departure date or time is changed. */
-  const changeLeaveAt = useCallback((next: LeaveAt | null) => {
+  const changeLeaveAt = useCallback((next: LeaveAt | null, focusLabel?: string) => {
+    // The sheet is rebuilt after a picker change: DriveSheet puts the picker back in view
+    // and focus on the control that was used (or on "15 minutes later").
+    pickerReturnRef.current = focusLabel ?? (next === null ? '15 minutes later' : null);
     leaveAtRef.current = next;
     setLeaveAt(next);
     if (destination) void plan(destination, avoidBack, activity);
@@ -1784,6 +1790,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const changeArriveBy = useCallback((next: boolean) => {
     if (next === arriveByRef.current) return;
     arriveByRef.current = next;
+    pickerReturnRef.current = next ? 'Arrive by' : 'Leave at';
     setArriveBy(next);
     const now = melbourneTime();
     if (next && leaveAtRef.current === null) {
@@ -1883,6 +1890,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
     planSeqRef.current += 1;
+    pickerReturnRef.current = null;
     setPanel('none');
     setDestination(null);
     setPlanSearch(null);
@@ -3535,6 +3543,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onTogglePtMode={changePtMode}
           leaveAt={leaveAt}
           onChangeLeaveAt={changeLeaveAt}
+          pickerReturnRef={pickerReturnRef}
           arriveBy={arriveBy}
           onChangeArriveBy={changeArriveBy}
           avoidBack={avoidBack}

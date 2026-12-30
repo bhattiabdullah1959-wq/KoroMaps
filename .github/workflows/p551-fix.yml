@@ -1,0 +1,31 @@
+name: p551 fix
+on:
+  push:
+    paths:
+      - tools/p551-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Keep the pending pin hint readable above an open plan sheet
+        run: git apply --whitespace=nowarn tools/p551.diff
+      - name: Test and build
+        run: |
+          cd client
+          node --test tests/mapPin.test.ts
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p551-go.txt tools/p551.diff .github/workflows/p551-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Keep the pending pin hint readable above an open plan sheet"
+          git push origin HEAD:main

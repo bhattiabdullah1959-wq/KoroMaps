@@ -192,4 +192,14 @@
     max-height: calc(100vh - 230px);
     max-height: calc(100dvh - 230px);
   }
+  /* The notice steps the pill aside on phones (the rule above needs 481 px or more of
+     height). On this short, narrow screen the offline notice reaches the pill too: at
+     320 x 480 it covered 37 of its 44 px and a tap landed on the notice. */
+  .screen:has(header.top > .notice) .data-status { display: none; }
+}
+
+/* The same on a small phone on its side: at 568 x 320 the pill sits 120 px above the
+   bottom edge and the offline notice reaches over it. */
+@media (max-width: 600px) and (max-height: 360px) {
+  .screen:has(header.top > .notice) .data-status { display: none; }
 }

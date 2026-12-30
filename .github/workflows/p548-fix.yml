@@ -1,0 +1,30 @@
+name: p548 fix
+on:
+  push:
+    paths:
+      - tools/p548-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Keep the public transport picker in view after a change
+        run: git apply --whitespace=nowarn tools/p548.diff
+      - name: Build
+        run: |
+          cd client
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p548-go.txt tools/p548.diff .github/workflows/p548-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Keep the public transport picker in view and its time readable after a change"
+          git push origin HEAD:main

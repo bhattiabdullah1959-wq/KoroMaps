@@ -8,6 +8,11 @@
   z-index: 6;
   font-family: var(--font-sans);
 }
+/* An open sheet (Garage, Tracks, Safety and the rest) is the top layer. On a tall phone a
+   short sheet starts below this mid-left pill, so the pill showed half-cut behind the
+   sheet edge (9 px behind Garage and 20 px behind Tracks at 390 x 844) and the covered
+   part took no tap. Hide it while any sheet is open, like the map tools. */
+.screen:has(section.sheet) .data-status { display: none; }
 
 .data-status__toggle {
   display: inline-flex;

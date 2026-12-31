@@ -1,0 +1,24 @@
+name: p641 note
+on:
+  push:
+    paths:
+      - tools/p641-note-go.txt
+permissions:
+  contents: write
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Check the note
+        run: cd tools && sha256sum -c p641-note.sha256
+      - name: Append the note
+        run: cat tools/p641-note.txt >> PROGRESS.md
+      - name: Commit and push
+        run: |
+          rm -f tools/p641-note-go.txt tools/p641-note.txt tools/p641-note.sha256 .github/workflows/p641-note.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Record pass 641 in PROGRESS.md"
+          git push origin HEAD:main

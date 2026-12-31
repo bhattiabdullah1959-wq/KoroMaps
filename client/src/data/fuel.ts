@@ -516,7 +516,10 @@ export function planFuel(
     const arriveFuelL = Math.max(0, fuelL - (chosen.alongM - positionM) * perMetre);
     const needToFinishL = (route.distanceM - chosen.alongM) * perMetre;
     const capacityL = Math.max(0, car.tankL - arriveFuelL);
-    const fillL = Math.min(capacityL, Math.max(0, needToFinishL + reserveL));
+    // Buy only what the rest of the drive needs on top of the fuel still in the tank,
+    // so the car arrives at the finish with the reserve left, not the reserve plus the
+    // fuel it reached the stop with.
+    const fillL = Math.min(capacityL, Math.max(0, needToFinishL + reserveL - arriveFuelL));
     stops.push({
       ...chosen,
       arriveFuelL,

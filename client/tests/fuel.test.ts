@@ -91,10 +91,13 @@ test('a trip beyond the range picks the cheapest reachable station selling the c
   assert.equal(stop.station.name, 'Station 250 km');
   assert.equal(stop.price, 180);
   assert.ok(stop.fillL > 0 && stop.fillL <= 45);
-  // It arrives at the stop with 45 - 250 * 0.09 = 22.5 L and buys up to the full 45 L to finish.
+  // It arrives at the stop with 45 - 250 * 0.09 = 22.5 L, so it buys only the 15.75 L the
+  // rest of the drive needs (31.5 L) plus the 6.75 L reserve, less the 22.5 L still in the tank.
   assert.ok(Math.abs(stop.arriveFuelL - 22.5) < 0.5);
-  assert.ok(Math.abs(stop.fillL - 22.5) < 0.5);
-  assert.ok(Math.abs(stop.costAud - 40.5) < 1);
+  assert.ok(Math.abs(stop.fillL - 15.75) < 0.5);
+  assert.ok(Math.abs(stop.costAud - 28.35) < 1);
+  // One fill finishes the drive and the car arrives with the reserve, not more.
+  assert.ok(Math.abs(stop.arriveFuelL + stop.fillL - (350 * 0.09 + 6.75)) < 0.05);
   // The cheapest station on the route is reported for the cost estimate, even though it is out of reach.
   assert.equal(plan.cheapest?.station.name, 'Station 550 km');
 });
@@ -351,12 +354,12 @@ test('a reserve of 15% of the tank is kept and short arrivals are flagged', () =
   const easy = planFuel(straightRoute(400), car(), [stationOn(400, 100, 190)]);
   assert.equal(easy.needsStop, false);
   assert.equal(easy.belowReserve, false);
-  // A planned stop fills to reach the destination with the reserve left. Here the tank is
-  // refilled to full at 250 km, so the 600 km drive arrives with what is left of the 350 km leg.
+  // A planned stop buys only what the rest of the drive needs on top of the fuel left, so
+  // the 600 km drive arrives with the 6.75 L reserve, not with fuel carried from the stop.
   const planned = planFuel(straightRoute(600), car(), [stationOn(600, 250, 180)]);
   assert.equal(planned.failure, null);
   assert.equal(planned.belowReserve, false);
-  assert.ok(Math.abs((planned.arriveFuelL ?? 0) - (45 - (planned.tripFuelL - 250 * 0.09))) < 0.2, `arrive ${planned.arriveFuelL}`);
+  assert.ok(Math.abs((planned.arriveFuelL ?? 0) - planned.reserveL) < 0.05, `arrive ${planned.arriveFuelL}`);
   assert.ok((planned.arriveFuelL ?? 0) >= planned.reserveL - 0.05);
 });
 

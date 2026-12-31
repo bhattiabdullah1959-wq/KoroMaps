@@ -974,7 +974,9 @@ export function DriveSheet({
                           <p>
                             From about {formatDistance(fuelPlan.noReturn.atM)} along, the next matching station is out of reach
                             without dipping into the reserve. Fill up {fuelPlan.gaps[0].from === 'the start' ? 'before you leave' : `at ${fuelPlan.gaps[0].from}`};
-                            {' '}the next one is {fuelPlan.noReturn.nextName} at {formatDistance(fuelPlan.noReturn.nextAtM)}.
+                            {' '}{fuelPlan.noReturn.nextName === 'the finish'
+                              ? <>there is none before the finish at {formatDistance(fuelPlan.noReturn.nextAtM)}.</>
+                              : <>the next one is {fuelPlan.noReturn.nextName} at {formatDistance(fuelPlan.noReturn.nextAtM)}.</>}
                           </p>
                         )}
                         {fuelPlan.gaps.length > 1 && (

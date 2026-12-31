@@ -58,7 +58,11 @@ export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onD
             Point of no return: there is no station selling {plan.fuelLabel} with a published price for{' '}
             {formatDistance(plan.gaps[0].lengthM)} between {plan.gaps[0].from} and {plan.gaps[0].to}. A full tank with
             the {plan.reserveL.toFixed(1)} L reserve covers about {formatDistance(plan.safeRangeM)}
-            {plan.noReturn ? `, so the next matching station is out of reach from about ${formatDistance(plan.noReturn.atM)} along` : ''}.
+            {plan.noReturn
+              ? plan.noReturn.nextName === 'the finish'
+                ? `, so from about ${formatDistance(plan.noReturn.atM)} along there is none within reach before the finish`
+                : `, so the next matching station is out of reach from about ${formatDistance(plan.noReturn.atM)} along`
+              : ''}.
           </p>
         )}
         <div className="dialog__actions">

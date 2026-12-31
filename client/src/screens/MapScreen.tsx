@@ -2829,8 +2829,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   useLayoutEffect(() => {
     if (!pendingPinShown) return;
     const width = document.querySelector<HTMLElement>('.pending-pin__hint')?.offsetWidth ?? 0;
-    // An open sheet (the drive plan) covers the map below the pin too.
-    const blocks: HintBlock[] = ['.map-tools', '.data-status', '.bottom__left', '.bottom__actions', '.sos-resume--map', 'section.sheet']
+    // An open sheet (the drive plan) covers the map below the pin too, and the floating
+    // Start button sits over the map above it (z 25, above the pin's z 3).
+    const blocks: HintBlock[] = ['.map-tools', '.data-status', '.bottom__left', '.bottom__actions', '.sos-resume--map', 'section.sheet', '.nav-start']
       .map((sel) => document.querySelector<HTMLElement>(sel))
       .filter((el): el is HTMLElement => !!el && el.getClientRects().length > 0)
       .map((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });

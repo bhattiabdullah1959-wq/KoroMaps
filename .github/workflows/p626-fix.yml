@@ -1,0 +1,31 @@
+name: p626 fix
+on:
+  push:
+    paths:
+      - tools/p626-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Use black ink on mid-tone route colours in the public transport plan
+        run: git apply --whitespace=nowarn tools/p626.diff
+      - name: Test and build
+        run: |
+          cd client
+          node --test tests/mapPin.test.ts
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p626-go.txt tools/p626.diff .github/workflows/p626-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Use black ink on mid-tone route colours in the public transport plan"
+          git push origin HEAD:main

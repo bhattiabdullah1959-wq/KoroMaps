@@ -1,0 +1,31 @@
+name: p584 fix
+on:
+  push:
+    paths:
+      - tools/p584-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Keep the drive plan scroll position when a sheet opened from it closes
+        run: git apply --whitespace=nowarn tools/p584.diff
+      - name: Test and build
+        run: |
+          cd client
+          node --test tests/mapPin.test.ts
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p584-go.txt tools/p584.diff .github/workflows/p584-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Keep the drive plan scroll position when a sheet opened from it closes"
+          git push origin HEAD:main

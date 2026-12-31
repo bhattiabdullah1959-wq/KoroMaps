@@ -1,0 +1,31 @@
+name: p611 fix
+on:
+  push:
+    paths:
+      - tools/p611-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Charge only the fuel a planned stop really adds
+        run: git apply --whitespace=nowarn tools/p611.diff
+      - name: Test and build
+        run: |
+          cd client
+          node --test tests/fuel.test.ts
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p611-go.txt tools/p611.diff .github/workflows/p611-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Charge only the fuel a planned stop really adds"
+          git push origin HEAD:main

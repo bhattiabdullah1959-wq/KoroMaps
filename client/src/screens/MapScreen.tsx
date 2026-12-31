@@ -327,6 +327,9 @@ export function MapScreen({ state }: { state: ScreenState }) {
   const [alertOpen, setAlertOpen] = useState(false);
   const [sheetH, setSheetH] = useState(0);
   const driveSheetRef = useRef<HTMLElement | null>(null);
+  // Sheets opened from the plan (Garage, Safety, Invite, Group) close back to it. Remember
+  // how far the plan body was scrolled so the driver's place is kept when they return.
+  const planScrollRef = useRef<{ id: string; top: number } | null>(null);
   const [topH, setTopH] = useState(0);
   const topRef = useRef<HTMLElement | null>(null);
 
@@ -1891,6 +1894,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
     }
     planSeqRef.current += 1;
     pickerReturnRef.current = null;
+    planScrollRef.current = null;
     setPanel('none');
     setDestination(null);
     setPlanSearch(null);
@@ -2794,6 +2798,14 @@ export function MapScreen({ state }: { state: ScreenState }) {
   }, [sheetOpen]);
   const driveSheetVisible = panel === 'drive' && !picking;
 
+  // Saves the plan body scroll before a sheet opened from the plan covers it, so closing
+  // that sheet puts the plan back where the driver left it.
+  const leavePlan = useCallback((go: () => void) => {
+    const body = driveSheetRef.current?.querySelector<HTMLElement>('.sheet__body');
+    planScrollRef.current = body && destination ? { id: destination.id, top: body.scrollTop } : null;
+    go();
+  }, [destination]);
+
   // A sheet opened from a map button (Garage, Account, Layers, Tracks, Friends) puts
   // keyboard focus back on that button when it closes fully, so Tab, Enter and Escape keep
   // working. A sheet that closes back to the drive plan leaves focus to the plan's own
@@ -3577,6 +3589,7 @@ export function MapScreen({ state }: { state: ScreenState }) {
           offline={offline}
           stopsAccepted={stopsAccepted}
           rootRef={driveSheetRef}
+          planScroll={planScrollRef}
           groupStops={groupStops}
           groupCount={groupRoom && !offline ? Math.max(1, group.members.length) : undefined}
           groupFull={groupRoom && !offline && group.status === 'full'}
@@ -3584,10 +3597,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
           onAddStop={startAddStop}
           onRemoveStop={removeStop}
           maxStops={MAX_ROUTE_STOPS}
-          onOpenGroup={!ptMode && groupRoom && !offline ? () => setPanel('group') : undefined}
-          onOpenGarage={openGarage}
-          onOpenSafety={() => openSafety('drive')}
-          onInvite={openInvite}
+          onOpenGroup={!ptMode && groupRoom && !offline ? () => leavePlan(() => setPanel('group')) : undefined}
+          onOpenGarage={() => leavePlan(openGarage)}
+          onOpenSafety={() => leavePlan(() => openSafety('drive'))}
+          onInvite={() => leavePlan(openInvite)}
           onShowStops={() => { setAlertOpen(false); setStopsAccepted(true); }}
           onStart={activity === 'car' && !navActive ? startNavigation : undefined}
           trackWarnings={trackWarningList}

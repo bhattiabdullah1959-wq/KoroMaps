@@ -52,6 +52,8 @@ type Props = {
   onChangeArriveBy?: (next: boolean) => void;
   /** Control in the public transport picker to focus after a replan; consumed on mount. */
   pickerReturnRef?: React.RefObject<string | null>;
+  /** How far the plan body was scrolled before a sheet opened from the plan; cleared once used. */
+  planScroll?: React.RefObject<{ id: string; top: number } | null>;
   avoidBack: boolean;
   onToggleBack: () => void;
   /** "Prefer main roads": keeps the car on motorways and main roads over local streets. */
@@ -435,7 +437,7 @@ export function BackToResultsBar({ onBack }: { onBack: () => void }) {
 }
 
 export function DriveSheet({
-  destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, pickerReturnRef, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, preferMain, onToggleMain, car, fuelPlan,
+  destination, route, activity, onChangeActivity, transit, ptMode = false, live, onTogglePtMode, leaveAt, onChangeLeaveAt, pickerReturnRef, planScroll, arriveBy = false, onChangeArriveBy, avoidBack, onToggleBack, preferMain, onToggleMain, car, fuelPlan,
   fuelFailed, priceNote, invited, offline, stopsAccepted, rootRef, groupStops, groupCount, groupFull, stops = [], onAddStop, onRemoveStop, maxStops = 20,
   onOpenGroup, onOpenGarage, onOpenSafety, onInvite, onShowStops, onStart, onClose, onBackToResults = null, trackWarnings = [], hazards = [], elevation = null,
   startName, startIsMyLocation, hasMyLocation, startIsDefault, onPickStart, onUseMyLocation, onStartFromHere,
@@ -464,6 +466,11 @@ export function DriveSheet({
   const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // Back from a sheet opened from the plan (Garage, Safety, Invite, Group): put the plan
+    // body back where the driver left it instead of the top.
+    const back = planScroll?.current ?? null;
+    if (planScroll) planScroll.current = null;
+    if (back && back.id === destination.id && bodyRef.current) bodyRef.current.scrollTop = back.top;
     // A change in the public transport picker plans the trip again, so the sheet is
     // rebuilt. On a phone the picker sits far below the top of the sheet body: put it
     // back in view and focus the control that was used, not the top of the plan.

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { formatDistance } from '../data/geo';
 import { CLASS_LABEL, TRAIL_KIND_LABEL, isDestinationSearch, placeKindLabel, type Destination } from '../data/streets';
 import { LocateIcon, PinIcon } from '../components/icons';
@@ -30,6 +31,12 @@ export function SearchResults({ query, results, notice, capped = false, onPick, 
   // Two typed characters that fold to fewer than two letters, like "!!" or "a-", are
   // not a search yet: say to keep typing instead of "Nothing called …".
   const tooShort = !isDestinationSearch(query);
+  // A changed search starts at the top of its list, not at the scroll position of the old one.
+  const listRef = useRef<HTMLUListElement>(null);
+  const trimmed = query.trim();
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [trimmed]);
 
   return (
     <section
@@ -75,7 +82,7 @@ export function SearchResults({ query, results, notice, capped = false, onPick, 
         </div>
       ) : (
         <>
-        <ul className="results__list">
+        <ul className="results__list" ref={listRef}>
           {results.map((r) => (
             <li key={r.id}>
               <button className="result" type="button" onClick={() => onPick(r)}>

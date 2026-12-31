@@ -1,0 +1,19 @@
+diff --git a/client/src/styles/app.css b/client/src/styles/app.css
+index 3c12258..54ce96f 100644
+--- a/client/src/styles/app.css
++++ b/client/src/styles/app.css
+@@ -314,2 +314,5 @@ body { overflow: hidden; }
+ /* ---------- map controls: compass and zoom, top right under the search pill ---------- */
++/* Above the header strip (7): the strip runs the full width down to the chips row and
++   would take every tap on the compass. Only the buttons take the pointer, so the empty
++   gutter left of them stays click-through and the chips and header strip keep their taps. */
+ .map-tools {
+@@ -317,5 +320,7 @@ body { overflow: hidden; }
+   top: calc(max(12px, env(safe-area-inset-top)) + 66px);
+-  z-index: 5;
++  z-index: 8;
+   display: grid; gap: 10px; justify-items: end;
++  pointer-events: none;
+ }
++.map-tools > * { pointer-events: auto; }
+ .fab.fab--state { width: auto; height: 40px; padding: 0 12px; gap: 6px; font-size: 13px; }

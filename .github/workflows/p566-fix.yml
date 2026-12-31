@@ -1,0 +1,30 @@
+name: p566 fix
+on:
+  push:
+    paths:
+      - tools/p566-go.txt
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Hide the Data pill while a sheet is open
+        run: git apply --whitespace=nowarn tools/p566.diff
+      - name: Build
+        run: |
+          cd client
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p566-go.txt tools/p566.diff .github/workflows/p566-fix.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Hide the Data pill while a sheet is open"
+          git push origin HEAD:main

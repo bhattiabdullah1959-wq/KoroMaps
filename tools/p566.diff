@@ -1,0 +1,12 @@
+diff --git a/client/src/styles/freshness.css b/client/src/styles/freshness.css
+index 33d9ebc..4766d63 100644
+--- a/client/src/styles/freshness.css
++++ b/client/src/styles/freshness.css
+@@ -10,2 +10,7 @@
+ }
++/* An open sheet (Garage, Tracks, Safety and the rest) is the top layer. On a tall phone a
++   short sheet starts below this mid-left pill, so the pill showed half-cut behind the
++   sheet edge (9 px behind Garage and 20 px behind Tracks at 390 x 844) and the covered
++   part took no tap. Hide it while any sheet is open, like the map tools. */
++.screen:has(section.sheet) .data-status { display: none; }
+ 

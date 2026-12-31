@@ -1,0 +1,24 @@
+diff --git a/client/src/screens/DriveSheet.tsx b/client/src/screens/DriveSheet.tsx
+index 582e84e..f276331 100644
+--- a/client/src/screens/DriveSheet.tsx
++++ b/client/src/screens/DriveSheet.tsx
+@@ -976,3 +976,5 @@ export function DriveSheet({
+                             without dipping into the reserve. Fill up {fuelPlan.gaps[0].from === 'the start' ? 'before you leave' : `at ${fuelPlan.gaps[0].from}`};
+-                            {' '}the next one is {fuelPlan.noReturn.nextName} at {formatDistance(fuelPlan.noReturn.nextAtM)}.
++                            {' '}{fuelPlan.noReturn.nextName === 'the finish'
++                              ? <>there is none before the finish at {formatDistance(fuelPlan.noReturn.nextAtM)}.</>
++                              : <>the next one is {fuelPlan.noReturn.nextName} at {formatDistance(fuelPlan.noReturn.nextAtM)}.</>}
+                           </p>
+diff --git a/client/src/screens/FuelAlert.tsx b/client/src/screens/FuelAlert.tsx
+index be51229..f7394d7 100644
+--- a/client/src/screens/FuelAlert.tsx
++++ b/client/src/screens/FuelAlert.tsx
+@@ -60,3 +60,7 @@ export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onD
+             the {plan.reserveL.toFixed(1)} L reserve covers about {formatDistance(plan.safeRangeM)}
+-            {plan.noReturn ? `, so the next matching station is out of reach from about ${formatDistance(plan.noReturn.atM)} along` : ''}.
++            {plan.noReturn
++              ? plan.noReturn.nextName === 'the finish'
++                ? `, so from about ${formatDistance(plan.noReturn.atM)} along there is none within reach before the finish`
++                : `, so the next matching station is out of reach from about ${formatDistance(plan.noReturn.atM)} along`
++              : ''}.
+           </p>

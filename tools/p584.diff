@@ -20,13 +20,43 @@ index f8da56d..582e84e 100644
 +    if (planScroll) planScroll.current = null;
 +    if (back && back.id === destination.id && bodyRef.current) bodyRef.current.scrollTop = back.top;
      // A change in the public transport picker plans the trip again, so the sheet is
-     // rebuilt. On a phone the picker sits far below the top of the sheet body: put it
-     // back in view and focus the control that was used, not the top of the plan.
-@@ -475,7 +480,6 @@ export function DriveSheet({
-       if (pickerReturnRef) pickerReturnRef.current = null;
-       const body = bodyRef.current;
-       const picker = body?.querySelector<HTMLElement>('.leave-picker');
-       if (body && picker) {
-         const top = picker.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 8;
-         body.scrollTop = Math.max(0, top);
-         const controls = [...picker.querySelectorAll<HTMLElement>('button, input')];
+diff --git a/client/src/screens/MapScreen.tsx b/client/src/screens/MapScreen.tsx
+index 78e0f34..d76a9c9 100644
+--- a/client/src/screens/MapScreen.tsx
++++ b/client/src/screens/MapScreen.tsx
+@@ -329,2 +329,5 @@ export function MapScreen({ state }: { state: ScreenState }) {
+   const driveSheetRef = useRef<HTMLElement | null>(null);
++  // Sheets opened from the plan (Garage, Safety, Invite, Group) close back to it. Remember
++  // how far the plan body was scrolled so the driver's place is kept when they return.
++  const planScrollRef = useRef<{ id: string; top: number } | null>(null);
+   const [topH, setTopH] = useState(0);
+@@ -1893,2 +1896,3 @@ export function MapScreen({ state }: { state: ScreenState }) {
+     pickerReturnRef.current = null;
++    planScrollRef.current = null;
+     setPanel('none');
+@@ -2796,2 +2800,10 @@ export function MapScreen({ state }: { state: ScreenState }) {
+ 
++  // Saves the plan body scroll before a sheet opened from the plan covers it, so closing
++  // that sheet puts the plan back where the driver left it.
++  const leavePlan = useCallback((go: () => void) => {
++    const body = driveSheetRef.current?.querySelector<HTMLElement>('.sheet__body');
++    planScrollRef.current = body && destination ? { id: destination.id, top: body.scrollTop } : null;
++    go();
++  }, [destination]);
++
+   // A sheet opened from a map button (Garage, Account, Layers, Tracks, Friends) puts
+@@ -3579,2 +3591,3 @@ export function MapScreen({ state }: { state: ScreenState }) {
+           rootRef={driveSheetRef}
++          planScroll={planScrollRef}
+           groupStops={groupStops}
+@@ -3586,6 +3599,6 @@ export function MapScreen({ state }: { state: ScreenState }) {
+           maxStops={MAX_ROUTE_STOPS}
+-          onOpenGroup={!ptMode && groupRoom && !offline ? () => setPanel('group') : undefined}
+-          onOpenGarage={openGarage}
+-          onOpenSafety={() => openSafety('drive')}
+-          onInvite={openInvite}
++          onOpenGroup={!ptMode && groupRoom && !offline ? () => leavePlan(() => setPanel('group')) : undefined}
++          onOpenGarage={() => leavePlan(openGarage)}
++          onOpenSafety={() => leavePlan(() => openSafety('drive'))}
++          onInvite={() => leavePlan(openInvite)}
+           onShowStops={() => { setAlertOpen(false); setStopsAccepted(true); }}

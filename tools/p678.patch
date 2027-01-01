@@ -1,0 +1,133 @@
+diff --git a/client/src/data/transit.ts b/client/src/data/transit.ts
+index 2c2baef..417920b 100644
+--- a/client/src/data/transit.ts
++++ b/client/src/data/transit.ts
+@@ -6,7 +6,7 @@
+  * buses and regional coaches and buses leave at their scheduled times, one
+  * ride or two rides with one change. Weekday public holidays use the Sunday
+  * timetable, with the Saturday timetable as fallback. Walking to and from
+- * stops is an estimate (straight-line distance plus 20% at 4.8 km/h), not a
++ * stops is an estimate (straight-line distance plus 25% at 4.8 km/h), not a
+  * footpath route. There are no live delays.
+  */
+ import { appUrl } from './base.ts';
+@@ -65,8 +65,14 @@ export type TransitFile = {
+ const GRID = 0.02;
+ /** 4.8 km/h in metres per minute. */
+ const WALK_M_PER_MIN = 80;
+-/** Street detour applied to straight-line walking distances. */
+-const WALK_DETOUR = 1.2;
++/**
++ * Street detour applied to straight-line walking distances: straight-line plus 25%.
++ * Measured walking routes are commonly 1.15-1.27 times crow-flies in grid cities and
++ * about 1.30 in mixed central networks, up to 1.40 in car-based suburbs (Boeing 2019,
++ * circuity of walkable and drivable networks); pedestrian guidance treats detours of
++ * 1.0-1.25 as acceptable. The older 1.2 (plus 20%) sat at the low, optimistic end.
++ */
++const WALK_DETOUR = 1.25;
+ /** How far a stop may be from the start or destination, straight line. */
+ export const MAX_STOP_WALK_M = 2500;
+ /** How far apart two stops may be for a walking change. */
+@@ -330,7 +336,7 @@ export const TRANSIT_MODE_LABEL: Record<TransitMode, string> = {
+ 
+ export type TransitWalkLeg = {
+   kind: 'walk';
+-  /** Estimated street metres (straight-line distance plus 20%). */
++  /** Estimated street metres (straight-line distance plus 25%). */
+   metres: number;
+   minutes: number;
+   fromName: string;
+diff --git a/client/src/data/wake.ts b/client/src/data/wake.ts
+index dfc50dd..7a3d03f 100644
+--- a/client/src/data/wake.ts
++++ b/client/src/data/wake.ts
+@@ -10,7 +10,11 @@
+ /** Saved choice: "0" is off; anything else (or nothing saved) is on. */
+ export const WAKE_KEY = 'michi.nav.wake.v1';
+ 
+-export type WakeLockSentinelLike = { release: () => Promise<void> };
++export type WakeLockSentinelLike = {
++  release: () => Promise<void>;
++  /** A browser also drops the lock itself; the sentinel then fires "release". */
++  addEventListener?: (type: 'release', listener: () => void, options?: { once?: boolean }) => void;
++};
+ 
+ type WakeNavigator = { wakeLock?: { request?: (type: 'screen') => Promise<WakeLockSentinelLike> } };
+ 
+diff --git a/client/src/screens/DriveSheet.tsx b/client/src/screens/DriveSheet.tsx
+index 97f88a8..b3fd83d 100644
+--- a/client/src/screens/DriveSheet.tsx
++++ b/client/src/screens/DriveSheet.tsx
+@@ -656,13 +656,13 @@ export function DriveSheet({
+               : live?.status === 'live'
+                 ? `${ptLead}. ` +
+                   `Departures are checked live on the PTV timetable API against the saved ${plan.dayLabel} timetable. ` +
+-                  'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes.'
++                  'Walking legs are estimates: straight-line distance plus 25% at 4.8 km/h, not footpath routes.'
+                 : live?.status === 'checking'
+                   ? `${ptLead}. ` +
+                     `Checking live PTV departures; the times below are from the saved ${plan.dayLabel} timetable.`
+                   : `${ptLead}. ` +
+                     `Times are from the saved ${plan.dayLabel} timetable, not a live feed. ` +
+-                    'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes.'}
++                    'Walking legs are estimates: straight-line distance plus 25% at 4.8 km/h, not footpath routes.'}
+           </p>
+         ) : (
+           <p className="t-caption">{profile.note}</p>
+@@ -848,8 +848,8 @@ export function DriveSheet({
+             {!plan.walkOnly && (
+               <>
+                 <p className="t-caption">
+-                  Walking legs are straight-line estimates at 4.8 km/h, not footpath routes. Allow extra time for station
+-                  crossings, creeks and rail fences.
++                  Walking legs are estimates: straight-line distance plus 25% at 4.8 km/h, not footpath routes. Allow extra
++                  time for station crossings, creeks and rail fences.
+                 </p>
+                 <p className="t-caption">
+                   Timetable: {activeRegion.transitCredit}.
+diff --git a/client/src/useWakeLock.ts b/client/src/useWakeLock.ts
+index 11441ec..d9bc46a 100644
+--- a/client/src/useWakeLock.ts
++++ b/client/src/useWakeLock.ts
+@@ -42,6 +42,8 @@ export function useWakeLock(enabled: boolean): boolean {
+       if (mountedRef.current) setHeld(false);
+     };
+ 
++    /** Limits re-asks when the system drops the lock again straight away. */
++    let reasks = 0;
+     const acquire = () => {
+       if (lockRef.current) return;
+       if (typeof navigator === 'undefined' || typeof document === 'undefined') return;
+@@ -57,6 +59,19 @@ export function useWakeLock(enabled: boolean): boolean {
+         }
+         lockRef.current = lock;
+         setHeld(true);
++        // A browser can drop the lock on its own (low battery, a switch to another app).
++        // Clear the held state, and ask again while guidance is on and the tab is visible.
++        const onRelease = () => {
++          if (lockRef.current !== lock) return;
++          lockRef.current = null;
++          if (!mountedRef.current || genRef.current !== gen) return;
++          setHeld(false);
++          if (wantRef.current && reasks < 3) {
++            reasks += 1;
++            acquire();
++          }
++        };
++        if (typeof lock.addEventListener === 'function') lock.addEventListener('release', onRelease, { once: true });
+       }).catch(() => {
+         // The browser refused the lock (for example on a low battery): guidance keeps working.
+       });
+diff --git a/client/tests/transit.test.ts b/client/tests/transit.test.ts
+index f4a77a3..e78b9a0 100644
+--- a/client/tests/transit.test.ts
++++ b/client/tests/transit.test.ts
+@@ -179,7 +179,7 @@ test('a direct ride: walk, wait for the next departure, ride, walk', () => {
+   assert.equal(ws.length, 2);
+   assert.equal(ws[0].toName, 'Stop 1');
+   assert.equal(ws[0].startMin, 540);
+-  // 0.1 degree of longitude at -37.81 is about 8.8 km straight? No: 0.02 deg ≈ 1.76 km; detour +20%.
++  // 0.1 degree of longitude at -37.81 is about 8.8 km straight? No: 0.02 deg ≈ 1.76 km; detour +25%.
+   assert.ok(ws[0].metres > 1700 && ws[0].metres < 2100, `walk to stop about 1.9 km, got ${ws[0].metres}`);
+   assert.ok(ws[0].minutes > 20 && ws[0].minutes < 27);
+   assert.ok(rs[0].departMin >= ws[0].endMin, 'boarding never happens before arriving at the stop');

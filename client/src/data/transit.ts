@@ -6,7 +6,7 @@
  * buses and regional coaches and buses leave at their scheduled times, one
  * ride or two rides with one change. Weekday public holidays use the Sunday
  * timetable, with the Saturday timetable as fallback. Walking to and from
- * stops is an estimate (straight-line distance plus 20% at 4.8 km/h), not a
+ * stops is an estimate (straight-line distance plus 25% at 4.8 km/h), not a
  * footpath route. There are no live delays.
  */
 import { appUrl } from './base.ts';
@@ -65,8 +65,14 @@ export type TransitFile = {
 const GRID = 0.02;
 /** 4.8 km/h in metres per minute. */
 const WALK_M_PER_MIN = 80;
-/** Street detour applied to straight-line walking distances. */
-const WALK_DETOUR = 1.2;
+/**
+ * Street detour applied to straight-line walking distances: straight-line plus 25%.
+ * Measured walking routes are commonly 1.15-1.27 times crow-flies in grid cities and
+ * about 1.30 in mixed central networks, up to 1.40 in car-based suburbs (Boeing 2019,
+ * circuity of walkable and drivable networks); pedestrian guidance treats detours of
+ * 1.0-1.25 as acceptable. The older 1.2 (plus 20%) sat at the low, optimistic end.
+ */
+const WALK_DETOUR = 1.25;
 /** How far a stop may be from the start or destination, straight line. */
 export const MAX_STOP_WALK_M = 2500;
 /** How far apart two stops may be for a walking change. */
@@ -330,7 +336,7 @@ export const TRANSIT_MODE_LABEL: Record<TransitMode, string> = {
 
 export type TransitWalkLeg = {
   kind: 'walk';
-  /** Estimated street metres (straight-line distance plus 20%). */
+  /** Estimated street metres (straight-line distance plus 25%). */
   metres: number;
   minutes: number;
   fromName: string;

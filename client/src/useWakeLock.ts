@@ -42,6 +42,8 @@ export function useWakeLock(enabled: boolean): boolean {
       if (mountedRef.current) setHeld(false);
     };
 
+    /** Limits re-asks when the system drops the lock again straight away. */
+    let reasks = 0;
     const acquire = () => {
       if (lockRef.current) return;
       if (typeof navigator === 'undefined' || typeof document === 'undefined') return;
@@ -57,6 +59,19 @@ export function useWakeLock(enabled: boolean): boolean {
         }
         lockRef.current = lock;
         setHeld(true);
+        // A browser can drop the lock on its own (low battery, a switch to another app).
+        // Clear the held state, and ask again while guidance is on and the tab is visible.
+        const onRelease = () => {
+          if (lockRef.current !== lock) return;
+          lockRef.current = null;
+          if (!mountedRef.current || genRef.current !== gen) return;
+          setHeld(false);
+          if (wantRef.current && reasks < 3) {
+            reasks += 1;
+            acquire();
+          }
+        };
+        if (typeof lock.addEventListener === 'function') lock.addEventListener('release', onRelease, { once: true });
       }).catch(() => {
         // The browser refused the lock (for example on a low battery): guidance keeps working.
       });

@@ -10,7 +10,11 @@
 /** Saved choice: "0" is off; anything else (or nothing saved) is on. */
 export const WAKE_KEY = 'michi.nav.wake.v1';
 
-export type WakeLockSentinelLike = { release: () => Promise<void> };
+export type WakeLockSentinelLike = {
+  release: () => Promise<void>;
+  /** A browser also drops the lock itself; the sentinel then fires "release". */
+  addEventListener?: (type: 'release', listener: () => void, options?: { once?: boolean }) => void;
+};
 
 type WakeNavigator = { wakeLock?: { request?: (type: 'screen') => Promise<WakeLockSentinelLike> } };
 

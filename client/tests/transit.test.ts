@@ -179,7 +179,7 @@ test('a direct ride: walk, wait for the next departure, ride, walk', () => {
   assert.equal(ws.length, 2);
   assert.equal(ws[0].toName, 'Stop 1');
   assert.equal(ws[0].startMin, 540);
-  // 0.1 degree of longitude at -37.81 is about 8.8 km straight? No: 0.02 deg ≈ 1.76 km; detour +20%.
+  // 0.1 degree of longitude at -37.81 is about 8.8 km straight? No: 0.02 deg ≈ 1.76 km; detour +25%.
   assert.ok(ws[0].metres > 1700 && ws[0].metres < 2100, `walk to stop about 1.9 km, got ${ws[0].metres}`);
   assert.ok(ws[0].minutes > 20 && ws[0].minutes < 27);
   assert.ok(rs[0].departMin >= ws[0].endMin, 'boarding never happens before arriving at the stop');

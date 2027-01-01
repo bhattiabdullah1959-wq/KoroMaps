@@ -656,13 +656,13 @@ export function DriveSheet({
               : live?.status === 'live'
                 ? `${ptLead}. ` +
                   `Departures are checked live on the PTV timetable API against the saved ${plan.dayLabel} timetable. ` +
-                  'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes.'
+                  'Walking legs are estimates: straight-line distance plus 25% at 4.8 km/h, not footpath routes.'
                 : live?.status === 'checking'
                   ? `${ptLead}. ` +
                     `Checking live PTV departures; the times below are from the saved ${plan.dayLabel} timetable.`
                   : `${ptLead}. ` +
                     `Times are from the saved ${plan.dayLabel} timetable, not a live feed. ` +
-                    'Walking legs are straight-line estimates at 4.8 km/h, not footpath routes.'}
+                    'Walking legs are estimates: straight-line distance plus 25% at 4.8 km/h, not footpath routes.'}
           </p>
         ) : (
           <p className="t-caption">{profile.note}</p>
@@ -848,8 +848,8 @@ export function DriveSheet({
             {!plan.walkOnly && (
               <>
                 <p className="t-caption">
-                  Walking legs are straight-line estimates at 4.8 km/h, not footpath routes. Allow extra time for station
-                  crossings, creeks and rail fences.
+                  Walking legs are estimates: straight-line distance plus 25% at 4.8 km/h, not footpath routes. Allow extra
+                  time for station crossings, creeks and rail fences.
                 </p>
                 <p className="t-caption">
                   Timetable: {activeRegion.transitCredit}.

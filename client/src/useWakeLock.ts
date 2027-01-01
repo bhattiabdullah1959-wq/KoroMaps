@@ -12,7 +12,9 @@ type WakeNavigator = Navigator & {
  * The lock is released when `enabled` turns false (End, arrival, or the switch is
  * turned off), when the tab is hidden, and when the screen unmounts. A browser also
  * drops a wake lock when the tab is hidden, so the lock is asked for again when the
- * tab comes back. A missing API or a refused request is ignored: guidance still
+ * tab comes back. If the browser drops the lock itself (low battery, app switch), the
+ * held state clears and the lock is asked for again while guidance is still on.
+ * A missing API or a refused request is ignored: guidance still
  * works, the screen just dims as usual.
  *
  * Returns true while the browser holds the lock.

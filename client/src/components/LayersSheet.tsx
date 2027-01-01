@@ -70,27 +70,27 @@ export function LayersSheet({
   // "Try again" disappears as soon as the retry starts, which used to drop keyboard focus
   // on the page body. Move focus to the switch for that layer instead; if the retry fails
   // again, the error note and its Try again button come back below the switch.
+  // The frame is not cancelled when the status changes again: a retry can fail or finish
+  // within the same frame, and that must not leave focus on the page body.
   useEffect(() => {
     const was = prevTracksStatus.current;
     prevTracksStatus.current = tracksStatus;
     if (was !== 'error' || tracksStatus === 'error') return;
-    const frame = requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
       const a = document.activeElement;
       if (a && a !== document.body && rootRef.current?.contains(a)) return;
       tracksSwitchRef.current?.focus();
     });
-    return () => cancelAnimationFrame(frame);
   }, [tracksStatus]);
   useEffect(() => {
     const was = prevTerrainStatus.current;
     prevTerrainStatus.current = terrainStatus;
     if (was !== 'error' || terrainStatus === 'error') return;
-    const frame = requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
       const a = document.activeElement;
       if (a && a !== document.body && rootRef.current?.contains(a)) return;
       terrainSwitchRef.current?.focus();
     });
-    return () => cancelAnimationFrame(frame);
   }, [terrainStatus]);
 
   return (

@@ -4,7 +4,8 @@
  * A phone browser stops GPS updates and speech when the screen sleeps. Where the
  * browser has the Screen Wake Lock API, live guidance asks for a screen lock and
  * drops it when guidance ends, the driver arrives, or the tab goes to the back.
- * The choice is saved in this browser only, and the default is on.
+ * The choice is saved in this browser only, and the default is on. The track
+ * recorder asks for its own screen lock in the same way.
  */
 
 /** Saved choice: "0" is off; anything else (or nothing saved) is on. */

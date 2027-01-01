@@ -1,0 +1,82 @@
+diff --git a/client/src/useTrackRecording.ts b/client/src/useTrackRecording.ts
+index 865576f..5e2ef7a 100644
+--- a/client/src/useTrackRecording.ts
++++ b/client/src/useTrackRecording.ts
+@@ -32,7 +32,11 @@ export type Tracker = {
+   renameTrack: (id: string, name: string) => void;
+ };
+ 
+-type WakeLockSentinelLike = { release: () => Promise<void> };
++type WakeLockSentinelLike = {
++  release: () => Promise<void>;
++  /** A browser also drops the lock itself; the sentinel then fires "release". */
++  addEventListener?: (type: 'release', listener: () => void, options?: { once?: boolean }) => void;
++};
+ 
+ /**
+  * Records GPS tracks on the web with `navigator.geolocation.watchPosition`.
+@@ -64,6 +68,8 @@ export function useTrackRecording(): Tracker {
+   const tracksRef = useRef(state.tracks);
+   const watchRef = useRef<number | null>(null);
+   const wakeRef = useRef<WakeLockSentinelLike | null>(null);
++  /** Automatic re-asks after a browser drop, at most 3 per recording run. */
++  const wakeReasksRef = useRef(0);
+   const aliveRef = useRef(true);
+ 
+   pausedRef.current = state.paused;
+@@ -84,14 +90,31 @@ export function useTrackRecording(): Tracker {
+ 
+   const requestWake = useCallback(() => {
+     const nav = navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> } };
+-    if (!nav.wakeLock || wakeRef.current) return;
+-    nav.wakeLock.request('screen').then((lock) => {
+-      if (!aliveRef.current || pausedRef.current || !activeRef.current) {
+-        void lock.release().catch(() => {});
+-        return;
+-      }
+-      wakeRef.current = lock;
+-    }).catch(() => {});
++    const ask = () => {
++      if (!nav.wakeLock || wakeRef.current) return;
++      if (!aliveRef.current || pausedRef.current || !activeRef.current) return;
++      if (document.visibilityState === 'hidden') return;
++      nav.wakeLock.request('screen').then((lock) => {
++        // The request can finish after a pause, a hidden tab or the end of the recording.
++        if (!aliveRef.current || pausedRef.current || !activeRef.current || document.visibilityState === 'hidden') {
++          void lock.release().catch(() => {});
++          return;
++        }
++        wakeRef.current = lock;
++        // A browser can drop the lock on its own (low battery, switch to another app).
++        // Clear it, and ask again while the recording runs and the tab is visible.
++        const onRelease = () => {
++          if (wakeRef.current !== lock) return;
++          wakeRef.current = null;
++          if (!aliveRef.current || pausedRef.current || !activeRef.current) return;
++          if (document.visibilityState === 'hidden' || wakeReasksRef.current >= 3) return;
++          wakeReasksRef.current += 1;
++          ask();
++        };
++        if (typeof lock.addEventListener === 'function') lock.addEventListener('release', onRelease, { once: true });
++      }).catch(() => {});
++    };
++    ask();
+   }, []);
+ 
+   const startWatch = useCallback(() => {
+@@ -170,6 +193,7 @@ export function useTrackRecording(): Tracker {
+     activeRef.current = track;
+     saveActive(track);
+     pausedRef.current = false;
++    wakeReasksRef.current = 0;
+     setState((s) => ({ ...s, active: track, paused: false, geo: 'requesting', message: null }));
+     startWatch();
+     requestWake();
+@@ -198,6 +222,7 @@ export function useTrackRecording(): Tracker {
+       saveActive(next);
+     }
+     pausedRef.current = false;
++    wakeReasksRef.current = 0;
+     setState((s) => ({ ...s, active: next, paused: false, geo: 'requesting', message: null }));
+     startWatch();
+     requestWake();

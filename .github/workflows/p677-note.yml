@@ -1,0 +1,24 @@
+name: p677 note
+on:
+  push:
+    paths:
+      - tools/p677-note-go.txt
+permissions:
+  contents: write
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Check the note
+        run: cd tools && sha256sum -c p677-note.sha256
+      - name: Append the note
+        run: cat tools/p677-note.txt >> PROGRESS.md
+      - name: Commit and push
+        run: |
+          rm -f tools/p677-note-go.txt tools/p677-note.txt tools/p677-note.sha256 .github/workflows/p677-note.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Record pass 677 in PROGRESS.md"
+          git push origin HEAD:main

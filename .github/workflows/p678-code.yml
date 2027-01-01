@@ -1,0 +1,22 @@
+name: p678 code
+on:
+  push:
+    paths:
+      - tools/p678-code-go.txt
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Apply the patch
+        run: git apply --check tools/p678.patch && git apply tools/p678.patch
+      - name: Commit and push
+        run: |
+          rm -f tools/p678-code-go.txt tools/p678.patch .github/workflows/p678-code.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Pass 678: keep the screen awake if the browser drops the lock; transit walk detour 25%"
+          git push origin HEAD:main

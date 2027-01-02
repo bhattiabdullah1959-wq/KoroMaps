@@ -1,0 +1,35 @@
+name: p744 code
+on:
+  push:
+    paths:
+      - tools/p744-code-go.txt
+permissions:
+  contents: write
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Apply the patch
+        run: git apply --check tools/p744.patch && git apply tools/p744.patch
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Test and build
+        working-directory: client
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Commit and push
+        run: |
+          rm -f tools/p744-code-go.txt tools/p744.patch .github/workflows/p744-code.yml
+          git add -A
+          git -c user.name="Koro Maps Builder" -c user.email="builder@michi.local" commit -m "Wait for the drive plan before asking about fuel stops after a garage change"
+          git push origin HEAD:main

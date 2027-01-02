@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   calendarCells, departureOnDate, formatClock, formatMonthYear, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
-  isPastDeparture, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransit, planTransitVia, ROLLOVER_ARRIVE_BEFORE_MIN, shiftMonth, stepDeparture, toTransitNetwork, transitServiceDay,
+  isPastDeparture, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransit, planTransitVia, ROLLOVER_ARRIVE_BEFORE_MIN, shiftMonth, stepDeparture, toTransitNetwork, transitServiceDay, tripStartYmd,
   ymdToInputDate, type TransitFile, type TransitPlan, type TransitRideLeg, type TransitWalkLeg,
 } from '../src/data/transit.ts';
 
@@ -789,4 +789,15 @@ test('real timetable: a trip with no service left tonight rolls into the early m
   assert.match(formatClock(res.plan.arriveMin), /^0[01]:\d\d$/);
   assert.ok(walks(res.plan)[0].startMin === 23 * 60 + 20, 'the walk to the stop still starts at 23:20');
   assert.equal(planToRoute(res.plan).durationS, res.plan.totalS);
+});
+
+test('trip start day: an arrive-by trip past midnight starts the day before', () => {
+  // Fare caps follow the day of the first touch-on. An "Arrive by" plan that arrives after
+  // midnight leaves (and touches on) the day before the chosen arrival date.
+  const arrive = { ymd: '20270109', minutes: 20 };
+  assert.equal(tripStartYmd(true, arrive, { arriveMin: 1451 }, '20270102'), '20270108', 'leaves Fri 8 Jan for a Sat 9 Jan arrival');
+  assert.equal(tripStartYmd(true, arrive, { arriveMin: 714 }, '20270102'), '20270109', 'a same-day arrival keeps the chosen day');
+  assert.equal(tripStartYmd(false, { ymd: '20270108', minutes: 23 * 60 + 50 }, { arriveMin: 1451 }, '20270102'), '20270108', 'a leave-at trip starts on its chosen day even past midnight');
+  assert.equal(tripStartYmd(true, null, { arriveMin: 700 }, '20270102'), '20270102', 'no chosen time follows today');
+  assert.equal(tripStartYmd(true, { ymd: '20270101', minutes: 20 }, { arriveMin: 1451 }, '20270102'), '20261231', 'across the year end');
 });

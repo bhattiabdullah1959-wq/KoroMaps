@@ -844,6 +844,22 @@ function addDaysYmd(ymd: string, days: number): string {
 }
 
 /**
+ * The calendar day a plan starts on: the day of the first touch-on, so the fares follow it.
+ * With "Arrive by", a trip whose arrival minute is 24:00 or later left on the day before the
+ * chosen arrival date. A "Leave at" plan starts on its chosen day, even when it arrives
+ * after midnight.
+ */
+export function tripStartYmd(
+  arriveBy: boolean,
+  leaveAt: LeaveAt | null,
+  plan: Pick<TransitPlan, 'arriveMin'> | null,
+  todayYmd: string,
+): string {
+  const day = leaveAt?.ymd ?? todayYmd;
+  return arriveBy && leaveAt && plan && plan.arriveMin >= 1440 ? addDaysYmd(day, -1) : day;
+}
+
+/**
  * Plans a trip through ordered waypoints, leaving when at the first point and
  * taking the next leg from the arrival time of the one before it. If any leg has
  * no service, the error names the stop that failed, or both ends of the last leg

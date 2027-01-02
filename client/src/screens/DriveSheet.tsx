@@ -8,7 +8,7 @@ import { hazardRouteLine, type HazardOnRoute } from '../data/hazards';
 import { climbPerKm, type RouteElevation } from '../data/elevation';
 import type { StopType } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
-import { formatClock, formatYmd, formatYmdWeekday, melbourneTime, TRANSIT_MODE_LABEL, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
+import { formatClock, formatYmd, formatYmdWeekday, melbourneTime, TRANSIT_MODE_LABEL, tripStartYmd, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
 import { fareDay, ticketFor, TICKET_SOURCE } from '../data/fares';
 import type { LiveUpdate } from '../data/ptlive';
 import { loadConcession, saveConcession } from '../data/ptMode';
@@ -256,7 +256,7 @@ function LiveRideAlerts({ plan, updates }: { plan: TransitPlan; updates: Map<num
  * its line, times and live status, then the ticket. A timetable time is never shown
  * as live: a step only says "Live" when the PTV check matched it.
  */
-function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; leaveAt: LeaveAt | null }) {
+function PtPlan({ plan, live, leaveAt, arriveBy = false }: { plan: TransitPlan; live?: LiveCheck; leaveAt: LeaveAt | null; arriveBy?: boolean }) {
   const [concession, setConcession] = useState<boolean>(() => loadConcession());
   const chooseConcession = (on: boolean) => {
     saveConcession(on);
@@ -266,7 +266,9 @@ function PtPlan({ plan, live, leaveAt }: { plan: TransitPlan; live?: LiveCheck; 
   const isLive = status === 'live';
   const updates = liveUpdatesByLeg(live);
   const todayYmd = melbourneTime().ymd;
-  const dayYmd = leaveAt?.ymd ?? todayYmd;
+  // An "Arrive by" trip that arrives after midnight starts (and touches on) the day before,
+  // so the fare cap follows that day, not the arrival date.
+  const dayYmd = tripStartYmd(arriveBy, leaveAt, plan, todayYmd);
   const ticket = ticketFor(plan, fareDay(dayYmd), { concession });
   // The cap follows the travel day, so say which day it is for when it is not today.
   const capText = (aud: number) => (dayYmd === todayYmd ? `Up to $${aud.toFixed(2)} today` : `Up to $${aud.toFixed(2)} on ${formatYmd(dayYmd)}`);
@@ -451,11 +453,14 @@ export function DriveSheet({
   // Live PTV updates for the rides shown in the short plan (the planner has its own copy).
   const liveUpdates = liveUpdatesByLeg(live);
   const liveOn = live?.status === 'live';
-  // The plan caption says when the trip leaves; with "Arrive by" it also names the target.
+  // The plan caption says when the trip leaves; with "Arrive by" it also names the target
+  // and the day it leaves when the trip starts the day before that target.
+  const arriveStartYmd = arriveBy && leaveAt && plan ? tripStartYmd(true, leaveAt, plan, leaveAt.ymd) : null;
   const ptLead = !plan || plan.walkOnly
     ? ''
     : arriveBy && leaveAt
-      ? `Arrives by ${formatClock(leaveAt.minutes)} on ${formatYmdWeekday(leaveAt.ymd)}. Leaves at ${formatClock(plan.startMin)}`
+      ? `Arrives by ${formatClock(leaveAt.minutes)} on ${formatYmdWeekday(leaveAt.ymd)}. Leaves at ${formatClock(plan.startMin)}` +
+        (arriveStartYmd && arriveStartYmd !== leaveAt.ymd ? ` on ${formatYmdWeekday(arriveStartYmd)}` : '')
       : leaveAt
         ? `Leaves at ${formatClock(plan.startMin)} on ${formatYmdWeekday(leaveAt.ymd)}`
         : `Leaves now at ${formatClock(plan.startMin)}`;
@@ -789,7 +794,7 @@ export function DriveSheet({
         )}
 
         {plan && (ptMode ? (
-          <PtPlan plan={plan} live={live} leaveAt={leaveAt} />
+          <PtPlan plan={plan} live={live} leaveAt={leaveAt} arriveBy={arriveBy} />
         ) : (
           <div className="fuel-block transit-block">
             <span className="t-micro faint">Public transport plan</span>

@@ -340,20 +340,18 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
     return { kind: 'vline', title, capAud: null, lines };
   }
 
+  const listEndLine = `The built-in holiday list ends on ${formatYmd(HOLIDAY_CALENDAR_LAST)}. If this day is a Victorian public holiday, the weekend cap applies, not the weekday cap shown here.`;
   const insideZone =
     !hasCoach &&
     metro.every((r) => r.mode === 'tram' && inFreeTramZone(r.board) && inFreeTramZone(r.alight));
 
   if (insideZone) {
-    return {
-      kind: 'myki',
-      title: 'Free Tram Zone',
-      capAud: 0,
-      lines: [
-        'This tram trip stays inside the Melbourne Free Tram Zone. No fare and no touch on needed.',
-        `If you travel outside the zone, touch on with myki: the ${concession ? 'concession' : 'adult'} daily cap is ${aud(cap)} (${dayWord}).`,
-      ],
-    };
+    const lines = [
+      'This tram trip stays inside the Melbourne Free Tram Zone. No fare and no touch on needed.',
+      `If you travel outside the zone, touch on with myki: the ${concession ? 'concession' : 'adult'} daily cap is ${aud(cap)} (${dayWord}).`,
+    ];
+    if (!weekend && when.ymd > HOLIDAY_CALENDAR_LAST) lines.push(listEndLine);
+    return { kind: 'myki', title: 'Free Tram Zone', capAud: 0, lines };
   }
 
   const share = concession ? 0.5 : 1;
@@ -367,11 +365,7 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
   if (holiday) lines.push('A Victorian public holiday: the weekend cap applies all day.');
   else if (!weekend) {
     lines.push('Public holidays use the weekend cap (Victorian public holidays are built in).');
-    if (when.ymd > HOLIDAY_CALENDAR_LAST) {
-      lines.push(
-        `The built-in holiday list ends on ${formatYmd(HOLIDAY_CALENDAR_LAST)}. If this day is a Victorian public holiday, the weekend cap applies, not the weekday cap shown here.`,
-      );
-    }
+    if (when.ymd > HOLIDAY_CALENDAR_LAST) lines.push(listEndLine);
   }
   lines.push(
     concession

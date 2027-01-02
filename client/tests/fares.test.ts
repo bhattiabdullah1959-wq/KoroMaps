@@ -257,4 +257,19 @@ test('a weekday after the built-in holiday list says the list has ended', () => 
   assert.ok(!ticketFor(plan, fareDay('20270619')).lines.some((l) => l.includes('holiday list ends')));
   // A weekend after the list keeps the weekend cap and needs no warning.
   assert.equal(ticketFor(plan, fareDay('20270619')).capAud, 8);
+  // The Free Tram Zone card gives the same warning on its outside-zone cap line.
+  const ftzPlan = trip([ride('tram', '19', IN_ZONE_A, IN_ZONE_B)]);
+  const ftzLater = ticketFor(ftzPlan, fareDay('20270614'));
+  assert.equal(ftzLater.title, 'Free Tram Zone');
+  assert.ok(ftzLater.lines[1].includes('$11.40 (weekday)'), ftzLater.lines.join(' | '));
+  assert.ok(
+    ftzLater.lines.some((l) => l === 'The built-in holiday list ends on 29 Mar 2027. If this day is a Victorian public holiday, the weekend cap applies, not the weekday cap shown here.'),
+    ftzLater.lines.join(' | '),
+  );
+  assert.equal(ftzLater.lines.length, 3);
+  // Inside the list and on a weekend the Free Tram Zone card needs no warning.
+  assert.ok(!ticketFor(ftzPlan, fareDay('20270126')).lines.some((l) => l.includes('holiday list ends')));
+  const ftzWeekend = ticketFor(ftzPlan, fareDay('20270619'));
+  assert.ok(ftzWeekend.lines[1].includes('$8.00 (weekend)'), ftzWeekend.lines.join(' | '));
+  assert.ok(!ftzWeekend.lines.some((l) => l.includes('holiday list ends')));
 });

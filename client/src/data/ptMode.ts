@@ -24,8 +24,7 @@ export function savePtMode(on: boolean): void {
 /**
  * Concession myki choice for the ticket card: half the adult cap, also on the
  * Free Tram Zone card's outside-zone line. Saved in this browser only. The fare
- * day follows the trip start day, so an arrive-by trip that starts the day
- * before uses that day.
+ * day follows the myki day of the first touch-on, which starts at 3am.
  */
 export const CONCESSION_KEY = 'michi.concession';
 

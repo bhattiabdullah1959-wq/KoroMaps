@@ -43,11 +43,11 @@ index b3b280a..298ce0f 100644
    }
    lines.push(
      concession
- diff --git a/client/tests/fares.test.ts b/client/tests/fares.test.ts
+diff --git a/client/tests/fares.test.ts b/client/tests/fares.test.ts
 index 6a728f9..f04fb6a 100644
 --- a/client/tests/fares.test.ts
 +++ b/client/tests/fares.test.ts
-@@ -257,4 +257,19 @@ test('a weekday after the built-in holiday list says the list has ended', () => {
+@@ -257,4 +257,19 @@ test('a weekday after the built-in holiday list says the list has ended', () =>
    assert.ok(!ticketFor(plan, fareDay('20270619')).lines.some((l) => l.includes('holiday list ends')));
    // A weekend after the list keeps the weekend cap and needs no warning.
    assert.equal(ticketFor(plan, fareDay('20270619')).capAud, 8);

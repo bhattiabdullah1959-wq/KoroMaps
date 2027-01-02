@@ -16,7 +16,9 @@ type Props = {
 /**
  * The popup a driver gets before the drive when one tank cannot cover it. It
  * says the numbers, and names how Koro Maps will find the stops; it never claims a
- * stop exists when the plan failed.
+ * stop exists when the plan failed. MapScreen shows it only while the drive plan is
+ * on screen: it waits while another sheet covers the plan (such as the Garage opened
+ * from the fuel card) and asks when the plan shows again.
  */
 export function FuelAlert({ destinationName, distanceM, car, plan, onAccept, onDismiss }: Props) {
   const hasStops = plan.stops.length > 0 && !plan.failure;

@@ -860,6 +860,19 @@ export function tripStartYmd(
 }
 
 /**
+ * The myki fare day (YYYYMMDD) for a plan: the day the first touch-on falls in, which can
+ * differ from the day the trip leaves or arrives. A new myki day starts at 03:00 (Transport
+ * Victoria: "A new day of myki fares begins at 3am"), so a first ride after midnight and
+ * before 03:00 belongs to the day before. The plan's clock minutes count from midnight of
+ * its start day (tripStartYmd) and can pass 24:00 for a trip that runs past midnight.
+ */
+export function mykiFareDayYmd(planStartYmd: string, plan: Pick<TransitPlan, 'legs'> | null): string {
+  const ride = plan ? plan.legs.find((l): l is TransitRideLeg => l.kind === 'ride') : undefined;
+  if (!ride) return planStartYmd;
+  return addDaysYmd(planStartYmd, Math.floor((ride.departMin - 3 * 60) / 1440));
+}
+
+/**
  * Plans a trip through ordered waypoints, leaving when at the first point and
  * taking the next leg from the arrival time of the one before it. If any leg has
  * no service, the error names the stop that failed, or both ends of the last leg

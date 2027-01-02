@@ -273,3 +273,21 @@ test('a weekday after the built-in holiday list says the list has ended', () => 
   assert.ok(ftzWeekend.lines[1].includes('$8.00 (weekend)'), ftzWeekend.lines.join(' | '));
   assert.ok(!ftzWeekend.lines.some((l) => l.includes('holiday list ends')));
 });
+
+test('a first ride before 3am explains that the myki day started at 3am', () => {
+  const early = { ...ride('tram', '109', OUT_A, OUT_B), departMin: 25, arriveMin: 65 };
+  const before = ticketFor(trip([early]), fareDay('20270108'));
+  assert.equal(before.capAud, 11.4);
+  assert.equal(before.lines[0], 'myki daily cap: $11.40 (weekday).');
+  assert.equal(before.lines[1], 'A new myki day starts at 3am, so a touch-on before 3am is charged to the day before.', 'the line sits right under the cap');
+  const at3 = { ...ride('tram', '109', OUT_A, OUT_B), departMin: 180, arriveMin: 220 };
+  const after = ticketFor(trip([at3]), fareDay('20270109'));
+  assert.equal(after.lines[0], 'myki daily cap: $8.00 (weekend).');
+  assert.ok(!after.lines.join(' ').includes('new myki day starts at 3am'), 'no note for a 03:00 ride');
+  const ftz = { ...ride('tram', '19', IN_ZONE_A, IN_ZONE_B), departMin: 25, arriveMin: 45 };
+  const zone = ticketFor(trip([ftz]), fareDay('20270108'));
+  assert.equal(zone.kind, 'myki');
+  assert.ok(zone.lines.includes('A new myki day starts at 3am, so a touch-on before 3am is charged to the day before.'));
+  const ftzDay = { ...ride('tram', '19', IN_ZONE_A, IN_ZONE_B), departMin: 10 * 60, arriveMin: 10 * 60 + 20 };
+  assert.ok(!ticketFor(trip([ftzDay]), fareDay('20270108')).lines.join(' ').includes('new myki day starts at 3am'));
+});

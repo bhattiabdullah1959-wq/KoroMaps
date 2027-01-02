@@ -294,6 +294,9 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
   }
 
   const concession = options.concession === true;
+  // A new myki day starts at 3am, so a first ride before 3am is in the day before.
+  const firstClock = ((rides[0].departMin % 1440) + 1440) % 1440;
+  const earlyTouchLine = firstClock < 3 * 60 ? 'A new myki day starts at 3am, so a touch-on before 3am is charged to the day before.' : null;
   const weekend = usesWeekendCap(when);
   const holiday = isPublicHoliday(when.ymd);
   const half = isHalfPrice(when);
@@ -350,6 +353,7 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
       'This tram trip stays inside the Melbourne Free Tram Zone. No fare and no touch on needed.',
       `If you travel outside the zone, touch on with myki: the ${concession ? 'concession' : 'adult'} daily cap is ${aud(cap)} (${dayWord}).`,
     ];
+    if (earlyTouchLine) lines.push(earlyTouchLine);
     if (!weekend && when.ymd > HOLIDAY_CALENDAR_LAST) lines.push(listEndLine);
     return { kind: 'myki', title: 'Free Tram Zone', capAud: 0, lines };
   }
@@ -359,6 +363,7 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
     ? `${capName}: ${aud(cap)} (${dayWord}). Half price until 31 Dec 2026; from 1 Jan 2027 it is ${aud(CAP_AFTER_HALF_PRICE.weekday * share)} on a weekday and ${aud(CAP_AFTER_HALF_PRICE.weekend * share)} on a weekend.`
     : `${capName}: ${aud(cap)} (${dayWord}).`;
   const lines: string[] = [capLine];
+  if (earlyTouchLine) lines.push(earlyTouchLine);
 
   lines.push('Touch on before you board and touch off after you get off. The one daily cap covers every metropolitan train, tram and bus you take that day.');
   if (tapTrain.length > 0) lines.push(tapTrainLine);

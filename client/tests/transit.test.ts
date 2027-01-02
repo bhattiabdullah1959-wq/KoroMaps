@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   calendarCells, departureOnDate, formatClock, formatMonthYear, formatYmd, formatYmdWeekday, inputDateToYmd, inputTimeToMinutes,
-  isPastDeparture, melbourneTime, melbourneTimeOn, planArriveByTransit, planToRoute, planTransit, planTransitVia, ROLLOVER_ARRIVE_BEFORE_MIN, shiftMonth, stepDeparture, toTransitNetwork, transitServiceDay, tripStartYmd,
+  isPastDeparture, melbourneTime, melbourneTimeOn, mykiFareDayYmd, planArriveByTransit, planToRoute, planTransit, planTransitVia, ROLLOVER_ARRIVE_BEFORE_MIN, shiftMonth, stepDeparture, toTransitNetwork, transitServiceDay, tripStartYmd,
   ymdToInputDate, type TransitFile, type TransitPlan, type TransitRideLeg, type TransitWalkLeg,
 } from '../src/data/transit.ts';
 
@@ -800,4 +800,44 @@ test('trip start day: an arrive-by trip past midnight starts the day before', ()
   assert.equal(tripStartYmd(false, { ymd: '20270108', minutes: 23 * 60 + 50 }, { arriveMin: 1451 }, '20270102'), '20270108', 'a leave-at trip starts on its chosen day even past midnight');
   assert.equal(tripStartYmd(true, null, { arriveMin: 700 }, '20270102'), '20270102', 'no chosen time follows today');
   assert.equal(tripStartYmd(true, { ymd: '20270101', minutes: 20 }, { arriveMin: 1451 }, '20270102'), '20261231', 'across the year end');
+});
+
+test('myki fare day: a first ride before 3am belongs to the day before', () => {
+  const p = (departMin: number): Pick<TransitPlan, 'legs'> => ({ legs: [{ kind: 'ride', departMin } as unknown as TransitRideLeg] });
+  assert.equal(mykiFareDayYmd('20270109', p(25)), '20270108', 'Sat 00:25 is in the Friday myki day');
+  assert.equal(mykiFareDayYmd('20270109', p(179)), '20270108', '02:59 is still before the 3am change');
+  assert.equal(mykiFareDayYmd('20270109', p(180)), '20270109', '03:00 starts the Saturday myki day');
+  assert.equal(mykiFareDayYmd('20270109', p(25 + 1440)), '20270109', '00:25 counted from Saturday midnight is still Saturday');
+  assert.equal(mykiFareDayYmd('20270108', p(1440 + 4)), '20270108', 'a 00:04 ride after a 23:50 start stays on Friday');
+  assert.equal(mykiFareDayYmd('20270108', p(1440 + 4 + 1440)), '20270109', 'a ride past 24:00 next day has rolled into Saturday');
+  assert.equal(mykiFareDayYmd('20270101', p(25)), '20261231', 'Sat 00:25 on 1 Jan is the 31 Dec half-price day');
+  assert.equal(mykiFareDayYmd('20270126', p(25)), '20270125', 'Tue 26 Jan 00:25 is the Mon 25 Jan weekday');
+  assert.equal(mykiFareDayYmd('20270125', p(1440 + 4)), '20270125', 'Mon 25 Jan 23:50 with a 00:04 ride stays on the holiday');
+  assert.equal(mykiFareDayYmd('20270109', { legs: [{ kind: 'walk' } as unknown as TransitWalkLeg] }), '20270109', 'no ride follows the plan day');
+});
+
+test('real timetable: myki fare day around midnight follows the 3am start', () => {
+  const net = real();
+  const satYmd = net.meta.days.sat;
+  const d = new Date(Date.UTC(Number(satYmd.slice(0, 4)), Number(satYmd.slice(4, 6)) - 1, Number(satYmd.slice(6, 8)) - 1));
+  const prevYmd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+  // Leaving at 00:10 on Saturday finds an early-morning ride before 03:00: the fare day is Friday.
+  const early = planTransit(net, ORIGIN, town('Footscray'), melbourneTimeOn(satYmd, 10), 'Footscray');
+  assert.ok(early.ok, early.ok ? '' : early.error);
+  if (early.ok) {
+    const r = rides(early.plan);
+    assert.ok(r.length >= 1 && r[0].departMin < 180, 'the first ride leaves before 03:00');
+    assert.equal(mykiFareDayYmd(satYmd, early.plan), prevYmd, 'touching on before 3am on Saturday uses the Friday myki day');
+  }
+  // Arriving by 00:40 on Saturday leaves after midnight, so the plan day is Saturday but the
+  // first touch-on is still before 03:00 and belongs to Friday.
+  const arr = planArriveByTransit(net, ORIGIN, [], town('Footscray'), { ymd: satYmd, minutes: 40 }, 'Footscray', 'your start point', [], { ymd: prevYmd, minutes: 23 * 60 });
+  assert.ok(arr.ok, arr.ok ? '' : arr.error);
+  if (arr.ok) {
+    const base = tripStartYmd(true, { ymd: satYmd, minutes: 40 }, arr.plan, satYmd);
+    assert.equal(base, satYmd, 'the plan starts on Saturday');
+    const r = rides(arr.plan);
+    assert.ok(r.length >= 1 && r[0].departMin < 180, 'the first ride leaves before 03:00');
+    assert.equal(mykiFareDayYmd(base, arr.plan), prevYmd, 'the early Saturday touch-on uses the Friday myki day');
+  }
 });

@@ -8,7 +8,7 @@ import { hazardRouteLine, type HazardOnRoute } from '../data/hazards';
 import { climbPerKm, type RouteElevation } from '../data/elevation';
 import type { StopType } from '../data/group';
 import { activityProfile, type Activity } from '../data/activity';
-import { formatClock, formatYmd, formatYmdWeekday, melbourneTime, TRANSIT_MODE_LABEL, tripStartYmd, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
+import { formatClock, formatYmd, formatYmdWeekday, melbourneTime, mykiFareDayYmd, TRANSIT_MODE_LABEL, tripStartYmd, type LeaveAt, type TransitPlan, type TransitRideLeg } from '../data/transit';
 import { fareDay, ticketFor, TICKET_SOURCE } from '../data/fares';
 import type { LiveUpdate } from '../data/ptlive';
 import { loadConcession, saveConcession } from '../data/ptMode';
@@ -266,9 +266,11 @@ function PtPlan({ plan, live, leaveAt, arriveBy = false }: { plan: TransitPlan; 
   const isLive = status === 'live';
   const updates = liveUpdatesByLeg(live);
   const todayYmd = melbourneTime().ymd;
-  // An "Arrive by" trip that arrives after midnight starts (and touches on) the day before,
-  // so the fare cap follows that day, not the arrival date.
-  const dayYmd = tripStartYmd(arriveBy, leaveAt, plan, todayYmd);
+  // The plan's calendar start day: an "Arrive by" trip that arrives after midnight left the
+  // day before. The myki fare day then follows the first touch-on: a new myki day starts at
+  // 3am, so a first ride between midnight and 3am belongs to the day before.
+  const planYmd = tripStartYmd(arriveBy, leaveAt, plan, todayYmd);
+  const dayYmd = mykiFareDayYmd(planYmd, plan);
   const ticket = ticketFor(plan, fareDay(dayYmd), { concession });
   // The cap follows the travel day, so say which day it is for when it is not today.
   const capText = (aud: number) => (dayYmd === todayYmd ? `Up to $${aud.toFixed(2)} today` : `Up to $${aud.toFixed(2)} on ${formatYmd(dayYmd)}`);

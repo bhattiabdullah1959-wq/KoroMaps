@@ -1,0 +1,66 @@
+diff --git a/client/src/data/fares.ts b/client/src/data/fares.ts
+index b3b280a..298ce0f 100644
+--- a/client/src/data/fares.ts
++++ b/client/src/data/fares.ts
+@@ -340,20 +340,18 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
+     return { kind: 'vline', title, capAud: null, lines };
+   }
+ 
++  const listEndLine = `The built-in holiday list ends on ${formatYmd(HOLIDAY_CALENDAR_LAST)}. If this day is a Victorian public holiday, the weekend cap applies, not the weekday cap shown here.`;
+   const insideZone =
+     !hasCoach &&
+     metro.every((r) => r.mode === 'tram' && inFreeTramZone(r.board) && inFreeTramZone(r.alight));
+ 
+   if (insideZone) {
+-    return {
+-      kind: 'myki',
+-      title: 'Free Tram Zone',
+-      capAud: 0,
+-      lines: [
+-        'This tram trip stays inside the Melbourne Free Tram Zone. No fare and no touch on needed.',
+-        `If you travel outside the zone, touch on with myki: the ${concession ? 'concession' : 'adult'} daily cap is ${aud(cap)} (${dayWord}).`,
+-      ],
+-    };
++    const lines = [
++      'This tram trip stays inside the Melbourne Free Tram Zone. No fare and no touch on needed.',
++      `If you travel outside the zone, touch on with myki: the ${concession ? 'concession' : 'adult'} daily cap is ${aud(cap)} (${dayWord}).`,
++    ];
++    if (!weekend && when.ymd > HOLIDAY_CALENDAR_LAST) lines.push(listEndLine);
++    return { kind: 'myki', title: 'Free Tram Zone', capAud: 0, lines };
+   }
+ 
+   const share = concession ? 0.5 : 1;
+@@ -367,11 +365,7 @@ export function ticketFor(plan: TransitPlan, when: FareDay, options: TicketOptio
+   if (holiday) lines.push('A Victorian public holiday: the weekend cap applies all day.');
+   else if (!weekend) {
+     lines.push('Public holidays use the weekend cap (Victorian public holidays are built in).');
+-    if (when.ymd > HOLIDAY_CALENDAR_LAST) {
+-      lines.push(
+-        `The built-in holiday list ends on ${formatYmd(HOLIDAY_CALENDAR_LAST)}. If this day is a Victorian public holiday, the weekend cap applies, not the weekday cap shown here.`,
+-      );
+-    }
++    if (when.ymd > HOLIDAY_CALENDAR_LAST) lines.push(listEndLine);
+   }
+   lines.push(
+     concession
+@@ -257,4 +257,19 @@ test('a weekday after the built-in holiday list says the list has ended', () =>
+   assert.ok(!ticketFor(plan, fareDay('20270619')).lines.some((l) => l.includes('holiday list ends')));
+   // A weekend after the list keeps the weekend cap and needs no warning.
+   assert.equal(ticketFor(plan, fareDay('20270619')).capAud, 8);
++  // The Free Tram Zone card gives the same warning on its outside-zone cap line.
++  const ftzPlan = trip([ride('tram', '19', IN_ZONE_A, IN_ZONE_B)]);
++  const ftzLater = ticketFor(ftzPlan, fareDay('20270614'));
++  assert.equal(ftzLater.title, 'Free Tram Zone');
++  assert.ok(ftzLater.lines[1].includes('$11.40 (weekday)'), ftzLater.lines.join(' | '));
++  assert.ok(
++    ftzLater.lines.some((l) => l === 'The built-in holiday list ends on 29 Mar 2027. If this day is a Victorian public holiday, the weekend cap applies, not the weekday cap shown here.'),
++    ftzLater.lines.join(' | '),
++  );
++  assert.equal(ftzLater.lines.length, 3);
++  // Inside the list and on a weekend the Free Tram Zone card needs no warning.
++  assert.ok(!ticketFor(ftzPlan, fareDay('20270126')).lines.some((l) => l.includes('holiday list ends')));
++  const ftzWeekend = ticketFor(ftzPlan, fareDay('20270619'));
++  assert.ok(ftzWeekend.lines[1].includes('$8.00 (weekend)'), ftzWeekend.lines.join(' | '));
++  assert.ok(!ftzWeekend.lines.some((l) => l.includes('holiday list ends')));
+ });
+diff --git a/client/tests/fares.test.ts b/client/tests/fares.test.ts

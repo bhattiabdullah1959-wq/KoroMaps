@@ -21,7 +21,10 @@ export function savePtMode(on: boolean): void {
   }
 }
 
-/** Concession myki choice for the ticket card. Saved in this browser only. */
+/**
+ * Concession myki choice for the ticket card: half the adult cap, also on the
+ * Free Tram Zone card's outside-zone line. Saved in this browser only.
+ */
 export const CONCESSION_KEY = 'michi.concession';
 
 export function loadConcession(): boolean {
